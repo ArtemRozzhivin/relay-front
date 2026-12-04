@@ -1,0 +1,13 @@
+# Architecture decision records
+
+One file per decision with real trade-offs: new infrastructure, a library replacing another, a
+change to the data model or to how the app talks to Relay. Each says the context, the decision, the
+alternatives considered and the consequences. Name it `NNNN-title.md` in kebab-case, numbered in
+order; an ADR is never rewritten to say something else — a later one supersedes it and says so.
+
+| ADR                                               | Decision                                                                                | Status   | Date       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- | -------- | ---------- |
+| [0001](0001-session-bff-and-memory-token.md)      | Session route handlers own the refresh cookie; the access token stays in memory         | accepted | 2026-12-04 |
+| [0002](0002-server-only-session-slice.md)         | The session handlers live in a server-only slice, kept there by a lint rule             | accepted | 2026-12-04 |
+| [0003](0003-socket-as-cache-hint.md)              | The socket is a cache hint: safe patches, batched invalidations, one batcher per tab    | accepted | 2026-12-04 |
+| [0004](0004-infinite-queries-for-cursor-lists.md) | Cursor lists are RTK Query infinite queries, keyed by their filters, without `maxPages` | accepted | 2026-12-04 |
