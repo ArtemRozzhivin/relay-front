@@ -4,10 +4,17 @@
 
 ```bash
 npm run dev          # Start dev server with Turbopack
-npm run dev:turbo    # Alternative dev command
+npm run dev:https    # The same, over HTTPS with a self-signed certificate
 npm run build        # Production build
+npm run analyze      # Production build with the bundle analyzer
 npm run start        # Start production server
 ```
+
+**Port 3001.** The Relay API holds port 3000, so the dashboard runs on
+**3001**. Until Task 0 adds `-p 3001` to `dev`, `dev:https` and `start`
+([`docs/relay/README.md`](relay/README.md#task-0--wire-the-template-to-relay)),
+pass it yourself: `npm run dev -- -p 3001`. Start the API and its worker first,
+in `../relay-api` ([`docs/relay/README.md`](relay/README.md#run-both-locally)).
 
 ---
 
@@ -82,13 +89,13 @@ npm run lint:fsd     # Feature-Sliced Design structural checks
 
 ```bash
 npm run g            # Generate an FSD slice (entity/feature/widget/page/shared-ui)
+npm run plop         # The same generator under its own name
 ```
 
 ### Type Checking (TypeScript)
 
 ```bash
 npm run type-check   # Run TypeScript compiler (no emit)
-npm run tsc          # Alias for type-check
 ```
 
 ---
@@ -102,7 +109,6 @@ npm run test             # Run all unit tests once
 npm run test:watch       # Run tests in watch mode
 npm run test:ui          # Open Vitest UI
 npm run test:coverage    # Generate coverage report
-npm run unit-test        # Run tests in watch mode
 ```
 
 ### E2E Tests (Cypress)
@@ -180,8 +186,8 @@ git push --no-verify
 ### Daily Development
 
 ```bash
-# 1. Start dev server
-npm run dev
+# 1. Start the Relay API and worker (in ../relay-api), then the dev server
+npm run dev          # on port 3001 (see Development above)
 
 # 2. Make changes...
 
@@ -195,7 +201,7 @@ git commit -m "feat: new feature"
 # 5. Before push (optional, but recommended)
 npm run type-check
 
-# 6. Push (hook runs type-check)
+# 6. Push (the pre-push hook runs the full gate, build included)
 git push
 ```
 

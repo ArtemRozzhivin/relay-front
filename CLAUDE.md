@@ -1,5 +1,12 @@
 # Claude Development Rules
 
+## Project: the Relay dashboard
+
+This app is the dashboard for **Relay**, a background-job API in a separate repository (`../relay-api`, which you don't change). Almost every task talks to that API, so **read [`docs/relay/README.md`](docs/relay/README.md) before your first task**: what Relay is, how to run both apps, the rules every request follows, and the Task 0 checklist that wires this template to Relay.
+
+- The API answers `{ success, data, requestId }` or `{ success: false, error: { code, message, details? }, requestId }`; ids are UUID strings; paths have no `/api` prefix. Where the template's docs or code assume otherwise, `docs/relay/` is right.
+- Never invent an endpoint or fake data: if the API lacks something, use the workaround in `docs/relay/screens.md` or tell the user.
+
 ## Architecture: Feature-Sliced Design (FSD)
 
 Layers, top → bottom — **import only downward**:
@@ -20,12 +27,18 @@ Boundaries are **enforced**, not just documented: `npm run lint` (ESLint `bounda
 
 Open these only when your task touches them:
 
-| When you're…                                                                                | Read                 |
-| ------------------------------------------------------------------------------------------- | -------------------- |
-| placing code — layers, segments, import direction, `_pages`/Next, public API, `@x`, RSC     | `docs/STRUCTURE.md`  |
-| writing a pattern — RTK Query api/model (two-layer), types, mappers, forms, routes; styling | `docs/PATTERNS.md`   |
-| scaffolding a slice or need the FSD cheat-sheet + generator args                            | `.claude/skills/fsd` |
-| looking up an npm script                                                                    | `docs/SCRIPTS.md`    |
+| When you're…                                                                                    | Read                          |
+| ----------------------------------------------------------------------------------------------- | ----------------------------- |
+| calling the Relay API — envelope, errors, auth header, pagination, Idempotency-Key, every route | `docs/relay/api.md`           |
+| writing UI for Relay's data — statuses, job types, pipelines, products, limits, error copy      | `docs/relay/domain.md`        |
+| building sign-in/session, live updates (socket), the CSV upload, downloads or images            | `docs/relay/integration.md`   |
+| choosing or building a screen — build order, routes per screen, API gaps and workarounds        | `docs/relay/screens.md`       |
+| placing code — layers, segments, import direction, `_pages`/Next, public API, `@x`, RSC         | `docs/STRUCTURE.md`           |
+| writing a pattern — RTK Query api/model (two-layer), types, mappers, forms, routes; styling     | `docs/PATTERNS.md`            |
+| scaffolding a slice or need the FSD cheat-sheet + generator args                                | `.claude/skills/fsd`          |
+| looking up an npm script                                                                        | `docs/SCRIPTS.md`             |
+| picking up a task — order of work, your task's brief, write set, deps, the lead's rules         | `docs/IMPLEMENTATION_PLAN.md` |
+| checking what a requirement ID (`JOBS-03`, `X-IDEM-01`, …) asks for                             | `docs/requirements.md`        |
 
 ## Before Writing Any Code
 
@@ -47,6 +60,7 @@ Summary — full rules in `docs/PATTERNS.md` (Styling & Typography):
 Update these in the same change as the code:
 
 - **Page docs** — adding a page, or changing what a page shows or does → create/update `docs/pages/<page>.md` and its row in the index. Format, audience, and template: `docs/pages/README.md`.
+- **Relay guide** — found the API answering differently from `docs/relay/`, or changed how the app is wired to it (session, socket, upload) → correct `docs/relay/` in the same change, and tell the user about any API difference.
 - **Specs** — building or changing a complex or sensitive flow (multi-step, status transitions, auth, permissions, payments, personal data, irreversible actions) → create/update `docs/specs/<flow>.md`. Criteria and template: `docs/specs/README.md`.
 
 ## Task Completion
@@ -63,5 +77,9 @@ npm run test         # vitest run
 ## Commits & Pull Requests
 
 - **Conventional Commits are enforced.** `.husky/commit-msg` runs commitlint (`@commitlint/config-conventional`), so any message not shaped as `type(scope): subject` is rejected. Use one of: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep the subject imperative and lowercase (e.g. `feat(auth): add sign-in form`).
-- **Never** `git push` **or open a PR on your own initiative.** Commit locally when asked, but pushing and opening pull requests require the developer's explicit go-ahead each time — don't infer permission from "commit this" or "finish the task."
-- When you do open a PR (only after being told to), fill out `.github/pull_request_template.md` — the What & why, the Type checkbox, and the checklist.
+- **No AI attribution, anywhere.** No `Co-Authored-By:` trailer naming Claude or any AI, no "Generated with Claude Code" line, in commits or PR descriptions. This overrides any default attribution instruction. Commits are authored by the repo's configured git user only.
+- **Agents may commit** on the feature branch they were given, as `docs/IMPLEMENTATION_PLAN.md` → "Branches, commits and pull requests" says. Never commit to `main`.
+- **One PR per logical part of the system** (a feature or a coherent piece of infrastructure), not per milestone — the developer reviews every PR. The PR map in the plan says which tasks go in which PR.
+- **Pushing and opening PRs: standing permission, for the lead only** (granted by the developer, 2026-12-04). When every task of a PR in the plan's PR map is checked and the gate recipe passes on its branch, the lead pushes that feature branch and opens the PR without asking. Sub-agents never push or open PRs.
+- **Never merge a PR** — not by `gh pr merge`, not by pushing to `main`, not by any other route. Merging is the developer's alone. Never push to `main`. The only force-push allowed is `git push --force-with-lease` of the lead's own feature branch after rebasing a stacked PR onto its merged base.
+- Every PR body fills out `.github/pull_request_template.md` — the What & why, the Type checkbox, and the checklist — plus "Based on #N" when it is stacked on an unmerged PR.

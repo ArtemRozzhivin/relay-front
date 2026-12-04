@@ -1,6 +1,8 @@
 # Specs
 
-Deep-dives into the app's **complex and sensitive flows** — one Markdown file per flow (e.g. `checkout.md`, `password-reset.md`). A page doc ([`docs/pages/`](../pages/README.md)) says what a screen does; a spec explains how a flow behaves end to end: every state, rule, and failure, and what must never happen.
+Deep-dives into the app's **complex and sensitive flows** — one Markdown file per flow (e.g. `session.md`, `csv-import.md`). A page doc ([`docs/pages/`](../pages/README.md)) says what a screen does; a spec explains how a flow behaves end to end: every state, rule, and failure, and what must never happen.
+
+The Relay flows that need one are named in [`docs/relay/screens.md`](../relay/screens.md) (marked **spec**): `session.md`, `job-actions.md`, `csv-import.md`, `pipeline.md`, `dead-letter-redrive.md` and `api-keys.md`. A spec states what the dashboard does; for what the API does, link to [`docs/relay/`](../relay/README.md) rather than restating it, so the two can't drift.
 
 ## When a flow needs a spec
 
@@ -71,7 +73,7 @@ A plain single-screen form doesn't need one — its page doc is enough.
 
 - **Pages:** [`docs/pages/<page>.md`]
 - **Code:** [slices involved — entities / features / widgets]
-- **API:** [endpoints, idempotency, retries]
+- **API:** [endpoints, idempotency, retries — linked to `docs/relay/api.md`]
 
 ## Open questions
 

@@ -29,8 +29,17 @@ src/entities/<entity>/api/index.ts   ← re-exports
   specific per-operation file, e.g. `../model/create-x`).
 - Use `providesTags` on queries and `invalidatesTags` on mutations for cache
   management. Register each tag `type` in `tagTypes` in `src/shared/api/api.ts`.
-- Use `transformResponse` to unwrap `.data` when the endpoint always returns
-  `{ data: T }` (extract a mapper into `lib/` when you also rename/restructure).
+- Use `transformResponse` to unwrap `.data` when you want the query to return the
+  bare data (extract a mapper into `lib/` when you also rename/restructure).
+- **The backend is the Relay API** — its contract is in
+  [`docs/relay/api.md`](relay/api.md), and it wins over any example here. Every
+  answer is `{ success: true, data, requestId }` (no `message`, no `meta`); a
+  failure is `{ success: false, error: { code, message, details? }, requestId }`.
+  Ids are UUID **strings**, paths have **no `/api` prefix**, and a list is
+  `Page<T> = { items: T[]; nextCursor: string | null }`, paged by cursor.
+- A mutation that starts work (`POST /jobs`, `POST /pipelines`) sends an
+  `Idempotency-Key` header: one per user intent, held by the form hook
+  ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
 
 ### Template
 
@@ -109,7 +118,8 @@ export function useGetX(): UseGetXReturn {
 	const { data, isLoading } = useGetXQuery();
 
 	return {
-		items: data?.data ?? [],
+		// A Relay list answers a Page<T>: { items, nextCursor }.
+		items: data?.data.items ?? [],
 		isLoading,
 	};
 }
@@ -129,7 +139,7 @@ import { useCreateXMutation } from '../api/x';
 import type { CreateXRequest } from './create-x';
 
 interface UseCreateXReturn {
-	createX: (payload: CreateXRequest) => Promise<number | undefined>;
+	createX: (payload: CreateXRequest) => Promise<string | undefined>;
 	isLoading: boolean;
 }
 
@@ -137,11 +147,12 @@ export function useCreateX(): UseCreateXReturn {
 	const [createX, { isLoading }] = useCreateXMutation();
 
 	const handleCreate = useCallback(
-		async (payload: CreateXRequest): Promise<number | undefined> => {
+		async (payload: CreateXRequest): Promise<string | undefined> => {
 			try {
 				const response = await createX(payload).unwrap();
-				toast.success(response.message ?? 'Created successfully');
-				return response.data.id;
+				// Relay's success envelope has no `message`: the copy is ours.
+				toast.success('Created');
+				return response.data.id; // a UUID string
 			} catch (error) {
 				const message = getApiErrorMessage(error, {
 					fallbackMessage: 'Failed to create item',
@@ -196,8 +207,11 @@ src/entities/<entity>/model/index.ts         ← re-exports everything
 - **One file per endpoint operation**, named after the action: `create-<entity>.ts`,
   `get-<entity>.ts`, `update-<entity>.ts`, `delete-<entity>.ts`.
 - Each file contains the request type and the data shape specific to that operation.
-- Use `ApiSuccessResponse<T>` and `ApiErrorResponse` from `@/shared/types` — never
-  define a local response envelope.
+- Use `ApiSuccessResponse<T>`, `ApiErrorResponse` and `Page<T>` from
+  `@/shared/types` — never define a local response envelope. Their shapes are
+  Relay's ([`docs/relay/api.md` §1](relay/api.md#the-envelope)).
+- Write the types by hand from [`docs/relay/api.md`](relay/api.md); don't
+  generate them from the API's OpenAPI document.
 - If the same domain model is referenced by more than one operation file, extract
   it into `<entity>.ts` and import from there.
 - Never put all endpoint types into a single file (e.g. a monolithic `types.ts`
@@ -221,7 +235,7 @@ import type { ApiErrorResponse, ApiSuccessResponse } from '@/shared/types';
 import type { Order } from './order'; // shared domain model
 
 export type CreateOrderRequest = {
-	cartId: number;
+	cartId: string;
 };
 
 export type CreateOrderResponse = ApiSuccessResponse<Order>;
@@ -233,12 +247,15 @@ export type CreateOrderErrorResponse = ApiErrorResponse;
 export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
 
 export interface Order {
-	id: number;
+	id: string; // ids are UUID strings
 	status: OrderStatus;
 	totalCents: number;
-	createdAt: string;
+	createdAt: string; // ISO-8601, UTC
 }
 ```
+
+(`order` is only an illustration; Relay's entities are jobs, pipelines,
+products, API keys and the session.)
 
 ---
 
@@ -378,7 +395,7 @@ import type { ApiSuccessResponse } from '@/shared/types';
 
 // raw backend shape for this endpoint
 export interface ProjectResponseData {
-	id: number;
+	id: string;
 	name: string;
 }
 
@@ -388,7 +405,7 @@ export type GetProjectResponse = ApiSuccessResponse<ProjectResponseData>;
 ```typescript
 // src/entities/project/model/project.ts  (domain model used across the app)
 export interface Project {
-	id: number;
+	id: string;
 	title: string;
 }
 ```
@@ -410,7 +427,7 @@ import { mapProject } from '../lib';
 import type { GetProjectResponse } from '../model/get-project';
 import type { Project } from '../model/project';
 
-getProject: build.query<Project, number>({
+getProject: build.query<Project, string>({
 	query: (id) => ({
 		url: API_ROUTES.PROJECT.DETAIL(id),
 		method: HTTP_METHODS.GET,
@@ -439,8 +456,16 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - The schema file exports the schema, the inferred value type
   (`z.infer<typeof schema>`), and the exported default values — never write the
   value type by hand.
-- Shared validation primitives (phone schemas, etc.) live in `@/shared/lib` —
-  reuse them instead of repeating regex inline.
+- Shared validation primitives live in `@/shared/lib` — reuse them instead of
+  repeating regex inline.
+- Mirror the API's own limits in the schema (an 8-character password, a name of
+  1–100 characters…: [`docs/relay/api.md`](relay/api.md)), so most mistakes never
+  reach it. What still comes back as `400 VALIDATION_FAILED` carries
+  `error.details` as `"<field>: <message>"` strings: put each under its field
+  with `setError`.
+- A form that starts work makes one `Idempotency-Key` when it is submitted and
+  reuses it while that submit is retried
+  ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
@@ -580,13 +605,20 @@ All are re-exported from `@/shared/config`.
 - `ROUTING_PATH` and `API_ROUTES` use `SCREAMING_SNAKE_CASE` keys grouped by domain
   (`AUTH`, `ORDERS`, `PRODUCTS`, …).
 - Static routes are plain strings; dynamic routes are arrow functions with a typed
-  parameter: `(id: number) => \`/path/${id}\``.
+  parameter: `(id: string) => \`/path/${id}\`` (Relay's ids are UUID strings).
 - Mark the entire object `as const` for full type inference.
-- API routes always include the `/api/` prefix. Frontend routes do not.
+- API routes are the Relay API's paths exactly as
+  [`docs/relay/api.md`](relay/api.md) lists them: **no `/api/` prefix** and no
+  version (`/jobs`, `/auth/login`). The base URL comes from
+  `NEXT_PUBLIC_API_URL`, never from the route. The app's own route handlers
+  (`/api/session/*`, see [`docs/relay/integration.md`](relay/integration.md#1-session))
+  are called with `fetch` on the same origin, not through `API_ROUTES`.
 - Group nested domains (e.g. `SELLER_DASHBOARD`) as nested objects inside the root
   constant.
 - Use `HTTP_METHODS` / `HTTP_STATUS_CODES` from `http.ts` — never bare `'GET'`
-  string literals or magic status numbers.
+  string literals or magic status numbers. Branch on Relay's `error.code` rather
+  than on the status alone: two different `429`s need different handling
+  ([`docs/relay/api.md` §1](relay/api.md#rate-limits-and-429)).
 - Never hardcode URL strings in components, hooks, or API files — always reference
   `ROUTING_PATH` or `API_ROUTES`.
 
@@ -595,10 +627,12 @@ All are re-exported from `@/shared/config`.
 ```typescript
 // src/shared/config/api-routes.ts
 export const API_ROUTES = {
-	ORDERS: {
-		LIST: '/api/orders',
-		BY_ID: (id: number) => `/api/orders/${id}`,
-		CREATE: '/api/orders',
+	JOBS: {
+		LIST: '/jobs',
+		CREATE: '/jobs',
+		BY_ID: (id: string) => `/jobs/${id}`,
+		CANCEL: (id: string) => `/jobs/${id}/cancel`,
+		DEAD_LETTERS: '/jobs/dead-letters',
 	},
 } as const;
 ```
@@ -607,11 +641,11 @@ export const API_ROUTES = {
 // src/shared/config/path-routes.ts
 export const ROUTING_PATH = {
 	HOME: '/',
-	SIGN_IN: '/sign-in',
-	ORDER_DETAILS: (id: number) => `/orders/${id}`,
-	SELLER_DASHBOARD: {
-		ROOT: '/seller-dashboard',
-		SALE_BY_ID: (id: number) => `/seller-dashboard/sales/${id}`,
+	LOGIN: '/login',
+	JOB_DETAILS: (id: string) => `/jobs/${id}`,
+	SETTINGS: {
+		ROOT: '/settings',
+		API_KEYS: '/settings/api-keys',
 	},
 } as const;
 ```

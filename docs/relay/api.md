@@ -1,0 +1,697 @@
+# Relay API — the HTTP contract
+
+Every route the dashboard calls: what it takes, what it answers, and how it fails. Checked
+against the API's code on 2026-12-04 (`relay-api` `dev` at `3b0a7de`). What the values _mean_ (statuses, job types, limits) is in
+[domain.md](domain.md); how to sign in, listen for events and upload files is in
+[integration.md](integration.md).
+
+**Source of truth, in order:** the running API → its OpenAPI document at
+`http://localhost:3000/docs/openapi.json` (browsable at `/docs`) → this file. If the API answers
+differently from what is written here, the API is right: tell the user, and fix this file in the
+same change.
+
+**Write the types by hand** in each entity's `model` segment, from the TypeScript blocks below.
+Don't generate them from the OpenAPI document: its only named schema is `ErrorEnvelope` (no `Job`,
+`Product` or `Pipeline` types, only inline ones), it leaves job `payload` and `result` untyped,
+it marks `Product.image` nullable in a way generators usually drop (`nullable` beside a `oneOf`
+with no `type`), and it lists errors only as one generic `default` answer. Its introduction also
+simplifies three things this file gets right: `POST /auth/refresh` needs no token, lists are not
+all newest first (§1 "Lists"), and there is no `GET` on uploads. Use it to check a type, not to
+make one.
+
+---
+
+## 1. Rules for every request
+
+### Base URL and paths
+
+- Local: `http://localhost:3000`, from `NEXT_PUBLIC_API_URL`.
+- **No prefix.** Paths are `/auth/login`, `/jobs`, `/pipelines/:id`, exactly as below. There is no
+  `/api` and no `/v1`. (The template's example in `src/shared/config/api-routes.ts` uses `/api/`:
+  not here. `/api/session/*` are this app's own route handlers, not the API's.)
+- Every id is a **UUID string**, never a number. A path id that is not a UUID is
+  `400 VALIDATION_FAILED`.
+- Timestamps are ISO-8601 strings in UTC (`2026-11-26T10:00:00.000Z`).
+
+### Bodies
+
+- JSON only, with `Content-Type: application/json`. A body sent as anything else is not read and
+  fails as `400 VALIDATION_FAILED`. Malformed JSON is `400 BAD_REQUEST`.
+- At most 60 000 bytes, or `413 PAYLOAD_TOO_LARGE`. A charset the parser can't read (anything
+  but UTF-8 in practice) is `415 UNSUPPORTED_MEDIA_TYPE`. Both still carry the envelope, the
+  `requestId` and the CORS headers, so the browser can read them.
+- A `POST` without a body (cancel, retry, logout, uploads) may still send
+  `Content-Type: application/json`, as the template's `prepareHeaders` does: an empty JSON body is
+  read as `{}` and ignored.
+- Every body and query schema is **strict**: an unknown key is `400` (`"Unrecognized key"`).
+- An **empty query value is a 400 too** (`?status=`, `?limit=`). Build query strings from the
+  defined values only, and never add cache-busters.
+
+### Auth header
+
+`Authorization: Bearer <accessToken>` on every route except `POST /auth/login`,
+`POST /auth/register`, `POST /auth/refresh`, `GET /health`, `GET /ready` and the reference at
+`/docs`. The word `Bearer` is case-sensitive. **No cookies, ever:** the API neither sets nor reads one and its CORS does not allow
+credentials, so never pass `credentials: 'include'` to it. (API keys use the same header with a
+`relay_…` value; the dashboard never sends one.)
+
+### The envelope
+
+```ts
+// Every answer but 204 and the health routes:
+type ApiOk<T> = { success: true; data: T; requestId: string };
+type ApiFail = {
+	success: false;
+	error: { code: string; message: string; details?: string[] };
+	requestId: string;
+};
+```
+
+- There is **no `message` and no `meta`** in a success, and **no `category`** in an error;
+  `requestId` sits **beside** `error`, not inside it. (The template's `ApiSuccessResponse` and
+  `ApiErrorResponse` assume otherwise: fixing them is Task 0 in the [README](README.md).)
+- `details` exists only when `code === 'VALIDATION_FAILED'`: one string per problem, shaped
+  `"<field.path>: <message>"` (`"email: Invalid email address"`,
+  `"payload.skus: Too big: expected array to have <=20 items"`), or just `"<message>"` when the
+  problem has no field (`"Unrecognized key: \"extra\""`, `"Invalid UUID"` for a bad path id,
+  `"At least one filter is required"`). Split on the first `": "` to put a message under its form
+  field. The messages are Zod's English defaults: fine under a field, but write your own copy for
+  the common ones.
+- `error.message` is written for a person and safe to show. Branch on `error.code`, never on the
+  message.
+- `requestId` is also in the `X-Request-Id` response header, which the browser can read. Show it
+  in error states as "Reference: …" so the user can quote it. You may send your own
+  `X-Request-Id` (up to 128 characters of `[A-Za-z0-9_.:-]`): it comes back unchanged and is stored
+  as the job's `correlationId`.
+- `POST /auth/logout` answers `204` with no body at all. `GET /health` and `GET /ready` answer
+  without the envelope (`/ready` is `503` while Postgres or Redis is down); the dashboard doesn't
+  need them.
+
+Two real answers, as the browser receives them:
+
+```jsonc
+// 202 from POST /jobs/{id}/cancel
+{ "success": true,
+  "data": { "id": "6f1c…", "type": "MOCK", "status": "CANCELLED", "cancelRequested": true, … },
+  "requestId": "3d9a51e2-…" }
+
+// 400 from POST /auth/register with { "email": "bob", "password": "short" }
+{ "success": false,
+  "error": { "code": "VALIDATION_FAILED", "message": "Request validation failed",
+             "details": ["email: Invalid email address",
+                         "password: Too small: expected string to have >=8 characters"] },
+  "requestId": "a71c09f4-…" }
+```
+
+### Lists
+
+```ts
+type Page<T> = { items: T[]; nextCursor: string | null };
+```
+
+- Query: `limit` (integer 1–100, default 20) and `cursor` (the `nextCursor` of the previous page,
+  opaque). The last page has `nextCursor: null`. **There is no total, no offset and no page
+  number**: build "Load more" or infinite scroll, not numbered pages.
+- Keep the same filters when asking for the next page. A cursor the list didn't give is a `400`.
+- Order: jobs newest first; dead letters **oldest dead first**; products **by sku, A→Z**.
+- `GET /api-keys` is a plain array, not a page.
+
+### `Idempotency-Key`
+
+Required on `POST /jobs` and `POST /pipelines`; nothing else takes it.
+
+- Make **one UUID per user intent**, when the user clicks "Start", and reuse it if that same
+  request is retried (a timeout, a double click). Never make a new one per fetch attempt: that turns
+  a retry into a second job.
+- The same key with the same body answers `202` with the original job or pipeline and
+  `replayed: true`. Treat that as success.
+- The same key with a different body: `422 IDEMPOTENCY_KEY_REUSED`. Missing or blank:
+  `400 IDEMPOTENCY_KEY_REQUIRED`. Starting with `pipeline:`: `400 IDEMPOTENCY_KEY_RESERVED`.
+- Keys never expire, and each account has its own.
+
+### Rate limits and 429
+
+Two different things answer `429`, and they need different handling:
+
+| `error.code`                                                                                      | `Retry-After` header | What to do                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TOO_MANY_REQUESTS`                                                                               | yes, in seconds      | A rate limit. Wait that long; say "Too many requests — try again in N s."                                                                                   |
+| `TOO_MANY_UNFINISHED_JOBS`, `TOO_MANY_RUNNING_PIPELINES`, `TOO_MANY_UPLOADS`, `TOO_MANY_API_KEYS` | **no**               | A cap on the account ([domain.md §7](domain.md#7-per-account-limits)). Show `error.message`. **Never retry on a timer**; a place frees when a job finishes. |
+
+Limits are per signed-in account (per address before sign-in), and **each route has its own
+counter shared by every open tab**:
+
+| Route                                                             | Limit          |
+| ----------------------------------------------------------------- | -------------- |
+| every route not listed below (all `GET`s, cancel, revoke, logout) | 300 a minute   |
+| `POST /auth/login`                                                | 10 a minute    |
+| `POST /auth/register`                                             | **5 an hour**  |
+| `POST /auth/refresh`                                              | 60 a minute    |
+| `POST /jobs`, `POST /pipelines`, `POST /jobs/:id/retry`           | 60 a minute    |
+| `POST /jobs/retry` (bulk)                                         | 10 a minute    |
+| `POST /uploads`                                                   | 10 a minute    |
+| `POST /api-keys`                                                  | **10 an hour** |
+| `POST /admin/api-keys/revoke`                                     | 10 a minute    |
+
+300 a minute is 5 a second for, say, every `GET /jobs/:id` together. Don't poll individual jobs:
+use the socket ([integration.md §2](integration.md#2-realtime)), and refetch lists and pipelines
+on events, debounced.
+
+- Login, register and refresh are counted **per address** (no account yet); every other route
+  per account, whether it was reached with a session or an API key.
+- Every request counts, a replay and one then refused by validation included. A request refused
+  for a missing or bad token (`401`) is not counted.
+- The request that goes over, and every one on that route until the window ends, gets the `429`;
+  `Retry-After` says how many seconds are left.
+- The API also sends `X-RateLimit-Limit`, `-Remaining` and `-Reset`, but its CORS exposes only
+  `X-Request-Id` and `Retry-After`: the browser can't read them, so don't build a "requests left"
+  meter.
+- The counters live in the API's memory: a restart of the API resets them.
+
+### Errors every route can return
+
+`400 VALIDATION_FAILED` · `400 BAD_REQUEST` · `401 UNAUTHORIZED` (no, bad or expired token — there
+is no separate "expired" code; message `"Unauthorized"`) · `413 PAYLOAD_TOO_LARGE` ·
+`415 UNSUPPORTED_MEDIA_TYPE` · `429 TOO_MANY_REQUESTS` · `500 INTERNAL_ERROR` (message
+`"Internal server error"`; show the `requestId`) · `404 NOT_FOUND` for an unknown path or method
+(message like `"Cannot GET /jobz"`).
+
+---
+
+## 2. Sessions
+
+```ts
+type Role = 'USER' | 'ADMIN';
+type User = {
+	id: string;
+	email: string;
+	role: Role;
+	createdAt: string;
+	updatedAt: string;
+};
+type Session = { accessToken: string; refreshToken: string; user: User };
+type Tokens = { accessToken: string; refreshToken: string }; // refresh answers without the user
+```
+
+| Route                 | Auth         | Body                  | Success                    | Errors                                                                                                           |
+| --------------------- | ------------ | --------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/register` | none         | `{ email, password }` | **201** `User` — no tokens | `409 EMAIL_ALREADY_REGISTERED`                                                                                   |
+| `POST /auth/login`    | none         | `{ email, password }` | **200** `Session`          | `401 INVALID_CREDENTIALS` (unknown email or wrong password — one answer for both)                                |
+| `POST /auth/refresh`  | none         | `{ refreshToken }`    | **200** `Tokens`           | `401 INVALID_REFRESH_TOKEN` (expired, already used, revoked or forged); `401 INVALID_CREDENTIALS` (account gone) |
+| `POST /auth/logout`   | access token | none                  | **204**, no body           | `401 UNAUTHORIZED`                                                                                               |
+
+- `email` must be a valid email; `password` at least 8 characters, no maximum (a shorter one is a
+  `400`, not a `401` — validate it in the form). **Emails are case-sensitive in the API today**:
+  trim and lowercase the email in the form before sending, on register and login alike.
+- Register signs nobody in: log in after it.
+- **A refresh token works once.** Each refresh spends the token sent and returns a new pair.
+- **Only login returns the `user`.** There is no `/auth/me`, and refresh returns tokens only: after
+  a reload, read the user from the access token's payload (`sub` = id, `email`, `role`).
+  `createdAt` is not available then. A refresh re-reads the account, so a role changed in the
+  database reaches the new access token.
+- **Logout ends every session of the account**, on every device: it revokes every refresh token.
+  It takes the **access** token, not a refresh token, and no body. The access token stays valid
+  until it expires (15 minutes): drop it from memory yourself. An API key on it is
+  `403 API_KEY_NOT_ALLOWED`.
+- The access token is a JWT: `{ sub, email, role, iat, exp }`. `exp` (seconds) is when it expires;
+  the answer has no `expiresIn`. The lifetimes are the API's defaults (`ACCESS_TOKEN_TTL=15m`,
+  `REFRESH_TOKEN_TTL=30d`) and can be changed: read `exp`, never hard-code 15 minutes.
+
+How the dashboard must hold and renew these is in
+[integration.md §1](integration.md#1-session) — read it before building sign-in.
+
+---
+
+## 3. Jobs
+
+```ts
+type JobType =
+	| 'MOCK'
+	| 'CHARGE'
+	| 'import.csv'
+	| 'image.process'
+	| 'ai.enrich'
+	| 'pipeline.finalize';
+type JobStatus =
+	'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'DEAD_LETTERED' | 'CANCELLED';
+type JobErrorCode =
+	| 'ATTEMPT_FAILED'
+	| 'TERMINAL_FAILURE'
+	| 'ATTEMPTS_EXHAUSTED'
+	| 'DELIVERY_ABANDONED';
+
+type Job = {
+	id: string;
+	userId: string;
+	type: JobType;
+	payload: JobPayload; // as submitted, defaults filled in — by type, below
+	status: JobStatus;
+	attempts: number; // can exceed maxAttempts — clamp when showing "n of m"
+	maxAttempts: number;
+	idempotencyKey: string; // a pipeline's own jobs: 'pipeline:<pipelineId>:import' | ':enrich:<n>' | ':images:<n>' | ':finalize'
+	result: JobResult | null; // set only when SUCCEEDED — by type, below
+	error: {
+		code: JobErrorCode; // 'ATTEMPT_FAILED' while a retry is coming; the others on DEAD_LETTERED
+		message: string; // written for the owner, safe to show
+		attempt?: number; // absent on DELIVERY_ABANDONED
+		reason?: string; // today only 'IMPORT_MOSTLY_INVALID'
+	} | null;
+	progress: { processed: number; total?: number; message?: string } | null;
+	cancelRequested: boolean;
+	effectCommitted: boolean;
+	correlationId: string; // the requestId of the request that made it
+	pipelineId: string | null;
+	modelUsage: { tokensIn: number; tokensOut: number; estimatedCostUsd: number };
+	createdAt: string;
+	updatedAt: string;
+	startedAt: string | null; // the latest start
+	finishedAt: string | null; // set exactly when the status is final
+};
+type SubmittedJob = Job & { replayed: boolean };
+```
+
+Payloads and results by type (what each means: [domain.md §3](domain.md#3-job-types)):
+
+| `type`              | `payload`                                                     | `result` (when `SUCCEEDED`)                                                                               |
+| ------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `MOCK`              | `{ durationMs: number; failureRate: number; steps: number }`  | `{ sleptMs: number }`                                                                                     |
+| `CHARGE`            | `{ amountCents: number; reference: string; delayMs: number }` | `{ charged: number; reference: string; deduplicated?: true }`                                             |
+| `import.csv`        | `{ key: string }`                                             | `{ rows: number; imported: number; invalid: number; invalidSamples: { line: number; reason: string }[] }` |
+| `image.process`     | `{ skus: string[] }`                                          | `{ requested; processed; failed; superseded; alreadyReady; withoutImage: number; notFound: string[] }`    |
+| `ai.enrich`         | `{ skus: string[] }`                                          | `{ requested; enriched; failed; superseded; alreadyReady: number; notFound: string[] }`                   |
+| `pipeline.finalize` | `{ pipelineId: string }`                                      | `{ pipelineId: string; status: PipelineStatus; summary: PipelineSummary }`                                |
+
+Narrow `payload` and `result` on `type` (a discriminated union in the entity's model) rather than
+typing them `unknown` everywhere.
+
+### `POST /jobs` — start one job
+
+Headers: `Idempotency-Key`. Answers **202** `SubmittedJob`, for a first submit and a replay alike.
+
+```ts
+type SubmitJob = { maxAttempts?: number /* 1–20, default 5 */ } & (
+	| {
+			type: 'MOCK';
+			payload: {
+				durationMs?: number /* 0–60000, def 10 */;
+				failureRate?: number /* 0–1, def 0 */;
+				steps?: number; /* 1–100, def 1 */
+			};
+	  }
+	| {
+			type: 'CHARGE';
+			payload: {
+				amountCents: number /* integer > 0 */;
+				reference: string /* 1–200 */;
+				delayMs?: number; /* 0–60000, def 0 */
+			};
+	  }
+	| {
+			type: 'import.csv';
+			payload: { key: string /* exactly the key POST /uploads gave */ };
+	  }
+	| {
+			type: 'image.process';
+			payload: { skus: string[] /* 1–50, each 1–100 chars */ };
+	  }
+	| {
+			type: 'ai.enrich';
+			payload: { skus: string[] /* 1–20, each 1–100 chars */ };
+	  }
+);
+```
+
+`payload` is required, even `{}` for `MOCK`. `pipeline.finalize` can't be submitted
+(`400`, `"type: Invalid discriminator value…"`). The stored `payload` has the defaults filled in.
+Skus are trimmed; repeating one in a batch is allowed and counted once.
+
+```http
+POST /jobs
+Authorization: Bearer eyJhbGciOi…
+Idempotency-Key: 0b8e3c1a-5f7e-4a51-9a39-2f0c8f6d1e77
+Content-Type: application/json
+
+{ "type": "MOCK", "payload": { "durationMs": 5000, "steps": 10, "failureRate": 0.3 } }
+```
+
+```jsonc
+// 202
+{
+	"success": true,
+	"data": {
+		"id": "6f1c…",
+		"userId": "…",
+		"type": "MOCK",
+		"payload": { "durationMs": 5000, "failureRate": 0.3, "steps": 10 },
+		"status": "QUEUED",
+		"attempts": 0,
+		"maxAttempts": 5,
+		"idempotencyKey": "0b8e3c1a-…",
+		"result": null,
+		"error": null,
+		"progress": null,
+		"cancelRequested": false,
+		"effectCommitted": false,
+		"correlationId": "3d9a51e2-…",
+		"pipelineId": null,
+		"modelUsage": { "tokensIn": 0, "tokensOut": 0, "estimatedCostUsd": 0 },
+		"createdAt": "2026-12-04T10:00:00.000Z",
+		"updatedAt": "2026-12-04T10:00:00.000Z",
+		"startedAt": null,
+		"finishedAt": null,
+		"replayed": false,
+	},
+	"requestId": "3d9a51e2-…",
+}
+```
+
+Errors: `400 IDEMPOTENCY_KEY_REQUIRED` · `400 IDEMPOTENCY_KEY_RESERVED` · `400 VALIDATION_FAILED`
+(an `import.csv` key not shaped like one `POST /uploads` makes: `"payload.key: expected a key from
+POST /uploads"`) · `422 IDEMPOTENCY_KEY_REUSED` · `422 UPLOAD_NOT_FOUND` (`import.csv`: the key isn't
+yours, or the file isn't in S3 — not uploaded yet, or removed by the bucket after 7 days) ·
+`429 TOO_MANY_UNFINISHED_JOBS`.
+
+### `GET /jobs` — the account's jobs
+
+Query: `status?: JobStatus`, `type?: JobType`, `limit?`, `cursor?`. One status and one type at
+most. Newest first. Answers `Page<Job>`.
+
+There is no filter by pipeline, by date or by several statuses, and no total.
+
+### `GET /jobs/:id`
+
+Answers `Job`. `404 JOB_NOT_FOUND`, also for another account's job.
+
+This is the **source of truth** for one job: whatever a socket event said, re-read this after a
+reconnect.
+
+### `POST /jobs/:id/cancel`
+
+No body. Answers **202** with the job as it now stands:
+
+- `CANCELLED` — it hadn't started (or was cancelled already: cancelling twice is safe);
+- `RUNNING` with `cancelRequested: true` — a worker has it and will stop at the next safe point,
+  if its type has one ([domain.md §2](domain.md#cancelling));
+- `QUEUED` with `cancelRequested: true` — its effect already happened (a `CHARGE`); it will end
+  `SUCCEEDED`.
+
+Errors: `404 JOB_NOT_FOUND` · `409 JOB_ALREADY_FINISHED` (succeeded or dead-lettered) ·
+`409 JOB_NOT_CANCELLABLE` (`pipeline.finalize`).
+
+### `POST /jobs/:id/retry` — re-drive one dead letter
+
+Query: `from?: 'start'` — start over instead of resuming from the job's last checkpoint; any other
+value is a `400`. No body. Answers **202** `Job`, now `QUEUED` with `attempts: 0`, and `error`,
+`result`, `progress`, `startedAt` and `finishedAt` cleared (`modelUsage` is kept).
+
+Errors: `404 JOB_NOT_FOUND` · `409 JOB_NOT_DEAD_LETTERED` · `429 TOO_MANY_UNFINISHED_JOBS`.
+
+### `GET /jobs/dead-letters` — the failed jobs
+
+Query: `type?`, `errorCode?: 'TERMINAL_FAILURE' | 'ATTEMPTS_EXHAUSTED' | 'DELIVERY_ABANDONED'`,
+`deadLetteredFrom?`, `deadLetteredTo?`, `limit?`, `cursor?`. **Oldest dead first.** Answers
+`Page<Job>`.
+
+- The two instants are ISO strings **with an offset** (`Z` or `+02:00`), and `from` must be before
+  `to`; the window is `[from, to)` on `finishedAt`.
+- Encode `+` as `%2B` (`URLSearchParams` does). A raw `+` reads as a space and is refused.
+
+### `POST /jobs/retry` — re-drive dead letters in bulk
+
+Body (JSON): `{ type?, errorCode?, deadLetteredFrom?, deadLetteredTo?, limit?: number /* 1–1000, default 500 */, dryRun?: boolean /* default false */ }`.
+Answers **202** `{ redriven: number; remaining: number }`. Rate limit: 10 a minute.
+
+- **At least one of `type`, `errorCode`, `deadLetteredFrom`, `deadLetteredTo` is required**, or
+  `400` (`"At least one filter is required"`). The OpenAPI document can't show this rule.
+- `limit` and `dryRun` are JSON number and boolean, not strings.
+- `dryRun: true` changes nothing: `redriven: 0`, and `remaining` is how many match. Use it for
+  "Retry all 42?".
+- Every job re-driven this way **resumes**; there is no bulk "start over" (use
+  `POST /jobs/:id/retry?from=start` one by one).
+- One call re-drives up to `limit`. To clear them all, call again with the same filters — and the
+  **same fixed `deadLetteredTo`**, so jobs failing meanwhile don't join — while `remaining > 0`
+  **and the last call's `redriven > 0`**.
+- Capped job types come back only as far as the account has room; the rest stay in `remaining`
+  (no 429 here). A call that answers `redriven: 0` with `remaining > 0` means the caps are full:
+  stop looping (it would only hit the rate limit) and say the rest can be retried once running jobs
+  finish. A pipeline batch counts against its cap once it is retried.
+
+### `GET /jobs/:id/error-report` — the import's bad rows
+
+Answers `{ url: string; expiresAt: string }`: a download link valid **5 minutes**. Ask for it when
+the user clicks, then navigate to it ([integration.md §4](integration.md#4-downloads-and-images)).
+
+`404 ERROR_REPORT_NOT_FOUND` when the job isn't a succeeded `import.csv`, had no invalid rows, or
+its report expired (after 7 days). `404 JOB_NOT_FOUND` for an unknown or foreign job. Show the
+button only when `status === 'SUCCEEDED'` and `result.invalid > 0`. An import dead-lettered as
+`IMPORT_MOSTLY_INVALID` leaves no report.
+
+The file is `import-errors.csv`, UTF-8 with a byte-order mark, one row per bad row in file order:
+`line,reason,sku,name,price,currency,description,imageUrl`. A cell the seller wrote starting with
+`=`, `+`, `-` or `@` is prefixed with `'` so a spreadsheet shows it rather than runs it.
+
+---
+
+## 4. Pipelines
+
+```ts
+type PipelineStatus =
+	'RUNNING' | 'COMPLETED' | 'COMPLETED_WITH_ERRORS' | 'FAILED';
+type PipelineSummary = {
+	import: { rows: number; imported: number; invalid: number } | null; // null if the import didn't succeed
+	enrich: {
+		batches: number;
+		failedBatches: number;
+		enriched: number;
+		failed: number;
+	};
+	images: {
+		batches: number;
+		failedBatches: number;
+		processed: number;
+		failed: number;
+	};
+};
+type Pipeline = {
+	id: string;
+	userId: string;
+	idempotencyKey: string;
+	correlationId: string;
+	status: PipelineStatus;
+	importJobId: string;
+	// How many of its jobs are in each status, by type — the import ('import.csv') and the
+	// summary job ('pipeline.finalize') included. A missing key is 0.
+	jobs: Partial<Record<JobType, Partial<Record<JobStatus, number>>>>;
+	summary: PipelineSummary | null; // null until the pipeline finishes
+	createdAt: string;
+	finishedAt: string | null;
+};
+```
+
+### `POST /pipelines` — import a catalog, then enrich and image it
+
+Headers: `Idempotency-Key`. Body: `{ key: string }` — the key `POST /uploads` gave. Answers
+**202** `Pipeline & { replayed: boolean }`.
+
+Errors: `400 IDEMPOTENCY_KEY_*` · `400 VALIDATION_FAILED` (`"key: expected a key from POST
+/uploads"`) · `422 IDEMPOTENCY_KEY_REUSED` · `422 UPLOAD_NOT_FOUND` ·
+`429 TOO_MANY_UNFINISHED_JOBS` (3 imports already unfinished) · `429 TOO_MANY_RUNNING_PIPELINES`
+(one at a time per account). A replay is answered as one even while the caps are full.
+
+### `GET /pipelines/:id`
+
+Answers `Pipeline`. `404 PIPELINE_NOT_FOUND`, also for another account's.
+
+```jsonc
+// running
+{ "id": "…", "userId": "…", "idempotencyKey": "0b8e3c1a-…", "correlationId": "…",
+  "status": "RUNNING", "importJobId": "…",
+  "jobs": { "import.csv": { "SUCCEEDED": 1 },
+            "ai.enrich": { "SUCCEEDED": 3, "RUNNING": 1, "QUEUED": 46 },
+            "image.process": { "SUCCEEDED": 20 } },
+  "summary": null, "createdAt": "…", "finishedAt": null }
+
+// finished
+{ …, "status": "COMPLETED_WITH_ERRORS", "finishedAt": "…",
+  "summary": { "import": { "rows": 1001, "imported": 1000, "invalid": 1 },
+               "enrich": { "batches": 50, "failedBatches": 1, "enriched": 975, "failed": 5 },
+               "images": { "batches": 20, "failedBatches": 0, "processed": 990, "failed": 10 } } }
+```
+
+`summary` counts products only from batches that succeeded; `failedBatches` is the batches not
+succeeded when the pipeline finished. A batch retried afterwards changes neither the status nor
+the summary: the pipeline is a record of the run.
+
+**Missing:** there is no `GET /pipelines` list, no cancel for a pipeline, and the view holds no ids
+of its batch jobs (only `importJobId`). Workarounds are in [screens.md](screens.md).
+
+---
+
+## 5. Uploads
+
+### `POST /uploads` — a slip to upload one CSV straight to S3
+
+No body. Answers **200**:
+
+```ts
+type UploadSlip = {
+	key: string; // 'uploads/<userId>/<uuid>.csv' — name it in POST /pipelines or POST /jobs
+	url: string; // S3's address, 'https://<bucket>.s3.<region>.amazonaws.com/': POST the file there
+	fields: Record<string, string>; // send all of these, first, then the file. Opaque: 'key',
+	// 'bucket', 'Policy', 'X-Amz-Signature' and others — don't read, add or rename any
+	expiresAt: string; // 60 seconds after it was made
+	maxBytes: number; // 52 428 800 (50 MB)
+};
+```
+
+Errors: `429 TOO_MANY_UPLOADS` (20 slips per rolling 24 hours, no `Retry-After`) and the rate
+limit (10 a minute). Every slip counts, used or not. S3 itself enforces the key, a size of 1 byte
+to `maxBytes`, and the expiry. How to send the file:
+[integration.md §3](integration.md#3-uploading-a-csv).
+
+---
+
+## 6. Products
+
+```ts
+type Category =
+	| 'apparel'
+	| 'footwear'
+	| 'accessories'
+	| 'beauty'
+	| 'home'
+	| 'kitchen'
+	| 'electronics'
+	| 'toys'
+	| 'sports'
+	| 'books'
+	| 'food'
+	| 'other';
+
+type Product = {
+	id: string;
+	userId: string;
+	sku: string; // the store's own id, unique per account
+	name: string;
+	description: string | null;
+	priceCents: number;
+	currency: string; // ISO 4217, upper-case
+	imageUrl: string | null; // the seller's original link: untrusted, don't render it
+	image:
+		| null // only when imageUrl is null
+		| { status: 'PENDING' }
+		| { status: 'READY'; thumb: string; medium: string; large: string } // signed links, 1 hour
+		| { status: 'FAILED'; error: string | null };
+	enrichment:
+		| { status: 'PENDING' }
+		| { status: 'READY'; category: Category; tags: string[] } // 0–5 tags, each ≤ 30 chars
+		| { status: 'FAILED'; error: string | null };
+	createdAt: string;
+	updatedAt: string;
+};
+```
+
+### `GET /products`
+
+Query: `limit?`, `cursor?` — nothing else. Sorted by sku A→Z. Answers `Page<Product>`.
+
+There is no search, no filter, no sort choice, no total and no single-product route. A store holds
+at most 5 000 products.
+
+---
+
+## 7. API keys (for the seller's own scripts)
+
+Session only: an API key on these routes gets `403 API_KEY_NOT_ALLOWED`.
+
+```ts
+type ApiKeyScope = 'read' | 'write';
+type ApiKey = {
+	id: string;
+	name: string;
+	prefix: string; // first 12 characters, e.g. 'relay_AbC123' — show as 'relay_AbC123…'
+	scopes: ApiKeyScope[];
+	createdAt: string;
+	lastUsedAt: string | null; // updated at most once a minute
+	revokedAt: string | null;
+};
+```
+
+| Route                       | Body                                                            | Success                                                                            | Errors                                                                                         |
+| --------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST /api-keys`            | `{ name: string /* 1–100 */; scopes: ApiKeyScope[] /* ≥ 1 */ }` | **201** `ApiKey & { key: string }` — `key` is the secret, **shown this once only** | `429 TOO_MANY_API_KEYS` (one unrevoked key per account) · `403 API_KEYS_DISABLED` · 10 an hour |
+| `GET /api-keys`             | —                                                               | **200** `ApiKey[]`, newest first, revoked ones included                            | —                                                                                              |
+| `POST /api-keys/:id/revoke` | —                                                               | **200** `ApiKey` (revoking twice is safe)                                          | `404 API_KEY_NOT_FOUND`                                                                        |
+
+- `name` is trimmed, 1–100 characters; `scopes` may repeat a scope (it is kept once). The key is
+  `relay_` and 43 more characters; `prefix` is its first 12.
+- A `read` key may make the `GET`s of jobs, pipelines and products; a `write` key the `POST`s of
+  jobs, pipelines and uploads. Nothing else: not `/auth`, not `/api-keys`, not `/admin`
+  (`403 API_KEY_NOT_ALLOWED`), and not the socket. A script sends it as
+  `Authorization: Bearer relay_…`. A revoked or unknown key is `401 UNAUTHORIZED`; a key used
+  for a method its scopes don't cover is `403 API_KEY_SCOPE_MISSING`.
+- While the operator has keys turned off (`API_KEYS_ENABLED=false`), `POST /api-keys` and every
+  request made with a key answer `403 API_KEYS_DISABLED`; listing and revoking still work. The
+  dashboard can't ask whether keys are on: show the error when it comes.
+- Rotating means revoking the old key first, then making the new one.
+
+---
+
+## 8. Admin (role `ADMIN` only — not in the OpenAPI document)
+
+Anyone else gets `403 FORBIDDEN` (message `"Forbidden"`); an API key gets
+`403 API_KEY_NOT_ALLOWED`. Read the role from `user.role`. An account becomes an admin only by a
+database update (relay-api README), and the role reaches the token at the next sign-in or
+refresh.
+
+- `GET /admin/api-keys?email=&status=active|revoked&limit=&cursor=` → **200**
+  `Page<ApiKey & { owner: { id: string; email: string } }>`, newest first. `email` must be a whole,
+  valid address (an exact match, not a search); leave out what you don't filter on.
+- `POST /admin/api-keys/revoke` with `{ email?: string; dryRun?: boolean }` → **200**
+  `{ matched: number; revoked: number }` (`dryRun`: `revoked: 0`, `matched` is how many would be).
+  **Without `email` it revokes every account's keys.** Rate limit 10 a minute.
+
+These are optional for the dashboard; build them last, if at all.
+
+---
+
+## 9. Every error code
+
+| `code`                       | Status | When                                                                                   |
+| ---------------------------- | ------ | -------------------------------------------------------------------------------------- |
+| `VALIDATION_FAILED`          | 400    | A body, query or path the schema refuses; has `details`                                |
+| `BAD_REQUEST`                | 400    | Malformed JSON                                                                         |
+| `IDEMPOTENCY_KEY_REQUIRED`   | 400    | `POST /jobs`, `/pipelines` without the header                                          |
+| `IDEMPOTENCY_KEY_RESERVED`   | 400    | The key starts with `pipeline:`                                                        |
+| `UNAUTHORIZED`               | 401    | No token, a bad one or an expired one; or an unknown or revoked API key                |
+| `INVALID_CREDENTIALS`        | 401    | Login failed; or refresh for an account that is gone                                   |
+| `INVALID_REFRESH_TOKEN`      | 401    | Refresh token expired, used, revoked or forged                                         |
+| `FORBIDDEN`                  | 403    | Not an admin, on `/admin/*`                                                            |
+| `API_KEY_NOT_ALLOWED`        | 403    | A key where only a session may go                                                      |
+| `API_KEY_SCOPE_MISSING`      | 403    | A key without the scope the method needs                                               |
+| `API_KEYS_DISABLED`          | 403    | The operator turned API keys off: `POST /api-keys`, or any request made with a key     |
+| `NOT_FOUND`                  | 404    | No such route                                                                          |
+| `JOB_NOT_FOUND`              | 404    | No such job on this account                                                            |
+| `PIPELINE_NOT_FOUND`         | 404    | No such pipeline on this account                                                       |
+| `ERROR_REPORT_NOT_FOUND`     | 404    | No report for this job (see §3)                                                        |
+| `API_KEY_NOT_FOUND`          | 404    | No such key on this account                                                            |
+| `EMAIL_ALREADY_REGISTERED`   | 409    | Register with a used email                                                             |
+| `JOB_NOT_DEAD_LETTERED`      | 409    | Retry of a job that hasn't failed                                                      |
+| `JOB_ALREADY_FINISHED`       | 409    | Cancel of a job that succeeded or failed                                               |
+| `JOB_NOT_CANCELLABLE`        | 409    | Cancel of a `pipeline.finalize` job                                                    |
+| `PAYLOAD_TOO_LARGE`          | 413    | Body over 60 000 bytes                                                                 |
+| `UNSUPPORTED_MEDIA_TYPE`     | 415    | A body in a charset the parser can't read                                              |
+| `IDEMPOTENCY_KEY_REUSED`     | 422    | The same key with a different body                                                     |
+| `UPLOAD_NOT_FOUND`           | 422    | The upload key isn't yours, or the file isn't in S3 (not yet, or expired after 7 days) |
+| `TOO_MANY_REQUESTS`          | 429    | Rate limit; has `Retry-After`                                                          |
+| `TOO_MANY_UNFINISHED_JOBS`   | 429    | Cap: too many queued or running jobs of that type                                      |
+| `TOO_MANY_RUNNING_PIPELINES` | 429    | Cap: a pipeline is already running                                                     |
+| `TOO_MANY_UPLOADS`           | 429    | Cap: 20 upload slips in 24 hours                                                       |
+| `TOO_MANY_API_KEYS`          | 429    | Cap: an unrevoked key exists                                                           |
+| `INTERNAL_ERROR`             | 500    | Anything unexpected                                                                    |
+
+The codes inside a job's own `error` (`ATTEMPT_FAILED`, `TERMINAL_FAILURE`, …) are not HTTP
+errors: they are data on the job, explained in [domain.md §2](domain.md#2-jobs).
+
+Suggested copy for each, and which ones need special handling, is in
+[domain.md §8](domain.md#8-what-to-tell-the-user).

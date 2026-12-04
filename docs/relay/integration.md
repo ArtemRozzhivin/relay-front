@@ -1,0 +1,318 @@
+# Relay — wiring the dashboard to the API
+
+How the browser signs in and stays signed in, listens for live updates, uploads a CSV, and shows
+downloads and images, and what changes once both apps are deployed. Each part names what the API
+does, then what the dashboard must do about it. Routes and shapes are in [api.md](api.md).
+
+The dashboard is a **client-rendered app behind sign-in**. The API knows the user only by a token
+held in the browser's memory, so Server Components can't fetch the user's data: pages fetch with
+RTK Query on the client. Server code in this repo is limited to the session route handlers below.
+
+---
+
+## 1. Session
+
+### What the API offers
+
+- `POST /auth/login` → `{ accessToken, refreshToken, user }`, in the JSON body. **No cookies**: the
+  API never sets or reads one.
+- The **access token** is a JWT that lasts **15 minutes**, sent as `Authorization: Bearer …`.
+- The **refresh token** lasts 30 days and **works once**: `POST /auth/refresh { refreshToken }`
+  spends it and answers with a new `{ accessToken, refreshToken }` — **without the user**, and
+  there is no `/auth/me`. The access token's payload holds `{ sub, email, role }`.
+  - Two refreshes with the same token at the same moment: one succeeds, the other gets
+    `401 INVALID_REFRESH_TOKEN`. The winner's new token stays valid.
+  - If a refresh's answer is lost after the API committed it (the tab closed mid-request), that
+    session is gone.
+- `POST /auth/logout` (with the access token) ends **every** session of the account.
+- `401 UNAUTHORIZED` = the access token is missing, bad or expired: refresh, then retry.
+  `401 INVALID_CREDENTIALS` and `401 INVALID_REFRESH_TOKEN` are final: never refresh on those.
+
+### What the dashboard does
+
+Keep the **access token in memory only** and the **refresh token in an httpOnly cookie** that only
+this app's own server code can read. A script on the page can then never read a token that outlives
+the tab.
+
+**1. Three Next route handlers** under `/app/api/session/` own the cookie. They run on the Next
+server and call the API server-to-server. Their logic belongs in a slice, not in the route file
+(FSD: the route file stays thin, as pages do).
+
+| Handler                     | Does                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/session/login`   | Body `{ email, password }` → API `POST /auth/login` → set the cookie → answer `{ accessToken, user }`. Pass the API's error through unchanged (status, envelope, and the `Retry-After` header of a `429`).                                                                                                                                                                                                          |
+| `POST /api/session/refresh` | Read the cookie → API `POST /auth/refresh` → set the new cookie → answer `{ accessToken, user }`, with `user` = `{ id: sub, email, role }` decoded from the new access token's payload (the API returns no user here). No cookie or a `401` → clear the cookie and answer `401`. A `429` (pass `Retry-After` on), a `5xx` or no answer → **keep the cookie** and answer `429`/`503`: the session may still be good. |
+| `POST /api/session/logout`  | Forward the browser's `Authorization` header to API `POST /auth/logout`. If the API answers `401` (the access token expired), refresh with the cookie's token and log out with the new access token: otherwise nothing is revoked. Then **always** clear the cookie → `204`.                                                                                                                                        |
+
+- Cookie: `relay_rt`, `HttpOnly; SameSite=Lax; Path=/; Secure` in production, `Max-Age` = the
+  refresh token's `exp` minus now (decode the JWT's payload; don't verify it, the API does).
+- Refuse a request to these handlers whose `Origin` isn't the app's own.
+- **Register** needs no handler: the browser calls API `POST /auth/register` directly (it returns
+  no tokens), then signs in through `/api/session/login`.
+- Rate limits: the API limits sign-in and refresh per **address**. Through these handlers every
+  user comes from the Next server's address, so all users share 10 sign-ins and 60 refreshes a
+  minute (register, called from the browser, counts each user's own address). Locally it doesn't
+  matter. Deployed, it
+  can't be fixed from this side: the API's Caddy drops any `X-Forwarded-For` a caller sends
+  ([§5](#5-deployment)). Keep the start-up refresh to one per tab, and handle a `429` from these
+  handlers as "try again shortly", never as signed out.
+
+**2. One refresh at a time, in every tab.** All tabs share one cookie, so two tabs refreshing at once
+would spend the same token twice. Wrap every refresh in a Web Lock, and share one promise within a
+tab:
+
+```ts
+type SignedIn = { accessToken: string; user: User };
+// 'signed-out': the session is gone. 'unavailable': try again later (429, 5xx, offline).
+type RefreshResult = SignedIn | 'signed-out' | 'unavailable';
+let inFlight: Promise<RefreshResult> | null = null;
+
+export const refreshSession = () => {
+	inFlight ??= navigator.locks
+		.request('relay-refresh', async (): Promise<RefreshResult> => {
+			const res = await fetch('/api/session/refresh', { method: 'POST' }).catch(
+				() => null,
+			);
+			if (res?.ok) return (await res.json()) as SignedIn; // never holds the refresh token
+			return res?.status === 401 ? 'signed-out' : 'unavailable';
+		})
+		.finally(() => {
+			inFlight = null;
+		});
+	return inFlight;
+};
+```
+
+`navigator.locks` exists only in a secure context: `http://localhost` or HTTPS. A deployed
+dashboard must be served over HTTPS.
+
+Because the lock serialises refreshes, the second tab runs after the first has stored the new
+cookie, and spends that one. Optionally post the new access token on a
+`BroadcastChannel('relay-auth')` so other tabs can skip their own refresh, and post `signed-out` on
+logout so every tab returns to the sign-in page.
+
+**3. `baseQuery` with re-authentication** in `@/shared/api`:
+
+- `prepareHeaders` adds `Authorization: Bearer <accessToken>` from the in-memory token. The token
+  holder (a get/set/subscribe module) lives in `@/shared/api` too, since `shared` can't import
+  from `entities`; the session entity writes to it.
+- On an answer with status 401 **and** `error.code === 'UNAUTHORIZED'`: call `refreshSession()`,
+  and if it returns a session, retry the request once. `'signed-out'`: clear the session and send
+  the user to sign-in. `'unavailable'`: fail this request as a network error and keep the user
+  signed in.
+- Also refresh **ahead of time**, at the token's `exp` minus 60 seconds, so most requests never
+  meet a 401.
+- On app start, call `refreshSession()` once: a session means signed in (and it carries the
+  decoded `user`), `'signed-out'` means signed out, `'unavailable'` means "Can't reach Relay" with
+  a retry button (not the sign-in page). Show a full-page loader until it answers.
+
+**4. Guarding pages.** Next's request interceptor (`proxy.ts` in Next 16, formerly
+`middleware.ts`; check the installed version) may redirect to `/login` when the `relay_rt` cookie is
+**absent**, to avoid a flash of the dashboard. It must never call the API or refresh: the cookie's
+token would be spent and the new one lost. The real check is the client's start-up refresh. Never
+refresh in a Server Component or during render either, for the same reason.
+
+**5. Signing out.** Call `/api/session/logout`, drop the access token, `api.util.resetApiState()`,
+disconnect the socket (the server won't), broadcast `signed-out`, and go to `/login`. Explain in
+the UI that it signs out every device: "Sign out (all devices)".
+
+Write all of this down as [`docs/specs/session.md`](../specs/README.md) before building it: it is
+the most failure-prone flow in the app.
+
+---
+
+## 2. Realtime
+
+### What the API offers
+
+- Socket.IO 4.8 on the API's own address, **namespace `/events`**, default path.
+- The access token goes in the handshake's `auth.token`, without `Bearer`. A missing, bad or
+  expired token — or an API key, which the socket never accepts — fails the connection with
+  `connect_error` whose `message` is `'unauthorized'`.
+- Its CORS uses the same `CORS_ORIGINS` as the HTTP routes. It binds only socket.io's polling
+  requests (a WebSocket upgrade isn't subject to CORS), which is how the connection starts, so an
+  origin missing from the list shows up as a `connect_error` too.
+- The token is checked **only when connecting**. A connected socket outlives its token and a
+  logout, but a **reconnect** checks it again.
+- The server puts each socket in its account's room, and sends one event, **`job.updated`**, for
+  every status, progress or cancel-request change to a job of the account, including jobs a script
+  started with an API key. A pipeline's batches and summary job are created silently: their first
+  event is when a worker starts them.
+
+```ts
+type JobUpdated = {
+	id: string;
+	status: JobStatus;
+	attempts: number;
+	result?: JobResult; // absent means null
+	error?: Job['error']; // absent means null
+	progress?: Job['progress']; // absent means null
+	cancelRequested?: true; // absent means false
+	updatedAt: string;
+};
+```
+
+- The event has **no `type`, no `pipelineId`**, no timestamps but `updatedAt`, and no
+  `modelUsage`. To know what a job is, the cache must already hold it, or fetch `GET /jobs/:id`.
+
+- It fires on every status change, on a cancel request, and on progress (progress at most twice
+  a second per job). A bulk retry fires one per job it re-drove.
+- **Delivery is best-effort.** An event sent while the tab was disconnected is gone, and events
+  can arrive out of order (the API and the worker both write a job). Keep the copy with the newer
+  `updatedAt`. `GET /jobs/:id` is the truth.
+- The server sends nothing else and listens to nothing: no rooms to join, no messages to emit.
+- There are **no pipeline or product events**: a pipeline changes when its jobs do.
+
+### What the dashboard does
+
+- Add `socket.io-client@4.8.x` (matching the server). Open **one socket per tab**, after sign-in,
+  from a provider in `src/app`. Connect straight to `NEXT_PUBLIC_API_URL`, never through a Next
+  rewrite. Leave `withCredentials` off and the default path and transports (polling, then
+  WebSocket).
+- Pass `auth` as a **function**, so every reconnect sends the current token. A fixed object fails
+  the first reconnect after 15 minutes, and socket.io-client doesn't retry a refused handshake.
+
+```ts
+const socket = io(`${apiUrl}/events`, {
+	auth: (cb) => cb({ token: getAccessToken() }),
+});
+socket.on('connect', () => api.util.invalidateTags([...whatIsOnScreen])); // missed events
+socket.on('connect_error', async (err) => {
+	if (err.message !== 'unauthorized') return; // socket.io keeps retrying other errors
+	const result = await refreshSession();
+	if (result === 'signed-out') signOut();
+	else if (result === 'unavailable') setTimeout(() => socket.connect(), 5_000);
+	else socket.connect(); // auth() now reads the new token
+});
+socket.on('job.updated', applyJobEvent);
+```
+
+- **`applyJobEvent`** merges into the RTK Query cache:
+  - Ignore the event if the cached job's `updatedAt` is newer.
+  - Merge with **absent = null**: `result: e.result ?? null`, `error: e.error ?? null`,
+    `progress: e.progress ?? null`, `cancelRequested: e.cancelRequested ?? false`. A retry clears a
+    job's error; the event says so by leaving `error` out.
+  - Patch the job in `getJob(id)` (`api.util.updateQueryData`). In cached list pages, patch it in
+    place only when its status didn't change; when it did, invalidate the lists instead (debounced),
+    since a page filtered by status or the dead-letter list may no longer include it, or now should.
+  - When the status turns final, refetch that job: the event has no `finishedAt` or `modelUsage`.
+  - A job the cache doesn't hold yet (new, or a pipeline's batch): invalidate the jobs lists,
+    debounced. Don't `GET` each unknown job: a pipeline's batches would spend the rate limit.
+  - **Pipelines:** the event doesn't say which pipeline a job belongs to. An account runs one
+    pipeline at a time, so while a pipeline on screen is `RUNNING`, refetch it on **any** event,
+    **debounced to about once a second**: a pipeline of 5 000 products fires hundreds of events.
+  - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
+    debounced. (The event doesn't say the job's type; when the cache holds the job, use its
+    `type` to skip `MOCK` and `CHARGE`.)
+- **After every `connect`** (the first and each reconnect), refetch what is on screen.
+- Show the connection state in the header: **Live**, **Reconnecting…**, **Offline**.
+- Don't poll single jobs to make up for missed events: one counter of 300 a minute covers all
+  `GET /jobs/:id` calls from every tab.
+
+---
+
+## 3. Uploading a CSV
+
+The file goes from the browser **straight to S3**, with a slip the API signs. Relay never sees it.
+
+1. **Check the file first**, in the browser: it ends in `.csv`, is 1 byte to 50 MB, and its first
+   line, **split on commas**, holds `sku`, `name`, `price` and `currency` (case doesn't matter). The
+   API reads commas only: a semicolon-separated export (common from Excel in Europe) would be
+   refused after the upload. Each slip counts against
+   **20 a day**, so don't spend one on a file you'd refuse. This is also the moment for a preview
+   of the first rows: there is no preview on the API side.
+2. **Ask for the slip right before uploading:** `POST /uploads`. It is valid for **60 seconds**,
+   measured to the start of the upload.
+3. **Send the file to `slip.url`**, not to the API, and not through the RTK `baseQuery`, which would
+   add the API's base URL and an `Authorization` header that S3 refuses. How: below.
+4. **Start the work only after S3 answered `204`**, with an `Idempotency-Key` made when the user
+   clicked Start: `POST /pipelines { key: slip.key }` for the full pipeline, or
+   `POST /jobs { type: 'import.csv', payload: { key: slip.key } }` for an import alone. Then go to
+   the pipeline's page (or the job's).
+
+The upload itself (step 3):
+
+```ts
+const form = new FormData();
+for (const [name, value] of Object.entries(slip.fields))
+	form.append(name, value); // all of them, first
+form.append('file', file); // last: S3 ignores anything after it
+const res = await fetch(slip.url, { method: 'POST', body: form }); // no headers at all
+if (res.status !== 204) {
+	// S3 answers in XML: <Error><Code>EntityTooLarge</Code>… or AccessDenied (slip expired: get a new one)
+}
+```
+
+- Add no other form fields (no `Content-Type`, no `acl`): the slip's policy refuses them.
+- Don't set a `Content-Type` header: the browser adds the multipart boundary.
+- For an upload progress bar, use `XMLHttpRequest` and `xhr.upload.onprogress`. An upload
+  listener makes the browser send a CORS preflight to S3 first; the bucket rule below covers it.
+
+**The S3 bucket must allow the dashboard's origin** (a CORS rule, set once by the operator; see the
+[README](README.md#run-both-locally)). Without it the browser blocks the upload, or worse: the file
+is stored but `fetch` throws, so the app can't tell success from failure.
+
+**Column mapping, if you build it:** the API has none, but the browser can rename the header
+without reading the whole file. Upload `new Blob([newHeader, file.slice(headerBytes)])` instead of
+`file`, where `headerBytes` is the original header's length **in bytes**, with its BOM and line
+ending (`new TextEncoder().encode(originalHeaderWithBomAndNewline).length`): `Blob.slice` counts
+bytes, and an Excel "CSV UTF-8" file starts with a 3-byte BOM.
+
+---
+
+## 4. Downloads and images
+
+### The import's error report
+
+`GET /jobs/:id/error-report` → `{ url, expiresAt }`, a link valid 5 minutes. Ask for it **on click**,
+then `window.location.assign(url)`: S3 serves it as a file download (`import-errors.csv`), so the
+page stays where it is. Don't `fetch()` it: that would need another bucket CORS rule.
+
+### Product images
+
+- `image.thumb`, `image.medium`, `image.large` are **signed S3 links, valid 1 hour from the
+  `GET /products` that returned them**, and **different on every fetch** (re-signed each time).
+- Use a plain `<img>` (or `next/image` with `unoptimized`), inside a fixed square box with
+  `object-fit: contain`. The files are already resized WebP: Next's optimizer would only add a copy
+  per signature, and the host would have to be allowed in `images.remotePatterns`.
+- Keep the links you have for a product while they're valid, so a refetch doesn't reload every
+  thumbnail. If an image fails to load (expired after an hour on screen), refetch the page once.
+- Link host, for reference: `https://<bucket>.s3.<region>.amazonaws.com/products/…`.
+
+---
+
+## 5. Deployment
+
+### What the API offers
+
+The API is moving to **one AWS EC2 server** (`eu-central-1`), with its worker, Postgres and Redis,
+behind **Caddy over HTTPS**, at a free **DuckDNS subdomain that isn't chosen yet**:
+`https://<name>.duckdns.org`. Only Caddy is reachable; it passes HTTP and the socket's WebSocket
+through to the API. Paths, auth and answers are the same as locally. Where the dashboard itself
+will be hosted is **undecided**.
+
+### What changes
+
+| Setting                           | Locally                                           | Deployed                                                                                                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The dashboard's origin            | `http://localhost:3001`                           | `https://<dashboard host>`: HTTPS is required (Web Locks and the `Secure` cookie need it)                                                                                                                                                 |
+| `NEXT_PUBLIC_API_URL` (this repo) | `http://localhost:3000`                           | `https://<name>.duckdns.org`. `NEXT_PUBLIC_` values are built into the bundle: set it before `next build`                                                                                                                                 |
+| `CORS_ORIGINS` (the API's)        | `http://localhost:3001` in `../relay-api/.env`    | The dashboard's exact origin (scheme, host, port if any, no trailing slash) in the server's `deploy/.env`, comma-separated if several; the API restarts to read it. **Empty today**: no browser can call the deployed API until it is set |
+| The S3 bucket's CORS rule         | The dev bucket allows `http://localhost:3001`     | The **prod bucket is a different bucket** and needs its own rule with the dashboard's origin (same JSON as in the [README](README.md#run-both-locally))                                                                                   |
+| The AI model                      | The fake, unless the API's `.env` turns Claude on | The fake: the deployed worker stays on it until the API limits what each account may spend on AI                                                                                                                                          |
+
+- `CORS_ORIGINS` and the bucket rule are the API owner's to set, outside this repo. Ask for both
+  as soon as the dashboard's address is known, and test an upload from it: without the bucket
+  rule, everything but the upload works.
+- Don't work around CORS with a Next rewrite or proxy: the socket and the S3 upload can't go
+  through it, and registration would then count every user against the Next server's address.
+- The session route handlers call the API server-to-server, with no `Origin`, so CORS doesn't
+  touch them. But Caddy writes `X-Forwarded-For` itself and drops whatever a caller sends, so every
+  sign-in and refresh made through them counts against the dashboard server's one address: 10
+  sign-ins and 60 refreshes a minute for all users together. Fine for a demo; tell the user before
+  anything bigger.
+- An HTTPS dashboard can't call an `http://` API (mixed content). The S3 links are HTTPS already.
+- The API runs one instance. If it ever runs two, socket.io clients will need
+  `transports: ['websocket']`; this guide will say so when that happens.
+- relay-api's local rehearsal of the deploy (`https://localhost:8443`, signed by Caddy's own
+  certificate authority) isn't meant for the dashboard: develop against `npm run start:dev`.

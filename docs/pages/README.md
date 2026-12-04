@@ -8,6 +8,8 @@ One file per page of the app, explaining what the page is for, who can use it, h
 
 **Status legend:** `real` — wired to live data · `partial` — a mix of real and mocked/static content (see the page's "Known limitations") · `mock` — hardcoded or placeholder content only.
 
+For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/README.md`](../relay/README.md#rules-that-hold-everywhere)): what the API can't provide is left out and listed under "Known limitations", using the gaps in [`docs/relay/screens.md`](../relay/screens.md). So a shipped page is `real`, or `partial` only because part of it is left out; `mock` is for work in progress.
+
 ## Index
 
 | Page | Routes | Status |

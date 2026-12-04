@@ -1,0 +1,320 @@
+# Relay — what the data means
+
+The words, states and rules behind every screen: what a status means to the person looking at it,
+what they may do in it, and what to tell them when something is refused. The exact fields and
+routes are in [api.md](api.md).
+
+---
+
+## 1. The product in one page
+
+Relay runs slow or important work **in the background** and promises that each piece of work
+happens **exactly once**, even when a worker crashes or the browser sends the same request twice.
+The API accepts work at once (`202 Accepted`), separate worker processes do it, failures are
+retried with growing pauses, work that truly can't finish is parked as a **dead letter** for a
+person to look at and retry, and the browser sees every change live.
+
+The demo built on it is a **store catalog pipeline**. A store owner:
+
+1. **Picks a product CSV.** The browser asks Relay for an upload slip and sends the file straight
+   to S3: Relay never carries the file itself.
+2. **Starts a pipeline.** Relay imports the file: it reads it row by row, checks each row, and
+   saves the good ones as products, 500 at a time. Bad rows don't stop the import: they are
+   counted and listed in a downloadable error report. (Only a file that is mostly wrong — more
+   than half of its first 100 rows bad — is refused as "not a product file".)
+3. **Waits while it fans out.** Once imported, the products are split into **batches**:
+   - **AI enrichment** — batches of up to 20 products. A language model picks a category from a
+     fixed list of 12 and up to 5 tags for each. The model is Claude when the API's operator
+     turns it on (`LLM_PROVIDER=claude` and a key in the worker); otherwise, and on the deployed
+     server for now, a built-in fake that picks a category from the sku and up to 3 tags from the
+     name's words. The fake costs nothing; the dashboard can't tell which one answered.
+   - **Images** — batches of up to 50. The worker downloads each product's picture from the
+     seller's link and stores three sizes.
+
+   Only products that need it get a batch, so importing the same catalog again costs nothing.
+
+4. **Reads the summary.** When the last batch ends, a final step adds everything up and marks the
+   pipeline finished, with or without errors.
+5. **Browses the result.** The products list shows each product with its thumbnail, category and
+   tags, or why they failed. Failed batches can be retried from the failed-jobs view.
+
+Two more job types, `MOCK` and `CHARGE`, exist to show the engine itself: a job that sleeps and can
+fail on purpose (retries, progress, cancel), and a fake payment that is written exactly once even if
+the worker dies mid-way. The dashboard can offer them on a "Playground" screen; they aren't part of
+the store story.
+
+### Glossary
+
+| Word            | Means                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Job             | One piece of background work, with a type, a status and a history of attempts                 |
+| Attempt         | One try at running a job. A failed attempt is retried, up to `maxAttempts`                    |
+| Dead letter     | A job Relay gave up on (`DEAD_LETTERED`). Call it **Failed** in the UI. A person can retry it |
+| Re-drive        | Retrying a dead letter: it goes back to the queue with a fresh set of attempts                |
+| Pipeline        | One catalog run: an import, then enrichment and image batches, then a summary                 |
+| Batch           | One enrichment or image job inside a pipeline, covering up to 20 or 50 products               |
+| Upload slip     | A one-minute permission to put one file into S3                                               |
+| Idempotency key | The id the browser gives a request that starts work, so sending it twice starts it once       |
+
+---
+
+## 2. Jobs
+
+### Statuses
+
+| Status          | Final? | Show it as                                                                                               | Cancel? | Retry?  |
+| --------------- | ------ | -------------------------------------------------------------------------------------------------------- | ------- | ------- |
+| `QUEUED`        | no     | **Waiting**. If `error?.code === 'ATTEMPT_FAILED'`: **Retrying** — "Attempt {n} failed: {error.message}" | yes     | no      |
+| `RUNNING`       | no     | **Running**, with progress                                                                               | yes     | no      |
+| `SUCCEEDED`     | yes    | **Done**. Per-item problems (bad rows, broken images) are numbers in `result`, not a failure             | no      | no      |
+| `DEAD_LETTERED` | yes    | **Failed**, with why (below)                                                                             | no      | **yes** |
+| `CANCELLED`     | yes    | **Cancelled**, keeping its last progress ("stopped at 3 200 rows")                                       | no      | no      |
+
+- There is **no "retrying" status**: it is `QUEUED` with an `ATTEMPT_FAILED` error. The error stays
+  while the next attempt is `RUNNING` too, so show "Attempt {attempts} of {maxAttempts}" there.
+- `attempts` can be **higher than `maxAttempts`**: every start counts, but a start cut short by a
+  crashed worker isn't held against the job's budget, so the queue may start it again. Show
+  `min(attempts, maxAttempts)`.
+- A `CANCELLED` job may still carry an old `ATTEMPT_FAILED` error. Decide by `status`, never by
+  whether `error` is set.
+- `startedAt` is the **latest** start, not the first; `finishedAt` is set exactly when the status
+  is final. "Took" = `finishedAt − startedAt` of the last attempt only.
+- There is **no per-attempt history and no log** of a job: only the count, the latest error and
+  the latest start and finish. Don't design an attempts timeline.
+
+How a job moves (everything not listed is impossible):
+
+| From                  | To              | When                                                                                                                                                                                                   |
+| --------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| —                     | `QUEUED`        | Submitted, or made by a pipeline                                                                                                                                                                       |
+| `QUEUED`              | `RUNNING`       | A worker picked it up (`attempts` + 1)                                                                                                                                                                 |
+| `RUNNING`             | `RUNNING`       | Its worker died; another picked it up again (`attempts` + 1). The status doesn't change, so only `attempts` and `startedAt` say so                                                                     |
+| `RUNNING`             | `SUCCEEDED`     | It finished                                                                                                                                                                                            |
+| `RUNNING`             | `QUEUED`        | An attempt failed; it is retried after a random pause of up to 1 s, 2 s, 4 s, 8 s… Or a worker shut down, or the AI provider was busy: those hand it back without using up an attempt (`attempts` − 1) |
+| `RUNNING`             | `DEAD_LETTERED` | An error retrying can't fix, or the last attempt failed                                                                                                                                                |
+| `QUEUED` or `RUNNING` | `DEAD_LETTERED` | The queue gave up delivering it (workers kept dying)                                                                                                                                                   |
+| `QUEUED` or `RUNNING` | `CANCELLED`     | Cancelled before it started, or stopped at a safe point after a cancel request                                                                                                                         |
+| `DEAD_LETTERED`       | `QUEUED`        | A person retried it                                                                                                                                                                                    |
+
+`SUCCEEDED` and `CANCELLED` are for good; only `DEAD_LETTERED` can come back.
+
+### Why it failed: `error.code` on a `DEAD_LETTERED` job
+
+| `error.code`         | Plain meaning                                                                                                                                                                                   | Retry helps?                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `TERMINAL_FAILURE`   | Retrying can't fix it: a wrong or missing file, a file that isn't CSV, a missing column, a file that is mostly bad rows (`error.reason === 'IMPORT_MOSTLY_INVALID'`)                            | Usually not — fix the input first |
+| `ATTEMPTS_EXHAUSTED` | Every attempt failed on something temporary (the AI provider down, storage or database errors). Images that keep timing out don't do this: they end as failed products in a batch that succeeds | Yes, later                        |
+| `DELIVERY_ABANDONED` | The workers kept dying while holding it, so the queue stopped trying. Part of the work may be done                                                                                              | Yes                               |
+
+`error.message` is written for the owner and safe to show as it is, on a retrying job as on a
+failed one. Some you will meet:
+
+| Message (start)                                                                    | Means                                                                           |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `The file has no sku, price column — the header must name …`                       | A required column is missing (`TERMINAL_FAILURE`)                               |
+| `The file is not valid CSV near line 12: …`                                        | Unparseable, or a row over 64 KB or 1 000 fields (`TERMINAL_FAILURE`)           |
+| `57 of the first 100 rows are invalid (line 3: price: …); …`                       | `reason: 'IMPORT_MOSTLY_INVALID'`: probably the wrong file (`TERMINAL_FAILURE`) |
+| `The uploaded file no longer exists`                                               | The bucket removed it after 7 days: upload it again (`TERMINAL_FAILURE`)        |
+| `The file was replaced after this import began; retry with ?from=start …`          | **Start over** fixes this one (`TERMINAL_FAILURE`)                              |
+| `3 of 50 images could not be downloaded this time (Timed out)`                     | An image batch will try those again (`ATTEMPT_FAILED`)                          |
+| `A service the job calls is busy; retry after 60000 ms`                            | The AI provider kept answering "busy" (`ATTEMPTS_EXHAUSTED`)                    |
+| `Internal error; the worker's log has it under correlationId {id}`                 | Anything else: a database, storage or AI-provider error. Show it with the id    |
+| `job stalled more than allowable limit`, `The queue no longer delivers this job …` | `DELIVERY_ABANDONED`                                                            |
+
+### Cancelling
+
+`POST /jobs/:id/cancel` asks; the job decides when. Show **Cancel** when
+`status ∈ {QUEUED, RUNNING}`, `!cancelRequested` and `type !== 'pipeline.finalize'`. While
+`cancelRequested` is true and the job isn't final, show **Stopping…** instead.
+
+A running job stops only at a **safe point**: between import batches of 500 rows, between images,
+between `MOCK` steps. A running `ai.enrich`, a `CHARGE` and a one-step `MOCK` have none: a cancel
+stops them only while they're still `QUEUED`, and once running they finish (show **Stopping…**,
+then **Done**). A `CHARGE` whose payment already happened (`effectCommitted`) can't be cancelled: it ends
+`SUCCEEDED`. There is **no cancel for a whole pipeline**.
+
+### Retrying a failed job
+
+- **Retry** (`POST /jobs/:id/retry`) resumes where the job stopped: an import continues from its
+  last saved batch. **Start over** (`?from=start`) throws that away. Offer Start over only for
+  `import.csv`, as a secondary action.
+- A retried job gets fresh attempts, loses its old error, result and progress, and keeps its AI
+  cost (`modelUsage` never resets). A retried image or AI batch skips the products an earlier
+  attempt already finished, and still counts them in its result.
+- Retrying a pipeline's batch after the pipeline finished does the work (products update) but
+  doesn't change the pipeline's status or summary.
+- **Retry all** on the failed view is `POST /jobs/retry` with the current filters: ask with
+  `dryRun: true` first, show "Retry 42 failed jobs?", then run it, repeating while `remaining > 0`
+  and the last call re-drove something. `redriven: 0` with `remaining > 0` means the account's caps
+  are full: stop, and say "{remaining} more can be retried once running jobs finish".
+
+### Progress
+
+`progress` is `{ processed, total?, message? }`, or `null` before the first report.
+
+- With `total`: a bar of `processed / total`.
+- **Without `total` (`import.csv`):** a file is read as a stream, so its length is unknown. Show
+  an indeterminate bar and "{processed} rows read". It counts bad rows too and moves once per
+  saved batch (every 500 good rows), not row by row; a resumed import starts at its last batch.
+- `image.process` reports after each product, `MOCK` after each step, both with `total`.
+- Progress **never goes backwards** within a run, survives a retry of an attempt, and is wiped by a
+  re-drive. Live updates come at most twice a second per job.
+- `ai.enrich` reports nothing until the model answers, then jumps: expect `null`, then a big step.
+
+---
+
+## 3. Job types
+
+| `type`              | Who starts it                                                                 | What to show                                                                                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import.csv`        | The user, alone (`POST /jobs`, no enrichment or images after) — or a pipeline | Rows read; then imported / invalid, up to 10 sample bad rows (`line`, `reason`), "Download error report" if `invalid > 0`                                                  |
+| `ai.enrich`         | A pipeline (or the user, with up to 20 skus)                                  | Enriched / failed / already done; the AI cost `modelUsage.estimatedCostUsd` and tokens (an estimate at list price; with the fake model it is a nominal figure nobody pays) |
+| `image.process`     | A pipeline (or the user, with up to 50 skus)                                  | Processed / failed / already done / without image; skus not found                                                                                                          |
+| `pipeline.finalize` | Only the pipeline itself, at the end                                          | Nothing of its own: it writes the pipeline's summary                                                                                                                       |
+| `MOCK`              | The user (playground)                                                         | Steps as progress; `sleptMs`                                                                                                                                               |
+| `CHARGE`            | The user (playground)                                                         | `charged`, `reference`; `deduplicated: true` means a crashed worker's retry found the payment already made — the exactly-once proof                                        |
+
+### The CSV the import reads
+
+- A header row is required. Columns are matched by name, ignoring case: **`sku`, `name`, `price`,
+  `currency`** (required) and `description`, `imageUrl` (optional). Other columns are ignored.
+  There is **no column mapping** on the API side.
+- Comma-separated, UTF-8 (a byte-order mark is fine), quotes as usual for CSV; cells are trimmed
+  and blank lines skipped. A row missing a required cell is a bad row, not a bad file; cells past
+  the header's last column are ignored.
+- `price` like `19.99` (up to 7 digits before the point, 2 after; no thousands separators, no
+  decimal comma); `currency` three letters, any case (`eur` → `EUR`); `imageUrl` an
+  `http`/`https` link of up to 2 000 characters; `sku` up to 100 characters, `name` 500,
+  `description` 5 000. An empty `description` or `imageUrl` cell means none.
+- Up to 50 MB. A product with an existing `sku` is updated, not duplicated; a sku twice in one
+  file keeps its last row. A re-import **never deletes** products missing from the file.
+- A row over 64 KB, or with more than 1 000 cells, fails the whole file as "not valid CSV".
+- Image links must point at the **public internet**, on port 80 or 443, without a user name or
+  password in them: the worker refuses private and local addresses, so `localhost` images fail
+  on purpose. It accepts JPEG, PNG, WebP, GIF and AVIF up to 10 MB, downloaded within 15
+  seconds; not SVG, and not images over 40 megapixels.
+- In `invalidSamples`, `line` counts the header as line 1, so it matches a spreadsheet's row
+  numbers.
+
+A "Download a sample CSV" link on the import screen saves a lot of failed first tries.
+
+---
+
+## 4. Pipelines
+
+| Status                  | Final? | Means                                                                                                                                                                                                       |
+| ----------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RUNNING`               | no     | Importing, or batches still going, or the summary being written. One per account at a time                                                                                                                  |
+| `COMPLETED`             | yes    | Everything succeeded the first time                                                                                                                                                                         |
+| `COMPLETED_WITH_ERRORS` | yes    | The import fanned out, but some batch (or the import) failed or was cancelled. Stays so even after those are retried                                                                                        |
+| `FAILED`                | yes    | The import failed or was cancelled before it handed out its batches, so nothing was enriched or imaged. Retrying the import afterwards imports the rows but starts no batches: start a new pipeline instead |
+
+A product that failed **inside** a successful batch (one broken image) is not a pipeline error:
+it is a number in the summary and a `FAILED` status on that product.
+
+### Its stages, as the dashboard shows them
+
+```
+Import ──► AI enrichment ──┐
+        └► Images ─────────┴──► Summary
+```
+
+- **Import:** read `GET /jobs/{importJobId}` — its status, `progress.processed` (rows read) and,
+  when done, `result` and the error report.
+- **AI enrichment / Images:** from `pipeline.jobs['ai.enrich']` / `['image.process']`, counts by
+  status. Total batches = the sum; done = `SUCCEEDED + DEAD_LETTERED + CANCELLED`; failed =
+  `DEAD_LETTERED + CANCELLED`; running = `RUNNING`. Progress is **per batch**, not per product.
+  Before the import fans out these keys are absent; if the import succeeded and a key is still
+  absent, that stage had nothing to do ("No products needed images").
+- **Summary:** `pipeline.summary`, once the status is final.
+- If the summary job itself dead-letters (`pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED`), the
+  pipeline stays `RUNNING` and blocks new ones until it is retried. Show "The summary step failed —
+  Retry"; the job to retry is the one in `GET /jobs/dead-letters?type=pipeline.finalize` whose
+  `pipelineId` matches.
+
+---
+
+## 5. Products
+
+- **Price:** `priceCents / 100`, formatted with `Intl.NumberFormat(locale, { style: 'currency', currency })`.
+- **Image:** `null` → "No image"; `PENDING` → a placeholder ("Processing" while a pipeline runs,
+  "Not processed" otherwise); `READY` → `thumb` (200 px) in lists, `medium` (600 px) and `large`
+  (1 200 px) in detail, each its longest side; `FAILED` → a broken-image placeholder with `error`
+  as the tooltip (e.g. "Not a readable image: svg is not an accepted image format",
+  "The server answered 404", "Gave up after 5 attempts: Timed out").
+- **Enrichment:** `PENDING` → "Not enriched yet"; `READY` → the category as a badge and the tags as
+  chips (there may be none); `FAILED` → "Couldn't categorise" with `error` (e.g.
+  `category: "gadgets" is not one of the categories`, `The reply left this product out`,
+  `The model declined to answer (…)`).
+- A `FAILED` image or enrichment is tried again by the next pipeline (or batch) that names the
+  product; nothing retries it on its own.
+- `PENDING` also means "out of date": a re-import that changed a product's name, description or
+  image link sends it back to `PENDING` until the next pipeline handles it.
+- **Categories** (fixed, 12): `apparel`, `footwear`, `accessories`, `beauty`, `home`, `kitchen`,
+  `electronics`, `toys`, `sports`, `books`, `food`, `other`. Give them display labels in one
+  config map.
+- Never render `imageUrl` (the seller's raw link) as an image: it is untrusted. Use `image.*`.
+
+---
+
+## 6. API keys and roles
+
+- **Roles:** `USER` (everyone) and `ADMIN` (set in the database by the operator). Show admin screens
+  only when `user.role === 'ADMIN'`; the API refuses everyone else anyway.
+- **An account holds one unrevoked key at a time.** "New key" is disabled while one is active, with
+  "Revoke your current key to create a new one."
+- The full secret (`relay_…`, 49 characters) appears **once**, in the answer that creates it. Show
+  it in a dialog with a Copy button and "You won't see this key again." Never store it.
+- A revoked key stops working on the very next request. Revoking can't be undone: confirm it.
+- `lastUsedAt` is precise to the minute; show it as relative time ("used 3 minutes ago", or "never").
+
+---
+
+## 7. Per-account limits
+
+| Limit                    | Value                   | How it shows up                                                            |
+| ------------------------ | ----------------------- | -------------------------------------------------------------------------- |
+| Unfinished imports       | 3 queued or running     | `429 TOO_MANY_UNFINISHED_JOBS`                                             |
+| Unfinished image batches | 50                      | `429 TOO_MANY_UNFINISHED_JOBS`                                             |
+| Unfinished AI batches    | 10                      | `429 TOO_MANY_UNFINISHED_JOBS`                                             |
+| Running pipelines        | 1                       | `429 TOO_MANY_RUNNING_PIPELINES`                                           |
+| Products in the store    | 5 000                   | Not an error: extra rows count as `invalid` in the import, with the reason |
+| Upload slips             | 20 per rolling 24 hours | `429 TOO_MANY_UPLOADS`                                                     |
+| Active API keys          | 1                       | `429 TOO_MANY_API_KEYS`                                                    |
+| CSV size                 | 50 MB                   | Check before upload; S3 refuses bigger                                     |
+
+A pipeline's batches take no place on their first run; a batch you **retry** counts against its cap
+like any job, so retrying more than 10 failed AI batches at once meets `TOO_MANY_UNFINISHED_JOBS`.
+`MOCK` and `CHARGE` have no cap.
+
+---
+
+## 8. What to tell the user
+
+Suggested copy by `error.code`. Prefer `error.message` where the table says so: the API writes it
+for the user and it names the limit.
+
+| `error.code`                                                                                                         | Copy                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_FAILED`                                                                                                  | Put each `details` entry under its field; otherwise "Some fields aren't valid."                           |
+| `INVALID_CREDENTIALS`                                                                                                | "Email or password is incorrect." (Never say which one.)                                                  |
+| `EMAIL_ALREADY_REGISTERED`                                                                                           | "An account with this email already exists. Sign in instead?"                                             |
+| `UNAUTHORIZED`, `INVALID_REFRESH_TOKEN`                                                                              | Handled by the session layer; if it gives up: "Your session has ended. Please sign in again."             |
+| `TOO_MANY_REQUESTS`                                                                                                  | "Too many requests — try again in {Retry-After} s."                                                       |
+| `TOO_MANY_UNFINISHED_JOBS`                                                                                           | `error.message` (it names the type and its cap).                                                          |
+| `TOO_MANY_RUNNING_PIPELINES`                                                                                         | "A pipeline is already running. Wait for it to finish." + a link to it if you know it                     |
+| `TOO_MANY_UPLOADS`                                                                                                   | "You've reached today's upload limit (20 in 24 hours)."                                                   |
+| `TOO_MANY_API_KEYS`                                                                                                  | "Revoke your current key to create a new one."                                                            |
+| `UPLOAD_NOT_FOUND`                                                                                                   | "The upload didn't finish, or has expired. Please choose the file again."                                 |
+| `IDEMPOTENCY_KEY_REUSED`                                                                                             | A bug in the client, not the user's fault: "Something went wrong. Please try again." — and make a new key |
+| `JOB_ALREADY_FINISHED`                                                                                               | "This job has already finished." — then refetch it                                                        |
+| `JOB_NOT_DEAD_LETTERED`                                                                                              | "Only failed jobs can be retried." — then refetch it                                                      |
+| `JOB_NOT_CANCELLABLE`                                                                                                | Shouldn't happen if Cancel is hidden for `pipeline.finalize`: "This step can't be cancelled."             |
+| `JOB_NOT_FOUND`, `PIPELINE_NOT_FOUND`                                                                                | A not-found state on the page: "This job doesn't exist, or isn't yours."                                  |
+| `API_KEY_NOT_FOUND`                                                                                                  | "This key no longer exists." — then refetch the list                                                      |
+| `ERROR_REPORT_NOT_FOUND`                                                                                             | "The error report has expired (they're kept 7 days)."                                                     |
+| `API_KEYS_DISABLED`                                                                                                  | "API keys are turned off on this server."                                                                 |
+| `FORBIDDEN`                                                                                                          | "You don't have access to this page." (an admin screen opened by a non-admin)                             |
+| `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_RESERVED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `BAD_REQUEST` | A bug in the client: "Something went wrong. Reference: {requestId}"                                       |
+| `INTERNAL_ERROR` / anything else                                                                                     | "Something went wrong. Reference: {requestId}"                                                            |
+| a network failure (no answer at all)                                                                                 | "Can't reach Relay. Check your connection." — for queries too, not only mutations                         |
