@@ -148,7 +148,7 @@ Before the first feature:
       `src/shared/ui/<name>/` folder shape. Reuse the existing `Modal` for dialogs rather than adding
       a second one.
 - [x] **`socket.io-client@4.8.x`** as a dependency.
-- [ ] **Status colours** as tokens in `src/app/styles/globals.css`: waiting, running, retrying,
+- [x] **Status colours** as tokens in `src/app/styles/globals.css`: waiting, running, retrying,
       done, failed, cancelled, completed-with-errors. The brand colours there are another product's:
       ask the user before replacing them.
 
