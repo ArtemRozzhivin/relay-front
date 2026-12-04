@@ -1163,7 +1163,7 @@ get-probes infinite`; `npx plop endpoint zz-probe create-probe mutation </dev/nu
     paths; then eslint and the type-check filter come out clean; `rm -rf` the probes.
   - **Docs:** SKILL.md generator list delta → the lead merges it.
 
-- [ ] **F1.13 · Correct `docs/relay/`** · lane D · deps F0.6a · W1a · lead-owned (a doc agent drafts; its write set is `docs/relay/*.md`; the lead checks every citation)
+- [x] **F1.13 · Correct `docs/relay/`** · lane D · deps F0.6a · W1a · lead-owned (a doc agent drafts; its write set is `docs/relay/*.md`; the lead checks every citation)
   - **Files:** `docs/relay/{README,api,domain,integration,screens}.md`.
   - **Build:** apply AD1–AD8 and DC12–DC15 (the in-doc fixes); update the stamp at
     `docs/relay/api.md:4` from F0.6a (the API checkout is `feature/deployment` at `7f9c97f`, no

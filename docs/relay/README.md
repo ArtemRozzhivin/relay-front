@@ -44,8 +44,13 @@ First-time setup of the API (database, `.env`, S3) is in `../relay-api/README.md
 tie the two together:
 
 1. **The dashboard runs on port 3001**, because the API holds 3000.
-2. **The API allows that origin:** `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`
-   (restart the API after changing it). Without it every request fails as a network error.
+2. **The API allows that origin:** set `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`
+   and restart the API. A `.env` copied from the API's `.env.example` holds
+   `CORS_ORIGINS=http://localhost:3000`, the API's own port (`relay-api/.env.example:36`): change
+   it. Otherwise the API answers without an `Access-Control-Allow-Origin` for 3001 (it allows only
+   the listed origins, `relay-api/src/configure-app.ts:33, 47-50`), and the browser turns every
+   request into a network error. To check, this must print `http://localhost:3001`:
+   `curl -si -X OPTIONS http://localhost:3000/jobs -H 'Origin: http://localhost:3001' -H 'Access-Control-Request-Method: GET' | grep -i '^access-control-allow-origin'`.
 3. **The S3 bucket allows that origin too**, or CSV uploads from the browser fail. The operator sets
    it once, in the AWS console (bucket → Permissions → CORS):
    `[{ "AllowedOrigins": ["http://localhost:3001"], "AllowedMethods": ["POST"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3000 }]`.
@@ -61,15 +66,18 @@ And in this repo's `.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3000`.
 - Image links in a demo CSV must be **public internet** addresses: the worker refuses `localhost`
   and private networks on purpose.
 - An admin account is made by hand: register it, then run the SQL in `../relay-api/README.md`.
-- The API's own reference, always current: `http://localhost:3000/docs`, and the OpenAPI document at
-  `/docs/openapi.json`.
+- The API's own reference: `http://localhost:3000/docs`, and the OpenAPI document at
+  `/docs/openapi.json`. Its route schemas are built from the routes themselves
+  (`relay-api/src/docs/api-docs.ts:54-58, 85-87`); its introduction does not quite follow them: it
+  says refresh needs the `Authorization: Bearer` header (it doesn't), implies a `GET` on uploads,
+  omits `error.details`, and calls every list newest first
+  (`relay-api/src/docs/api-docs.ts:21, 27, 40, 50`). Where they differ,
+  [api.md](api.md) and the API's answers win.
 
-The API's `.env.example` still names `http://localhost:3000` in `CORS_ORIGINS`: use 3001 in the
-real `.env`, as above.
-
-**Deployed**, the API will answer at `https://<name>.duckdns.org` (the name isn't chosen yet), and
-the dashboard's own origin, wherever it ends up, must be added to the API's `CORS_ORIGINS` and to
-the prod bucket's CORS rule: [integration.md §5](integration.md#5-deployment).
+**Deployed**, the API answers at **`https://relay-jobs.duckdns.org`**, with its reference at
+`/docs` (`relay-api/README.md:183-184`). The dashboard's own origin, wherever it ends up, must be
+added to the API's `CORS_ORIGINS` and to the prod bucket's CORS rule:
+[integration.md §5](integration.md#5-deployment).
 
 ---
 
@@ -81,8 +89,9 @@ the prod bucket's CORS rule: [integration.md §5](integration.md#5-deployment).
    workaround in [screens.md](screens.md) or leave it out and say so in the page doc's "Known
    limitations". Don't mock data in shipped screens.
 3. **The envelope is `{ success, data, requestId }`** or `{ success: false, error: { code, message, details? }, requestId }`. No `message`, `meta` or `category` ([api.md §1](api.md#the-envelope)).
-4. **Branch on `error.code`**, never on the message or only the status. Show `error.message` when
-   it is meant for the user, and the `requestId` for anything unexpected.
+4. **Branch on `error.code`**, never on the message or only the status. Show `error.message` only
+   for the API's own domain codes (framework codes carry raw text: [api.md §1](api.md#the-envelope)),
+   and the `requestId` for anything unexpected.
 5. **Ids are UUID strings.** Paths have **no `/api` prefix**.
 6. **Every request that starts work carries one `Idempotency-Key` per click**, reused if that
    request is retried ([api.md §1](api.md#idempotency-key)).

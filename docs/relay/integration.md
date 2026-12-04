@@ -24,7 +24,8 @@ RTK Query on the client. Server code in this repo is limited to the session rout
     `401 INVALID_REFRESH_TOKEN`. The winner's new token stays valid.
   - If a refresh's answer is lost after the API committed it (the tab closed mid-request), that
     session is gone.
-- `POST /auth/logout` (with the access token) ends **every** session of the account.
+- `POST /auth/logout` (with the access token) revokes **every** refresh token of the account. Access
+  tokens already issued stay valid until they expire (step 5 below).
 - `401 UNAUTHORIZED` = the access token is missing, bad or expired: refresh, then retry.
   `401 INVALID_CREDENTIALS` and `401 INVALID_REFRESH_TOKEN` are final: never refresh on those.
 
@@ -44,6 +45,15 @@ server and call the API server-to-server. Their logic belongs in a slice, not in
 | `POST /api/session/refresh` | Read the cookie → API `POST /auth/refresh` → set the new cookie → answer `{ accessToken, user }`, with `user` = `{ id: sub, email, role }` decoded from the new access token's payload (the API returns no user here). No cookie or a `401` → clear the cookie and answer `401`. A `429` (pass `Retry-After` on), a `5xx` or no answer → **keep the cookie** and answer `429`/`503`: the session may still be good. |
 | `POST /api/session/logout`  | Forward the browser's `Authorization` header to API `POST /auth/logout`. If the API answers `401` (the access token expired), refresh with the cookie's token and log out with the new access token: otherwise nothing is revoked. Then **always** clear the cookie → `204`.                                                                                                                                        |
 
+- **Bodies** (plan, Lead decision L6): a success is bare `{ accessToken, user }` (logout's is a
+  `204` with no body), no envelope, and never holds the refresh token. Every error is a Relay
+  envelope (`{ success: false, error: { code, message }, requestId }`), so one error parser reads
+  every answer. On login and refresh the API's errors pass through unchanged (status, envelope,
+  and a `429`'s `Retry-After`), except a `5xx` on refresh; logout answers `204` whatever the API
+  says. The handler builds its own, in the same shape with a generated `requestId`, for: a missing
+  or foreign `Origin` → `403 FORBIDDEN`; no answer from the API on login or refresh, or a `5xx` on
+  refresh → `503 SERVICE_UNAVAILABLE`; refresh with no cookie → `401 INVALID_REFRESH_TOKEN`,
+  without calling the API.
 - Cookie: `relay_rt`, `HttpOnly; SameSite=Lax; Path=/; Secure` in production, `Max-Age` = the
   refresh token's `exp` minus now (decode the JWT's payload; don't verify it, the API does).
 - Refuse a request to these handlers whose `Origin` isn't the app's own.
@@ -87,9 +97,10 @@ export const refreshSession = () => {
 dashboard must be served over HTTPS.
 
 Because the lock serialises refreshes, the second tab runs after the first has stored the new
-cookie, and spends that one. Optionally post the new access token on a
-`BroadcastChannel('relay-auth')` so other tabs can skip their own refresh, and post `signed-out` on
-logout so every tab returns to the sign-in page.
+cookie, and spends that one. On sign-out, post `signed-out` on a `BroadcastChannel('relay-auth')`
+so every tab returns to the sign-in page. **Only `signed-out` is broadcast** (plan, Lead decision
+L8): the new access token is not, so no token travels between tabs, and each tab refreshes for
+itself under the lock.
 
 **3. `baseQuery` with re-authentication** in `@/shared/api`:
 
@@ -112,9 +123,18 @@ logout so every tab returns to the sign-in page.
 token would be spent and the new one lost. The real check is the client's start-up refresh. Never
 refresh in a Server Component or during render either, for the same reason.
 
-**5. Signing out.** Call `/api/session/logout`, drop the access token, `api.util.resetApiState()`,
-disconnect the socket (the server won't), broadcast `signed-out`, and go to `/login`. Explain in
-the UI that it signs out every device: "Sign out (all devices)".
+**5. Signing out.** Call `/api/session/logout` **inside the `relay-refresh` lock** (plan, Lead
+decision L7: a refresh in the middle of a logout would mint a token after the revocation), drop the
+access token, `api.util.resetApiState()`, disconnect the socket (the server won't), broadcast
+`signed-out`, and go to `/login`.
+
+Logout revokes every refresh token of the account (`relay-api/src/auth/auth.service.ts:96-98`),
+but an access token is checked only by its signature and `exp`
+(`relay-api/src/auth/guards/jwt-auth.guard.ts:41-52`), and a socket only when it connects
+(`src/events/events.gateway.ts:44-64`). So this browser is signed out at once, and another device
+at its next refresh: within the access token's lifetime, 15 minutes by default
+(`src/config/env.schema.ts:101`). Say exactly that in the UI: "Sign out (all devices)", with
+"Other devices are signed out within 15 minutes."
 
 Write all of this down as [`docs/specs/session.md`](../specs/README.md) before building it: it is
 the most failure-prone flow in the app.
@@ -137,7 +157,11 @@ the most failure-prone flow in the app.
 - The server puts each socket in its account's room, and sends one event, **`job.updated`**, for
   every status, progress or cancel-request change to a job of the account, including jobs a script
   started with an API key. A pipeline's batches and summary job are created silently: their first
-  event is when a worker starts them.
+  event is usually when a worker starts them (`RUNNING`), but a batch cancelled before a worker
+  claims it fires `CANCELLED` first, and a still-queued batch or summary job that the stranded-job
+  sweep gives up on fires `DEAD_LETTERED` first (`relay-api/src/worker/jobs.processor.ts:95-100`,
+  `src/jobs/api/jobs.service.ts:416-422`, `src/worker/stranded-job.sweeper.ts:190-197, 210-211`).
+  Either way it is a job the cache doesn't hold yet.
 
 ```ts
 type JobUpdated = {
@@ -204,6 +228,11 @@ socket.on('job.updated', applyJobEvent);
   - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
     debounced. (The event doesn't say the job's type; when the cache holds the job, use its
     `type` to skip `MOCK` and `CHARGE`.)
+- **Reactions return tags** (plan, Lead decision L19): the jobs merge above, the pipeline refetch
+  and the products refetch each patch what they may and **return** the tags to invalidate; none
+  calls `invalidateTags` itself. The realtime provider owns the one debounced batcher: it unions
+  every reaction's tags and invalidates each at most once per window, so a burst of events within
+  a window costs one refetch of each list or pipeline on screen.
 - **After every `connect`** (the first and each reconnect), refetch what is on screen.
 - Show the connection state in the header: **Live**, **Reconnecting…**, **Offline**.
 - Don't poll single jobs to make up for missed events: one counter of 300 a minute covers all
@@ -285,25 +314,30 @@ page stays where it is. Don't `fetch()` it: that would need another bucket CORS 
 
 ### What the API offers
 
-The API is moving to **one AWS EC2 server** (`eu-central-1`), with its worker, Postgres and Redis,
-behind **Caddy over HTTPS**, at a free **DuckDNS subdomain that isn't chosen yet**:
-`https://<name>.duckdns.org`. Only Caddy is reachable; it passes HTTP and the socket's WebSocket
-through to the API. Paths, auth and answers are the same as locally. Where the dashboard itself
-will be hosted is **undecided**.
+The API is **live at `https://relay-jobs.duckdns.org`**, with its reference at `/docs`
+(`relay-api/README.md:183-184`). It runs on **one AWS EC2 server** (`t4g.small`, `eu-central-1`)
+with its worker, Postgres and Redis, behind **Caddy over HTTPS** with a Let's Encrypt certificate
+(`relay-api/docs/TECH_SPEC.md:2701, 2783, 2791`). Only Caddy is reachable; it passes HTTP and the
+socket's WebSocket through to the API (`relay-api/README.md:186-188`, `deploy/Caddyfile:5-11`).
+Paths, auth and answers are the same as locally. Where the dashboard itself will be hosted is
+**undecided**.
 
 ### What changes
 
-| Setting                           | Locally                                           | Deployed                                                                                                                                                                                                                                  |
-| --------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The dashboard's origin            | `http://localhost:3001`                           | `https://<dashboard host>`: HTTPS is required (Web Locks and the `Secure` cookie need it)                                                                                                                                                 |
-| `NEXT_PUBLIC_API_URL` (this repo) | `http://localhost:3000`                           | `https://<name>.duckdns.org`. `NEXT_PUBLIC_` values are built into the bundle: set it before `next build`                                                                                                                                 |
-| `CORS_ORIGINS` (the API's)        | `http://localhost:3001` in `../relay-api/.env`    | The dashboard's exact origin (scheme, host, port if any, no trailing slash) in the server's `deploy/.env`, comma-separated if several; the API restarts to read it. **Empty today**: no browser can call the deployed API until it is set |
-| The S3 bucket's CORS rule         | The dev bucket allows `http://localhost:3001`     | The **prod bucket is a different bucket** and needs its own rule with the dashboard's origin (same JSON as in the [README](README.md#run-both-locally))                                                                                   |
-| The AI model                      | The fake, unless the API's `.env` turns Claude on | The fake: the deployed worker stays on it until the API limits what each account may spend on AI                                                                                                                                          |
+| Setting                           | Locally                                           | Deployed                                                                                                                                                                           |
+| --------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The dashboard's origin            | `http://localhost:3001`                           | `https://<dashboard host>`: HTTPS is required (Web Locks and the `Secure` cookie need it)                                                                                          |
+| `NEXT_PUBLIC_API_URL` (this repo) | `http://localhost:3000`                           | `https://relay-jobs.duckdns.org` (no trailing slash). `NEXT_PUBLIC_` values are built into the bundle: set it before `next build`                                                  |
+| `CORS_ORIGINS` (the API's)        | `http://localhost:3001` in `../relay-api/.env`    | **The dashboard's exact origin** (scheme, host, port if any, no trailing slash) in the server's `deploy/.env`, comma-separated if several; the API restarts to read it (see below) |
+| The S3 bucket's CORS rule         | The dev bucket allows `http://localhost:3001`     | The **prod bucket is a different bucket** and needs its own rule with the dashboard's origin (same JSON as in the [README](README.md#run-both-locally))                            |
+| The AI model                      | The fake, unless the API's `.env` turns Claude on | The fake: the deployed worker stays on it until the API limits what each account may spend on AI (`relay-api/deploy/compose.yml:45-46`)                                            |
 
-- `CORS_ORIGINS` and the bucket rule are the API owner's to set, outside this repo. Ask for both
-  as soon as the dashboard's address is known, and test an upload from it: without the bucket
-  rule, everything but the upload works.
+- `CORS_ORIGINS` and the bucket rule are the API owner's to set, outside this repo. The deploy
+  template leaves `CORS_ORIGINS` empty, which admits no browser
+  (`relay-api/deploy/.env.example:20-22`, passed on at `deploy/compose.yml:129`); the live value
+  isn't in the repo, so assume neither that it is empty nor that it names the dashboard. Ask for
+  both as soon as the dashboard's address is known, and test an upload from it: without the
+  bucket rule, everything but the upload works.
 - Don't work around CORS with a Next rewrite or proxy: the socket and the S3 upload can't go
   through it, and registration would then count every user against the Next server's address.
 - The session route handlers call the API server-to-server, with no `Origin`, so CORS doesn't

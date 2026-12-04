@@ -31,7 +31,12 @@ The demo built on it is a **store catalog pipeline**. A store owner:
    - **Images** — batches of up to 50. The worker downloads each product's picture from the
      seller's link and stores three sizes.
 
-   Only products that need it get a batch, so importing the same catalog again costs nothing.
+   Only products that need it get a batch: one already enriched for its current name and
+   description, or already imaged from its current link, is skipped. So importing the same catalog
+   again costs nothing for those, but products whose enrichment or image is `FAILED` are batched
+   again, and with Claude turned on their enrichment is billed again
+   (`relay-api/src/jobs/handlers/import-csv/import-csv.fan-out.ts:29-37`,
+   `src/products/product-state.ts:45-61`, `src/jobs/handlers/ai-enrich/ai-enrich.handler.ts:47-52`).
 
 4. **Reads the summary.** When the last batch ends, a final step adds everything up and marks the
    pipeline finished, with or without errors.
@@ -124,29 +129,40 @@ failed one. Some you will meet:
 ### Cancelling
 
 `POST /jobs/:id/cancel` asks; the job decides when. Show **Cancel** when
-`status ∈ {QUEUED, RUNNING}`, `!cancelRequested` and `type !== 'pipeline.finalize'`. While
-`cancelRequested` is true and the job isn't final, show **Stopping…** instead.
+`status ∈ {QUEUED, RUNNING}`, `!cancelRequested`, `!effectCommitted` and
+`type !== 'pipeline.finalize'`. While `cancelRequested` is true and the job isn't final, show
+**Stopping…** instead.
 
 A running job stops only at a **safe point**: between import batches of 500 rows, between images,
 between `MOCK` steps. A running `ai.enrich`, a `CHARGE` and a one-step `MOCK` have none: a cancel
 stops them only while they're still `QUEUED`, and once running they finish (show **Stopping…**,
-then **Done**). A `CHARGE` whose payment already happened (`effectCommitted`) can't be cancelled: it ends
-`SUCCEEDED`. There is **no cancel for a whole pipeline**.
+then **Done**). A `CHARGE` whose payment already happened (`effectCommitted`) can't be cancelled:
+the API takes the request, but only the job's own handler may finish it, and it ends `SUCCEEDED`
+(`relay-api/src/jobs/engine/job-transition.service.ts:332-346, 356-366`). Hence no Cancel for it.
+There is **no cancel for a whole pipeline**.
 
 ### Retrying a failed job
 
 - **Retry** (`POST /jobs/:id/retry`) resumes where the job stopped: an import continues from its
   last saved batch. **Start over** (`?from=start`) throws that away. Offer Start over only for
   `import.csv`, as a secondary action.
-- A retried job gets fresh attempts, loses its old error, result and progress, and keeps its AI
-  cost (`modelUsage` never resets). A retried image or AI batch skips the products an earlier
-  attempt already finished, and still counts them in its result.
+- A retried job gets fresh attempts, loses its old error, result, progress and any cancel request
+  (`cancelRequested` goes back to `false`), and keeps its AI cost (`modelUsage` never resets); a
+  bulk retry resets each job the same way
+  (`relay-api/src/jobs/engine/job-transition.service.ts:31-51`). A retried image or AI batch skips
+  the products an earlier attempt already finished, and still counts them in its result.
 - Retrying a pipeline's batch after the pipeline finished does the work (products update) but
   doesn't change the pipeline's status or summary.
-- **Retry all** on the failed view is `POST /jobs/retry` with the current filters: ask with
-  `dryRun: true` first, show "Retry 42 failed jobs?", then run it, repeating while `remaining > 0`
-  and the last call re-drove something. `redriven: 0` with `remaining > 0` means the account's caps
-  are full: stop, and say "{remaining} more can be retried once running jobs finish".
+- **Retry all** on the failed view is `POST /jobs/retry` with the current filters (type, dates),
+  **always including the tab's reason (`errorCode`)**. The API refuses a call with no filter at
+  all, `dryRun` included (`400`, `"At least one filter is required"`,
+  `relay-api/src/jobs/jobs.schema.ts:201-211`), and the reason is the one filter every tab (or section) has. Ask
+  with `dryRun: true` first, show "Retry 42 failed jobs?", then run it, repeating while
+  `remaining > 0` and the last call re-drove something. The dry run and every call carry that same
+  filter; only `deadLetteredTo` is replaced, by the moment of the confirm (or the filter's own end,
+  if earlier), fixed then so jobs failing meanwhile don't join. `redriven: 0` with `remaining > 0`
+  means the account's caps are full: stop, and say "{remaining} more can be retried once running
+  jobs finish".
 
 ### Progress
 
@@ -165,14 +181,24 @@ then **Done**). A `CHARGE` whose payment already happened (`effectCommitted`) ca
 
 ## 3. Job types
 
-| `type`              | Who starts it                                                                 | What to show                                                                                                                                                               |
-| ------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import.csv`        | The user, alone (`POST /jobs`, no enrichment or images after) — or a pipeline | Rows read; then imported / invalid, up to 10 sample bad rows (`line`, `reason`), "Download error report" if `invalid > 0`                                                  |
-| `ai.enrich`         | A pipeline (or the user, with up to 20 skus)                                  | Enriched / failed / already done; the AI cost `modelUsage.estimatedCostUsd` and tokens (an estimate at list price; with the fake model it is a nominal figure nobody pays) |
-| `image.process`     | A pipeline (or the user, with up to 50 skus)                                  | Processed / failed / already done / without image; skus not found                                                                                                          |
-| `pipeline.finalize` | Only the pipeline itself, at the end                                          | Nothing of its own: it writes the pipeline's summary                                                                                                                       |
-| `MOCK`              | The user (playground)                                                         | Steps as progress; `sleptMs`                                                                                                                                               |
-| `CHARGE`            | The user (playground)                                                         | `charged`, `reference`; `deduplicated: true` means a crashed worker's retry found the payment already made — the exactly-once proof                                        |
+| `type`              | Who starts it                                                                 | What to show                                                                                                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import.csv`        | The user, alone (`POST /jobs`, no enrichment or images after) — or a pipeline | Rows read; then imported / invalid, up to 10 sample bad rows (`line`, `reason`), "Download error report" if `invalid > 0`                                                                                           |
+| `ai.enrich`         | A pipeline (or the user, with up to 20 skus)                                  | Requested / enriched / failed / superseded / already done; skus not found; the AI cost `modelUsage.estimatedCostUsd` and tokens (an estimate at list price; with the fake model it is a nominal figure nobody pays) |
+| `image.process`     | A pipeline (or the user, with up to 50 skus)                                  | Requested / processed / failed / superseded / already done / without image; skus not found                                                                                                                          |
+| `pipeline.finalize` | Only the pipeline itself, at the end                                          | Nothing of its own: it writes the pipeline's summary                                                                                                                                                                |
+| `MOCK`              | The user (playground)                                                         | Steps as progress; `sleptMs`                                                                                                                                                                                        |
+| `CHARGE`            | The user (playground)                                                         | `charged`, `reference`; `deduplicated: true` means a crashed worker's retry found the payment already made — the exactly-once proof                                                                                 |
+
+Each type's `result` holds exactly the fields in [api.md §3](api.md#3-jobs); show them all for
+`ai.enrich` and `image.process` (`pipeline.finalize`'s result is the pipeline's summary, shown on
+the pipeline page)
+(`relay-api/src/jobs/handlers/ai-enrich/ai-enrich.handler.ts:120-133`,
+`src/jobs/handlers/image-process/image-process.handler.ts:165-182`). **Superseded** counts products
+whose name or description (AI) or image link (images) an import changed while the batch worked on
+them: the newer input wins, and it is the next run's to do
+(`src/jobs/handlers/ai-enrich/ai-enrich.handler.ts:64-65`,
+`src/jobs/handlers/image-process/image-process.handler.ts:170-172`).
 
 ### The CSV the import reads
 
@@ -300,7 +326,7 @@ for the user and it names the limit.
 | `INVALID_CREDENTIALS`                                                                                                | "Email or password is incorrect." (Never say which one.)                                                  |
 | `EMAIL_ALREADY_REGISTERED`                                                                                           | "An account with this email already exists. Sign in instead?"                                             |
 | `UNAUTHORIZED`, `INVALID_REFRESH_TOKEN`                                                                              | Handled by the session layer; if it gives up: "Your session has ended. Please sign in again."             |
-| `TOO_MANY_REQUESTS`                                                                                                  | "Too many requests — try again in {Retry-After} s."                                                       |
+| `TOO_MANY_REQUESTS`                                                                                                  | "Too many requests — try again in {n} s.", or "… in {n} minutes" from 120 s (a wait can last an hour)     |
 | `TOO_MANY_UNFINISHED_JOBS`                                                                                           | `error.message` (it names the type and its cap).                                                          |
 | `TOO_MANY_RUNNING_PIPELINES`                                                                                         | "A pipeline is already running. Wait for it to finish." + a link to it if you know it                     |
 | `TOO_MANY_UPLOADS`                                                                                                   | "You've reached today's upload limit (20 in 24 hours)."                                                   |
