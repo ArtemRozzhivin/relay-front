@@ -10,37 +10,56 @@ Imports flow **strictly downward** — a module may only import from layers **be
 app  →  _pages  →  widgets  →  features  →  entities  →  shared
 ```
 
-| Layer      | Path           | May import from                     | Purpose                                               |
-| ---------- | -------------- | ----------------------------------- | ----------------------------------------------------- |
-| `app`      | `src/app`      | everything below                    | Providers, Redux store, routing guards, global styles |
-| `_pages`   | `src/_pages`   | widgets, features, entities, shared | Route-level compositions (one slice per screen)       |
-| `widgets`  | `src/widgets`  | features, entities, shared          | Large, self-contained composite UI blocks             |
-| `features` | `src/features` | entities, shared                    | Reusable user interactions with business value        |
-| `entities` | `src/entities` | shared (+ entities via `@x`)        | Core business domain models                           |
-| `shared`   | `src/shared`   | shared                              | Reusable infrastructure — **no business logic**       |
+| Layer      | Path           | May import from                     | Purpose                                                                      |
+| ---------- | -------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
+| `app`      | `src/app`      | everything below                    | Providers (session gate, realtime), Redux store, route guards, global styles |
+| `_pages`   | `src/_pages`   | widgets, features, entities, shared | Route-level compositions (one slice per screen)                              |
+| `widgets`  | `src/widgets`  | features, entities, shared          | Large, self-contained composite UI blocks                                    |
+| `features` | `src/features` | entities, shared                    | Reusable user interactions with business value                               |
+| `entities` | `src/entities` | shared (+ entities via `@x`)        | Core business domain models                                                  |
+| `shared`   | `src/shared`   | shared                              | Reusable infrastructure — **no business logic**                              |
 
-Alias: `@/*` → `src/*` (e.g. `@/features/auth`, `@/shared/ui`).
+Alias: `@/*` → `src/*` (e.g. `@/features/sign-in`, `@/shared/ui`).
 
 ### Next.js integration
 
+The installed Next.js is 16 (`next@16.3.0`). Its docs ship in `node_modules/next/dist/docs/`; read them before relying on older habits.
+
 - **Next's App Router lives at the repo-root `/app`** and contains only thin route files that delegate to a `_pages` slice:
   ```tsx
-  // app/page.tsx
-  import { HomePage } from '@/_pages/home';
+  // app/(dashboard)/jobs/page.tsx
+  import { JobsPage } from '@/_pages/jobs';
   export default function Page() {
-  	return <HomePage />;
+  	return <JobsPage />;
+  }
+  ```
+- **`params` and `searchParams` are Promises.** A dynamic route file awaits them and passes plain values down; client components below a page read the route with `useParams()`. The old synchronous shape (`{ params: { id: string } }`) still type-checks and builds, then reads `undefined` at runtime.
+  ```tsx
+  // app/(dashboard)/jobs/[id]/page.tsx
+  import { JobDetailsPage } from '@/_pages/job-details';
+  export default async function Page({
+  	params,
+  }: {
+  	params: Promise<{ id: string }>;
+  }) {
+  	const { id } = await params;
+  	return <JobDetailsPage id={id} />;
   }
   ```
 - **The pages layer is `_pages`, not `pages`.** Next.js reserves `src/pages` for its legacy Pages Router and will try to route it. The underscore prefix (FSD's official Next.js recommendation) avoids the collision. `src/app` (the FSD app layer) is safe because the root `/app` takes precedence for the App Router.
-- **Route handlers are thin too.** The only server code that talks to the Relay API is the session handlers under `/app/api/session/*` (`route.ts`), which own the refresh-token cookie; each delegates to a function from a slice's public API, as a page does ([`docs/relay/integration.md` §1](relay/integration.md#1-session)).
-- **Data is fetched on the client.** The API knows the user only by a token held in the browser's memory, so Server Components and the request interceptor (`proxy.ts`, when there is one) never call it with the user's token: pages fetch with RTK Query in client components.
+- **Data is fetched on the client.** The API knows the user only by a token held in the browser's memory, so Server Components, route files, `proxy.ts` and render code never call it with the user's token: pages fetch with RTK Query in client components ([`docs/relay/integration.md`](relay/integration.md)).
+- **The only server code that calls the API is the session slice, `src/features/session-server`.** Its handlers own the `relay_rt` refresh-token cookie and call the API server-to-server ([`docs/relay/integration.md` §1](relay/integration.md#1-session), [`docs/specs/session.md`](specs/session.md)). The route files `app/api/session/{login,refresh,logout}/route.ts` only re-export a handler from the slice's public API, as a page file delegates to `_pages`. Handlers read `request.cookies` and write `response.cookies`; never `cookies()` from `next/headers`, which throws outside a request scope (as in tests).
+- **`proxy.ts` sits at the repo root** (Next 16's name for `middleware.ts`; `src/proxy.ts` is ignored without an error). It exports `function proxy(request: NextRequest)` and an inline literal `export const config = { matcher }`: re-exporting `config`, or exporting `runtime`, fails the build. It only redirects a dashboard path to `/login` when the `relay_rt` cookie is absent; it never calls the API or refreshes, since that would spend the single-use refresh token.
+- **No rewrite or proxy to the Relay API.** `next.config.ts` has no `rewrites()`, and nothing on the Next server forwards requests to Relay: the browser calls `NEXT_PUBLIC_API_URL` directly, under the API's CORS. The socket and the S3 upload can't go through a proxy, and registration would count every user against the Next server's address ([`docs/relay/integration.md` §5](relay/integration.md#5-deployment)). `NEXT_PUBLIC_API_URL` is built into the bundle, so it is set before `next build`; a deployed dashboard is served over HTTPS only (Web Locks, the `Secure` cookie, no mixed content).
+- **URL readers render below `SessionGate`, or inside `<Suspense>`.** A client component that reads nuqs or `useSearchParams` makes a statically prerendered page fail `next build` ("Missing Suspense boundary with useSearchParams") unless it renders inside a `<Suspense>` boundary. `SessionGate` (`src/app/providers`) never renders its children on the server or before the start-up refresh settles, so every route's content below it is safe. Anything rendered outside it — modal content (`ModalRenderer` sits outside the gate), the toaster, or `app/layout.tsx` — is wrapped in `<Suspense>`. `npm run dev` doesn't prerender, so only the build shows the error.
 
 ## Slices
 
-A slice is a business-domain folder within a layer (`entities/user`, `features/auth`, `_pages/home`). Rules:
+A slice is a business-domain folder within a layer (`entities/job`, `features/cancel-job`, `_pages/jobs`). Rules:
 
 - Slices on the same layer are **independent** — no direct imports between them (the one exception: entities via the `@x` API, below).
 - A slice keeps **all code for its purpose together** (high cohesion).
+- **Slice names are flat**: one folder directly under the layer, named for what it does (`features/cancel-job`, `features/sign-in`), never grouped by domain (`features/jobs/cancel`). ESLint `boundaries` treats each `src/features/*` folder as one slice whose only entry point is its `index.ts`, so a nested feature can't be imported.
 - `shared` has **no slices** — it is organized directly into segments.
 
 > **Pages First (v2.1):** keep code in the page/widget that uses it. Extract to `features`/`entities` only when a _second_ place needs it — don't abstract preemptively.
@@ -66,61 +85,105 @@ Component files are **kebab-case** (`sign-in-form.tsx`, `orders-view.tsx`). Type
 Every slice exposes a public API through its root `index.ts` barrel. **Import a slice only through its public API**, never a deep file path:
 
 ```ts
-import { LoginForm } from '@/features/auth'; // ✅
-import { LoginForm } from '@/features/auth/ui/login-form'; // ❌ (boundaries error)
+import { SignInForm } from '@/features/sign-in'; // ✅
+import { SignInForm } from '@/features/sign-in/ui/sign-in-form'; // ❌ (boundaries error)
 ```
 
 `shared` is special — it has **per-segment** public APIs, so import from the segment:
 
 ```
-@/shared/ui   @/shared/lib   @/shared/api   @/shared/config   @/shared/types
+@/shared/ui   @/shared/lib   @/shared/lib/hooks   @/shared/api   @/shared/config   @/shared/types
 ```
+
+`@/shared/api` re-exports its `session` and `realtime` parts: import them from `@/shared/api`, not from a deeper path.
 
 ## Cross-entity imports (`@x`)
 
-When two entities have a genuine business relationship, the **producer** exposes a narrow, per-consumer API under `@x/`:
+When two entities have a genuine business relationship, the **producer** exposes a narrow, per-consumer API under `@x/`. Relay has three:
 
 ```
-entities/user/@x/order.ts     // what `order` may use from `user`
+entities/job/@x/pipeline.ts   // what `pipeline` may use from `job`
+entities/job/@x/product.ts    // what `product` may use from `job`
+entities/pipeline/@x/job.ts   // what `job` may use from `pipeline`
 ```
 
 ```ts
-// entities/order/model/…
-import { getUserOrders } from '@/entities/user/@x/order';
+// entities/product/model/…
+import type { JobUpdatedEvent } from '@/entities/job/@x/product';
 ```
 
-The producer's root `index.ts` **never** re-exports `@x`. Regular cross-slice imports (without `@x`) remain forbidden.
+- An `@x` file re-exports from **leaf files** only (`../model/job-status`), never from the producer's `model/index.ts` or `api/`, which would load its endpoints and hooks into the consumer and create import cycles between two entities that lend each other types.
+- The producer's root `index.ts` **never** re-exports `@x`. Regular cross-slice imports (without `@x`) remain forbidden: ESLint `boundaries` lets entities import entities only so `@x` works, and Steiger's `fsd/forbidden-imports` refuses any cross-entity import that skips `@x`.
+- Details and examples: [`docs/PATTERNS.md`](PATTERNS.md#cross-entity-imports-x).
+
+## Server code: `features/session-server`
+
+`src/features/session-server` is the one slice that runs on the Next server: the session route handlers, the cookie, the `Origin` check and the user decoded from the access token. It has no `ui` segment, and it must not pull client code into the server bundle, so an ESLint override on the slice's source files (`src/features/session-server/**`, except its `*.test.*` files) refuses:
+
+- `@/shared/api` (the RTK Query client, the in-memory token holder, the socket), `@/shared/ui` and `@/shared/lib/hooks`, even for types;
+- value imports from `@/entities/*`; `import type { … }` is allowed.
+
+It may import `@/shared/config`, `@/shared/lib` (the server-safe barrel), `@/shared/types` (where `AuthUser`, `SignedIn` and the envelope types live for this reason) and `next/server`. There is no `server-only` package: the lint guard replaces it (ADR 0002).
+
+Its tests run in the node environment and never ship, so the guard skips them, as `boundaries` does: they import MSW from `@/shared/api/msw` (`server`, the envelope helpers) to answer for the API.
 
 ## The `app` layer
 
 ```
 src/app/
-  providers/   # <AppProvider>: Redux, Nuqs, ErrorBoundary, ModalProvider, Toaster
-               # (+ Relay: the start-up session refresh and the one socket per tab)
-  store/       # configureStore, root-reducer, typed useAppDispatch/useAppSelector
-  styles/      # globals.css (Tailwind v4 @theme tokens)
+  providers/   # Provider.tsx: ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
+               #   ModalProvider › SessionGate › RealtimeProvider › children,
+               #   with ModalRenderer and the Toaster outside SessionGate.
+               # session-gate, require-session, redirect-if-signed-in (+ session/):
+               #   the start-up refresh and the route guards.
+               # realtime-provider (+ realtime/): the one socket per tab and the
+               #   invalidation batcher.
+  store/       # makeStore(preloadedState?), root-reducer (api, session,
+               #   socketStatus), typed useAppDispatch/useAppSelector for app only
+  styles/      # globals.css (Tailwind v4 @theme tokens, status tones)
 ```
+
+`Provider.tsx` and the store are frozen once G1 closes; the four provider slots (`session-gate.tsx`, `require-session.tsx`, `redirect-if-signed-in.tsx`, `realtime-provider.tsx`) are filled in place. Redux slices are written by hand, and code below `app` reads them with `useSelector` and each slice's own selectors ([`docs/PATTERNS.md`](PATTERNS.md#redux-slices)).
 
 ## The `shared` layer
 
 ```
 src/shared/
-  ui/       # the UI kit (button, input, modal, text, …) — import from @/shared/ui
-  api/      # the RTK Query client + error helpers (getApiErrorMessage) + MSW handlers
-            # (+ Relay: the in-memory access-token holder and the re-auth baseQuery)
-  lib/      # cn, validation, rtk, date, format-number, get-initials, hooks/
-  config/   # env, path-routes, api-routes, http, messages, public-api-url
-  types/    # api-response, form-mode
+  ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
+            #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
+            #   ErrorState, EmptyState, LoadMoreButton, CopyButton, toast
+  api/      # client-side only: api (the RTK Query client, tagTypes), base-query
+            #   (Bearer, requestId capture, one re-auth retry), api-error
+            #   (getRelayError, getErrorMessage, isCapError, isNotFound,
+            #   parseValidationDetails), fetch-error-middleware, optimistic-update;
+            # session/: the in-memory token holder, refreshSession, withSessionLock,
+            #   the cross-tab channel, sessionEnded;
+            # realtime/: createRelaySocket, the socket-status slice, the
+            #   invalidation batcher;
+            # msw/: MSW server, default handlers and envelope helpers (tests only)
+  lib/      # server-safe barrel: cn (utils), query (compactParams),
+            #   form (applyServerFieldErrors), validation/{email,password,uuid},
+            #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
+            #   date (format-date, format-relative-time, compare-date,
+            #   format-duration), format-number, get-initials, rtk
+            # hooks/: client-only, imported from @/shared/lib/hooks —
+            #   use-idempotency-key, use-retry-after-countdown, use-click-outside,
+            #   use-debounced-callback, use-debounced-effect
+  config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
+            #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
+            #   messages, realtime (timings), public-api-url, fetch-query-error-status
+  types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
+            #   AuthUser, SignedIn, form-mode
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
 
-> **RSC note:** modules that use React hooks (`useState`, `useEffect`, …) must carry the `'use client'` directive. Keep them out of barrels that server components import — client hooks live in `@/shared/lib/hooks`, not the top-level `@/shared/lib` barrel.
+> **RSC note:** modules that use React hooks (`useState`, `useEffect`, …) must carry the `'use client'` directive. Keep them out of barrels that server components import — client hooks live in `@/shared/lib/hooks`, not the top-level `@/shared/lib` barrel. `@/shared/lib`, `@/shared/config` and `@/shared/types` stay server-safe (`features/session-server` uses them); `@/shared/api` and `@/shared/ui` are client code.
 
 ## Enforcement
 
 Boundaries are enforced by two complementary tools:
 
-- **ESLint `boundaries`** (`npm run lint`) — downward-only imports + public-API-only entry points. Covers **all** layers, including `_pages`.
+- **ESLint `boundaries`** (`npm run lint`) — downward-only imports + public-API-only entry points. Covers **all** layers, including `_pages`. A further override guards `features/session-server` (above).
 - **Steiger** (`npm run lint:fsd`) — the official FSD linter for `app`, `widgets`, `features`, `entities`, `shared`. It doesn't recognize the renamed `_pages` layer, so ESLint boundaries is the source of truth there.
 
 ## Scaffolding
@@ -128,5 +191,7 @@ Boundaries are enforced by two complementary tools:
 Use the generator instead of hand-creating folders — it emits the correct segments + barrels:
 
 ```bash
-npm run g     # entity | feature | widget | page | shared-ui
+npm run g     # entity | feature | widget | page | shared-ui | hook | x | endpoint | test
 ```
+
+Run it headlessly with arguments (`npx plop feature cancel-job false`); the full list is in [`.claude/skills/fsd/SKILL.md`](../.claude/skills/fsd/SKILL.md). `page` writes `app/<name>/page.tsx`; move it into its route group (`app/(dashboard)/…`).

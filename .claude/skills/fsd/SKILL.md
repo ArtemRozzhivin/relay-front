@@ -22,8 +22,9 @@ app  →  _pages  →  widgets  →  features  →  entities  →  shared
 | `entities` | `src/entities` | shared (+ entities via `@x`)        | Business domain models                                |
 | `shared`   | `src/shared`   | shared                              | Reusable infra — **no business logic**                |
 
-- Alias `@/*` → `src/*`. The pages layer is **`_pages`** (underscore-prefixed) because Next.js reserves `src/pages` for its legacy Pages Router. Next's App Router lives at repo-root `/app` and each route file just delegates: `export default () => <HomePage/>` from `@/_pages/home`.
-- No same-layer cross-slice imports — **except** entities via the `@x` API (`@/entities/<producer>/@x/<consumer>`).
+- Alias `@/*` → `src/*`. The pages layer is **`_pages`** (underscore-prefixed) because Next.js reserves `src/pages` for its legacy Pages Router. Next's App Router lives at repo-root `/app` and each route file just delegates: `export default () => <JobsPage/>` from `@/_pages/jobs`.
+- No same-layer cross-slice imports — **except** entities via the `@x` API (`@/entities/<producer>/@x/<consumer>`). An `@x` file re-exports from the producer's **leaf files** only (`../model/job-status`), never from `../model` or `../api`. Only entities import `@x`.
+- **Slice names are flat**: `features/cancel-job`, never `features/jobs/cancel` (ESLint treats each `src/features/*` folder as one slice).
 
 ## Segments (inside a slice)
 
@@ -41,7 +42,7 @@ The segment set is **closed** — anything other than `ui / api / model / lib / 
 
 ## Public API
 
-Import a slice only via its `index.ts` barrel — never a deep path (`@/features/auth`, not `@/features/auth/ui/login-form`). `shared` is imported **per-segment**: `@/shared/ui`, `@/shared/lib`, `@/shared/api`, `@/shared/config`, `@/shared/types`.
+Import a slice only via its `index.ts` barrel — never a deep path (`@/features/sign-in`, not `@/features/sign-in/ui/sign-in-form`). `shared` is imported **per-segment**: `@/shared/ui`, `@/shared/lib`, `@/shared/lib/hooks`, `@/shared/api` (its `session` and `realtime` parts included), `@/shared/config`, `@/shared/types`.
 
 ## Scaffold with the generator
 
@@ -55,8 +56,8 @@ npm run g
 | `hook`                                                 | a shared client hook in `shared/lib/hooks`                        |
 | `x`                                                    | an entity `@x` cross-import API                                   |
 | `endpoint`                                             | adds an RTK Query endpoint **and** its consumer hook to an entity |
-| `redux-slice`                                          | a Redux slice **and** registers the reducer in the store          |
 | `test`                                                 | a colocated component test using `renderWithProviders`            |
+| `redux-slice`                                          | **not used**: write slices by hand (`docs/PATTERNS.md` → Redux)   |
 
 ### Running non-interactively (agents / CI)
 
@@ -67,47 +68,68 @@ npm run g
 - `npx plop widget <name>` · `npx plop page <name>` · `npx plop shared-ui <name>`
 - `npx plop hook <name>` — name without the `use` prefix
 - `npx plop x <producer> <consumer>` — the `@x` cross-import
-- `npx plop endpoint <entity> <name> <query|mutation>`
-- `npx plop redux-slice <name>`
+- `npx plop endpoint <entity> <name> <query|mutation|infinite>` — `infinite` for a cursor list; a `mutation` is always a POST
 - `npx plop test <path-from-src-no-ext> <ExportName>`
 
-Only `page`, `endpoint` and `redux-slice` run `eslint --fix` + Prettier on what they write (`endpoint` on the whole entity folder). After any other generator, run `npx eslint --fix <paths>` and `npx prettier --write <paths>` on the files it wrote.
+What they leave to you:
+
+- Every generator runs `eslint --fix` + Prettier on exactly the files it wrote; running them again on those files is harmless. `endpoint` touches only `api/<entity>.ts`, `model/use-<name>.ts` and `model/index.ts`.
+- `endpoint` writes a stub: fill in the types, the `API_ROUTES` path, the params and the tags yourself. Hand-finish points are marked `// TODO(generated): …`; none may survive review. It injects at `// plop:endpoint`, `// plop:hook` and `// plop:model` and fails if a marker is missing: keep them.
+- `page` writes `app/<name>/page.tsx`: move it into its route group (`app/(dashboard)/…`). A dynamic route awaits `params` (below).
+- Some generators edit frozen shared files: `shared-ui` (`src/shared/ui/index.ts`), `hook` (`src/shared/lib/hooks/index.ts`) and `npx shadcn add`. After G1 each is a CCR the lead applies.
+- **After `npx shadcn add`:** the `radix-nova` registry imports `cn` from an npm package named `cn` and installs it. Point the import at `@/shared/lib` and `npm uninstall cn`: a second class-merging library is not allowed. Never add `dialog`/`alert-dialog` (reuse `Modal`). Steps: `docs/PATTERNS.md` → Adding a shadcn primitive.
 
 ## Data — the two-layer pattern
 
-The single RTK Query client is `@/shared/api` (`import { api } from '@/shared/api'`). Extend it, don't recreate it in `app`.
+The single RTK Query client is `@/shared/api` (`import { api } from '@/shared/api'`). Extend it, don't recreate it in `app`. Its base query already sends the Bearer token, captures `requestId` and `Retry-After`, and refreshes once on `401 UNAUTHORIZED`.
 
 ### The Relay API contract
 
 The backend is the Relay API. `docs/relay/api.md` is its contract and wins over any example here or in the generators.
 
 - Every answer is `{ success: true, data, requestId }` (no `message`, no `meta`) or `{ success: false, error: { code, message, details? }, requestId }` (no `category`; `requestId` sits beside `error`). Type them with `ApiSuccessResponse<T>` / `ApiErrorResponse` from `@/shared/types` and unwrap `.data` in `transformResponse`.
-- Branch on `error.code`, never on the message. `details` come only with `VALIDATION_FAILED`, as `"<field.path>: <message>"` or `"<message>"` strings; `parseValidationDetails` from `@/shared/api` splits them into field and form-level errors.
+- Branch on `error.code` (`API_ERROR_CODES` from `@/shared/config`), never on the message. `details` come only with `VALIDATION_FAILED`, as `"<field.path>: <message>"` or `"<message>"` strings; `applyServerFieldErrors` (`@/shared/lib`) puts them under form fields.
 - Ids are UUID **strings**: `id: string`, and `(id: string) => …` route builders.
-- Paths have **no `/api` prefix** and no version (`/jobs`, `/auth/login`); the base URL comes from `NEXT_PUBLIC_API_URL`.
-- A list answers `Page<T> = { items: T[]; nextCursor: string | null }` (from `@/shared/types`): send `nextCursor` back as `cursor`; `null` marks the last page. No totals, no page numbers.
+- Paths have **no `/api` prefix** and no version (`/jobs`, `/auth/login`); the base URL comes from `NEXT_PUBLIC_API_URL`. This app's own `/api/session/*` handlers go through `SESSION_ROUTES` and a same-origin `fetch`.
+- Query params go through `compactParams` (`@/shared/lib`): it drops `undefined`, `null` and `''`.
+- A cursor list answers `Page<T> = { items: T[]; nextCursor: string | null }` (`@/shared/types`) and is paged as an infinite query (below): `nextCursor: null` ends it; no totals, no page numbers. `GET /api-keys` is a plain array, not a page.
+- `Idempotency-Key` only on `POST /jobs` and `POST /pipelines`, one per user intent (`useIdempotencyKey` from `@/shared/lib/hooks`).
 
 ### The two layers
 
-- **Layer 1 — contract:** `entities/<e>/api/<e>.ts` calls `api.injectEndpoints(...)` using `API_ROUTES` + `HTTP_METHODS` from `@/shared/config`, with `providesTags`/`invalidatesTags`; exports the generated hooks. No UX here. The `endpoint` generator writes only a stub — `build.<kind><unknown, void>` with `url: ''` and no tags, and it adds the `HTTP_METHODS` import only when the file imports nothing from `@/shared/config` yet — so fill in the types, the `API_ROUTES` path, the tags and any missing import yourself.
-- **Layer 2 — consumer hook:** `entities/<e>/model/use-<action>.ts` wraps the raw RTK hook and owns toasts (`toast` from `@/shared/ui`, `getApiErrorMessage` from `@/shared/api`). Import the raw hook from `../api/<entity>` — **not** the slice's public barrel (cycle risk).
-- Response types build on `ApiSuccessResponse<T>` / `ApiErrorResponse` from `@/shared/types`; one type file per operation, never a monolithic `types.ts`.
+- **Layer 1 — contract:** `entities/<e>/api/<e>.ts` calls `api.injectEndpoints(...)` using `API_ROUTES` + `HTTP_METHODS` from `@/shared/config`, with tags per the tag contract in `docs/specs/realtime.md` (`{ type, id }`, lists `{ type, id: 'LIST' }`); exports the generated hooks. No UX here. A mutation that returns the resource upserts it into the cache instead of refetching.
+- **Layer 2 — consumer hook:** `entities/<e>/model/use-<action>.ts` wraps the raw RTK hook. Import it from `../api/<entity>` — **not** the slice's public barrel (cycle risk).
+  - A **query hook** returns its data (the generator names it `data`; rename it for what it is, e.g. `job`), `isLoading`, `error: RelayError | null` and `refetch`, and never toasts: the component shows `ErrorState` inline (Reference + Retry; its not-found variant for `isNotFound`).
+  - A **mutation hook** returns `Promise<Result<T>>`, never throws, and toasts failures (`getErrorMessage` from `@/shared/api`, `toast` from `@/shared/ui`) except the codes its caller passes in `handledCodes` and network failures (the error middleware toasts those).
+- **Cursor lists** are infinite queries: `initialPageParam: null`, `getNextPageParam: (last) => last.nextCursor`, filters as the query argument (each filter set its own cache entry), only the list tag the tag contract names (`LIST`; `ADMIN_LIST` for the admin key list), never a per-row tag, no `maxPages`. The hook returns `{ items, hasMore, loadMore, isLoading, isLoadingMore, error, refetch }`; the UI shows `LoadMoreButton`, never totals.
+- **Socket reactions return tags.** An entity's reaction (`applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`) returns the tags to invalidate and never invalidates itself; the realtime provider in `src/app` owns the one batcher.
+- **Redux slices** are written by hand; below `app`, read them with `useSelector` and the slice's selectors, never `useAppSelector`.
+- Response types build on `ApiSuccessResponse<T>` / `ApiErrorResponse` from `@/shared/types`; one type file per operation, never a monolithic `types.ts`. `Result<T>`, `RelayError`, `AuthUser`, `SignedIn` come from `@/shared/types` too.
 
 ## Forms
 
-zod schema in `features/<f>/model/<f>.schema.ts`; the form hook `features/<f>/model/use-<f>-form.ts` owns `useForm` **and** the entity mutation + toasts, returning a narrow `{ control, errors, onSubmit, isLoading }`; the `ui/<f>-form.tsx` component consumes it. (Use `npm run g` → `feature` with the form option.)
+zod schema in `features/<f>/model/<f>.schema.ts` (reuse `emailSchema` / `passwordSchema` from `@/shared/lib`); the form hook `features/<f>/model/use-<f>-form.ts` owns `useForm` **and** the entity mutation: it passes `handledCodes` (at least `VALIDATION_FAILED`), puts server errors under fields with `applyServerFieldErrors`, starts `useRetryAfterCountdown` on a rate limit, holds `useIdempotencyKey` when the form starts work, and returns a narrow `{ control, errors, formError, onSubmit, isLoading }`; the `ui/<f>-form.tsx` component consumes it with `Label` + `Input` from `@/shared/ui`. (Use `npm run g` → `feature` with the form option.)
 
-## React Server Components
+## Next.js 16, the server and RSC
 
-A file using React hooks (`useState`, `useEffect`, …) needs `'use client'` and must not be pulled into a Server Component through a shared barrel — client hooks live in `@/shared/lib/hooks`, not the top-level `@/shared/lib` barrel (which stays server-safe).
+- A file using React hooks (`useState`, `useEffect`, …) needs `'use client'` and must not be pulled into a Server Component through a shared barrel — client hooks live in `@/shared/lib/hooks`, not the top-level `@/shared/lib` barrel (which stays server-safe).
+- **Data is fetched on the client.** Server Components, route files, `proxy.ts` and render code never call the API. The only server code that does is `features/session-server` (the session route handlers): it may import `@/shared/config`, `@/shared/lib`, `@/shared/types` and **types only** from entities; an ESLint override refuses `@/shared/api`, `@/shared/ui` and `@/shared/lib/hooks` in its source files. Its `*.test.ts` files (node environment) are outside the guard and import MSW from `@/shared/api/msw`. Route files under `app/api/session/*` only re-export its handlers.
+- Handlers read `request.cookies` and write `response.cookies`, never `cookies()` from `next/headers`. `proxy.ts` sits at the repo root (not `src/`) and never calls the API.
+- `params` and `searchParams` are Promises: `params: Promise<{ id: string }>`, `const { id } = await params`. Client components below a page use `useParams()`. The old synchronous shape builds, then reads `undefined`.
+- A component reading nuqs or `useSearchParams` renders below `SessionGate` (which never renders children on the server) or inside `<Suspense>`; otherwise `next build` fails on a prerendered page.
+- No `rewrites()` or proxy to the Relay API: the browser calls `NEXT_PUBLIC_API_URL` directly, set before `next build`.
 
 ## Styling & typography
 
-Tailwind v4 token classes only (defined in `src/app/styles/globals.css`) — no raw hex/arbitrary values, no inline `style=` unless unavoidable. Use `Text` / `H1`–`H6` from `@/shared/ui`, not raw `<p>`/`<h1>`. New components follow the `cn()` + `cva()` pattern (`cn` from `@/shared/lib`). Full rules: `docs/PATTERNS.md` (Styling & Typography).
+Tailwind v4 token classes only (defined in `src/app/styles/globals.css`) — no raw hex/arbitrary values, no inline `style=` unless no token/utility exists (e.g. a runtime percentage, as in `Progress`). Use `Text` / `H1`–`H6` from `@/shared/ui`, not raw `<p>`/`<h1>`. New components follow the `cn()` + `cva()` pattern (`cn` from `@/shared/lib`, the only class-merging helper). Full rules: `docs/PATTERNS.md` (Styling & Typography).
+
+## Tests
+
+WHEN → THEN names; MSW per test with `server.use(...)` and the envelope helpers; a real store via `renderWithProviders`; `// @vitest-environment node` for server code; Cypress against the real API, `cy.intercept` only for rare failures. Full guide: `.claude/agents/test-writer.md`.
 
 ## Enforcement
 
-Boundaries are enforced, not just documented: `npm run lint` (ESLint `boundaries` + `import/no-cycle`) and `npm run lint:fsd` (Steiger). Steiger doesn't recognize the renamed `_pages` layer, so ESLint boundaries is the source of truth there.
+Boundaries are enforced, not just documented: `npm run lint` (ESLint `boundaries` + `import/no-cycle` + the `session-server` import guard) and `npm run lint:fsd` (Steiger). Steiger doesn't recognize the renamed `_pages` layer, so ESLint boundaries is the source of truth there.
 
 ## Where does this code go? (Pages First)
 

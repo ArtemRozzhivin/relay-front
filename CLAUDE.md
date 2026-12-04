@@ -6,6 +6,7 @@ This app is the dashboard for **Relay**, a background-job API in a separate repo
 
 - The API answers `{ success, data, requestId }` or `{ success: false, error: { code, message, details? }, requestId }`; ids are UUID strings; paths have no `/api` prefix. Where the template's docs or code assume otherwise, `docs/relay/` is right.
 - Never invent an endpoint or fake data: if the API lacks something, use the workaround in `docs/relay/screens.md` or tell the user.
+- Data is fetched in the browser with RTK Query. The only server code that calls the API is `src/features/session-server` (the session route handlers); Server Components, route files and `proxy.ts` never do, and nothing rewrites or proxies requests to the API (`docs/STRUCTURE.md` → Next.js integration).
 
 ## Architecture: Feature-Sliced Design (FSD)
 
@@ -16,29 +17,31 @@ Layers, top → bottom — **import only downward**:
 Alias: `@/*` → `src/*` (`@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared`).
 
 - The pages layer is `_pages` (underscore-prefixed) — Next.js reserves `src/pages` for its legacy Pages Router. Next's App Router lives at the repo-root `/app` and delegates to `@/_pages/<slice>`. The FSD `app` layer is `src/app` (providers/store/styles).
-- **Slices** are business-domain folders (`entities/user`, `features/auth`). No cross-imports between slices on the same layer — except entities via the `@x` public API.
+- **Slices** are business-domain folders with flat names (`entities/job`, `features/cancel-job`, never `features/jobs/cancel`). No cross-imports between slices on the same layer — except entities via the `@x` public API.
 - **Segments** (folders inside a slice) are **exactly** `ui` / `api` / `model` / `lib` / `config` — grouped by _purpose_. Any other segment folder (`components/`, `hooks/`, `utils/`, `types/`, …) is the "desegmentation" anti-pattern: hooks → `model` (or `shared/lib/hooks`), helpers → `lib`, constants → `config`.
-- **Public API:** every slice has an `index.ts` barrel; import slices only via it. Shared exposes per-segment APIs: `@/shared/ui`, `@/shared/lib`, `@/shared/config`, `@/shared/api`, `@/shared/types`.
-- **Scaffold new slices with** `npm run g` (plop) — it emits canonical segments + barrels that pass the linters. Don't hand-create slice folders. Run it **headlessly** by passing args (the interactive prompts hang a non-interactive shell): e.g. `npx plop entity user`, `npx plop endpoint user get-users query`. Full arg list in `.claude/skills/fsd/SKILL.md`.
+- **Public API:** every slice has an `index.ts` barrel; import slices only via it. Shared exposes per-segment APIs: `@/shared/ui`, `@/shared/lib`, `@/shared/lib/hooks`, `@/shared/config`, `@/shared/api`, `@/shared/types`.
+- **Scaffold new slices with** `npm run g` (plop) — it emits canonical segments + barrels that pass the linters. Don't hand-create slice folders. Run it **headlessly** by passing args (the interactive prompts hang a non-interactive shell): e.g. `npx plop feature cancel-job false`, `npx plop endpoint job get-job query`. Full arg list in `.claude/skills/fsd/SKILL.md`.
 
-Boundaries are **enforced**, not just documented: `npm run lint` (ESLint `boundaries`) + `npm run lint:fsd` (Steiger).
+Boundaries are **enforced**, not just documented: `npm run lint` (ESLint `boundaries`, plus an import guard on `features/session-server`) + `npm run lint:fsd` (Steiger).
 
 ### Where to find the full rules
 
 Open these only when your task touches them:
 
-| When you're…                                                                                    | Read                          |
-| ----------------------------------------------------------------------------------------------- | ----------------------------- |
-| calling the Relay API — envelope, errors, auth header, pagination, Idempotency-Key, every route | `docs/relay/api.md`           |
-| writing UI for Relay's data — statuses, job types, pipelines, products, limits, error copy      | `docs/relay/domain.md`        |
-| building sign-in/session, live updates (socket), the CSV upload, downloads or images            | `docs/relay/integration.md`   |
-| choosing or building a screen — build order, routes per screen, API gaps and workarounds        | `docs/relay/screens.md`       |
-| placing code — layers, segments, import direction, `_pages`/Next, public API, `@x`, RSC         | `docs/STRUCTURE.md`           |
-| writing a pattern — RTK Query api/model (two-layer), types, mappers, forms, routes; styling     | `docs/PATTERNS.md`            |
-| scaffolding a slice or need the FSD cheat-sheet + generator args                                | `.claude/skills/fsd`          |
-| looking up an npm script                                                                        | `docs/SCRIPTS.md`             |
-| picking up a task — order of work, your task's brief, write set, deps, the lead's rules         | `docs/IMPLEMENTATION_PLAN.md` |
-| checking what a requirement ID (`JOBS-03`, `X-IDEM-01`, …) asks for                             | `docs/requirements.md`        |
+| When you're…                                                                                           | Read                                                      |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| calling the Relay API — envelope, errors, auth header, pagination, Idempotency-Key, every route        | `docs/relay/api.md`                                       |
+| writing UI for Relay's data — statuses, job types, pipelines, products, limits, error copy             | `docs/relay/domain.md`                                    |
+| building sign-in/session, live updates (socket), the CSV upload, downloads or images                   | `docs/relay/integration.md`                               |
+| choosing or building a screen — build order, routes per screen, API gaps and workarounds               | `docs/relay/screens.md`                                   |
+| building or changing a complex or sensitive flow — session, realtime, job actions, CSV import, keys    | `docs/specs/<flow>.md` (template: `docs/specs/README.md`) |
+| asking why an architectural choice was made, or making one with real trade-offs                        | `docs/adr/`                                               |
+| placing code — layers, segments, imports, Next 16 routes and server code, public API, `@x`, RSC        | `docs/STRUCTURE.md`                                       |
+| writing a pattern — RTK Query api/model, errors, cursor lists, socket reactions, forms; styling; tests | `docs/PATTERNS.md`                                        |
+| scaffolding a slice or need the FSD cheat-sheet + generator args                                       | `.claude/skills/fsd`                                      |
+| looking up an npm script                                                                               | `docs/SCRIPTS.md`                                         |
+| picking up a task — order of work, your task's brief, write set, deps, the lead's rules                | `docs/IMPLEMENTATION_PLAN.md`                             |
+| checking what a requirement ID (`JOBS-03`, `X-IDEM-01`, …) asks for                                    | `docs/requirements.md`                                    |
 
 ## Before Writing Any Code
 
@@ -50,9 +53,9 @@ Open these only when your task touches them:
 
 Summary — full rules in `docs/PATTERNS.md` (Styling & Typography):
 
-- **Tokens only** — Tailwind v4 token classes; no raw hex/arbitrary values, no inline `style=`. Tokens live in `src/app/styles/globals.css` (`@theme`; no `tailwind.config.js`).
+- **Tokens only** — Tailwind v4 token classes; no raw hex/arbitrary values, no inline `style=` unless no token or utility exists (e.g. a runtime percentage, as in `Progress`). Tokens live in `src/app/styles/globals.css` (`@theme`; no `tailwind.config.js`).
 - **Typography** — use `Text` / `H1`–`H6` from `@/shared/ui`, not raw `<p>` / `<h1>`.
-- **Variants** — compose with `cn()` + `cva()` (`cn` from `@/shared/lib`). New primitives → `npm run g` → `shared-ui`; composites → `widget`.
+- **Variants** — compose with `cn()` + `cva()` (`cn` from `@/shared/lib`, the only class-merging helper). New primitives → `npm run g` → `shared-ui`, then `npx shadcn add` with its `cn` import pointed at `@/shared/lib` (`docs/PATTERNS.md` → Adding a shadcn primitive); composites → `widget`.
 - **RSC** — files using React hooks need `'use client'`; client hooks stay in `@/shared/lib/hooks`, out of the server-imported top-level `@/shared/lib` barrel.
 
 ## Project Docs

@@ -140,6 +140,42 @@ const eslintConfig = [
 			],
 		},
 	},
+	// L1 guard: features/session-server runs only on the Next server (the
+	// session route handlers). These modules would pull the RTK Query client,
+	// the in-memory token holder, the UI kit or client hooks into its bundle;
+	// entities lend it types only. No `server-only` package (ADR 0002).
+	// Its node-env tests never ship and need MSW from @/shared/api/msw.
+	{
+		files: ['src/features/session-server/**/*.{ts,tsx}'],
+		ignores: ['**/*.test.*', '**/*.spec.*'],
+		rules: {
+			'@typescript-eslint/no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: [
+								'@/shared/api',
+								'@/shared/api/**',
+								'@/shared/ui',
+								'@/shared/ui/**',
+								'@/shared/lib/hooks',
+								'@/shared/lib/hooks/**',
+							],
+							message:
+								'features/session-server is server code: no @/shared/api, @/shared/ui or @/shared/lib/hooks (docs/STRUCTURE.md → Server code).',
+						},
+						{
+							group: ['@/entities/*', '@/entities/*/**'],
+							allowTypeImports: true,
+							message:
+								'features/session-server may import only types from entities: use `import type` (docs/STRUCTURE.md → Server code).',
+						},
+					],
+				},
+			],
+		},
+	},
 	{
 		// Config files legitimately use anonymous default exports.
 		files: [

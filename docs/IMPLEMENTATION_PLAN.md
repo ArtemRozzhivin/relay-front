@@ -1138,7 +1138,7 @@ ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRen
   - **Accept:** SHELL-06; C11.
   - **Tests:** three reducers; preloaded state applied; `Provider` renders children.
 
-- [ ] **F1.11 · Conventions docs and lint guard** · lane D · deps F0.4 · W1a · lead-owned files (a doc agent drafts; its write set is the listed doc files; the lead applies `eslint.config.mjs`)
+- [x] **F1.11 · Conventions docs and lint guard** · lane D · deps F0.4 · W1a · lead-owned files (a doc agent drafts; its write set is the listed doc files; the lead applies `eslint.config.mjs`)
   - **Files:** `docs/PATTERNS.md`, `docs/STRUCTURE.md`, `.claude/skills/fsd/SKILL.md`,
     `.claude/agents/test-writer.md`, `CLAUDE.md`, `eslint.config.mjs` (one override).
   - **Build:** record U2 (query errors inline, toasts for mutations: DC1); L2 `Result<T>` +
