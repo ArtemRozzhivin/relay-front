@@ -9,6 +9,24 @@
 - [ ] refactor
 - [ ] docs
 - [ ] chore
+- [ ] test
+- [ ] perf
+- [ ] build
+- [ ] ci
+- [ ] style
+- [ ] revert
+
+## Requirements
+
+<!-- The requirement IDs from docs/requirements.md this PR delivers, e.g. JOBS-03, X-ERR-02. -->
+
+## How to check
+
+<!-- Steps a reviewer can follow to see it work: commands, pages to open, what they should show; the demo, if any. -->
+
+## Based on
+
+<!-- "Based on #N" when this PR is stacked on another one; otherwise "main". -->
 
 ## Checklist
 
@@ -17,3 +35,4 @@
 - [ ] New slices were scaffolded with `npm run g`
 - [ ] `docs/pages` updated if a page changed; `docs/specs` updated if a complex or sensitive flow changed
 - [ ] Conventional commit messages
+- [ ] No AI attribution (no Co-Authored-By naming an AI, no "Generated with" line)

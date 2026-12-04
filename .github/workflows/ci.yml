@@ -1,38 +1,50 @@
-# name: CI
+name: CI
 
-# on:
-#   push:
-#     branches: [main, dev]
-#   pull_request:
+on:
+  push:
+    branches: [main]
+  # No branch filter: pull requests stack, so most target another PR's branch, not main.
+  pull_request:
 
-# jobs:
-#   verify:
-#     runs-on: ubuntu-latest
-#     steps:
-#       - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-#       - uses: actions/setup-node@v4
-#         with:
-#           node-version: 20
-#           cache: npm
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # env.ts requires an absolute API URL at build time. CI never calls the API,
+      # so the local default only has to pass validation.
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
 
-#       - name: Install dependencies
-#         run: npm ci
+      # Node 24 matches the Relay API (../relay-api).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
 
-#       - name: Type-check
-#         run: npm run type-check
+      - name: Install dependencies
+        run: npm ci
+        env:
+          # CI runs no e2e tests, so skip downloading the Cypress binary.
+          CYPRESS_INSTALL_BINARY: 0
 
-#       - name: Lint (ESLint + FSD boundaries)
-#         run: npm run lint
+      - name: Type-check
+        run: npm run type-check
 
-#       - name: FSD architecture (Steiger)
-#         run: npm run lint:fsd
+      - name: Lint (ESLint + FSD boundaries)
+        run: npm run lint
 
-#       - name: Format check
-#         run: npm run format:check
+      - name: FSD architecture (Steiger)
+        run: npm run lint:fsd
 
-#       - name: Unit tests
-#         run: npm run test
+      - name: Unit tests
+        run: npm run test
 
-#       - name: Build
-#         run: npm run build
+      - name: Format check
+        run: npm run format:check
+
+      - name: Build
+        run: npm run build

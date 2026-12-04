@@ -145,17 +145,17 @@ Before the first feature:
 
 Cleanup — any time, in their own commit:
 
-- [ ] `package.json` name (`relay-front`), the README (what this is, how to run it beside the API),
+- [x] `package.json` name (`relay-front`), the README (what this is, how to run it beside the API),
       the page title in `app/layout.tsx`.
-- [ ] Template leftovers: `cypress/e2e/home.cy.ts` (fails today), Cypress's `projectId` and example
+- [x] Template leftovers: `cypress/e2e/home.cy.ts` (fails today), Cypress's `projectId` and example
       fixture, `src/shared/lib/validation/phone.ts` and its exports, unused packages (`cmdk`,
       `embla-carousel-react`, `input-otp`, `@types/qs`) unless a shadcn component needs them.
-- [ ] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
+- [x] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
       generator writes at.
 - [ ] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
       Relay's envelope.
-- [ ] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
-- [ ] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
+- [x] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
+- [x] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
       hosting is decided ([integration.md §5](integration.md#5-deployment)), but don't rely on it.
 
 ---

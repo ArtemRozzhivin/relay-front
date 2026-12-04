@@ -17,11 +17,9 @@ export const env = createEnv({
 		// URL can't reach it. The protocol check refuses `localhost:3000`, which
 		// `new URL()` would accept as a URL with the scheme `localhost:`.
 		NEXT_PUBLIC_API_URL: z.url({ protocol: /^https?$/ }),
-		NEXT_PUBLIC_MEDIA_HOST: z.string().min(1).optional(),
 	},
 	experimental__runtimeEnv: {
 		NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
-		NEXT_PUBLIC_MEDIA_HOST: process.env.NEXT_PUBLIC_MEDIA_HOST,
 	},
 	emptyStringAsUndefined: true,
 });

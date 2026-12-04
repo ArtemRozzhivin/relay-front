@@ -1,8 +1,8 @@
+// Validate environment variables at build time.
+import './src/shared/config/env';
+
 import type { NextConfig } from 'next';
 import bundleAnalyzer from '@next/bundle-analyzer';
-
-// Validate environment variables at build time.
-import { env } from './src/shared/config/env';
 
 const withBundleAnalyzer = bundleAnalyzer({
 	enabled: process.env.ANALYZE === 'true',
@@ -17,16 +17,9 @@ const nextConfig: NextConfig = {
 			},
 		},
 	},
-	images: {
-		remotePatterns: env.NEXT_PUBLIC_MEDIA_HOST
-			? [
-					{
-						protocol: 'https',
-						hostname: env.NEXT_PUBLIC_MEDIA_HOST,
-					},
-				]
-			: [],
-	},
+	// No `images.remotePatterns`: product images are already-resized S3 links,
+	// re-signed on every fetch, so the optimiser would only store a copy per
+	// signature. Products use a plain <img> (docs/relay/integration.md §4).
 	webpack(config) {
 		const fileLoaderRule = config.module.rules.find(
 			(rule: { test?: RegExp }) =>
