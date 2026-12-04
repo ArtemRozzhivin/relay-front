@@ -45,9 +45,9 @@ it to check a type, not to make one.
 - At most 60 000 bytes, or `413 PAYLOAD_TOO_LARGE`. A charset the parser can't read (anything
   but UTF-8 in practice) is `415 UNSUPPORTED_MEDIA_TYPE`. Both still carry the envelope, the
   `requestId` and the CORS headers, so the browser can read them.
-- A `POST` without a body (cancel, retry, logout, uploads) may still send
-  `Content-Type: application/json`, as the template's `prepareHeaders` does: an empty JSON body is
-  read as `{}` and ignored.
+- A `POST` without a body (cancel, retry, uploads) needs no `Content-Type`: those routes read no
+  body. The dashboard's base query sends `Content-Type: application/json` only with a JSON body
+  (`fetchBaseQuery`'s default); an empty JSON body would be read as `{}` and ignored as well.
 - Every body and query schema is **strict**: an unknown key is `400` (`"Unrecognized key"`).
 - An **empty query value is a 400 too** (`?status=`, `?limit=`). Build query strings from the
   defined values only, and never add cache-busters.

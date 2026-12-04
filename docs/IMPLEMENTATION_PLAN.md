@@ -871,7 +871,7 @@ X-TIME, X-FMT · SESSION-01, 08, 10–12, 17–20 · RT-01, 02, 15 · SPEC-01, S
     or a message rule; 59 s → "59 s", 3600 s → "60 min".
   - **Docs:** TSDoc on the copy map (why framework codes don't echo).
 
-- [ ] **F1.2 · Transport, errors, shared helpers and hooks** · lane S · deps F1.1 · W1b · parallel-safe
+- [x] **F1.2 · Transport, errors, shared helpers and hooks** · lane S · deps F1.1 · W1b · parallel-safe
   - **Files:** `src/shared/api/{api,base-query,api-error,fetch-error-middleware,index}.ts`,
     `src/shared/api/session/{access-token,session-events,index}.ts`,
     `src/shared/api/realtime/index.ts` (`export {}`), `src/shared/types/**`,

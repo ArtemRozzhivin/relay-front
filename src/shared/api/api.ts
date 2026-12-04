@@ -1,37 +1,25 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { createApi } from '@reduxjs/toolkit/query/react';
 
-import { getPublicApiBaseUrl } from '@/shared/config';
-
-const apiBaseUrl = getPublicApiBaseUrl();
-
-const baseQuery = fetchBaseQuery({
-	baseUrl: apiBaseUrl || undefined,
-	prepareHeaders: (headers, { arg }) => {
-		// The template is auth-agnostic. Attach your token here once you add auth:
-		//   const token = getAccessToken();
-		//   if (token) headers.set('authorization', `Bearer ${token}`);
-		const body =
-			typeof arg === 'object' && 'body' in arg ? arg.body : undefined;
-		if (!(body instanceof FormData)) {
-			headers.set('Content-Type', 'application/json');
-		}
-
-		return headers;
-	},
-});
+import { baseQuery } from './base-query';
 
 /**
- * The single RTK Query API instance. Every entity/feature extends it via
- * `api.injectEndpoints`. Add cache tags to `tagTypes` as you add endpoints.
- *
- * Auth (bearer-token attach + 401 refresh/retry) is intentionally NOT included —
- * attach the token in `prepareHeaders`, and for refresh/retry wrap `baseQuery`
- * in a `BaseQueryFn` that retries after a 401 before passing it here.
+ * The cache tag types (X-CACHE-01). A single item is `{ type, id }`, a list
+ * `{ type, id: 'LIST' }`; which endpoint provides or invalidates which tag is
+ * the tag contract in `docs/specs/realtime.md`.
+ */
+export const API_TAG_TYPES = ['Job', 'Pipeline', 'Product', 'ApiKey'] as const;
+
+export type ApiTagType = (typeof API_TAG_TYPES)[number];
+
+/**
+ * The single RTK Query client for the Relay API (X-DATA-03). Every entity
+ * extends it with `api.injectEndpoints`; never create a second one. Requests
+ * go through `baseQuery` (Bearer, header capture, and from F1.7 the re-auth).
  */
 export const api = createApi({
 	reducerPath: 'api',
 	baseQuery,
-	tagTypes: [],
+	tagTypes: API_TAG_TYPES,
 	endpoints: () => ({}),
 });
 

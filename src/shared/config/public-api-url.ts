@@ -1,9 +1,6 @@
 import { env } from './env';
 
 export function getPublicApiBaseUrl(): string {
-	const raw = env.NEXT_PUBLIC_API_URL;
-	if (!raw) {
-		return '';
-	}
-	return raw.trim().replace(/\/+$/, '');
+	// env.ts makes the URL required and absolute, so there is no empty case to handle.
+	return env.NEXT_PUBLIC_API_URL.trim().replace(/\/+$/, '');
 }
