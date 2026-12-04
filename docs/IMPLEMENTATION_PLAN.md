@@ -705,7 +705,7 @@ X-PROC-01
     _Why one change: `docs/relay/README.md:105-106` asks for it, and every later file is typed
     against these shapes._
 
-- [ ] **F0.3 · Dependencies and UI primitives** · 1 agent · deps F0.2 · W0 · ⚠ `package.json`, `src/shared/ui/**`
+- [x] **F0.3 · Dependencies and UI primitives** · 1 agent · deps F0.2 · W0 · ⚠ `package.json`, `src/shared/ui/**`
   - **Files:** `package.json`, `package-lock.json`, `src/shared/ui/**`, `globals.css` (only what
     shadcn adds), `components.json` (only if shadcn insists).
   - **Build:** items 8 and 9. Per primitive: `npx plop shared-ui <name>` → `npx shadcn add <name>` →

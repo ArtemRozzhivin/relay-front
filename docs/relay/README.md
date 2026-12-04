@@ -133,12 +133,12 @@ Before the first feature:
       retry answers it), `413`, `422` and `503` (the session handler's "try again later").
 - [ ] **Query failures** are silent today (the network-error toast covers mutations only): decide
       how a failed query shows (an error state in the page, or a toast) and make it consistent.
-- [ ] **Shared UI:** `Input` is referenced by the form templates but missing; the Relay screens also
+- [x] **Shared UI:** `Input` is referenced by the form templates but missing; the Relay screens also
       need Label, Textarea, Select, Checkbox, Table, Badge, Card, Tabs, Tooltip, DropdownMenu and
       Progress. Add them with `npx shadcn add …` and move each into the template's
       `src/shared/ui/<name>/` folder shape. Reuse the existing `Modal` for dialogs rather than adding
       a second one.
-- [ ] **`socket.io-client@4.8.x`** as a dependency.
+- [x] **`socket.io-client@4.8.x`** as a dependency.
 - [ ] **Status colours** as tokens in `src/app/styles/globals.css`: waiting, running, retrying,
       done, failed, cancelled, completed-with-errors. The brand colours there are another product's:
       ask the user before replacing them.
