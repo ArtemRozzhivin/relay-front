@@ -4,30 +4,36 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
-	/* Colors */
-	--color-brand-main: #ad7456;
-	--color-brand-secondary: #f5f5f5;
-	--color-dark-main: #0a0a0a;
-	--color-dark-surface: #171717;
-	--color-dark-surface-secondary: #262626;
-	--color-text-muted: #4a4a4a;
-	--color-text-secondary: #737373;
-	--color-border-subtle: #d4d4d4;
-	--color-border-soft: #e5e5e5;
-	--color-border-muted: #d4d4d8;
-	--color-image-placeholder: #d9d9d9;
-	--color-overlay: #bebebe;
-	--color-icon-muted: #a3a3a3;
-	--color-text-body: #404040;
-	--color-light-main: #fafafa;
-	--color-light-white: #fbfbfb;
-	--color-white: #ffffff;
-	--color-white-tint-10: rgb(255 255 255 / 10%);
-	--color-white-tint-12: rgb(255 255 255 / 12%);
-	--color-shadow-soft: rgb(0 0 0 / 5%);
-	--color-overlay-dark: rgb(10 10 10 / 50%);
+/*
+ * The Relay palette (U1, 2026-12-04): a recommended palette the user may swap later.
+ *
+ * - Every colour the app paints is a token in this file, so a palette swap edits this file only.
+ *   Components use token classes (bg-primary, text-status-failed-foreground, …), never palette
+ *   classes such as bg-blue-100, and never raw values.
+ * - Values are Tailwind v4 default-palette shades (tailwindcss 4.3.3), written as literal oklch()
+ *   copied from node_modules/tailwindcss/theme.css; the comment beside each names its shade. They
+ *   are literal, not var(--color-*), because Tailwind emits only the palette variables a utility
+ *   uses. White is oklch(1 0 0), since theme.css gives white in hex only.
+ * - Neutral base: zinc, a cool neutral that keeps dense tables calm in both themes. Brand accent:
+ *   violet, which no status uses, so the accent never reads as a job state. shadcn's --primary
+ *   and --ring follow the brand, so checkboxes, tabs and progress share the accent.
+ * - Naming: --X is a fill and --X-foreground the text drawn on it. --X-text is that role's colour
+ *   for text on page, card, popover and muted surfaces: a separate token because no single shade
+ *   clears 4.5:1 both under white text and on zinc-950 (red-600 on zinc-950 is 4.2:1).
+ * - --status-*: seven visual tones for status badges (Badge `tone`). Tones are visual only: the
+ *   entities decide which status gets which tone (QUEUED after ATTEMPT_FAILED → retrying, …).
+ *   Close pairs (retrying / completed-with-errors, waiting / cancelled) are told apart by each
+ *   badge's label and icon, never by colour alone.
+ *
+ * Contrast guard: src/shared/ui/badge/status-tokens.test.ts converts every fill and its
+ * -foreground, every -text and --muted-foreground on each surface, and every status pair, in
+ * :root and .dark, from OKLCH to sRGB and asserts at least 4.5:1 (WCAG AA, small text). A pair
+ * that fails changes only the L of its oklch(), never hue or chroma, and is recorded here (R11).
+ *
+ * Lightness adjustments: none. Every pair passes with the shades as published.
+ */
 
+@theme {
 	/* Body text scale — used by <Text>. Kept in a separate `text-body-*`
 	   namespace so it never collides with the default Tailwind scale that the
 	   H1–H6 headings rely on. Lets <Text size="…"> use tokens, not text-[NNpx]. */
@@ -47,10 +53,26 @@
 	--max-width-container: 1280px;
 	--max-width-container-sm: 856px;
 
-	/* Shadows */
+	/* Shadows: black and zinc-950 at low alpha. */
 	--shadow-card:
-		0 4px 10px 0 rgba(0, 0, 0, 0.08), 0 12px 28px 0 rgba(173, 116, 86, 0.03),
-		0 1px 0 0 rgba(0, 0, 0, 0.06) inset;
+		0 4px 10px 0 oklch(0 0 0 / 8%),
+		0 12px 28px 0 oklch(14.1% 0.005 285.823 / 3%),
+		0 1px 0 0 oklch(0 0 0 / 6%) inset;
+
+	/* Indeterminate <Progress>: a third-width bar sweeping across the track. It
+	   animates `translate`, not `transform`, so it doesn't fight the static
+	   position the bar keeps under prefers-reduced-motion. */
+	--animate-progress-indeterminate: progress-indeterminate 1.5s ease-in-out
+		infinite;
+
+	@keyframes progress-indeterminate {
+		from {
+			translate: -100% 0;
+		}
+		to {
+			translate: 300% 0;
+		}
+	}
 }
 
 :root {
@@ -58,85 +80,135 @@
 	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-	--brand-primary: #ad7456;
-	--brand-foreground: #0a0a0a;
-	--brand-background: #ffffff;
-	--brand-muted-foreground: #737373;
-	--brand-primary-foreground: #fafafa;
-	--brand-border: #d4d4d4;
-	--brand-success: #16a34a;
+	/* Neutral base (zinc) */
+	--background: oklch(98.5% 0 none); /* zinc-50 */
+	--foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
+	--card: oklch(1 0 0); /* white */
+	--card-foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
+	--popover: oklch(1 0 0); /* white */
+	--popover-foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
+	--secondary: oklch(96.7% 0.001 286.375); /* zinc-100 */
+	--secondary-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
+	--muted: oklch(96.7% 0.001 286.375); /* zinc-100 */
+	--muted-foreground: oklch(44.2% 0.017 285.786); /* zinc-600 */
+	--accent: oklch(96.7% 0.001 286.375); /* zinc-100 */
+	--accent-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
+	--border: oklch(92% 0.004 286.32); /* zinc-200 */
+	--input: oklch(92% 0.004 286.32); /* zinc-200 */
+	/* The scrim behind dialogs: dark in both themes, so it isn't redeclared in .dark. */
+	--overlay: oklch(14.1% 0.005 285.823 / 50%); /* zinc-950 at 50% */
 
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.145 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.145 0 0);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.97 0 0);
-	--secondary-foreground: oklch(0.205 0 0);
-	--muted: oklch(0.97 0 0);
-	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.922 0 0);
-	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
+	/* Brand accent (violet) */
+	--primary: oklch(54.1% 0.281 293.009); /* violet-600 */
+	--primary-foreground: oklch(1 0 0); /* white */
+	/* Links and accent text */
+	--primary-text: oklch(49.1% 0.27 292.581); /* violet-700 */
+	--ring: oklch(60.6% 0.25 292.717); /* violet-500 */
+
+	/* Other fills, each with white text */
+	--destructive: oklch(57.7% 0.245 27.325); /* red-600 */
+	--destructive-foreground: oklch(1 0 0); /* white */
+	--destructive-text: oklch(50.5% 0.213 27.518); /* red-700 */
+	--success: oklch(50.8% 0.118 165.612); /* emerald-700 */
+	--success-foreground: oklch(1 0 0); /* white */
+	--success-text: oklch(50.8% 0.118 165.612); /* emerald-700 */
+
+	/* Status tones: badge fill and its text */
+	--status-waiting: oklch(96.8% 0.007 247.896); /* slate-100 */
+	--status-waiting-foreground: oklch(37.2% 0.044 257.287); /* slate-700 */
+	--status-running: oklch(93.2% 0.032 255.585); /* blue-100 */
+	--status-running-foreground: oklch(42.4% 0.199 265.638); /* blue-800 */
+	--status-retrying: oklch(96.2% 0.059 95.617); /* amber-100 */
+	--status-retrying-foreground: oklch(47.3% 0.137 46.201); /* amber-800 */
+	--status-done: oklch(95% 0.052 163.051); /* emerald-100 */
+	--status-done-foreground: oklch(43.2% 0.095 166.913); /* emerald-800 */
+	--status-failed: oklch(93.6% 0.032 17.717); /* red-100 */
+	--status-failed-foreground: oklch(44.4% 0.177 26.899); /* red-800 */
+	--status-cancelled: oklch(96.7% 0.001 286.375); /* zinc-100 */
+	--status-cancelled-foreground: oklch(37% 0.013 285.805); /* zinc-700 */
+	--status-completed-with-errors: oklch(95.4% 0.038 75.164); /* orange-100 */
+	--status-completed-with-errors-foreground: oklch(
+		47% 0.157 37.304
+	); /* orange-800 */
+
+	/* Charts: a zinc ramp, the same in both themes */
+	--chart-1: oklch(87.1% 0.006 286.286); /* zinc-300 */
+	--chart-2: oklch(55.2% 0.016 285.938); /* zinc-500 */
+	--chart-3: oklch(44.2% 0.017 285.786); /* zinc-600 */
+	--chart-4: oklch(37% 0.013 285.805); /* zinc-700 */
+	--chart-5: oklch(27.4% 0.006 286.033); /* zinc-800 */
+
 	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.145 0 0);
-	--sidebar-primary: oklch(0.205 0 0);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.97 0 0);
-	--sidebar-accent-foreground: oklch(0.205 0 0);
-	--sidebar-border: oklch(0.922 0 0);
-	--sidebar-ring: oklch(0.708 0 0);
+
+	/* Sidebar */
+	--sidebar: oklch(1 0 0); /* white */
+	--sidebar-foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
+	--sidebar-primary: oklch(54.1% 0.281 293.009); /* violet-600 */
+	--sidebar-primary-foreground: oklch(1 0 0); /* white */
+	--sidebar-accent: oklch(96.7% 0.001 286.375); /* zinc-100 */
+	--sidebar-accent-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
+	--sidebar-border: oklch(92% 0.004 286.32); /* zinc-200 */
+	--sidebar-ring: oklch(60.6% 0.25 292.717); /* violet-500 */
 }
 
 @theme inline {
 	--font-heading: var(--font-sans);
 	--font-sans: var(--font-sans);
 	--font-mono: var(--font-mono);
-	--color-brand-primary-foreground: var(--brand-primary-foreground);
-	--color-sidebar-ring: var(--sidebar-ring);
-	--color-sidebar-border: var(--sidebar-border);
-	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-	--color-brand-success: var(--brand-success);
-	--color-sidebar-accent: var(--sidebar-accent);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar: var(--sidebar);
-	--color-chart-5: var(--chart-5);
-	--color-chart-4: var(--chart-4);
-	--color-chart-3: var(--chart-3);
-	--color-chart-2: var(--chart-2);
-	--color-chart-1: var(--chart-1);
-	--color-ring: var(--ring);
-	--color-input: var(--input);
-	--color-border: var(--border);
-	--color-destructive: var(--destructive);
-	--color-accent-foreground: var(--accent-foreground);
-	--color-accent: var(--accent);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-muted: var(--muted);
-	--color-secondary-foreground: var(--secondary-foreground);
-	--color-secondary: var(--secondary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-primary: var(--primary);
-	--color-popover-foreground: var(--popover-foreground);
-	--color-popover: var(--popover);
-	--color-card-foreground: var(--card-foreground);
-	--color-card: var(--card);
-	--color-foreground: var(--foreground);
 	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-text: var(--primary-text);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-destructive-text: var(--destructive-text);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-success-text: var(--success-text);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-overlay: var(--overlay);
+	--color-status-waiting: var(--status-waiting);
+	--color-status-waiting-foreground: var(--status-waiting-foreground);
+	--color-status-running: var(--status-running);
+	--color-status-running-foreground: var(--status-running-foreground);
+	--color-status-retrying: var(--status-retrying);
+	--color-status-retrying-foreground: var(--status-retrying-foreground);
+	--color-status-done: var(--status-done);
+	--color-status-done-foreground: var(--status-done-foreground);
+	--color-status-failed: var(--status-failed);
+	--color-status-failed-foreground: var(--status-failed-foreground);
+	--color-status-cancelled: var(--status-cancelled);
+	--color-status-cancelled-foreground: var(--status-cancelled-foreground);
+	--color-status-completed-with-errors: var(--status-completed-with-errors);
+	--color-status-completed-with-errors-foreground: var(
+		--status-completed-with-errors-foreground
+	);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
@@ -147,85 +219,119 @@
 }
 
 .dark {
-	--background: oklch(0.145 0 0);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.205 0 0);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.205 0 0);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.922 0 0);
-	--primary-foreground: oklch(0.205 0 0);
-	--secondary: oklch(0.269 0 0);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.269 0 0);
-	--muted-foreground: oklch(0.708 0 0);
-	--accent: oklch(0.269 0 0);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.556 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
-	--sidebar: oklch(0.205 0 0);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.556 0 0);
+	/* Neutral base (zinc) */
+	--background: oklch(14.1% 0.005 285.823); /* zinc-950 */
+	--foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--card: oklch(21% 0.006 285.885); /* zinc-900 */
+	--card-foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--popover: oklch(21% 0.006 285.885); /* zinc-900 */
+	--popover-foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--secondary: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--secondary-foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--muted: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--muted-foreground: oklch(70.5% 0.015 286.067); /* zinc-400 */
+	--accent: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--accent-foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--border: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--input: oklch(27.4% 0.006 286.033); /* zinc-800 */
+
+	/* Brand accent (violet) */
+	--primary: oklch(54.1% 0.281 293.009); /* violet-600 */
+	--primary-foreground: oklch(1 0 0); /* white */
+	/* Links and accent text */
+	--primary-text: oklch(70.2% 0.183 293.541); /* violet-400 */
+	--ring: oklch(60.6% 0.25 292.717); /* violet-500 */
+
+	/* Other fills, each with white text */
+	--destructive: oklch(57.7% 0.245 27.325); /* red-600 */
+	--destructive-foreground: oklch(1 0 0); /* white */
+	--destructive-text: oklch(70.4% 0.191 22.216); /* red-400 */
+	--success: oklch(50.8% 0.118 165.612); /* emerald-700 */
+	--success-foreground: oklch(1 0 0); /* white */
+	--success-text: oklch(76.5% 0.177 163.223); /* emerald-400 */
+
+	/* Status tones: badge fill and its text */
+	--status-waiting: oklch(27.9% 0.041 260.031); /* slate-800 */
+	--status-waiting-foreground: oklch(92.9% 0.013 255.508); /* slate-200 */
+	--status-running: oklch(28.2% 0.091 267.935); /* blue-950 */
+	--status-running-foreground: oklch(88.2% 0.059 254.128); /* blue-200 */
+	--status-retrying: oklch(27.9% 0.077 45.635); /* amber-950 */
+	--status-retrying-foreground: oklch(92.4% 0.12 95.746); /* amber-200 */
+	--status-done: oklch(26.2% 0.051 172.552); /* emerald-950 */
+	--status-done-foreground: oklch(90.5% 0.093 164.15); /* emerald-200 */
+	--status-failed: oklch(25.8% 0.092 26.042); /* red-950 */
+	--status-failed-foreground: oklch(88.5% 0.062 18.334); /* red-200 */
+	--status-cancelled: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--status-cancelled-foreground: oklch(92% 0.004 286.32); /* zinc-200 */
+	--status-completed-with-errors: oklch(26.6% 0.079 36.259); /* orange-950 */
+	--status-completed-with-errors-foreground: oklch(
+		90.1% 0.076 70.697
+	); /* orange-200 */
+
+	/* Sidebar */
+	--sidebar: oklch(21% 0.006 285.885); /* zinc-900 */
+	--sidebar-foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--sidebar-primary: oklch(54.1% 0.281 293.009); /* violet-600 */
+	--sidebar-primary-foreground: oklch(1 0 0); /* white */
+	--sidebar-accent: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--sidebar-accent-foreground: oklch(98.5% 0 none); /* zinc-50 */
+	--sidebar-border: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	--sidebar-ring: oklch(60.6% 0.25 292.717); /* violet-500 */
 }
 
+/*
+ * Button colours: button.tsx resolves its `variant` × `color` matrix through
+ * these --btn-* properties, picked by the data-color attribute.
+ */
 [data-slot='button'] {
-	--btn-bg: var(--color-brand-main);
-	--btn-fg: var(--color-light-main);
-	--btn-border: var(--color-border-subtle);
-	--btn-text: var(--color-dark-main);
-	--btn-tint: var(--color-white-tint-10);
-	--btn-tint-hover: var(--color-white-tint-12);
+	--btn-bg: var(--primary);
+	--btn-fg: var(--primary-foreground);
+	--btn-border: var(--border);
+	--btn-text: var(--foreground);
+	--btn-tint: oklch(1 0 0 / 10%); /* white at 10% */
+	/* A white tint shows no hover on a light page; the accent surface shows in both themes. */
+	--btn-tint-hover: var(--accent);
 	--btn-muted: var(--muted);
 }
 
 [data-slot='button'][data-color='secondary'] {
-	--btn-bg: var(--color-dark-surface);
-	--btn-fg: var(--color-brand-secondary);
+	--btn-bg: var(--secondary);
+	--btn-fg: var(--secondary-foreground);
 }
 
+/* Fixed light colours in both themes: this colour sits on dark or brand surfaces. */
 [data-slot='button'][data-color='white'] {
-	--btn-bg: var(--color-brand-secondary);
-	--btn-fg: var(--color-dark-main);
-	--btn-text: white;
-	--btn-tint: rgb(255 255 255 / 30%);
-	--btn-tint-hover: rgb(255 255 255 / 20%);
-	--btn-muted: rgb(255 255 255 / 10%);
+	--btn-bg: oklch(96.7% 0.001 286.375); /* zinc-100 */
+	--btn-fg: oklch(14.1% 0.005 285.823); /* zinc-950 */
+	--btn-text: oklch(1 0 0); /* white */
+	--btn-tint: oklch(1 0 0 / 30%);
+	--btn-tint-hover: oklch(1 0 0 / 20%);
+	--btn-muted: oklch(1 0 0 / 10%);
 }
 
 [data-slot='button'][data-color='destructive'] {
 	--btn-bg: var(--destructive);
-	--btn-fg: white;
+	--btn-fg: var(--destructive-foreground);
 	--btn-border: var(--destructive);
-	--btn-text: var(--destructive);
+	--btn-text: var(--destructive-text);
 	--btn-muted: color-mix(in oklch, var(--destructive) 10%, transparent);
 }
 
 [data-slot='button'][data-color='success'] {
-	--btn-bg: var(--color-brand-success);
-	--btn-fg: white;
-	--btn-border: var(--color-brand-success);
-	--btn-text: var(--color-brand-success);
-	--btn-muted: color-mix(in oklch, var(--color-brand-success) 10%, transparent);
+	--btn-bg: var(--success);
+	--btn-fg: var(--success-foreground);
+	--btn-border: var(--success);
+	--btn-text: var(--success-text);
+	--btn-muted: color-mix(in oklch, var(--success) 10%, transparent);
 }
 
+/* High-contrast: the text colour as a fill, so it inverts with the theme. */
 [data-slot='button'][data-color='dark'] {
-	--btn-bg: var(--color-dark-main);
-	--btn-fg: white;
-	--btn-border: var(--color-dark-main);
-	--btn-text: var(--color-dark-main);
-	--btn-muted: color-mix(in oklch, var(--color-dark-main) 10%, transparent);
+	--btn-bg: var(--foreground);
+	--btn-fg: var(--background);
+	--btn-border: var(--foreground);
+	--btn-text: var(--foreground);
+	--btn-muted: color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 [data-slot='button'][data-variant='ghost'][data-color='primary']:hover,
@@ -246,7 +352,7 @@
 	/* Thin, subtle scrollbar matching the default body scrollbar. */
 	.scrollbar-thin {
 		scrollbar-width: thin;
-		scrollbar-color: var(--color-border-subtle) transparent;
+		scrollbar-color: var(--border) transparent;
 	}
 
 	.scrollbar-thin::-webkit-scrollbar {
@@ -259,7 +365,7 @@
 	}
 
 	.scrollbar-thin::-webkit-scrollbar-thumb {
-		background-color: var(--color-border-subtle);
+		background-color: var(--border);
 		border-radius: 9999px;
 	}
 }

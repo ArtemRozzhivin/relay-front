@@ -1,5 +1,7 @@
 import { type JSX } from 'react';
 
+import { cn } from '@/shared/lib';
+
 import { LoadingSpinner } from '../spinner';
 
 interface PageLoadingProps {
@@ -13,7 +15,10 @@ export function PageLoading({
 }: PageLoadingProps): JSX.Element {
 	return (
 		<div
-			className={`flex min-h-[40vh] items-center justify-center text-sm text-foreground ${className ?? ''}`}
+			className={cn(
+				'flex min-h-96 items-center justify-center text-sm text-foreground',
+				className,
+			)}
 			aria-live="polite"
 		>
 			<LoadingSpinner size="lg" text={text} variant="brand" />

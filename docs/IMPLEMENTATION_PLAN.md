@@ -920,7 +920,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Docs:** TSDoc on `baseQuery`, `getRelayError`, `getErrorMessage`, `applyServerFieldErrors`,
     `useIdempotencyKey`.
 
-- [ ] **F1.3 · UI kit completion, palette and status tokens** · lane S · deps F0.3 · W1a · parallel-safe (owns `src/shared/ui/**`, `globals.css`)
+- [x] **F1.3 · UI kit completion, palette and status tokens** · lane S · deps F0.3 · W1a · parallel-safe (owns `src/shared/ui/**`, `globals.css`)
   - **Build:**
     - **Palette (U1, answered 2026-12-04: a recommended palette now; the user may swap it later).**
       Every colour is a token in `globals.css`, so a swap is a one-file change; components use token
