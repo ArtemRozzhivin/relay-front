@@ -985,7 +985,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     the palette names its Tailwind shades, and a swap edits this file only, guarded by the contrast
     test.
 
-- [ ] **F1.4 · Job and pipeline domain model** · lane S → J/P · deps F1.1, F0.2 (`@x`) · W1b · parallel-safe (new folders)
+- [x] **F1.4 · Job and pipeline domain model** · lane S → J/P · deps F1.1, F0.2 (`@x`) · W1b · parallel-safe (new folders)
   - **Scaffold:** `npx plop entity job`, `npx plop entity pipeline`, `npx plop x job pipeline`,
     `npx plop x pipeline job`, `npx plop x job product` (the `x` generator checks only that the
     producer exists, `plopfile.mjs:349-358`, so it runs before F1.5 creates `product`); then lint-fix
