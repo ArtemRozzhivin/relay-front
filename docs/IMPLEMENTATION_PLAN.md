@@ -885,20 +885,28 @@ X-TIME, X-FMT · SESSION-01, 08, 10–12, 17–20 · RT-01, 02, 15 · SPEC-01, S
       every error becomes a `RelayQueryError` carrying `requestId` (body, else `X-Request-Id`) and
       `retryAfterSeconds` from `meta.response`. _Why: `FetchBaseQueryError` keeps no headers._
     - `api-error.ts`: `getRelayError(e) → RelayError` (`kind`, `status`, `code`, `message`,
-      `details`, `requestId`, `retryAfterSeconds`, `isCap`); `getErrorMessage(e, { copy, fallback })`;
+      `details`, `requestId`, `retryAfterSeconds`, `isCap`); `getErrorMessage(e, options?: { copy?, fallback? })`;
       `isCapError` (a 429 with no `Retry-After`), `isNotFound`, `parseValidationDetails`.
     - `fetch-error-middleware.ts`: the network copy from C3.
     - `session/access-token.ts`: in-memory get/set/clear/subscribe and `exp`.
       `session/session-events.ts`: `RefreshResult`, `sessionEnded` (`createAction`,
       `{ reason: 'expired' | 'signed-out-elsewhere' }`), and `AuthUser`, `SignedIn` re-exported.
-    - `shared/types`: `Result<T>` and `RelayError` (L2); `AuthUser` and `SignedIn`
+    - `shared/types`: `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }` and
+      `RelayError = { kind: 'api' | 'network' | 'unknown'; status: number | null; code: string;
+message: string; details: string[]; requestId: string | null; retryAfterSeconds: number |
+null; isCap: boolean }` (L2; `code` is the API's code, `'NETWORK_ERROR'` for `network`,
+      `'UNKNOWN_ERROR'` for `unknown`; CCR-W1a-1); `AuthUser` and `SignedIn`
       (`{ accessToken, user }`). _Why here: `features/session-server` may not import
       `@/shared/api` (F1.11 guard), and its handlers must answer exactly this shape._
     - `lib`: `compactParams` (drops `undefined`, `null`, `''`); `applyServerFieldErrors(setError,
 details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` (no
-      verification, server-safe); `safeReturnPath` (relative, `/` but not `//`, not `/api/`);
+      verification, server-safe); `safeReturnPath` (relative: one leading `/`, the next character neither `/` nor `\\`, no control
+      characters, not `/api/`; else `/`: session.md → Return paths, CCR-W1a-3);
       `formatMoney`, `formatDuration`, `isUuid`; `emailSchema` (trimmed, lower-cased: M6) and
       `passwordSchema` (8+).
+    - `utils.ts`: `cn` uses `extendTailwindMerge` with the `text-body-*` sizes of `globals.css`
+      (default tailwind-merge reads them as colours and drops the size beside `text-muted-foreground`;
+      a `utils.test.ts` proves both cases; CCR-W1a-4).
     - Hooks: `useIdempotencyKey()` → `{ get, reset }`, one `crypto.randomUUID()` per intent;
       `useRetryAfterCountdown()` → `{ remaining, isBlocked, start(seconds) }`.
   - **Accept:** T0-04 (header half), T0-07 (middleware); X-ENV-02..04, X-DATA-03, X-CACHE-01,
@@ -907,7 +915,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Tests:** `base-query.test.ts` (Bearer sent / absent; `requestId` from the header; 429 →
     `retryAfterSeconds`; fetch throws → `kind: 'network'`); `api-error.test.ts` (framework codes
     never show their message; 429 without `Retry-After` is a cap); one file per helper
-    (`safeReturnPath('//evil.com')` → `/`; `payload.skus` → `skus` via `fieldMap`); the key is stable
+    (`safeReturnPath` gives `/` for `//evil.com`, `/\\evil.com`, `/\t/evil.com`, `https://evil.com`; `payload.skus` → `skus` via `fieldMap`); the key is stable
     until `reset`; the countdown reaches 0 under fake timers.
   - **Docs:** TSDoc on `baseQuery`, `getRelayError`, `getErrorMessage`, `applyServerFieldErrors`,
     `useIdempotencyKey`.
@@ -1029,11 +1037,11 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Tests:** prices (USD; JPY no decimals); every image state (READY never returns `imageUrl`);
     enrichment view; `hasActiveKey`; WHEN `sessionEnded` THEN signed-out with its reason.
 
-- [ ] **F1.6 · Contract specs and ADRs** · lane D · deps F0.5 · W1a · parallel-safe (docs) · reviewed by the lead before F1.7 and F1.8 dispatch
+- [x] **F1.6 · Contract specs and ADRs** · lane D · deps F0.5 · W1a · parallel-safe (docs) · reviewed by the lead before F1.7 and F1.8 dispatch
   - **Files:** `docs/specs/session.md`, `docs/specs/realtime.md`, `docs/adr/0001-session-bff-and-memory-token.md`,
     `0002-server-only-session-slice.md`, `0003-socket-as-cache-hint.md`,
     `0004-infinite-queries-for-cursor-lists.md`.
-  - **Build:** template `docs/specs/README.md:27-81`.
+  - **Build:** template `docs/specs/README.md:36-90`.
     - `session.md` (SPEC-01) covers its required list and fixes: success bodies bare
       `{ accessToken, user }` as `docs/relay/integration.md:43`, errors as Relay envelopes (L6,
       DC11); logout inside the `relay-refresh` lock (L7); only `signed-out` broadcast (L8); no
@@ -1069,6 +1077,10 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     - Re-auth in `base-query.ts`: wait for an in-flight refresh; 401 **and** `UNAUTHORIZED` →
       refresh → session: retry **once**; `'signed-out'`: dispatch `sessionEnded({ reason: 'expired' })`;
       `'unavailable'`: a network-kind error, still signed in. Never for other codes or session routes.
+      The request remembers the token it went out with: a 401 after another refresh settled resends
+      once with the current token and doesn't refresh; the resend's answer is final (a 401 on it is
+      an ordinary error, still signed in). Without `navigator.locks` the per-tab queue makes
+      `withSessionLock` and `refreshSession` wait for each other (session.md §5–§6, CCR-W1a-5).
     - `resetSessionStateForTests()`.
   - **Accept:** SESSION-01, 08, 09 (channel), 12, 17, 19, 20; X-ENV-04.
   - **Tests:** two calls → one request; two "tabs" through a test-local fake `navigator.locks`
@@ -1076,7 +1088,9 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     or without F1.9's global polyfill) run one after the other;
     401 → signed-out; 429/503/network → unavailable; no `navigator.locks` still works; base query:
     one refresh then a retry with the new Bearer; two concurrent 401s → one refresh;
-    `INVALID_CREDENTIALS` → no refresh; signed-out → `sessionEnded`.
+    `INVALID_CREDENTIALS` → no refresh; signed-out → `sessionEnded`; a 401 after the refresh settled →
+    resend, no second refresh; the resend's 401 → error, still signed in; no locks, sign-out during an
+    in-flight refresh → the holder stays empty.
   - **Docs:** TSDoc; why-comments on the lock name, the shared promise, "retry once".
 
 - [ ] **F1.8 · Realtime transport core** · lane S · deps F1.2, F1.6 · W1c · parallel-safe (owns `src/shared/api/realtime/**`)
@@ -1084,12 +1098,15 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Build:** `createRelaySocket()` — `io(apiUrl + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) =>
 cb({ token: getAccessToken() }), autoConnect: false })`, defaults otherwise
     (`docs/relay/integration.md:168-178`); the status slice `idle|connecting|live|reconnecting|offline`
-    - `since`; `createInvalidationBatcher({ dispatch, windowFor })` → `{ schedule(tags), flush(),
-dispose() }`, deduping tags and calling `api.util.invalidateTags` at most once per window per tag
+    - `since`; `createInvalidationBatcher({ dispatch, windowFor })` → `{ schedule(tags), flush(extraTags?),
+dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra tags, nothing when
+      both are empty: realtime.md, CCR-W1a-6), deduping tags and calling `api.util.invalidateTags` at most once per window per tag
       (the per-tag window lets each infinite list's LIST tag follow L26).
   - **Accept:** RT-01, RT-02 (factory), RT-15; SHELL-02 (states); X-429-04.
   - **Tests:** 50 events in one window → one call with deduped tags; a longer per-tag window is
-    honoured; status transitions; `auth` reads the **current** token (mocked `io`).
+    honoured; status transitions; `auth` reads the **current** token (mocked `io`); a pending
+    `{Job,'LIST'}` plus `flush(['Job','Pipeline','Product'])` → one dispatch, no timer left;
+    `flush()` with nothing pending → none.
 
 - [ ] **F1.9 · Test harness** · lane T · deps F1.4, F1.5, F1.7, F1.10, F0.5 · W1d, after F1.10 · ⚠ owns `src/__tests__/**`, `src/shared/api/msw/**`
   - **Files:** `src/__tests__/{setup.ts,test-utils.tsx}`, `src/__tests__/fixtures/*.ts`,
@@ -1131,7 +1148,8 @@ ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRen
     children on the server, and one rendered outside it is wrapped in `<Suspense>`; add
     `docs/specs` and `docs/adr` to `CLAUDE.md`'s table (this plan and `docs/requirements.md` are
     there since 2026-12-04). Lint guard (L1): an
-    override on `src/features/session-server/**` with `@typescript-eslint/no-restricted-imports`
+    override on `src/features/session-server/**` (its `*.test.*` / `*.spec.*` files ignored) with
+    `@typescript-eslint/no-restricted-imports`
     forbidding `@/shared/api*`, `@/shared/ui*`, `@/shared/lib/hooks*` and value imports from
     `@/entities/*` (`allowTypeImports: true`).
   - **Accept:** T0-05 (skill), T0-07 (decision written), X-STATE-02, X-FSD-01..03, X-PROC-06,
@@ -1166,7 +1184,7 @@ get-probes infinite`; `npx plop endpoint zz-probe create-probe mutation </dev/nu
 - [x] **F1.13 · Correct `docs/relay/`** · lane D · deps F0.6a · W1a · lead-owned (a doc agent drafts; its write set is `docs/relay/*.md`; the lead checks every citation)
   - **Files:** `docs/relay/{README,api,domain,integration,screens}.md`.
   - **Build:** apply AD1–AD8 and DC12–DC15 (the in-doc fixes); update the stamp at
-    `docs/relay/api.md:4` from F0.6a (the API checkout is `feature/deployment` at `7f9c97f`, no
+    `docs/relay/api.md:4` from F0.6a (the API checkout is `feature/auto-deploy` at `bcfd4ef`, the merge of `feature/deployment`, no
     `src/` change since `3b0a7de` when this plan was written); add `SERVICE_UNAVAILABLE` to api.md
     §9; record L6/L7/L8 in integration.md §1 and "reactions return tags" in §2; correct the
     deployment facts ([below](#deployment-facts)) in `docs/relay/README.md:70` and integration.md §5
@@ -1217,7 +1235,8 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     `model/handle-{login,refresh,logout}.ts` taking a `NextRequest`. Success bodies bare
     `{ accessToken, user }`, typed `SignedIn` from `@/shared/types`; API errors pass through
     unchanged (status, envelope, `Retry-After`); handler-made errors are envelopes with a generated
-    `requestId` (L6); no refresh token in any body. Refresh: no cookie → 401 without a call; API 401
+    `requestId` (L6); no refresh token in any body. Login: no answer, timeout or a body that isn't an envelope → 503 `SERVICE_UNAVAILABLE`. Refresh:
+    no cookie → 401 `INVALID_REFRESH_TOKEN` without a call (CCR-W1a-7); API 401
     of **any** code → clear the cookie, 401; 429 → keep, pass `Retry-After`; 5xx/timeout → keep, 503
     `SERVICE_UNAVAILABLE`. Logout: forward `Authorization`; on 401 refresh with the cookie's token
     and retry; always clear and answer 204. Route files only re-export (SESSION-07). `proxy.ts`:
@@ -1232,7 +1251,8 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     cleared; proxy redirects `/jobs?status=FAILED` with an encoded `next` and lets `/login` through.
   - **Docs:** session.md Implementation → "Route handlers and proxy" (handler table, the
     missing-`Origin` rule) — this repo's own API, so the global "changed API → spec" rule lands here.
-  - **Verify:** scoped, plus the rules grep shows no `@/shared/api` or `@/shared/ui` in the slice.
+  - **Verify:** scoped, plus the rules grep shows no `@/shared/api` or `@/shared/ui` in the slice's
+    source files (`*.test.ts` excluded: they import `@/shared/api/msw`; CCR-W1a-8).
 
 - [ ] **F2.2 · Session entity runtime** · lane A · deps G1 · W2 · parallel-safe (takes over `src/entities/session/**`)
   - **Build:** `api/session.ts` — `register` (`POST /auth/register` straight to the API, AUTH-05);
@@ -1253,7 +1273,9 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     (Implementation → "Gate and guards" only; serialises with F2.1 on that file).
   - **Build:** one start-up `refreshSession()` per tab with a module-level guard (Strict Mode would
     otherwise spend a second refresh token, R4); `PageLoading` while `unknown`; `'unavailable'` → a
-    full page "Can't reach Relay" with Retry; proactive refresh at `exp − PROACTIVE_REFRESH_LEAD_MS`
+    full page "Can't reach Relay" with Retry; proactive refresh `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)` after the token
+    arrives, `lifetime = (exp − iat) × 1000`, never comparing `exp` with the browser clock (session.md
+    §4, CCR-W1a-9)
     and again on `visibilitychange` when overdue; `'unavailable'` → retry after `REFRESH_RETRY_MS`
     while the token is valid; a `signed-out` message → clear token, `sessionEnded({ reason:
 'signed-out-elsewhere' })`; any move to signed-out → `resetApiState`. `RequireSession` →
@@ -1264,7 +1286,8 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
   - **Accept:** SESSION-09 (listen), 13, 14, 21; SHELL-05, SHELL-07 (client half); AUTH-10 (reason),
     AUTH-11.
   - **Tests:** loader while pending; 503 → "Can't reach Relay" and Retry calls again; a session →
-    children and a refresh scheduled at `exp − 60 s`; two gates (Strict Mode) → one request; a
+    children and a refresh scheduled `lifetime − 60 s` after receipt, also with the clock 20 minutes
+    ahead (one refresh per lifetime, not a loop); two gates (Strict Mode) → one request; a
     broadcast signs out and resets the API state; `RequireSession` encodes `next`.
   - **Docs:** session.md Implementation → "Gate and guards"; `SessionGate`'s TSDoc states the
     no-children-on-the-server rule and why.
@@ -1393,7 +1416,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     (socket.io-client 4.8 emits `reconnect_*` only there); `idle` after a client-initiated
     disconnect (sign-out); `offline` after `OFFLINE_AFTER_MS` or `navigator.onLine === false`
     (`reconnect_failed` only as a fallback: attempts are unlimited by default); every `connect` →
-    `batcher.flush()` then invalidate `['Job','Pipeline','Product']`; `connect_error 'unauthorized'`
+    `batcher.flush(['Job','Pipeline','Product'])`, one invalidation (CCR-W1a-6); `connect_error 'unauthorized'`
     → `refreshSession()` → session: `connect()`, `'signed-out'`: `sessionEnded`, `'unavailable'`:
     `connect()` after `SOCKET_UNAVAILABLE_RETRY_MS`; `job.updated` → read the cached type, then
     `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`, union of tags into
@@ -1415,7 +1438,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 - [ ] **F3.5 · Jobs table widget** · lane J · deps F3.1, F3.2 · W3 · parallel-safe
   - **Files:** `src/widgets/jobs-table/**` (`npx plop widget jobs-table`).
   - **Build:** props `filters`, `limit`, `showLoadMore`, `emptyState`; columns per
-    `docs/relay/screens.md:46-47` (relative time, absolute in a tooltip); row → `ROUTING_PATH.JOB(id)`;
+    `docs/relay/screens.md:46-47` (relative time, absolute in a tooltip); row → `ROUTING_PATH.JOB_DETAILS(id)`;
     `LoadMoreButton`; `ErrorState`; skeleton rows; no total.
   - **Accept:** JOBS-02, 03; X-STATE-01 (list), X-TIME-01.
   - **Tests:** a page renders and Load more appends; empty → `emptyState`; 500 → the reference;
@@ -2111,7 +2134,7 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 | L6  | Handlers answer success bare `{ accessToken, user }`; errors as Relay envelopes                                          | Matches `integration.md:43`; one error parser everywhere (DC11)                                                                                                                         |
 | L7  | Logout runs inside the `relay-refresh` lock                                                                              | A refresh mid-logout would mint a token after revocation                                                                                                                                |
 | L8  | Only `signed-out` is broadcast (SESSION-09's optional token broadcast is not built)                                      | Smaller surface; each tab refreshes under the lock anyway                                                                                                                               |
-| L9  | Without `navigator.locks`: a per-tab promise and a console warning                                                       | Dev over a LAN IP must still work (SESSION-19)                                                                                                                                          |
+| L9  | Without `navigator.locks`: a per-tab promise and queue (sign-out and refresh wait for each other) and a console warning  | Dev over a LAN IP must still work (SESSION-19)                                                                                                                                          |
 | L10 | The shell is documented in `overview.md`                                                                                 | `docs/pages/README.md:24` puts route-less screens in a host doc                                                                                                                         |
 | L11 | Redux slices by hand; `useSelector` with each slice's selectors below `app`; no `redux-slice` generator                  | The generator writes into `features/` and needs `app` types                                                                                                                             |
 | L12 | `SESSION_ROUTES` beside `API_ROUTES`                                                                                     | Same-origin paths don't mix with API paths                                                                                                                                              |
@@ -2210,9 +2233,18 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md:677-683`
 
 The lead appends a row for each accepted CCR.
 
-| CCR | Date | Contract / file | Change | Requested by | Consumers told |
-| --- | ---- | --------------- | ------ | ------------ | -------------- |
-|     |      |                 |        |              |                |
+| CCR        | Date       | Contract / file          | Change                                                                                                                                                                     | Requested by | Consumers told              |
+| ---------- | ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------- |
+| CCR-W1a-1  | 2026-12-04 | C1 `shared/types`        | `Result<T>` is `{ ok, data } \| { ok, error }`; `RelayError.code` always a string (`NETWORK_ERROR`, `UNKNOWN_ERROR` for non-API kinds); `getErrorMessage` options optional | F1.11        | F1.2, F1.12 (briefs)        |
+| CCR-W1a-2  | 2026-12-04 | C3 `api.md` caps row     | Cap copy per code (domain.md §8); a place frees on job/pipeline finish, key revoke, or a slip turning 24 h old                                                             | F1.1         | F1.13 (applied by the lead) |
+| CCR-W1a-3  | 2026-12-04 | C9 `safeReturnPath`      | Also refuses `/\\host` and control characters                                                                                                                              | F1.6         | F1.2, F2.3, F2.4            |
+| CCR-W1a-4  | 2026-12-04 | C9 `shared/lib/utils.ts` | `cn` knows the `text-body-*` sizes (`extendTailwindMerge`)                                                                                                                 | F1.3         | F1.2                        |
+| CCR-W1a-5  | 2026-12-04 | C7 re-auth               | Remember the request's token; the resend's answer is final; the L9 per-tab queue                                                                                           | F1.6         | F1.7                        |
+| CCR-W1a-6  | 2026-12-04 | C8 batcher               | `flush(extraTags?)`, one dispatch; F3.4's connect uses it                                                                                                                  | F1.6         | F1.8, F3.4                  |
+| CCR-W1a-7  | 2026-12-04 | F2.1 handlers            | Refresh without a cookie → 401 `INVALID_REFRESH_TOKEN`; Login with no answer → 503                                                                                         | F1.13        | F2.1                        |
+| CCR-W1a-8  | 2026-12-04 | L1 lint guard            | The `session-server` override ignores its test files (they need `@/shared/api/msw`)                                                                                        | F1.11        | F1.11, F2.1                 |
+| CCR-W1a-9  | 2026-12-04 | F2.3 proactive refresh   | Timed from receipt over `exp − iat`, a half-life floor; never `exp` vs the browser clock                                                                                   | F1.6         | F2.3                        |
+| CCR-W1a-10 | 2026-12-04 | F3.5                     | `ROUTING_PATH.JOB_DETAILS(id)`, the name F1.1 froze                                                                                                                        | F1.1         | F3.5                        |
 
 ---
 
