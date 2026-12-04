@@ -718,7 +718,7 @@ X-PROC-01
     `select.test.tsx` (label associated).
   - **Verify:** gate checks.
 
-- [ ] **F0.4 · Template cleanup — its own PR** · 1 agent · deps F0.3 · W0 · ⚠ `package.json`
+- [x] **F0.4 · Template cleanup — its own PR** · 1 agent · deps F0.3 · W0 · ⚠ `package.json`
   - **Files:** `package.json`, `package-lock.json`, `README.md`, `app/layout.tsx`,
     `cypress/e2e/home.cy.ts` (delete), `cypress/fixtures/example.json` (delete), `cypress.config.ts`,
     `src/shared/lib/validation/{phone.ts,index.ts}`, `src/shared/lib/index.ts`,
@@ -737,7 +737,7 @@ X-PROC-01
     _Why separate: `docs/relay/README.md:146` asks for the cleanup in its own commit, so it is its
     own PR (PR04)._
 
-- [ ] **F0.5 · Spikes (throwaway)** · 1 agent · deps F0.4 · W0 · writes only `src/__tests__/spikes/**`, deleted at the end · no PR (runs in PR04's worktree after F0.4's commit; nothing is staged)
+- [x] **F0.5 · Spikes (throwaway)** · 1 agent · deps F0.4 · W0 · writes only `src/__tests__/spikes/**`, deleted at the end · no PR (runs in PR04's worktree after F0.4's commit; nothing is staged)
   - **S1 · RTK 2.12 infinite queries** (lockfile `package-lock.json:6302`): against MSW, prove
     `build.infiniteQuery` with `initialPageParam: null` / `getNextPageParam`; `updateQueryData`
     patching `data.pages[i].items`; how many requests one invalidation of a 3-page query costs;
@@ -754,6 +754,50 @@ X-PROC-01
     lead amends F1.12 and F3.1 before W1c.
   - **Done check:** `src/__tests__/spikes` no longer exists.
     _Why: three contracts (C4, C10, C12) depend on library behaviour nobody has run yet._
+  - **Results** (2026-12-04; each answer proven by a real run, evidence in the lead's notes):
+    - **S1 passes → ADR 0004 (F1.6), F3.1.** `build.infiniteQuery` with `initialPageParam: null`
+      and `getNextPageParam: (last) => last.nextCursor` (`hasNextPage` tests `!= null`). `query`
+      receives `{ queryArg, pageParam }`; `updateQueryData` drafts are `{ pages, pageParams }`;
+      `selectCachedArgsForQuery` works on an infinite endpoint; each filter arg is its own cache
+      entry. One invalidation (or `refetch()`) of a 3-page list costs 3 sequential requests, re-chained
+      from the first page with no duplicates; the old pages stay until all succeed, and a failure
+      keeps them. `maxPages` is ruled out: it drops the newest page and needs a backward cursor.
+      Socket-driven list invalidations stay debounced: each costs one request per loaded page.
+    - **C4 (F1.2):** `fetchBaseQuery` drops `undefined` params but sends `null` as `cursor=null`;
+      `compactParams` drops `null`, `undefined` and `''`. F0.4 deleted `src/shared/lib/validation/`
+      (it held only `phone.ts`): F1.2 recreates it and re-adds its export to `src/shared/lib/index.ts`.
+    - **C10 (F1.9) — blocker without a fix.** Under jsdom every `fetchBaseQuery` request fails with
+      `RequestInit: Expected signal … to be an instance of AbortSignal` (jsdom's `AbortSignal`, Node's
+      `Request`). `setup.ts`, before `server.listen`, stubs `Request` with a subclass that bridges a
+      foreign signal to a native `AbortController`. Also: `navigator.locks` is missing (a test-local
+      FIFO fake installed through `vi.stubGlobal('navigator', new Proxy(navigator, …))`; a plain object
+      breaks jsdom's getters); `BroadcastChannel` and `crypto.randomUUID` already exist; fail the test
+      on MSW's `request:unhandled` event (`onUnhandledRequest: 'error'` alone passes when the code
+      catches the fetch error); keep Vitest's default `forks` pool (`threads` leaks `BroadcastChannel`
+      messages between files); `setup.ts` already runs under `// @vitest-environment node`, so guard
+      new browser-only lines with `typeof window`; a test loading `next/experimental/testing/server`
+      sets `globalThis.AsyncLocalStorage` first (`vi.hoisted`); an `installNodeFormData()` helper for F4.3.
+    - **F4.3, F4.4:** jsdom's `FormData` reaches MSW as the text `[object FormData]`, so the
+      field-order test stubs Node's `FormData`, `Blob` and `File` per test and builds the Blob under
+      the stub; F4.4's flow tests don't read the body. MSW fires one synthetic upload progress event:
+      test the progress maths as a pure function. Under MSW `xhr.abort()` fires no event and a late
+      response still loads, so the uploader settles its own promise from the `AbortSignal` and ignores
+      later XHR events. MSW models no CORS: the bucket rule is checked only in demos and e2e (R12).
+    - **S3 → F2.1.** `proxy.ts` lives at the repo root (`src/proxy.ts` is ignored without an error);
+      `export function proxy(request: NextRequest)` and an inline literal
+      `export const config = { matcher }` (re-exporting `config`, or exporting `runtime`, fails the
+      build); it always runs on Node.js; a `middleware.ts` still works but warns and runs on Edge.
+      Redirects answer 307. Handlers read `request.cookies` and write `response.cookies`, never
+      `cookies()` from `next/headers` (it throws outside a request scope, as in tests);
+      `cookies.delete` drops HttpOnly and SameSite unless they are passed. Matcher
+      `'/((?!login(?:/|$)|register(?:/|$)|api/|_next/|samples/|.*\\..*).*)'`, tested with
+      `unstable_doesMiddlewareMatch` (the documented `unstable_doesProxyMatch` doesn't exist in 16.3.0).
+    - **C12 (F1.12), F3.9:** `params` and `searchParams` are Promises. The old sync shape type-checks
+      and builds, then reads `undefined` at runtime, so the `page` template emits
+      `params: Promise<{ id: string }>` with `await params`, and client components below a page use
+      `useParams()`.
+    - **Lead:** `next build` type-checks `src/__tests__` too and holds a lockfile: never two builds in
+      one worktree at once.
 
 - [ ] **F0.6a · API source stamp and route diff** · lead · deps — · W0, any time (read-only, no stack)
   - `git -C ../relay-api log -1 --format=%h`, `git -C ../relay-api diff --stat 3b0a7de HEAD -- src`
