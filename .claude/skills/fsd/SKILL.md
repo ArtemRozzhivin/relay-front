@@ -71,13 +71,25 @@ npm run g
 - `npx plop redux-slice <name>`
 - `npx plop test <path-from-src-no-ext> <ExportName>`
 
-Generated code lands lint-clean (each generator runs `eslint --fix` + Prettier).
+Only `page`, `endpoint` and `redux-slice` run `eslint --fix` + Prettier on what they write (`endpoint` on the whole entity folder). After any other generator, run `npx eslint --fix <paths>` and `npx prettier --write <paths>` on the files it wrote.
 
 ## Data — the two-layer pattern
 
 The single RTK Query client is `@/shared/api` (`import { api } from '@/shared/api'`). Extend it, don't recreate it in `app`.
 
-- **Layer 1 — contract:** `entities/<e>/api/<e>.ts` calls `api.injectEndpoints(...)` using `API_ROUTES` + `HTTP_METHODS` from `@/shared/config`, with `providesTags`/`invalidatesTags`; exports the generated hooks. No UX here. (The `endpoint` generator writes this for you.)
+### The Relay API contract
+
+The backend is the Relay API. `docs/relay/api.md` is its contract and wins over any example here or in the generators.
+
+- Every answer is `{ success: true, data, requestId }` (no `message`, no `meta`) or `{ success: false, error: { code, message, details? }, requestId }` (no `category`; `requestId` sits beside `error`). Type them with `ApiSuccessResponse<T>` / `ApiErrorResponse` from `@/shared/types` and unwrap `.data` in `transformResponse`.
+- Branch on `error.code`, never on the message. `details` come only with `VALIDATION_FAILED`, as `"<field.path>: <message>"` or `"<message>"` strings; `parseValidationDetails` from `@/shared/api` splits them into field and form-level errors.
+- Ids are UUID **strings**: `id: string`, and `(id: string) => …` route builders.
+- Paths have **no `/api` prefix** and no version (`/jobs`, `/auth/login`); the base URL comes from `NEXT_PUBLIC_API_URL`.
+- A list answers `Page<T> = { items: T[]; nextCursor: string | null }` (from `@/shared/types`): send `nextCursor` back as `cursor`; `null` marks the last page. No totals, no page numbers.
+
+### The two layers
+
+- **Layer 1 — contract:** `entities/<e>/api/<e>.ts` calls `api.injectEndpoints(...)` using `API_ROUTES` + `HTTP_METHODS` from `@/shared/config`, with `providesTags`/`invalidatesTags`; exports the generated hooks. No UX here. The `endpoint` generator writes only a stub — `build.<kind><unknown, void>` with `url: ''` and no tags, and it adds the `HTTP_METHODS` import only when the file imports nothing from `@/shared/config` yet — so fill in the types, the `API_ROUTES` path, the tags and any missing import yourself.
 - **Layer 2 — consumer hook:** `entities/<e>/model/use-<action>.ts` wraps the raw RTK hook and owns toasts (`toast` from `@/shared/ui`, `getApiErrorMessage` from `@/shared/api`). Import the raw hook from `../api/<entity>` — **not** the slice's public barrel (cycle risk).
 - Response types build on `ApiSuccessResponse<T>` / `ApiErrorResponse` from `@/shared/types`; one type file per operation, never a monolithic `types.ts`.
 

@@ -111,18 +111,18 @@ API, this guide is right.**
 
 Blocking — nothing works without them:
 
-- [ ] **Port 3001:** `"dev": "next dev --turbopack -p 3001"`, `dev:https` and `start` likewise;
+- [x] **Port 3001:** `"dev": "next dev --turbopack -p 3001"`, `dev:https` and `start` likewise;
       `cypress.config.ts` `baseUrl`; `docker-compose.yml` ports; the README.
-- [ ] **`.env.example`:** `NEXT_PUBLIC_API_URL=http://localhost:3000`, with a comment naming the
+- [x] **`.env.example`:** `NEXT_PUBLIC_API_URL=http://localhost:3000`, with a comment naming the
       Relay API.
-- [ ] **The envelope types** in `src/shared/types/api-response.ts`: success
+- [x] **The envelope types** in `src/shared/types/api-response.ts`: success
       `{ success: true; data: T; requestId: string }`, error
       `{ success: false; error: { code: string; message: string; details?: string[] }; requestId: string }`,
       and `Page<T> = { items: T[]; nextCursor: string | null }`.
-- [ ] **`src/shared/api/api-error.ts`:** read `requestId` from the top level (or the `X-Request-Id`
+- [x] **`src/shared/api/api-error.ts`:** read `requestId` from the top level (or the `X-Request-Id`
       header), drop `category`, type `details` as `string[]`, and add a helper that maps
       `VALIDATION_FAILED` details onto form fields.
-- [ ] **The same corrections where the template teaches them:** `.claude/skills/fsd/SKILL.md`,
+- [x] **The same corrections where the template teaches them:** `.claude/skills/fsd/SKILL.md`,
       `plop/templates/entity/model/entity.ts.hbs` (`id: string`), and the example in the comment of
       `src/shared/config/api-routes.ts` (no `/api/` prefix, `id: string`). `docs/PATTERNS.md`
       already shows the right shapes: match them.
