@@ -138,7 +138,7 @@ Blocking — nothing works without them:
 
 Before the first feature:
 
-- [ ] **`HTTP_STATUS_CODES`** (`src/shared/config/http.ts`): add `202` (every start, cancel and
+- [x] **`HTTP_STATUS_CODES`** (`src/shared/config/http.ts`): add `202` (every start, cancel and
       retry answers it), `413`, `422` and `503` (the session handler's "try again later").
 - [ ] **Query failures** are silent today (the network-error toast covers mutations only): decide
       how a failed query shows (an error state in the page, or a toast) and make it consistent.

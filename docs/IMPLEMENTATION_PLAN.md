@@ -848,7 +848,7 @@ X-TIME, X-FMT · SESSION-01, 08, 10–12, 17–20 · RT-01, 02, 15 · SPEC-01, S
 
 ### Tasks
 
-- [ ] **F1.1 · Config tables** · lane S · deps F0.4 · W1a · parallel-safe (owns `src/shared/config/**`)
+- [x] **F1.1 · Config tables** · lane S · deps F0.4 · W1a · parallel-safe (owns `src/shared/config/**`)
   - **Files:** `src/shared/config/{api-routes,path-routes,session-routes,http,api-error-codes,error-copy,messages,realtime,index}.ts`.
   - **Build:**
     - `API_ROUTES` for every route in api.md (AUTH, JOBS incl. `DEAD_LETTERS`, `BULK_RETRY`,
