@@ -103,6 +103,7 @@ Both services read `.env` and bind port 3000, so run one at a time.
 
 ## Documentation
 
+- `docs/relay/` — the Relay API this dashboard is built for: what it is, how to run both apps, the HTTP contract, the domain, session/realtime/upload wiring, and the screens to build. Start at `docs/relay/README.md`
 - `docs/STRUCTURE.md` — FSD layers, segments, public API, `@x` cross-imports
 - `docs/PATTERNS.md` — API / hooks / forms / types / mappers / routing / styling patterns
 - `docs/SCRIPTS.md` — every npm script explained

@@ -1,0 +1,192 @@
+# Relay dashboard — the screens
+
+What to build, in what order, which routes feed each screen, and what the API can't provide yet.
+It follows the owner's dashboard proposal, adjusted to the API as it is. The proposal's billing pages
+(`/pricing`, `/settings/billing`) are left out: the API has no billing.
+
+**Rule for every gap below:** don't invent an endpoint and don't fill a screen with made-up
+numbers. Use the workaround given, or leave the feature out and list it under the page doc's
+"Known limitations". If a gap blocks a screen, stop and tell the user: the API is theirs to change.
+
+When you build a screen, write its page doc in [`docs/pages/`](../pages/README.md), and a spec in
+[`docs/specs/`](../specs/README.md) for the flows marked **spec**.
+
+---
+
+## Build order
+
+| #   | What                                                                                             | Why this order                                                      |
+| --- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| 0   | **Task 0** — wire the template to Relay ([README](README.md#task-0--wire-the-template-to-relay)) | Every later call depends on the envelope, the base URL and the port |
+| 1   | Sign in, register, sign out, the app shell (navigation, connection badge, user menu)             | Every other screen needs a session                                  |
+| 2   | Jobs list and job details, with the socket                                                       | The core loop: a job changes, the screen follows                    |
+| 3   | New import → pipeline page                                                                       | The demo's centrepiece                                              |
+| 4   | Failed jobs: retry one, retry all                                                                | Recovering a failed batch is the second half of the demo            |
+| 5   | Products                                                                                         | The pipeline's output                                               |
+| 6   | API keys, account                                                                                | Self-contained                                                      |
+| 7   | Overview                                                                                         | Composed from the pieces above                                      |
+| 8   | Optional: playground, import history, admin keys                                                 | Nice to have                                                        |
+
+---
+
+## Sign in · `/login`, `/register` — buildable now
+
+- Sign in through the app's own `/api/session/login` ([integration.md §1](integration.md#1-session));
+  register straight against `POST /auth/register`, then sign in.
+- Lowercase and trim the email; require 8+ character passwords in the form.
+- After sign-in, go to the page the user was sent away from, or `/`.
+- Limits to expect: 10 sign-in attempts a minute and 5 registrations an hour per address
+  (`429 TOO_MANY_REQUESTS` with `Retry-After`): show the wait, and disable the button for it.
+- **spec:** `session.md` — sign-in, start-up refresh, refresh across tabs, sign-out of every device.
+
+## Jobs · `/jobs` — buildable now
+
+- `GET /jobs` with **one** status filter and **one** type filter, as URL state (`nuqs`), and
+  "Load more" (`nextCursor`). No total: never write "showing 20 of N".
+- Columns: type, status badge (with **Retrying** and **Stopping…** variants, [domain.md
+  §2](domain.md#2-jobs)), progress, attempts, created (relative), pipeline link if `pipelineId`.
+- Live: `job.updated` patches rows in place; a new job invalidates the list.
+- Gap: no date filter, no "several statuses", no filter by pipeline.
+
+## Job details · `/jobs/[id]` — buildable now
+
+- `GET /jobs/:id`: status, progress, the result by type, the error with its meaning, payload,
+  attempts as "n of m", timestamps, AI cost (`modelUsage`) when not zero, the `correlationId` as
+  "Reference".
+- Actions: **Cancel** (rules in [domain.md §2](domain.md#cancelling)), **Retry** and, for imports,
+  **Start over** (dead letters only), **Download error report** (succeeded import with
+  `invalid > 0`). Disable the button while its request runs; after it, use the job the answer
+  returns.
+- A link to its pipeline when `pipelineId` is set.
+- Gap: no attempts timeline and no logs. Show the latest error and the latest start → finish only.
+- **spec:** `job-actions.md` — cancel and retry: which state allows which, what each answer means.
+
+## New import · `/imports/new` — buildable, with limits
+
+1. Drop or pick a `.csv`. Check it in the browser ([integration.md §3](integration.md#3-uploading-a-csv)):
+   size, required columns. Show a preview of the first 10 rows, read in the browser.
+2. Choose **Import and enrich** (`POST /pipelines`: import, then AI and images) or **Import only**
+   (`POST /jobs`, type `import.csv`).
+3. Start: slip → S3 → submit, with a progress bar for the upload and one `Idempotency-Key` for the
+   click. Then go to the pipeline (or the job).
+
+- Offer a sample CSV to download, with the exact header `sku,name,price,currency,description,imageUrl`
+  and public image links.
+- Gap: the API takes no column mapping and no separate AI or images switch: only the two choices
+  above. A mapping step can be built in the browser by rewriting the header (integration.md §3);
+  it is optional.
+- If a pipeline is already running (`TOO_MANY_RUNNING_PIPELINES`), say so before the upload when you
+  know it, and link to it.
+- **spec:** `csv-import.md` — checks, upload, slip expiry, submit, every failure on the way.
+
+## Pipeline · `/pipelines/[id]` — buildable, the demo screen
+
+- `GET /pipelines/:id` plus `GET /jobs/{importJobId}`. Four stages — Import → AI enrichment ∥
+  Images → Summary — each with its status and progress, derived as in
+  [domain.md §4](domain.md#4-pipelines).
+- Import stage: rows read while running (no total), then imported / invalid, sample bad rows and the
+  error report.
+- Batch stages: "12 of 50 batches done, 1 failed". Progress is per batch.
+- When final: the summary, and the status (**Completed**, **Completed with errors**, **Failed**).
+  On **Failed**, offer "Start a new import" rather than retrying its import: a retried import
+  saves the products but starts no batches.
+- Live: while it is `RUNNING`, refetch the pipeline (debounced) on any `job.updated` event — the
+  event doesn't name its pipeline, and an account runs one at a time; refetch
+  the import job on its own events.
+- **Failed batches** (a workaround): `GET /jobs/dead-letters?type=ai.enrich` and
+  `?type=image.process`, kept where `pipelineId` matches, with **Retry** on each. Fine for a
+  handful; label it "Failed batches".
+- **AI cost** (a workaround): once the pipeline is final, page through `GET /jobs?type=ai.enrich`
+  (limit 100) until you pass the pipeline's `createdAt`, summing `modelUsage.estimatedCostUsd` where
+  `pipelineId` matches. At most 250 batches.
+- If the summary job failed: "The summary step failed — Retry" (the pipeline stays `RUNNING` and
+  blocks new ones until then). Find that job in `GET /jobs/dead-letters?type=pipeline.finalize` by
+  `pipelineId` ([domain.md §4](domain.md#4-pipelines)).
+- Gap: no list of a pipeline's jobs, no product-level progress, no pipeline cancel, no pipeline
+  event. The API could add a `pipelineId` filter on `/jobs`, which would replace both workarounds.
+- **spec:** `pipeline.md` — stages, how each is derived, what live updates do.
+
+## Failed jobs · `/failed` — buildable now
+
+- `GET /jobs/dead-letters` with type, reason (`errorCode`) and date-range filters in the URL;
+  oldest first; "Load more".
+- Group by reason as three tabs or sections (**Can't be fixed by retrying**, **Gave up after
+  retries**, **Workers lost it**, [domain.md §2](domain.md#why-it-failed-errorcode-on-a-dead_lettered-job)).
+  Counts per tab: `POST /jobs/retry` with that `errorCode` and `dryRun: true`, but that route allows
+  only 10 calls a minute, so fetch the counts once on open, not on every change.
+- **Retry** per row; **Retry all matching** with the current filters: dry run → confirm → loop
+  while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed at the
+  moment of the confirm. A call that re-drives nothing means the caps are full: stop and say so.
+- **spec:** `dead-letter-redrive.md` — single and bulk retry, the loop, the caps.
+
+## Products · `/products` — buildable now
+
+- `GET /products`, by sku, "Load more". Thumbnail, sku, name, price, category badge and tags, image
+  and enrichment status with the failure reason ([domain.md §5](domain.md#5-products)).
+- Empty state: "No products yet — import your first CSV" → `/imports/new`.
+- Live: refetch (debounced) when an import, image or AI job succeeds.
+- Gap: no search, filter, sort or total. Filtering only the rows already loaded is acceptable if it
+  says so ("filtering the 100 loaded products"); never page through all 5 000 automatically.
+
+## API keys · `/settings/api-keys` — buildable now
+
+- `GET /api-keys`: name, `prefix…`, scopes, created, last used, revoked.
+- **New key** (name + scopes `read` / `write`): the secret in a dialog once, with Copy and "You won't
+  see this key again." Disabled while an unrevoked key exists.
+- **Revoke** with confirmation.
+- A short "Using your key" block: `Authorization: Bearer relay_…`, what `read` and `write` allow
+  ([api.md §7](api.md#7-api-keys-for-the-sellers-own-scripts)), and a link to the API's `/docs`.
+- `403 API_KEYS_DISABLED` on create: the operator turned keys off; say so and keep the list.
+- **spec:** `api-keys.md` — the one-time secret, one key per account, revocation.
+
+## Account · `/settings` — partly buildable
+
+- Email and role, read from the session (there is no `/auth/me`; `createdAt` is only known right
+  after a sign-in). **Sign out (all devices)**, as in [integration.md §1](integration.md#1-session).
+- Gap: no password change or reset, no email change, no account deletion. Leave them out.
+
+## Overview · `/` — partly buildable
+
+What the API can feed today:
+
+- **The current pipeline**: the newest `import.csv` job with a `pipelineId`
+  (`GET /jobs?type=import.csv&limit=5`), then that pipeline's card with its stages.
+- **Recent activity**: `GET /jobs?limit=20`, kept live by the socket.
+- **Failed jobs**: `GET /jobs/dead-letters?limit=100` → the count of items, or "100+" when
+  `nextCursor` is set, linking to `/failed`.
+- **Quick actions**: New import, Products.
+
+What it can't, and must not fake: jobs in the last 24 hours, success rate, average duration, AI
+spend, throughput chart, queue depth. They need statistics routes the API doesn't have; leave them
+out of the first version rather than drawing empty cards.
+
+## Optional
+
+- **Playground** · `/playground` — submit `MOCK` (duration, steps, failure rate) and `CHARGE`
+  (amount, reference) jobs to show retries, cancel and exactly-once. Useful in a demo.
+- **Import history** · `/imports` — no `GET /pipelines` exists. `GET /jobs?type=import.csv` gives
+  the imports, and each with a `pipelineId` costs one `GET /pipelines/:id`. Fine for one page of 20;
+  note the gap.
+- **Admin · API keys** · `/admin/api-keys` — only for `user.role === 'ADMIN'`
+  ([api.md §8](api.md#8-admin-role-admin-only--not-in-the-openapi-document)). The bulk revoke
+  without an email revokes **every account's** keys: confirm it with a typed phrase.
+
+---
+
+## Missing from the API
+
+For the user to decide on; the screens above work around each one.
+
+| Missing                                                              | Would give                                                                                                    |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /pipelines` (a list)                                            | Import history without N+1 calls                                                                              |
+| `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters`          | A pipeline's failed batches and AI cost in one call                                                           |
+| Statistics: jobs over time, success rate, durations, AI spend        | The overview's KPI cards and charts                                                                           |
+| Product search, filters and a total                                  | A usable catalog over 100 products                                                                            |
+| Per-attempt history                                                  | An attempts timeline on job details                                                                           |
+| Lower-cased emails                                                   | `Bob@x.com` and `bob@x.com` being one account (the client lowercases meanwhile)                               |
+| `GET /auth/me`, and the user in the refresh answer                   | `createdAt` and a fresh role without decoding the token                                                       |
+| Password change and reset, account deletion                          | A complete account page                                                                                       |
+| A pipeline cancel, and pipeline events on the socket                 | Stopping a whole run; a pipeline page that doesn't refetch on every job event                                 |
+| Which AI model answered, or whether API keys are on                  | Honest labels ("demo model"), and a disabled "New key" before the click                                       |
+| A per-address limit that sees the real client behind the Next server | Sign-in and refresh not shared by every user once deployed ([integration.md §5](integration.md#5-deployment)) |

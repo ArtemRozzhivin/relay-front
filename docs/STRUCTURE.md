@@ -32,6 +32,8 @@ Alias: `@/*` → `src/*` (e.g. `@/features/auth`, `@/shared/ui`).
   }
   ```
 - **The pages layer is `_pages`, not `pages`.** Next.js reserves `src/pages` for its legacy Pages Router and will try to route it. The underscore prefix (FSD's official Next.js recommendation) avoids the collision. `src/app` (the FSD app layer) is safe because the root `/app` takes precedence for the App Router.
+- **Route handlers are thin too.** The only server code that talks to the Relay API is the session handlers under `/app/api/session/*` (`route.ts`), which own the refresh-token cookie; each delegates to a function from a slice's public API, as a page does ([`docs/relay/integration.md` §1](relay/integration.md#1-session)).
+- **Data is fetched on the client.** The API knows the user only by a token held in the browser's memory, so Server Components and the request interceptor (`proxy.ts`, when there is one) never call it with the user's token: pages fetch with RTK Query in client components.
 
 ## Slices
 
@@ -94,6 +96,7 @@ The producer's root `index.ts` **never** re-exports `@x`. Regular cross-slice im
 ```
 src/app/
   providers/   # <AppProvider>: Redux, Nuqs, ErrorBoundary, ModalProvider, Toaster
+               # (+ Relay: the start-up session refresh and the one socket per tab)
   store/       # configureStore, root-reducer, typed useAppDispatch/useAppSelector
   styles/      # globals.css (Tailwind v4 @theme tokens)
 ```
@@ -104,6 +107,7 @@ src/app/
 src/shared/
   ui/       # the UI kit (button, input, modal, text, …) — import from @/shared/ui
   api/      # the RTK Query client + error helpers (getApiErrorMessage) + MSW handlers
+            # (+ Relay: the in-memory access-token holder and the re-auth baseQuery)
   lib/      # cn, validation, rtk, date, format-number, get-initials, hooks/
   config/   # env, path-routes, api-routes, http, messages, public-api-url
   types/    # api-response, form-mode
