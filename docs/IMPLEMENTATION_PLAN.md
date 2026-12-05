@@ -1093,7 +1093,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     in-flight refresh → the holder stays empty.
   - **Docs:** TSDoc; why-comments on the lock name, the shared promise, "retry once".
 
-- [ ] **F1.8 · Realtime transport core** · lane S · deps F1.2, F1.6 · W1c · parallel-safe (owns `src/shared/api/realtime/**`)
+- [x] **F1.8 · Realtime transport core** · lane S · deps F1.2, F1.6 · W1c · parallel-safe (owns `src/shared/api/realtime/**`)
   - **Files:** `src/shared/api/realtime/{create-relay-socket,socket-status.slice,invalidation-batcher,index}.ts`.
   - **Build:** `createRelaySocket()` — `io(apiUrl + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) =>
 cb({ token: getAccessToken() }), autoConnect: false })`, defaults otherwise
