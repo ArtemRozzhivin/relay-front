@@ -47,6 +47,14 @@ export const OFFLINE_AFTER_MS = 30_000;
 export const REFRESH_RETRY_MS = 15_000;
 
 /**
+ * The browser's deadline for its own refresh request. The refresh runs inside
+ * the `relay-refresh` lock that every tab's requests wait on, so a stalled
+ * request must not hold it for good. Above the handler's 10 s API timeout, so
+ * a responsive handler always answers first (`docs/specs/session.md` §6).
+ */
+export const REFRESH_CLIENT_TIMEOUT_MS = 15_000;
+
+/**
  * Shows "Finishing import…" once a running import's progress has stood still
  * this long: it writes its report and fans out without an event, while its
  * progress otherwise ticks up to twice a second (R14).

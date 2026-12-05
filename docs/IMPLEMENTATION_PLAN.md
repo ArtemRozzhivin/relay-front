@@ -1065,7 +1065,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     _Why first: `docs/relay/integration.md:119-120` wants session.md before any session code, and
     four lanes code against realtime.md._
 
-- [ ] **F1.7 · Session client core** · lane S · deps F1.2, F1.6 · W1c · ⚠ takes over `base-query.ts`, `session/**`
+- [x] **F1.7 · Session client core** · lane S · deps F1.2, F1.6 · W1c · ⚠ takes over `base-query.ts`, `session/**`
   - **Files:** `src/shared/api/base-query.ts`, `src/shared/api/session/{refresh-session,session-lock,session-channel,index}.ts`.
   - **Build:**
     - `refreshSession()` (`docs/relay/integration.md:60-84`): calls `SESSION_ROUTES.REFRESH`;
