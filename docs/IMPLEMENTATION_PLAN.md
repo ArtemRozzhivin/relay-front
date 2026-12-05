@@ -1019,7 +1019,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     import with `invalid > 0`); attempts clamp; progress view; `countBatchStage` (missing key).
   - **Verify:** scoped; `npx eslint src/entities` passes **with** the `@x` imports.
 
-- [ ] **F1.5 · Product, API key, upload and session models; the session slice** · lane S · deps F1.1, F1.2 · W1c · parallel-safe (new folders)
+- [x] **F1.5 · Product, API key, upload and session models; the session slice** · lane S · deps F1.1, F1.2 · W1c · parallel-safe (new folders)
   - **Scaffold:** `npx plop entity product|api-key|upload|session` (one each), lint-fix, root barrels
     and the `plop:*` markers as in F1.4.
   - **Build:** `product` — `Product` with the image and enrichment unions, `Category` (12 values),
