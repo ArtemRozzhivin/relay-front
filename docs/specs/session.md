@@ -153,8 +153,10 @@ The re-auth in the base query (`src/shared/api/base-query.ts`, F1.7):
   one in-flight promise.
 - Inside the lock: `POST /api/session/refresh` (`SESSION_ROUTES.REFRESH`, same origin, so the
   browser sends the cookie; no `credentials` option). `200` → put the token in the holder, then
-  resolve the `SignedIn` body. `401` → `'signed-out'`. Any other status, or no answer →
-  `'unavailable'`.
+  resolve the `SignedIn` body. `401` → `'signed-out'`. Any other status, a `200` whose body isn't
+  `SignedIn`, or no answer → `'unavailable'`. The request has its own deadline,
+  `REFRESH_CLIENT_TIMEOUT_MS` (15 s, above the handler's 10 s): a stalled request reads as no
+  answer and frees the lock every tab waits on.
 - The lock is held until the answer, with its `Set-Cookie`, has arrived, so the next tab's refresh
   sends the new cookie, never the spent one.
 - **No `navigator.locks`** (an insecure context, such as dev over a LAN address: L9, SESSION-19):
