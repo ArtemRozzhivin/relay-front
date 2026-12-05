@@ -5,7 +5,7 @@ services:
       target: dev
     container_name: frontend-dev
     ports:
-      - 3000:3000
+      - 3001:3001
     restart: always
     volumes:
       - .:/app
@@ -19,7 +19,7 @@ services:
       target: prod
     container_name: frontend-prod
     ports:
-      - 3000:3000
+      - 3001:3001
     restart: always
     env_file:
       - .env

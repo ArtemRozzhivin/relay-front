@@ -121,7 +121,8 @@ const eslintConfig = [
 						},
 						{ from: 'widgets', allow: ['features', 'entities', 'shared'] },
 						{ from: 'features', allow: ['entities', 'shared'] },
-						{ from: 'entities', allow: ['shared'] },
+						// `entities` for `@x` only: Steiger's fsd/forbidden-imports refuses cross-entity imports that skip it.
+						{ from: 'entities', allow: ['entities', 'shared'] },
 						{ from: 'shared', allow: ['shared'] },
 					],
 				},

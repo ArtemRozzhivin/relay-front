@@ -83,3 +83,13 @@ npm run test         # vitest run
 - **Pushing and opening PRs: standing permission, for the lead only** (granted by the developer, 2026-12-04). When every task of a PR in the plan's PR map is checked and the gate recipe passes on its branch, the lead pushes that feature branch and opens the PR without asking. Sub-agents never push or open PRs.
 - **Never merge a PR** — not by `gh pr merge`, not by pushing to `main`, not by any other route. Merging is the developer's alone. Never push to `main`. The only force-push allowed is `git push --force-with-lease` of the lead's own feature branch after rebasing a stacked PR onto its merged base.
 - Every PR body fills out `.github/pull_request_template.md` — the What & why, the Type checkbox, and the checklist — plus "Based on #N" when it is stacked on an unmerged PR.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

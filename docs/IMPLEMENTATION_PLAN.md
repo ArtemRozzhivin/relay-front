@@ -685,7 +685,7 @@ X-PROC-01
     _Why the probe: `docs/STRUCTURE.md:19` promises `@x`, but the lint config likely forbids it;
     knowing before F1.4 avoids a red gate mid-freeze._
 
-- [ ] **F0.2 · Task 0 blocking group — one change** · 1 agent · deps F0.1 · W0 · ⚠ runs alone
+- [x] **F0.2 · Task 0 blocking group — one change** · 1 agent · deps F0.1 · W0 · ⚠ runs alone
   - **Files:** `package.json` (scripts), `cypress.config.ts` (`baseUrl`), `docker-compose.yml`,
     `README.md` (ports), `docs/SCRIPTS.md:13-17`, `.env.example`, `src/shared/config/env.ts`,
     `vitest.config.mts`, `src/shared/types/{api-response,index}.ts`, `src/shared/api/api-error.ts`,

@@ -7,6 +7,12 @@ export default defineConfig({
 	test: {
 		globals: true,
 		environment: 'jsdom',
+		// Tests don't read .env.local; the app's base URL is set here so MSW
+		// handlers can match `${NEXT_PUBLIC_API_URL}/…` exactly.
+		env: { NEXT_PUBLIC_API_URL: 'http://localhost:3000' },
+		// jsdom defaults to http://localhost:3000, the API's origin. On 3001, as in
+		// a browser, a relative `/api/session/*` call reaches the app, not the API.
+		environmentOptions: { jsdom: { url: 'http://localhost:3001' } },
 		setupFiles: './src/__tests__/setup.ts',
 		exclude: [...configDefaults.exclude, '.claude/worktrees/**'],
 		coverage: {
