@@ -51,7 +51,9 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 1. The user types an email and a password. The form trims and lower-cases the email (the API
    compares emails case-sensitively: M6) and requires at least 8 characters (AUTH-01).
 2. The browser `POST`s `{ email, password }` to `/api/session/login` (`SESSION_ROUTES.LOGIN`), same
-   origin. Never to the API directly.
+   origin. Never to the API directly. The request has a deadline, `REFRESH_CLIENT_TIMEOUT_MS`
+   (15 s), above the handler's own 10 s on the API. No answer by then reads as no answer: "Can't
+   reach Relay. Check your connection."
 3. The handler checks `Origin`, calls API `POST /auth/login`, stores the refresh token in the
    refresh cookie and answers `200 { accessToken, user }` ([the handlers](#the-route-handlers)).
 4. The browser puts the access token in the token holder and dispatches `signedIn` with the full
@@ -212,7 +214,11 @@ of [§6](#6-one-refresh-at-a-time-in-every-tab):
 6. Post `{ type: 'signed-out' }` on `BroadcastChannel('relay-auth')`.
 
 Then go to `/login`. Steps 2–6 run even when step 1 fails or never answers: this browser is signed
-out either way (SESSION-16).
+out either way (SESSION-16). The logout request has its own deadline, `SIGN_OUT_CLIENT_TIMEOUT_MS`
+(45 s, three times the refresh deadline): the handler may call the API three times in a row
+(logout, refresh, logout, 10 s each), and a request cut short never reads its `Set-Cookie`, so the
+cookie would survive the sign-out. The token is read inside the lock, so a refresh that just
+finished lends its new token.
 
 _Why the lock: a refresh that another tab ran during the logout could be answered with a refresh
 token minted after the revocation, and its `Set-Cookie` could land after the cookie was cleared;
@@ -457,6 +463,7 @@ the feature that shows it.
 | The tab holding the lock closes mid-refresh                                                                                          | The browser releases the lock; the next tab refreshes with whatever cookie the jar holds                                                                                                                                                                                                                      | Nothing, or the row above                                                                          |
 | Sign-out with an expired access token                                                                                                | The logout handler gets `401`, refreshes with the cookie, logs out with the new token: every refresh token is revoked                                                                                                                                                                                         | `/login`                                                                                           |
 | Sign-out while the API is down                                                                                                       | The cookie is cleared and the handler answers `200 { revoked: false }`; this browser is signed out, other devices' refresh tokens are **not** revoked                                                                                                                                                         | `/login`, with a warning that other devices weren't signed out                                     |
+| The Next server can't be reached at sign-out                                                                                         | The tab signs out in memory, but the `relay_rt` cookie isn't cleared and the API never revokes the token, so a reload once the server is back signs the user in again. JavaScript can't clear an HttpOnly cookie; on a shared computer, sign out again once the app answers                                   | `/login`; after a reload once the app answers, signed in again                                     |
 | API down at start-up, with a cookie                                                                                                  | `503` → `'unavailable'` → full page with Retry; Retry calls `refreshSession()` again                                                                                                                                                                                                                          | "Can't reach Relay. Check your connection." and Retry                                              |
 | API down at start-up, no cookie                                                                                                      | The refresh handler answers `401` without calling the API: the form shows; signing in then gets `503`                                                                                                                                                                                                         | The sign-in page; on submit, "Can't reach Relay. Check your connection."                           |
 | API down mid-session                                                                                                                 | Refreshes give `'unavailable'`; still signed in; proactive retry every 15 s while the token is valid; requests fail as network errors                                                                                                                                                                         | "Can't reach Relay. Check your connection." in each failing view, with Retry                       |
@@ -562,14 +569,16 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
 - **Code:**
   - `src/shared/types` — `AuthUser`, `SignedIn` (C1, F1.2); server-safe, so the handlers use them.
   - `src/shared/config/session-routes.ts` — `SESSION_ROUTES` (C2, F1.1, L12);
-    `src/shared/config/realtime.ts` — `PROACTIVE_REFRESH_LEAD_MS`, `REFRESH_RETRY_MS` (C3, F1.1).
+    `src/shared/config/realtime.ts` — `PROACTIVE_REFRESH_LEAD_MS`, `REFRESH_RETRY_MS` (C3, F1.1), `REFRESH_CLIENT_TIMEOUT_MS` (F1.7), `SIGN_OUT_CLIENT_TIMEOUT_MS` (F2.2).
   - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
     `sessionEnded`, `RefreshResult` (C7, F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
   - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `decodeJwtPayload`, `emailSchema`,
     `passwordSchema` (C9, F1.2).
-  - `src/entities/session` — the slice (F1.5); `register`, the session-route client, `useSignIn`,
-    `useRegister`, `useEndSession` (F2.2).
+  - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
+    `api/session-route-client.ts` (`requestSignIn`, `requestSignOut`),
+    `model/use-{sign-in,register,end-session}.ts` (`useSignIn`, `useRegister`, `useEndSession`)
+    (F2.2).
   - `src/features/session-server` — the handlers' logic (F2.1, ADR 0002);
     `app/api/session/{login,refresh,logout}/route.ts`; `proxy.ts` at the repo root.
   - `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx` and

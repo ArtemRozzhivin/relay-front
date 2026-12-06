@@ -1290,7 +1290,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
   - **Verify:** scoped, plus the rules grep shows no `@/shared/api` or `@/shared/ui` in the slice's
     source files (`*.test.ts` excluded: they import `@/shared/api/msw`; CCR-W1a-8).
 
-- [ ] **F2.2 · Session entity runtime** · lane A · deps G1 · W2 · parallel-safe (takes over `src/entities/session/**`)
+- [x] **F2.2 · Session entity runtime** · lane A · deps G1 · W2 · parallel-safe (takes over `src/entities/session/**`)
   - **Build:** `api/session.ts` — `register` (`POST /auth/register` straight to the API, AUTH-05);
     `api/session-route-client.ts` — same-origin `fetch` to `SESSION_ROUTES.LOGIN`/`LOGOUT` parsed
     into `Result<SignedIn>`; `model/use-sign-in.ts` (handler → token → `signedIn` with the full
