@@ -1127,8 +1127,8 @@ dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra
   - **Tests:** `src/__tests__/harness.test.tsx` — `ok()` through the real base query; nuqs params
     reach a component; `useModal` works; the lock polyfill serialises.
 
-- [ ] **F1.10 · App wiring skeleton** · lane S · deps F1.5, F1.8 · W1d · ⚠ owns `src/app/**`
-  - **Files:** `src/app/store/{store,root-reducer,index}.ts`,
+- [x] **F1.10 · App wiring skeleton** · lane S · deps F1.5, F1.8 · W1d · ⚠ owns `src/app/**`
+  - **Files:** `src/app/store/{store,root-reducer,index,redux-hooks}.ts`,
     `src/app/providers/{Provider.tsx,index.ts,session-gate.tsx,realtime-provider.tsx,require-session.tsx,redirect-if-signed-in.tsx}`.
   - **Build:** `session` and `socketStatus` registered beside `api`, `// plop:reducer` kept;
     `makeStore(preloadedState?)`; tree `ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
