@@ -8,8 +8,10 @@ here.
 
 > **Scaffold, don't hand-roll.** `npm run g` (alias for `npm run plop`) generates
 > `entity` / `feature` / `widget` / `page` / `shared-ui` slices with the
-> canonical segments (`ui`, `api`, `model`, `lib`, `config`) and public-API
-> barrels already wired to these patterns. The segment set is closed — any
+> segments they need (`ui`, `api`, `model`) and public-API barrels already
+> wired to these patterns; add `lib` and `config` by hand when a slice needs
+> them. Hand-finish points are marked `// TODO(generated): …`, and none may
+> survive review. The segment set is closed — any
 > folder other than those five is the "desegmentation" anti-pattern (see
 > `docs/STRUCTURE.md`). Component files are **kebab-case** (`sign-in-form.tsx`).
 
@@ -129,13 +131,13 @@ One rule everywhere (it settles Task 0's "query failures" item): a failed
 **query** shows inline, where its data would be; a failed **mutation** shows a
 toast, unless the caller handles that error code itself.
 
-| What failed                                                                | Where it shows                                                               | How                                                                                                    |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| A query (a list, a record)                                                 | `ErrorState` from `@/shared/ui`, in place of the data                        | The message from `getErrorMessage`; "Reference: {requestId}" with a copy button; Retry calls `refetch` |
-| A record that doesn't exist (`isNotFound`), or a URL id that isn't a UUID  | `ErrorState`'s not-found variant, without Retry                              | The copy from the code → copy map; a non-UUID id (`isUuid`) sends no request                           |
-| A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                       |
-| A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                              |
-| No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                            |
+| What failed                                                                | Where it shows                                                               | How                                                                                                                                                                             |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A query (a list, a record)                                                 | `ErrorState` from `@/shared/ui`, in place of the data                        | `error.message` from the query hook (`getRelayError(e).message`), with `requestId` passed to `ErrorState` for "Reference: {requestId}" and a copy button; Retry calls `refetch` |
+| A record that doesn't exist (`isNotFound`), or a URL id that isn't a UUID  | `ErrorState`'s not-found variant, without Retry                              | The copy from the code → copy map; a non-UUID id (`isUuid`) sends no request                                                                                                    |
+| A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                                                                                                |
+| A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                                                                                                       |
+| No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                                                                                                     |
 
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
@@ -147,13 +149,21 @@ toast, unless the caller handles that error code itself.
   `fetchErrorToastMiddleware` (`@/shared/api`) already did.
 - `getRelayError(e)` (`@/shared/api`) reads any caught error into a
   `RelayError`: `kind`, `status`, `code`, `message`, `details`, `requestId`,
-  `retryAfterSeconds`, `isCap`. `Result<T>` and `RelayError` are types from
-  `@/shared/types`. **The types F1.2 exports there are the contract**: the
-  templates on this page assume
-  `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }`, a
-  `RelayError.code` that is always a string, and a `getErrorMessage(e, options?)`
-  whose `{ copy, fallback }` options are optional. Where the exported code
-  differs, it wins and this page is corrected to match.
+  `retryAfterSeconds`, `isCap`. It never throws, and returns a `RelayError` it
+  is given as is. `Result<T>` and `RelayError` are types from `@/shared/types`:
+  `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }`.
+  `RelayError.code` is always a string: the API's code for `kind: 'api'`,
+  `'NETWORK_ERROR'` for `network` and `'UNKNOWN_ERROR'` for `unknown`
+  (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
+  works for every kind. `RelayError.message` is the shared copy **without** the
+  "Reference: …" line: show it beside the `requestId`, as `ErrorState` does.
+- `getErrorMessage(e, options?)` (`@/shared/api`) gives one line with the
+  reference folded in, for a toast or a form. Both options are optional:
+  `copy` overrides the wording per code (a string, or `(error) => string`);
+  `fallback` replaces the generic "Something went wrong. Reference:
+  {requestId}" for anything unexpected (an `unknown` error, a code whose
+  `ERROR_COPY` rule is `reference`, a code the map doesn't know), so pass it
+  only where you show the `requestId` yourself.
 - **Branch on `error.code`** (`API_ERROR_CODES` from `@/shared/config`), never on
   the message or on the status alone. User copy comes from the code → copy map
   (`ERROR_COPY`) through `getErrorMessage`, which never shows a framework
@@ -437,7 +447,8 @@ Server data lives in the RTK Query cache; a Redux slice holds only client state
 - Write slices **by hand** with `createSlice`, in the slice that owns the state:
   `entities/session/model/session.slice.ts`,
   `shared/api/realtime/socket-status.slice.ts`. Don't use
-  `npx plop redux-slice`: it writes into `features/` and imports `app` types.
+  `npx plop redux-slice`: it writes the slice into `features/` and edits
+  `src/app/store/root-reducer.ts`, which is frozen.
 - Register the reducer in `src/app/store/root-reducer.ts` (frozen after G1: a
   CCR, applied by the lead).
 - Export selectors beside the slice, typed on the slice's own key —
@@ -911,7 +922,7 @@ export function CreateXForm() {
 							{...field}
 						/>
 						{errors.name ? (
-							<Text id="create-x-name-error" size="sm" className="text-destructive">
+							<Text id="create-x-name-error" size="sm" className="text-destructive-text">
 								{errors.name.message}
 							</Text>
 						) : null}
@@ -919,7 +930,7 @@ export function CreateXForm() {
 				)}
 			/>
 			{formError ? (
-				<Text role="alert" size="sm" className="text-destructive">
+				<Text role="alert" size="sm" className="text-destructive-text">
 					{formError}
 				</Text>
 			) : null}
@@ -988,7 +999,7 @@ All are re-exported from `@/shared/config`, which is server-safe.
   (`API_ERROR_CODES`) rather than on the status alone: two different `429`s need
   different handling ([`docs/relay/api.md` §1](relay/api.md#rate-limits-and-429)).
 - User-facing error copy lives only in `ERROR_COPY` and `messages.ts`; a timing
-  constant only in `realtime.ts`, with a comment saying why it has its value.
+  constant only in `realtime.ts`.
 - Never hardcode URL strings in components, hooks, or API files — always reference
   `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
 
@@ -1071,7 +1082,27 @@ every test follows:
   shared defaults and is frozen.
 - Use a real store (`renderWithProviders`, `renderHookWithProviders` from
   `@/__tests__/test-utils`), never a mocked one.
+
+The harness (C10), all from `@/__tests__/test-utils` unless named:
+
+| Need                          | Use                                                                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Render with the app's wiring  | `renderWithProviders(ui, { preloadedState, store, searchParams, onUrlUpdate, withModal })`: a real store from `makeStore`, the nuqs testing adapter, `ModalProvider` + `ModalRenderer` on request         |
+| A signed-in store             | `preloadedState: signedInState(viewer?)`                                                                                                                                                                  |
+| An API answer                 | ``server.use(http.get(`${apiUrl}${API_ROUTES.JOBS}`, () => ok(page([job()], null))))``with`ok`, `fail(status, code, message, { details, headers })`, `page`, `apiUrl`, `sessionUrl`from`@/shared/api/msw` |
+| Data                          | factories from `@/__tests__/fixtures`: `job({ type, status })`, `pipeline`, `product`, `apiKey`, `uploadSlip`, `viewer`, …, shaped like the API's real answers, with made-up values                       |
+| Cross-tab lock                | a fake `navigator.locks` is installed before each jsdom test; `removeLocks()` takes it away (the no-locks path)                                                                                           |
+| The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
+| `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
+
+After each test the setup resets the handlers, the token holder, the in-flight refresh, the socket
+mock and every `vi.stubGlobal`, so stub globals per test. A request no handler answers fails the
+test even when the code catches the error.
+
 - Server code (the session route handlers, `proxy.ts`) runs under the
   `// @vitest-environment node` docblock, with a real `NextRequest`.
+  `npx plop test <path> <Export> node` scaffolds that variant (`.test.ts`, the
+  docblock first); without `node` it scaffolds a component test
+  (`.test.tsx`, `renderWithProviders`).
 - Cypress runs against the **real** API; `cy.intercept` only forces a rare
   failure the real API can't be made to produce.

@@ -41,11 +41,11 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
   - **`renderHookWithProviders`** — the same wrapper for a hook (entity hooks, form hooks).
   - **`signedInState()`** — a `preloadedState` with a signed-in session.
 - Network: **MSW**. The server starts in setup with `onUnhandledRequest: 'error'`, and a request no handler answers fails the test even when the code catches the fetch error. Add the answers a test needs **in that test**, with `server.use(...)` and the envelope helpers from `src/shared/api/msw` (`apiUrl`, `sessionUrl`, `ok`, `fail(status, code, message, { details, headers })`, `page` for a `Page<T>`). `src/shared/api/msw/handlers.ts` holds only shared defaults and is frozen: never add to it. Do **not** mock `fetch` or the RTK Query client.
-- Data: fixture factories in `src/__tests__/fixtures/` (job, pipeline, product, API key, upload, session), shaped like the API's real answers. Override the fields a test cares about; a new kind of fixture goes in a **new** file there.
+- Data: fixture factories in `src/__tests__/fixtures/` (job, pipeline, product, API key, upload, session), shaped like the API's real answers. Override the fields a test cares about; a new kind of fixture goes in a **new** file there, imported by its path (`fixtures/index.ts` is the lead's).
 - **State**: use the real Redux store (via `renderWithProviders`); do not mock the store.
 - Interactions: `@testing-library/user-event` — always `userEvent.setup()` and `await` interactions.
 - Matchers: `@testing-library/jest-dom`.
-- The socket: `vi.mock('socket.io-client')` with the fake in `src/__tests__/mocks/socket-io-client.ts`. Its socket and its Manager (`socket.io`) are **separate** emitters, as in socket.io-client 4.8: `reconnect_attempt`, `reconnect_error`, `reconnect_failed` and `reconnect` fire only on the Manager. `renderWithProviders` never mounts the realtime provider.
+- The socket: `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers. Its socket and its Manager (`socket.io`) are **separate** emitters, as in socket.io-client 4.8: `reconnect_attempt`, `reconnect_error`, `reconnect_failed` and `reconnect` fire only on the Manager. `renderWithProviders` never mounts the realtime provider.
 
 ### Server code (route handlers, `proxy.ts`)
 
@@ -55,7 +55,7 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 
 ### Browser APIs jsdom lacks or gets wrong
 
-- `navigator.locks`: setup installs a FIFO fake per test. To test without it, or with your own, use `vi.stubGlobal('navigator', new Proxy(navigator, …))`: a plain object breaks jsdom's getters.
+- `navigator.locks`: setup installs a FIFO fake before each jsdom test. `removeLocks()` (from `@/__tests__/test-utils`) takes it away; `installFakeLocks(manager)` installs your own. Both go through a `Proxy` on `navigator`: a plain object breaks jsdom's getters.
 - `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test and builds the body under the stub.
 - Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
 - Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.

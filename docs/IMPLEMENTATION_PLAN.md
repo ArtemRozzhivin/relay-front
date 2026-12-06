@@ -199,7 +199,7 @@ applied by the lead alone. "→" is a hand-over once the earlier task is checked
 | `src/shared/api/realtime/**`                                                                                        | F1.2 (empty barrel) → F1.8                    | Frozen                                                                                                                                                     |
 | `src/shared/lib/**` (`hooks/` and `index.ts` included)                                                              | F0.4 (`phone.ts` removal) → F1.2              | Frozen. `npx plop hook` edits `hooks/index.ts`, so it is a CCR                                                                                             |
 | `src/shared/ui/**`, `src/app/styles/globals.css`                                                                    | F0.3 → F1.3                                   | Frozen. `npx plop shared-ui` and `npx shadcn add` are CCRs                                                                                                 |
-| `src/__tests__/**`, `src/shared/api/msw/**`                                                                         | F0.5 (spikes, deleted) → F1.9                 | Frozen. Tests use `server.use(...)`; a lane may **add** `src/__tests__/fixtures/<new>.ts`                                                                  |
+| `src/__tests__/**`, `src/shared/api/msw/**`                                                                         | F0.5 (spikes, deleted) → F1.9                 | Frozen. Tests use `server.use(...)`; a lane may **add** `src/__tests__/fixtures/<new>.ts` and import it by path (`fixtures/index.ts` is the lead's)        |
 | `src/app/store/**`, `src/app/providers/{Provider.tsx,index.ts}`                                                     | F0.4 (marker) → F1.10                         | Frozen                                                                                                                                                     |
 | `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx`                                        | F1.10 (slots) → F2.3                          | Lane A                                                                                                                                                     |
 | `src/app/providers/realtime-provider.tsx`, `src/app/providers/realtime/**`                                          | F1.10 (slot) → F3.4                           | Lane R                                                                                                                                                     |
@@ -221,20 +221,21 @@ applied by the lead alone. "→" is a hand-over once the earlier task is checked
 
 **Generators that edit shared files** run one at a time, and only by the owner of the file they edit:
 
-| Generator                      | Edits                                                                                                                                                                                       | Rule                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `npx plop shared-ui`           | `src/shared/ui/index.ts`                                                                                                                                                                    | F0.3 / F1.3 only; a CCR afterwards      |
-| `npx plop hook`                | `src/shared/lib/hooks/index.ts`                                                                                                                                                             | F1.2 only; a CCR afterwards             |
-| `npx plop endpoint <entity> …` | `src/entities/<entity>/api/<entity>.ts`, `model/index.ts`; adds `model/use-<name>.ts`; lint-fixes only those three (F1.12; today it fixes the whole entity folder, `plopfile.mjs:395, 417`) | The entity's current owner              |
-| `npx plop redux-slice`         | `root-reducer.ts`; writes into `features/`                                                                                                                                                  | Not used (L11)                          |
-| `npx plop page`                | writes `app/<name>/page.tsx`                                                                                                                                                                | Each page task moves its own route file |
+| Generator                      | Edits                                                                                                                      | Rule                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `npx plop shared-ui`           | `src/shared/ui/index.ts`                                                                                                   | F0.3 / F1.3 only; a CCR afterwards      |
+| `npx plop hook`                | `src/shared/lib/hooks/index.ts`                                                                                            | F1.2 only; a CCR afterwards             |
+| `npx plop endpoint <entity> …` | `src/entities/<entity>/api/<entity>.ts`, `model/index.ts`; adds `model/use-<name>.ts`; lint-fixes only those three (F1.12) | The entity's current owner              |
+| `npx plop redux-slice`         | `root-reducer.ts`; writes into `features/`                                                                                 | Not used (L11)                          |
+| `npx plop page`                | writes `app/<name>/page.tsx`, or `app/<name>/[<segment>]/page.tsx` given a segment                                         | Each page task moves its own route file |
 
 `entity`, `feature`, `widget`, `x` and `test` only create new files and (from F1.12) lint-fix only
 the files they wrote, so they are parallel-safe. Headless argument order and what to finish by hand:
 `.claude/skills/fsd/SKILL.md` (corrected in F0.2 and F1.11).
 
 **Scaffold per task** — the brief's `Scaffold:` field. Run in order; a feature's last argument is
-the form flag; `page` writes `app/<name>/page.tsx`, which the task moves to the route shown. Tasks
+the form flag; `page` writes `app/<name>/page.tsx` (with a segment argument,
+`app/<name>/[<segment>]/page.tsx` with awaited `params`), which the task moves to the route shown. Tasks
 not listed scaffold nothing, or name their commands in their own bullets (F1.4, F1.5, F2.1, F2.6,
 F3.1, F3.5, F4.3).
 
@@ -247,13 +248,13 @@ F3.1, F3.5, F4.3).
 | F3.6 | `page jobs`                                                                                                                                                    | `app/(dashboard)/jobs/page.tsx`              |
 | F3.7 | `feature cancel-job false`, `feature retry-job false`                                                                                                          | —                                            |
 | F3.8 | `feature download-error-report false`                                                                                                                          | —                                            |
-| F3.9 | `page job-details`                                                                                                                                             | `app/(dashboard)/jobs/[id]/page.tsx`         |
+| F3.9 | `page job-details id`                                                                                                                                          | `app/(dashboard)/jobs/[id]/page.tsx`         |
 | F4.1 | `endpoint pipeline get-pipeline query`, `endpoint pipeline start-pipeline mutation`, `endpoint upload create-upload-slip mutation`                             | —                                            |
 | F4.2 | `feature find-current-pipeline false`                                                                                                                          | —                                            |
 | F4.5 | `page new-import`                                                                                                                                              | `app/(dashboard)/imports/new/page.tsx`       |
 | F4.6 | `widget pipeline-stages`                                                                                                                                       | —                                            |
 | F4.7 | `widget dead-letters-table`                                                                                                                                    | —                                            |
-| F4.8 | `page pipeline`                                                                                                                                                | `app/(dashboard)/pipelines/[id]/page.tsx`    |
+| F4.8 | `page pipeline id`                                                                                                                                             | `app/(dashboard)/pipelines/[id]/page.tsx`    |
 | F5.1 | `feature redrive-dead-letters false`                                                                                                                           | —                                            |
 | F5.2 | `page failed-jobs`                                                                                                                                             | `app/(dashboard)/failed/page.tsx`            |
 | F6.1 | `endpoint product get-products infinite`                                                                                                                       | —                                            |
@@ -305,7 +306,7 @@ Scaffold: <the task's row in "Scaffold per task", or its own bullets: exact head
 Build:  <the task's Build bullets>
 Accept: <requirement IDs and the observable checks>
 Tests:  <files and WHEN → THEN cases>
-Docs:   <page doc / spec / ADR / TSDoc>. Return the docs/pages/README.md index row; don't edit it.
+Docs:   <page doc / spec / ADR>. Comments: CLAUDE.md → Comments. Return the docs/pages/README.md index row; don't edit it.
 Verify: the scoped recipe on your write set.
 Report: 1 files created/changed/deleted · 2 each requirement ID → file:line or test name ·
         3 output of the verify commands · 4 DISCREPANCY entries (doc says / API does / evidence) ·
@@ -354,8 +355,8 @@ The lead checks all of these before ticking a task:
    - `grep -rn "TODO(generated)" <paths>` (generator leftovers).
 5. **Docs:** page doc with every applicable section of `docs/pages/README.md:33-93`, plain language
    above "For developers", copy identical to C3; spec with failure at every step and **Never:**
-   lines, linked from its page docs; TSDoc on non-obvious exports; why-comments on locks, timers,
-   debounces and magic values.
+   lines, linked from its page docs; code comments only where `CLAUDE.md` → Comments allows them
+   (U22).
 6. **Honesty:** no mock data, no invented endpoint, every gap in "Known limitations".
 7. **Triage:** every DISCREPANCY and CCR in the report is resolved (below) before the tick.
 8. **Commit, after the tick:** the lead ticks the task in this file and commits the write set with
@@ -363,6 +364,25 @@ The lead checks all of these before ticking a task:
    ([Commit rules](#commit-rules)). The task counts as checked once that commit exists.
 
 A task that fails review twice is split, or done by the lead. Never widen a write set quietly.
+
+### Independent review (sensitive parts only)
+
+Each sub-agent tests its own code and the parts it touches (the scoped recipe; never
+`npm run build`, which is the lead's gate). That, with the review gate above, is the review for
+most tasks (U21). A separate reviewer agent runs only for a sensitive or security part, **once**,
+when the PR's last such task is in and before the lead opens the PR. It gets the PR's diff and the
+specs, not the lead's conclusions; its confirmed findings are fixed on the same branch first.
+
+| Part                                                                                     | Tasks           | Reviewer                                   |
+| ---------------------------------------------------------------------------------------- | --------------- | ------------------------------------------ |
+| Session and auth: route handlers, cookies, `proxy.ts`, gate, sign-in, register, sign-out | F2.1, F2.3–F2.6 | `security-reviewer`, then `logic-reviewer` |
+| The CSV upload to S3                                                                     | F4.3, F4.4      | `security-reviewer`                        |
+| API keys and admin                                                                       | F7.2, F9.3      | `security-reviewer`                        |
+| Irreversible job actions: cancel and retry, bulk re-drive                                | F3.7, F5.1      | `logic-reviewer`                           |
+
+A wider review (the `review-team` skill) runs only when the user asks for it; the user may also
+review any PR with an agent of their own. Briefs never ask an agent to drive an interactive prompt,
+and long commands get a timeout.
 
 ### When to serialise
 
@@ -1157,7 +1177,7 @@ ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRen
     X-DATA-01 (rule), X-DEPLOY-01 (no rewrites rule).
   - **Verify:** `npx prettier --check` on the docs; `npx eslint eslint.config.mjs`.
 
-- [ ] **F1.12 · Generator templates follow the frozen shapes** · lane D · deps F1.2, F1.3, F1.4, F1.5, F1.11, F0.5 · W1d · owns `plop/**`, `plopfile.mjs` · runs while no generator runs
+- [x] **F1.12 · Generator templates follow the frozen shapes** · lane D · deps F1.2, F1.3, F1.4, F1.5, F1.11, F0.5 · W1d · owns `plop/**`, `plopfile.mjs` · runs while no generator runs
   - **Build:** `endpoint` gains an `infinite` kind and imports `API_ROUTES` with `HTTP_METHODS`
     (fixing the missing import, `plopfile.mjs:33-38`); it keeps three positional args
     `<entity> <name> <query|mutation|infinite>` (a mutation is always POST: every Relay mutation is);
@@ -1169,7 +1189,7 @@ ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRen
     `use-query` returns `{ data, isLoading, error: RelayError | null, refetch }`, `use-mutation`
     returns `Promise<Result<T>>`; the form template uses `Result`, `applyServerFieldErrors`, optional
     `useIdempotencyKey`, `Input`/`Label`; the test template names WHEN → THEN; every generator gets
-    `{ type: 'fix' }` on the files it wrote only (today only `plopfile.mjs:280, 417, 456`, DC16);
+    `{ type: 'fix' }` on the files it wrote only (DC16);
     hand-finish points marked `// TODO(generated): …`, never in `entity/api/entity.ts.hbs` (F1.4 and
     F1.5 keep that file as generated).
   - **Accept:** T0-05 (generators); X-FSD-02; X-LIST-01 (template).
@@ -1198,8 +1218,8 @@ get-probes infinite`; `npx plop endpoint zz-probe create-probe mutation </dev/nu
 ### Done when (G1 · FREEZE)
 
 - [ ] The gate checks and `npm run format:check` pass on the whole tree
-- [ ] Every file in the [contracts table](#contracts-frozen-at-g1) exists with TSDoc on non-obvious
-      exports; the lead marks the hotspot table **frozen**
+- [ ] Every file in the [contracts table](#contracts-frozen-at-g1) exists; the lead marks the hotspot
+      table **frozen**
 - [ ] `session.md` and `realtime.md` reviewed; ADRs 0001–0004 exist; Task 0 items 6, 7, 10, 14 ticked
 - [ ] An `@x` import passes `npm run lint`; the F1.12 probe came out clean;
       `grep -L 'plop:model' src/entities/*/model/index.ts` prints nothing
@@ -1290,8 +1310,8 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     children and a refresh scheduled `lifetime − 60 s` after receipt, also with the clock 20 minutes
     ahead (one refresh per lifetime, not a loop); two gates (Strict Mode) → one request; a
     broadcast signs out and resets the API state; `RequireSession` encodes `next`.
-  - **Docs:** session.md Implementation → "Gate and guards"; `SessionGate`'s TSDoc states the
-    no-children-on-the-server rule and why.
+  - **Docs:** session.md Implementation → "Gate and guards" states the no-children-on-the-server
+    rule and why.
 
 - [ ] **F2.4 · Sign-in** · lane A · deps F2.2 · W3 · parallel-safe
   - **Files:** `src/features/sign-in/**` (`npx plop feature sign-in true`), `src/_pages/login/**`,
@@ -2122,6 +2142,8 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 | U18  | Start the relay-api stack at F0.1 (`CORS_ORIGINS` with `http://localhost:3001`, S3 configured), or waive G1's live contract probe                                                                                                                         | Start it at F0.1 so F0.6 runs beside F0.2–F0.5; waive only if it can't run, and the probe moves to G2 (R18)                                                                                                                                                                                        | F0.1, G1               |
 | U19  | Standing permission to push PR branches and open PRs without asking each time                                                                                                                                                                             | **Answered 2026-12-04:** granted to the lead: push its feature branches and open PRs without asking; `--force-with-lease` only after a rebase onto a squash-merged base. **Never merge**, never push to `main` (`CLAUDE.md` → Commits & Pull Requests)                                             | PR01                   |
 | U20  | How PRs are merged                                                                                                                                                                                                                                        | Squash-and-merge, the PR title (a Conventional Commit) as the commit: one commit on `main` per logical part. The user merges; the lead then rebases the stack with `git rebase --onto`. Rebase-merge would keep every task commit; merge commits would keep the stack but clutter `main`           | PR01's merge           |
+| U21  | Who reviews a task besides the lead's gate                                                                                                                                                                                                                | **Answered 2026-12-05:** each agent tests its own code and what it touches; a separate reviewer only for sensitive or security parts, once, at the end ([Independent review](#independent-review-sensitive-parts-only)); `review-team` later or on request                                         |
+| U22  | Code comments                                                                                                                                                                                                                                             | **Answered 2026-12-05:** no informational comments; a comment only where the code can't be understood without it (`CLAUDE.md` → Comments); the code is the source of truth                                                                                                                         |
 
 ## Lead decisions (recorded, not asked)
 

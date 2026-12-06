@@ -194,4 +194,4 @@ Use the generator instead of hand-creating folders — it emits the correct segm
 npm run g     # entity | feature | widget | page | shared-ui | hook | x | endpoint | test
 ```
 
-Run it headlessly with arguments (`npx plop feature cancel-job false`); the full list is in [`.claude/skills/fsd/SKILL.md`](../.claude/skills/fsd/SKILL.md). `page` writes `app/<name>/page.tsx`; move it into its route group (`app/(dashboard)/…`).
+Run it headlessly with arguments (`npx plop feature cancel-job false`); the full list is in [`.claude/skills/fsd/SKILL.md`](../.claude/skills/fsd/SKILL.md). Without a terminal, a missing argument fails at once instead of waiting for an answer. `page` writes `app/<name>/page.tsx`, or with a segment (`npx plop page job-details id`) `app/<name>/[id]/page.tsx` in the awaited-`params` shape above; move it into its route group (`app/(dashboard)/…`). Every generator lint-fixes and formats exactly the files it wrote, and marks what is left to finish with `// TODO(generated): …`.

@@ -1,0 +1,11 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+
+import { {{export}} } from './{{basename path}}';
+
+describe('{{export}}', () => {
+	// TODO(generated): one test per behaviour, named WHEN → THEN.
+	it('WHEN it is imported THEN it is defined', () => {
+		expect({{export}}).toBeDefined();
+	});
+});

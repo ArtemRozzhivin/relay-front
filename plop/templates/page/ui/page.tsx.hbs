@@ -1,12 +1,23 @@
 import type { JSX } from 'react';
 
-import { Container, H1 } from '@/shared/ui';
+import { Container, H1{{#if param}}, Text{{/if}} } from '@/shared/ui';
+{{#if param}}
 
-export function {{pascalCase name}}Page(): JSX.Element {
+interface {{pascalCase name}}PageProps {
+	/** The route's `[{{param}}]` segment, awaited by the route file. */
+	{{param}}: string;
+}
+{{/if}}
+
+// TODO(generated): compose the screen from widgets, features and entities (docs/relay/screens.md); data is fetched in client components.
+export function {{pascalCase name}}Page({{#if param}}{ {{param}} }: {{pascalCase name}}PageProps{{/if}}): JSX.Element {
 	return (
 		<main className="py-16">
 			<Container>
 				<H1>{{pascalCase name}}</H1>
+				{{#if param}}
+				<Text variant="secondary">{ {{param}} }</Text>
+				{{/if}}
 			</Container>
 		</main>
 	);

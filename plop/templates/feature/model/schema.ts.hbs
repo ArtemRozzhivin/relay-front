@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
+// TODO(generated): the form's fields, with the API's own limits (docs/relay/api.md) and our copy; reuse emailSchema / passwordSchema from @/shared/lib.
 export const {{camelCase name}}Schema = z.object({
-	// Add fields, e.g. email: z.string().email('Invalid email'),
+	name: z.string().trim().min(1, 'Enter a name.'),
 });
 
 export type {{pascalCase name}}Values = z.infer<typeof {{camelCase name}}Schema>;
 
-export const {{camelCase name}}DefaultValues: {{pascalCase name}}Values = {};
+export const {{camelCase name}}DefaultValues: {{pascalCase name}}Values = {
+	name: '',
+};

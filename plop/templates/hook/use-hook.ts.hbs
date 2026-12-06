@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-export function use{{pascalCase name}}(): void {
-	const [, setReady] = useState(false);
+// TODO(generated): the hook's behaviour, its return type and its TSDoc (purpose, params, return value, side effects).
+export function use{{pascalCase name}}(): boolean {
+	const [value] = useState(false);
 
-	useEffect(() => {
-		setReady(true);
-	}, []);
+	return value;
 }

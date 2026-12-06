@@ -50,32 +50,37 @@ Import a slice only via its `index.ts` barrel — never a deep path (`@/features
 npm run g
 ```
 
-| Generator                                              | Emits                                                             |
-| ------------------------------------------------------ | ----------------------------------------------------------------- |
-| `entity` / `feature` / `widget` / `page` / `shared-ui` | a new slice with canonical segments + barrels                     |
-| `hook`                                                 | a shared client hook in `shared/lib/hooks`                        |
-| `x`                                                    | an entity `@x` cross-import API                                   |
-| `endpoint`                                             | adds an RTK Query endpoint **and** its consumer hook to an entity |
-| `test`                                                 | a colocated component test using `renderWithProviders`            |
-| `redux-slice`                                          | **not used**: write slices by hand (`docs/PATTERNS.md` → Redux)   |
+| Generator                                              | Emits                                                                                                 |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `entity` / `feature` / `widget` / `page` / `shared-ui` | a new slice with its segments (`ui`, `api`, `model`) + barrels; `page` also writes the route file     |
+| `hook`                                                 | a shared client hook in `shared/lib/hooks`                                                            |
+| `x`                                                    | an entity `@x` cross-import API                                                                       |
+| `endpoint`                                             | adds an RTK Query endpoint **and** its consumer hook to an entity (`query`, `mutation` or `infinite`) |
+| `test`                                                 | a colocated test: a component under jsdom (`renderWithProviders`), or server code under node          |
+| `redux-slice`                                          | **not used**: write slices by hand (`docs/PATTERNS.md` → Redux)                                       |
 
 ### Running non-interactively (agents / CI)
 
-`npm run g` is interactive. Pass positional args to skip the prompts:
+`npm run g` is interactive. Pass positional args to skip the prompts (`[…]` is optional):
 
 - `npx plop entity <name>`
 - `npx plop feature <name> <true|false>` — the boolean is "is this a form feature?"
-- `npx plop widget <name>` · `npx plop page <name>` · `npx plop shared-ui <name>`
+- `npx plop widget <name>` · `npx plop shared-ui <name>`
+- `npx plop page <name> [segment]` — with a segment (`npx plop page job-details id`) the route is `app/<name>/[id]/page.tsx`, awaiting `params`
 - `npx plop hook <name>` — name without the `use` prefix
 - `npx plop x <producer> <consumer>` — the `@x` cross-import
 - `npx plop endpoint <entity> <name> <query|mutation|infinite>` — `infinite` for a cursor list; a `mutation` is always a POST
-- `npx plop test <path-from-src-no-ext> <ExportName>`
+- `npx plop test <path-from-src-no-ext> <ExportName> [jsdom|node]` — `node` writes `<path>.test.ts` under the `// @vitest-environment node` docblock (route handlers, `proxy.ts`); the default writes a `.test.tsx` component test
+
+Without a terminal (an agent's shell, CI) a missing required argument fails at once with `No "<name>" argument and no terminal to ask for it` instead of waiting for an answer, and an optional one takes its default.
 
 What they leave to you:
 
-- Every generator runs `eslint --fix` + Prettier on exactly the files it wrote; running them again on those files is harmless. `endpoint` touches only `api/<entity>.ts`, `model/use-<name>.ts` and `model/index.ts`.
-- `endpoint` writes a stub: fill in the types, the `API_ROUTES` path, the params and the tags yourself. Hand-finish points are marked `// TODO(generated): …`; none may survive review. It injects at `// plop:endpoint`, `// plop:hook` and `// plop:model` and fails if a marker is missing: keep them.
-- `page` writes `app/<name>/page.tsx`: move it into its route group (`app/(dashboard)/…`). A dynamic route awaits `params` (below).
+- Every generator runs `eslint --fix` + Prettier on exactly the files it wrote (the barrels it edits included); running them again on those files is harmless. `endpoint` touches only `api/<entity>.ts`, `model/use-<name>.ts` and `model/index.ts`.
+- Hand-finish points are marked `// TODO(generated): …` (the entity api file `api/<entity>.ts` has none until `endpoint` runs); none may survive review: `grep -rn 'TODO(generated)' src app`.
+- `endpoint` writes a stub that type-checks: replace its `unknown` types and `{ limit?: number }` filters with the entity's operation types (`../model/<name>`), the `API_ROUTES.DOCS` placeholder with the real path, and add the params, headers and tags. An `infinite` endpoint already provides `{ type, id: 'LIST' }` when the entity's PascalCase name is a tag type (`Job`, `Pipeline`, `Product`, `ApiKey`); the admin key list needs `ADMIN_LIST` instead. It imports `API_ROUTES` and `HTTP_METHODS` once (merged into an existing `@/shared/config` import), injects at `// plop:endpoint`, `// plop:hook` and `// plop:model`, and refuses to run, before writing anything, if a marker or `endpoints: () => ({` is missing or the endpoint exists: keep the markers.
+- A form feature's hook calls a placeholder mutation: swap in the entity's mutation hook, keep `useIdempotencyKey` only for a form that starts work (`POST /jobs`, `POST /pipelines`), and replace the placeholder `name` field.
+- `page` writes `app/<name>/page.tsx` (or `app/<name>/[<segment>]/page.tsx`): move it into its route group (`app/(dashboard)/…`). A dynamic route awaits `params` (below).
 - Some generators edit frozen shared files: `shared-ui` (`src/shared/ui/index.ts`), `hook` (`src/shared/lib/hooks/index.ts`) and `npx shadcn add`. After G1 each is a CCR the lead applies.
 - **After `npx shadcn add`:** the `radix-nova` registry imports `cn` from an npm package named `cn` and installs it. Point the import at `@/shared/lib` and `npm uninstall cn`: a second class-merging library is not allowed. Never add `dialog`/`alert-dialog` (reuse `Modal`). Steps: `docs/PATTERNS.md` → Adding a shadcn primitive.
 

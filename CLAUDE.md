@@ -58,6 +58,15 @@ Summary — full rules in `docs/PATTERNS.md` (Styling & Typography):
 - **Variants** — compose with `cn()` + `cva()` (`cn` from `@/shared/lib`, the only class-merging helper). New primitives → `npm run g` → `shared-ui`, then `npx shadcn add` with its `cn` import pointed at `@/shared/lib` (`docs/PATTERNS.md` → Adding a shadcn primitive); composites → `widget`.
 - **RSC** — files using React hooks need `'use client'`; client hooks stay in `@/shared/lib/hooks`, out of the server-imported top-level `@/shared/lib` barrel.
 
+## Comments
+
+The code is the source of truth, not its comments. This section overrides the global documentation rules.
+
+- **Write a comment only where the code can't be understood without it:** a workaround, an ordering or race constraint, a value whose reason the code can't show. One short line, saying why.
+- **No TSDoc by default.** Add it only to an export whose behaviour is complex and that its name, types and tests can't carry.
+- **Never comments that:** restate the code; describe a file, a parameter or a return value; cite docs, specs, requirement IDs or line numbers; tell the history of a change. Tests say what they check in their WHEN → THEN names, not in comments.
+- **Not comments, so they stay:** tool directives (`// @vitest-environment node`, `// eslint-disable-next-line …`), generator markers (`// plop:*`) and `// TODO(generated): …` until it is done.
+
 ## Project Docs
 
 Update these in the same change as the code:

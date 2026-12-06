@@ -1,0 +1,42 @@
+'use client';
+
+import { getRelayError } from '@/shared/api';
+import type { RelayError } from '@/shared/types';
+
+import { use{{pascalCase name}}InfiniteQuery } from '../api/{{kebabCase entity}}';
+
+// TODO(generated): import the filters and the item type from ./{{kebabCase name}} in place of these two.
+type {{pascalCase name}}Args = { limit?: number };
+type {{pascalCase name}}Item = unknown;
+
+interface Use{{pascalCase name}}Return {
+	items: {{pascalCase name}}Item[];
+	hasMore: boolean;
+	loadMore: () => void;
+	isLoading: boolean;
+	isLoadingMore: boolean;
+	error: RelayError | null;
+	refetch: () => void;
+}
+
+export function use{{pascalCase name}}(args: {{pascalCase name}}Args = {}): Use{{pascalCase name}}Return {
+	const {
+		data,
+		hasNextPage,
+		fetchNextPage,
+		isLoading,
+		isFetchingNextPage,
+		error,
+		refetch,
+	} = use{{pascalCase name}}InfiniteQuery(args);
+
+	return {
+		items: data?.pages.flatMap((page) => page.items) ?? [],
+		hasMore: hasNextPage,
+		loadMore: fetchNextPage,
+		isLoading,
+		isLoadingMore: isFetchingNextPage,
+		error: error ? getRelayError(error) : null,
+		refetch,
+	};
+}
