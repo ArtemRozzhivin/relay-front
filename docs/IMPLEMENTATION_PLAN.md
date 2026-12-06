@@ -1551,7 +1551,7 @@ Gate **G4**.
 
 ### Tasks
 
-- [ ] **F4.1 · Pipeline and upload data** · lane P · deps G1 · W2 · ⚠ `src/entities/{pipeline,upload}`
+- [x] **F4.1 · Pipeline and upload data** · lane P · deps G1 · W2 · ⚠ `src/entities/{pipeline,upload}`
   - **Build:** `getPipeline(id)`; `startPipeline({ key, idempotencyKey })` (header, upsert, `replayed`
     = success with current state); `createUploadSlip()` (no body);
     `model/refresh-unfinished-pipelines.ts` (on any event, returns `{Pipeline,id}` for each cached
