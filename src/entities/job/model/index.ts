@@ -12,4 +12,13 @@ export * from './job-updated-event';
 export * from './retry-dead-letters';
 export * from './retry-job';
 export * from './submit-job';
+export * from './use-jobs';
+export * from './use-job';
+export * from './use-submit-job';
+export * from './use-cancel-job';
+export * from './use-retry-job';
+export * from './use-dead-letters';
+export * from './use-retry-dead-letters';
+export * from './use-count-dead-letters';
+export * from './use-get-error-report';
 // plop:model
