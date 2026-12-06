@@ -267,8 +267,9 @@ This repo's own API, under `/app/api/session/`. Each route file only re-exports 
 
 **Common to all three:**
 
-- `POST` only. First the `Origin` check: the header must equal the app's own origin
-  (`request.nextUrl.origin`). Missing or different → `403 FORBIDDEN`, no API call (SESSION-06).
+- `POST` only. First the `Origin` check: the header's host must equal the host the browser asked
+  for, from `Host` or the first `X-Forwarded-Host` value. Missing, unparsable (`null`) or different
+  → `403 FORBIDDEN`, no API call (SESSION-06).
   Browsers send `Origin` on every `POST`, so refusing a missing one costs the app nothing.
 - API calls: `fetch` to `NEXT_PUBLIC_API_URL` + the `/auth/*` path, `Content-Type:
 application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the value lives in the
@@ -471,6 +472,7 @@ the feature that shows it.
 | `next=//evil.com`, `next=/\evil.com`, `next=/%09/evil.com`, `next=https://evil.com`, `next=/api/session/logout`, `next=/.//evil.com` | `safeReturnPath` gives `/`                                                                                                                                                                                                                                                                                    | The overview after sign-in                                                                         |
 | `Origin` missing or foreign on a handler                                                                                             | `403 FORBIDDEN`, no API call. The app's own pages never trigger it                                                                                                                                                                                                                                            | Sign-in: "Something went wrong. Reference: {requestId}"                                            |
 | A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS (`docs/relay/integration.md:298`)                                                                                                                                                             | The sign-in page after every reload                                                                |
+| A production build (`npm run start`) opened in Safari at `http://localhost`                                                          | Safari refuses the `Secure` `__Host-relay_rt` cookie on plain HTTP even on `localhost`: signed in until the next reload. Check a production build in Chrome or Firefox, or over HTTPS                                                                                                                         | The sign-in page after every reload                                                                |
 | The browser blocks cookies                                                                                                           | Sign-in works until the next reload; the refresh handler then finds no cookie                                                                                                                                                                                                                                 | The sign-in page after a reload                                                                    |
 | Back button after sign-out                                                                                                           | `RequireSession` sends the user to `/login`; the API cache was reset, so no data of the old session shows                                                                                                                                                                                                     | The sign-in page                                                                                   |
 | A refresh waiting for the lock while another tab signs out                                                                           | It runs after the cookie was cleared: `401` without an API call → `'signed-out'`. The broadcast and the lock grant are separate tasks, so either can land first, and the first reason stays: the broadcast first → `signed-out-elsewhere`; the refresh first → `expired`                                      | `/login`: no message, or "Your session has ended. Please sign in again.", whichever landed first   |
@@ -625,10 +627,14 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
 - **The cookie's `Max-Age`** is left out when `exp` is unreadable **or** already past by the Next
   server's clock (a clock far ahead of the API's): `Max-Age=0` would delete the cookie the API just
   issued.
-- **The `Origin` check** compares with `request.nextUrl.origin`, and Next reports a loopback host
-  (`127.0.0.1`, `[::1]`) there as `localhost`. Opened at `http://127.0.0.1:3001`, every handler
-  answers `403`: use `http://localhost:3001`, the origin the API's CORS allows anyway. A LAN address
-  is compared as it is.
+- **The `Origin` check** (`lib/same-origin.ts`) compares the `Origin`'s host with `Host`, or with the
+  first `X-Forwarded-Host` value a reverse proxy adds, as Next's own Server Actions check does.
+  `request.nextUrl.origin` won't do: Next builds it from the address the server listens on
+  (`localhost`, `0.0.0.0`), so a LAN address, a container or any proxied host would get `403`. A
+  cross-site page can't set either header: the browser writes `Host`, and a custom header like
+  `X-Forwarded-Host` makes a cross-origin `fetch` send a preflight these handlers never allow. The
+  scheme isn't compared, as in Next's check. Opened at `127.0.0.1` the handlers pass, but the API's
+  CORS allows only `http://localhost:3001`.
 - **The proxy** treats an empty cookie as absent, builds `next` with `encodeURIComponent`
   (`/jobs?status=FAILED` → `/login?next=%2Fjobs%3Fstatus%3DFAILED`), and redirects `/` too
   (`next=%2F`). With the cookie it answers `NextResponse.next()` and writes nothing.
@@ -636,6 +642,10 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
 **Tests** (`// @vitest-environment node`, a real `NextRequest`, MSW at `NEXT_PUBLIC_API_URL`), beside
 each handler in `src/features/session-server/model/`:
 
+- `lib/same-origin.test.ts` — a request built on `http://localhost:3001`, as Next builds it, passes
+  with its own `Origin` from `localhost`, a LAN address, `127.0.0.1`, a proxy that keeps `Host` and
+  one that sends `X-Forwarded-Host`; a missing, foreign, API, `null` or sibling-subdomain `Origin`
+  and a later `X-Forwarded-Host` value are refused.
 - `handle-login.test.ts` — the `200` body without the refresh token; every cookie attribute, `Secure`
   and the name `__Host-relay_rt` with no `Domain` under `NODE_ENV=production`, no `Max-Age` without
   a readable `exp`; only `email` and `password` reach the API; `401`, `429` (with `Retry-After`) and
@@ -671,6 +681,5 @@ listener and the tests.
 
 ## Open questions
 
-- How the handlers learn the app's own origin once deployed behind a host that rewrites `Host`:
-  `request.nextUrl.origin` is right locally and behind a proxy that keeps `Host`. Settled with the
-  hosting decision (U3, F10.4).
+- Once deployed (U3, F10.4), the reverse proxy must keep `Host` or send `X-Forwarded-Host`, or
+  every handler answers `403`.
