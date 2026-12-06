@@ -1108,9 +1108,10 @@ dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra
     `{Job,'LIST'}` plus `flush(['Job','Pipeline','Product'])` → one dispatch, no timer left;
     `flush()` with nothing pending → none.
 
-- [ ] **F1.9 · Test harness** · lane T · deps F1.4, F1.5, F1.7, F1.10, F0.5 · W1d, after F1.10 · ⚠ owns `src/__tests__/**`, `src/shared/api/msw/**`
-  - **Files:** `src/__tests__/{setup.ts,test-utils.tsx}`, `src/__tests__/fixtures/*.ts`,
-    `src/__tests__/mocks/socket-io-client.ts`, `src/shared/api/msw/{relay-envelope,handlers}.ts`.
+- [x] **F1.9 · Test harness** · lane T · deps F1.4, F1.5, F1.7, F1.10, F0.5 · W1d, after F1.10 · ⚠ owns `src/__tests__/**`, `src/shared/api/msw/**`
+  - **Files:** `src/__tests__/{setup.ts,test-utils.tsx,harness.test.tsx}`, `src/__tests__/fixtures/*.ts`,
+    `src/__tests__/mocks/{socket-io-client,web-locks}.ts`,
+    `src/shared/api/msw/{relay-envelope,handlers,server,index}.ts`.
   - **Build:** `apiUrl`, `sessionUrl`, `ok`, `fail(status, code, message, { details, headers })`,
     `page`; fixture factories for job, pipeline, product, API key, upload, session, shaped like the
     F0.6 samples; `renderWithProviders(ui, { preloadedState, searchParams, withModal })` with the

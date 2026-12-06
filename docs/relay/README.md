@@ -161,7 +161,7 @@ Cleanup — any time, in their own commit:
       `embla-carousel-react`, `input-otp`, `@types/qs`) unless a shadcn component needs them.
 - [x] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
       generator writes at.
-- [ ] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
+- [x] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
       Relay's envelope.
 - [x] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
 - [x] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
