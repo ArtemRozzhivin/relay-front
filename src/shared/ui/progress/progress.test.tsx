@@ -38,6 +38,20 @@ describe('Progress', () => {
 		expect(indicatorOf(container)?.style.transform).toBe('translateX(-100%)');
 	});
 
+	it('WHEN value is left out THEN the bar is indeterminate and shows the sweeping third-width bar', () => {
+		const { container } = render(<Progress aria-label="Rows read" />);
+
+		const bar = screen.getByRole('progressbar');
+		expect(bar).not.toHaveAttribute('aria-valuenow');
+		expect(bar).toHaveAttribute('data-state', 'indeterminate');
+		const indicator = indicatorOf(container);
+		expect(indicator).toHaveClass(
+			'w-1/3',
+			'motion-safe:animate-progress-indeterminate',
+		);
+		expect(indicator?.style.transform).toBe('');
+	});
+
 	it('WHEN value exceeds max THEN the bar is indeterminate and empty', () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { container } = render(
