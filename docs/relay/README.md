@@ -140,7 +140,7 @@ Before the first feature:
 
 - [x] **`HTTP_STATUS_CODES`** (`src/shared/config/http.ts`): add `202` (every start, cancel and
       retry answers it), `413`, `422` and `503` (the session handler's "try again later").
-- [ ] **Query failures** are silent today (the network-error toast covers mutations only): decide
+- [x] **Query failures** are silent today (the network-error toast covers mutations only): decide
       how a failed query shows (an error state in the page, or a toast) and make it consistent.
 - [x] **Shared UI:** `Input` is referenced by the form templates but missing; the Relay screens also
       need Label, Textarea, Select, Checkbox, Table, Badge, Card, Tabs, Tooltip, DropdownMenu and
