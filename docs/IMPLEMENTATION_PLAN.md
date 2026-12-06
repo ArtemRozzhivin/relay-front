@@ -1768,7 +1768,7 @@ paging through everything.
 
 ### Tasks
 
-- [ ] **F6.1 · Product data and event reaction** · lane C · deps G1 · W2 · ⚠ `src/entities/product/{api,model}`
+- [x] **F6.1 · Product data and event reaction** · lane C · deps G1 · W2 · ⚠ `src/entities/product/{api,model}`
   - **Build:** `getProducts` infinite, `limit` ≤ 100, no other params;
     `model/refresh-products-on-job-event.ts(event, cachedType)` → `[{Product,'LIST'}]` on SUCCEEDED
     unless the type is MOCK or CHARGE (unknown counts, DC3), its job types imported from
