@@ -53,7 +53,7 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 2. The browser `POST`s `{ email, password }` to `/api/session/login` (`SESSION_ROUTES.LOGIN`), same
    origin. Never to the API directly.
 3. The handler checks `Origin`, calls API `POST /auth/login`, stores the refresh token in the
-   `relay_rt` cookie and answers `200 { accessToken, user }` ([the handlers](#the-route-handlers)).
+   refresh cookie and answers `200 { accessToken, user }` ([the handlers](#the-route-handlers)).
 4. The browser puts the access token in the token holder and dispatches `signedIn` with the full
    `User` the API returned, `createdAt` included (SESSION-18). Then it goes to
    `safeReturnPath(next)`, which is `/` when `next` is absent or unsafe ([Return paths](#return-paths)).
@@ -232,7 +232,7 @@ path>`, no message (the user did it themselves).
 
 ### 9. Guarding routes
 
-- **`proxy.ts`** (repo root; Next 16 always runs it on Node.js): on a matched path with no `relay_rt`
+- **`proxy.ts`** (repo root; Next 16 always runs it on Node.js): on a matched path with no refresh
   cookie → `307` to `/login?next=<pathname + search>`, encoded. It checks only that the cookie
   exists, never calls the API and never refreshes: the cookie's token would be spent and the new one
   lost (SESSION-15). Matcher:
@@ -288,13 +288,14 @@ application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the va
 - Cookies are read from `request.cookies` and written on the response's `cookies`, never through
   `cookies()` from `next/headers` (it throws outside a request scope, as in tests: F0.5).
 
-**The cookie** (SESSION-05): name `relay_rt`; value the refresh JWT; `HttpOnly`; `SameSite=Lax`;
-`Path=/`; `Secure` when `NODE_ENV === 'production'`; `Max-Age` = the refresh JWT's `exp` minus now,
-in seconds (decode the payload, don't verify it; the API does). If `exp` can't be read, the cookie
-is set without `Max-Age`, so it lasts the browser session: the session goes on, and the API still
-refuses the token once it expires. Clearing sets an empty value with `Max-Age=0` and the same
-`HttpOnly`, `SameSite`, `Path` and `Secure`: Next's `cookies.delete` drops them unless they are
-passed (F0.5).
+**The cookie** (SESSION-05): name `relay_rt`, `__Host-relay_rt` when `NODE_ENV === 'production'`
+(the prefix makes browsers refuse a copy set with a `Domain`, so a sibling subdomain can't plant
+one); value the refresh JWT; `HttpOnly`; `SameSite=Lax`; `Path=/`; `Secure` when
+`NODE_ENV === 'production'`; `Max-Age` = the refresh JWT's `exp` minus now, in seconds (decode the
+payload, don't verify it; the API does). If `exp` can't be read, the cookie is set without
+`Max-Age`, so it lasts the browser session: the session goes on, and the API still refuses the
+token once it expires. Clearing sets an empty value with `Max-Age=0` and the same `HttpOnly`,
+`SameSite`, `Path` and `Secure`: Next's `cookies.delete` drops them unless they are passed (F0.5).
 
 #### Login
 
@@ -305,6 +306,7 @@ refuses unknown keys.
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------- |
 | `Origin` missing or foreign                                            | `403 FORBIDDEN`, no API call                                                  | untouched |
 | The body isn't JSON                                                    | `400 BAD_REQUEST`, no API call                                                | untouched |
+| The body is over 60 000 bytes (the API's own limit)                    | `413 PAYLOAD_TOO_LARGE`, no API call                                          | untouched |
 | API `200 { user, accessToken, refreshToken }`                          | `200 { accessToken, user }`, `user` as the API sent it (`createdAt` included) | set       |
 | API error envelope (`400`, `401 INVALID_CREDENTIALS`, `429`, `500`, …) | the same status and body; `Retry-After` passed on                             | untouched |
 | No answer, timeout, not an envelope, or a `200` without the tokens     | `503 SERVICE_UNAVAILABLE`                                                     | untouched |
@@ -316,7 +318,7 @@ refuses unknown keys.
 | Situation                                                            | Handler answers                                                                                                   | Cookie                              |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `Origin` missing or foreign                                          | `403 FORBIDDEN`, no API call                                                                                      | kept                                |
-| No `relay_rt` cookie (or an empty one)                               | `401 INVALID_REFRESH_TOKEN`, no API call                                                                          | —                                   |
+| No refresh cookie (or an empty one)                                  | `401 INVALID_REFRESH_TOKEN`, no API call                                                                          | —                                   |
 | API `200 { accessToken, refreshToken }`                              | `200 { accessToken, user }`, `user = { id: sub, email, role }` decoded from the new access token (M7, SESSION-03) | set to the new token                |
 | API `401`, any code (`INVALID_REFRESH_TOKEN`, `INVALID_CREDENTIALS`) | `401`, the API's body                                                                                             | cleared                             |
 | API `429`                                                            | `429`, the API's body and `Retry-After`                                                                           | kept (SESSION-20)                   |
@@ -384,7 +386,8 @@ stateDiagram-v2
 
 - The access token lives only in the token holder's memory (`src/shared/api/session/`): not in the
   Redux store, `localStorage`, `sessionStorage`, IndexedDB, a URL or a log (SESSION-01).
-- The refresh token lives only in the `relay_rt` cookie, and in a handler's memory during one call.
+- The refresh token lives only in the refresh cookie (`relay_rt`, `__Host-relay_rt` in production),
+  and in a handler's memory during one call.
 - Every refresh in the browser runs under the `relay-refresh` lock, and within a tab callers share
   one promise. The server-side refresh inside logout runs while the client holds the same lock.
 - A handler that received a new refresh token from the API sets the cookie before any later step
@@ -491,7 +494,9 @@ the feature that shows it.
   `relay-api/src/common/rate-limit/rate-limit.ts:36-38`). Through the handlers that address is the
   Next server's, shared by every user once deployed (M11, U4); one start-up refresh per tab keeps
   the cost down. Register is called from the browser, so it counts each user's own address
-  (`relay-api/src/auth/auth.controller.ts:44-46`).
+  (`relay-api/src/auth/auth.controller.ts:44-46`). The `Origin` check stops only browsers. One
+  anonymous client can spend that shared budget on purpose and lock every user out of sign-in and
+  renewal; accepted while the dashboard runs locally (U3), closed by F10.4 (U4).
 - **Sign out of all devices.** The API revokes every refresh token of the account
   (`relay-api/src/auth/auth.service.ts:96-98`, `relay-api/src/auth/token.service.ts:79-84`). Access
   tokens are checked by signature and expiry only (`relay-api/src/auth/guards/jwt-auth.guard.ts:41-53`),
@@ -565,12 +570,99 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
 
 ### Route handlers and proxy
 
-Written by F2.1 when it builds them: the files, the exported functions, the tests, and anything that
-differs from [The route handlers](#the-route-handlers) and [§9](#9-guarding-routes). Facts F2.1
-starts from (spike S3, `docs/IMPLEMENTATION_PLAN.md` → F0.5 Results): `proxy.ts` at the repo root
-(`src/proxy.ts` is ignored without an error); `export function proxy(request: NextRequest)` and an
-inline literal `export const config = { matcher }` (re-exporting `config`, or exporting `runtime`,
-fails the build); redirects answer `307`; matcher tests use `unstable_doesMiddlewareMatch`.
+Built by F2.1. This is the app's own HTTP API; the tables in
+[The route handlers](#the-route-handlers) are its contract, and the list below adds only what they
+leave open.
+
+**Files.**
+
+| File                                              | Holds                                                                                                                                                                                                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/api/session/{login,refresh,logout}/route.ts` | One line each: `export { handleLogin as POST } from '@/features/session-server'` (and `handleRefresh`, `handleLogout`)                                                                                                                                |
+| `proxy.ts` (repo root)                            | `export function proxy(request: NextRequest)`, which returns `handleProxy(request)`, and the inline literal `export const config = { matcher }` of [§9](#9-guarding-routes)                                                                           |
+| `src/features/session-server/index.ts`            | The public API: `handleLogin`, `handleRefresh`, `handleLogout`, `handleProxy`, each `(request: NextRequest) => NextResponse` (the first three async)                                                                                                  |
+| `src/features/session-server/model/handle-*.ts`   | The four functions above                                                                                                                                                                                                                              |
+| `src/features/session-server/api/relay-auth.ts`   | `relayLogin`, `relayRefresh`, `relayLogout`: `fetch` to `NEXT_PUBLIC_API_URL` + `API_ROUTES.AUTH.*`, aborted by `AbortSignal.timeout(10 s)`; each answers `success`, `failure` (an API error envelope, its status and `Retry-After`) or `unavailable` |
+| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken`, `isAuthRole`, the response builders                                                                                |
+| `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `RELAY_AUTH_TIMEOUT_MS` (10 000), `LOGIN_BODY_MAX_BYTES` (60 000)                                                                                               |
+
+**Where the build differs from the tables above** (both from the F2.1 security review):
+
+- **The cookie is `__Host-relay_rt` in production**, with the `Secure`, `Path=/` and no `Domain` the
+  prefix requires. Browsers refuse a `__Host-` cookie that names a `Domain`, so a host on a sibling
+  subdomain can't plant one; a plain `relay_rt` it plants with `Domain=<parent>` would otherwise win,
+  since Next keeps the last of two cookies with one name. In production the handlers and the proxy
+  ignore a plain `relay_rt` (it counts as no cookie). Outside production the name stays `relay_rt`,
+  as `Secure` does: Safari refuses `Secure` cookies on `http://localhost`.
+- **Login reads at most 60 000 bytes** of body, the API's own limit, counting bytes as they arrive,
+  so a chunked body with no `Content-Length` is cut off too. A larger body → `413
+PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on route handlers, and
+  the proxy doesn't run on `/api/*`.
+
+**What the tables leave open, as built:**
+
+- **A Relay envelope**, for "not an envelope": an error answer counts only with `success: false`, a
+  non-empty string `error.code`, a string `error.message` and a string `requestId`; a `2xx` only with
+  `success: true`. Anything else, an empty or non-JSON body included, is "not an envelope".
+- **Passed through** means the API's status and its parsed envelope as JSON, plus its `Retry-After`
+  when it sent one. No other API header is copied: the body already carries `requestId`.
+- **Every handler answer** carries `Cache-Control: no-store`.
+- **API calls** send `Content-Type: application/json` only with a body (login, refresh); logout has
+  none. They never send a cookie.
+- **Login.** A body that isn't a JSON object (an array, a string, `null`, an empty body) is
+  `400 BAD_REQUEST` too. A `200` counts as "without the tokens" unless it holds non-empty
+  `accessToken` and `refreshToken` and a `user` with string `id` and `email` and a role of `USER` or
+  `ADMIN`; the `user` is then answered as sent (`createdAt` and `updatedAt` included).
+- **Refresh.** An empty cookie counts as absent. The `401` without an API call writes no
+  `Set-Cookie`: clearing a cookie the request didn't carry could erase one another tab's sign-in has
+  just set. A `200` without a `refreshToken` stores nothing and answers `503`; a `200` whose
+  `accessToken` is missing, isn't a JWT, or lacks `sub`, `email` or a known role stores the new
+  cookie and answers `503`.
+- **Logout.** Besides a missing `Authorization`, only an API `401` on the forwarded token leads to
+  the refresh-and-retry; any other answer (`204`, `403 API_KEY_NOT_ALLOWED`, `429`, `5xx`, none)
+  goes straight to "clear, `204`". An unexpected error in the API calls still ends in "clear,
+  `204`".
+- **The cookie's `Max-Age`** is left out when `exp` is unreadable **or** already past by the Next
+  server's clock (a clock far ahead of the API's): `Max-Age=0` would delete the cookie the API just
+  issued.
+- **The `Origin` check** compares with `request.nextUrl.origin`, and Next reports a loopback host
+  (`127.0.0.1`, `[::1]`) there as `localhost`. Opened at `http://127.0.0.1:3001`, every handler
+  answers `403`: use `http://localhost:3001`, the origin the API's CORS allows anyway. A LAN address
+  is compared as it is.
+- **The proxy** treats an empty cookie as absent, builds `next` with `encodeURIComponent`
+  (`/jobs?status=FAILED` → `/login?next=%2Fjobs%3Fstatus%3DFAILED`), and redirects `/` too
+  (`next=%2F`). With the cookie it answers `NextResponse.next()` and writes nothing.
+
+**Tests** (`// @vitest-environment node`, a real `NextRequest`, MSW at `NEXT_PUBLIC_API_URL`), beside
+each handler in `src/features/session-server/model/`:
+
+- `handle-login.test.ts` — the `200` body without the refresh token; every cookie attribute, `Secure`
+  and the name `__Host-relay_rt` with no `Domain` under `NODE_ENV=production`, no `Max-Age` without
+  a readable `exp`; only `email` and `password` reach the API; `401`, `429` (with `Retry-After`) and
+  `400` (with `details`) pass through; a missing, foreign, API or `null` `Origin` → `403` with no API
+  call; a non-object body → `400` with no API call; a 60 001-byte body and an endless chunked body →
+  `413` with no API call, the stream cancelled; a 60 000-byte body is read; no answer, HTML `502`, a
+  `200` without tokens or with an unknown role, a bare `200` → `503`; a stalled API is aborted at
+  10 s → `503`.
+- `handle-refresh.test.ts` — the `200` body with the user decoded from the token and the new cookie;
+  the API gets `{ refreshToken }` from the cookie; no or empty cookie → `401 INVALID_REFRESH_TOKEN`,
+  no call, no `Set-Cookie`; a bad `Origin` → `403`, no call; API `401` of three codes → `401`, cookie
+  cleared with every attribute (`Secure` and `__Host-relay_rt` in production); `429` → passed
+  through, cookie kept; `500`, `503`, `400`, no answer, HTML, a `200` without a refresh token, a
+  timeout → `503`, cookie kept; an undecodable access token → new cookie stored, `503`. In
+  production: the token read from and stored in `__Host-relay_rt`; a planted plain `relay_rt` beside
+  it never reaches the API; a plain `relay_rt` alone → `401`, no call.
+- `handle-logout.test.ts` — `Authorization` forwarded, `204`, cookie cleared; an expired token →
+  refresh with the cookie, logout with the new token, the minted refresh token never set; no
+  `Authorization` → the same; no cookie → no refresh; a refused, rate-limited or unanswered refresh →
+  one logout only, `204`; the API down, `500`, `403` or `429` → no refresh, `204`; a bad `Origin` →
+  `403`, no call, cookie untouched; in production the retry reads and clears `__Host-relay_rt`.
+- `handle-proxy.test.ts` — no cookie → `307` to the encoded `next`, `/` included; an empty cookie
+  counts as none; a cookie → passes, nothing written; in production a plain `relay_rt` → `307`,
+  `__Host-relay_rt` → passes; the root `proxy` delegates; the matcher
+  (`unstable_doesMiddlewareMatch` on the root `config`) runs on `/`, `/jobs`, a query, a job page,
+  `/settings/api-keys`, `/login-help`, `/registered`, and skips `/login`, `/login/`, `/register`,
+  `/api/*`, `/_next/*`, `/samples/*` and `/favicon.ico`.
 
 ### Gate and guards
 
