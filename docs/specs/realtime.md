@@ -280,6 +280,9 @@ _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every l
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab
 (`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`; `docs/relay/api.md:141-158`)._
 
+Mutation invalidations apply only on success: a refused submit, cancel or retry invalidates nothing,
+since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list page.
+
 ### The batcher and its windows
 
 `createInvalidationBatcher({ dispatch, windowFor })` → `{ schedule(tags), flush(extraTags?), dispose() }`

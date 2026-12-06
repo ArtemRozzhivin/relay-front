@@ -1393,7 +1393,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 
 ### Tasks
 
-- [ ] **F3.1 · Job endpoints and hooks** · lane J · deps G1 · W2 · ⚠ `src/entities/job/{api,model}` (one owner)
+- [x] **F3.1 · Job endpoints and hooks** · lane J · deps G1 · W2 · ⚠ `src/entities/job/{api,model}` (one owner)
   - **Scaffold, one at a time:** `npx plop endpoint job get-jobs infinite`, `… get-job query`,
     `… submit-job mutation`, `… cancel-job mutation`, `… retry-job mutation`,
     `… get-dead-letters infinite`, `… retry-dead-letters mutation`, `… count-dead-letters query`,

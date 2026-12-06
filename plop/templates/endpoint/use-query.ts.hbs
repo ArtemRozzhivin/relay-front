@@ -14,12 +14,15 @@ interface Use{{pascalCase name}}Return {
 }
 
 export function use{{pascalCase name}}(): Use{{pascalCase name}}Return {
-	const { data, isLoading, error, refetch } = use{{pascalCase name}}Query();
+	const { currentData, isFetching, error, refetch } = use{{pascalCase name}}Query();
 
 	return {
-		data, // transformResponse already unwrapped `.data`
-		isLoading,
+		// currentData, not data: when the argument changes, the previous result must not show as this one's.
+		data: currentData, // transformResponse already unwrapped `.data`
+		isLoading: currentData === undefined && isFetching,
 		error: error ? getRelayError(error) : null,
-		refetch,
+		refetch: () => {
+			void refetch();
+		},
 	};
 }
