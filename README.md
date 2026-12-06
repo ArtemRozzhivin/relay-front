@@ -17,9 +17,11 @@ A production-ready **Next.js starter** structured with [Feature-Sliced Design](h
 npx degit your-org/nextjs-fsd-template my-app   # or click "Use this template" on GitHub
 cd my-app
 npm install
-cp .env.example .env      # fill in values as needed (all optional to boot)
-npm run dev               # http://localhost:3000
+cp .env.example .env.local  # NEXT_PUBLIC_API_URL (the Relay API) is required
+npm run dev                 # http://localhost:3001
 ```
+
+The Relay API holds port 3000, so the dashboard runs on **3001**. Start the API and its worker first, in `../relay-api` ([`docs/relay/README.md`](docs/relay/README.md#run-both-locally)).
 
 ## Project structure
 
@@ -95,11 +97,11 @@ Generated slices pass the boundary linters out of the box. The full argument lis
 ## Docker (optional)
 
 ```bash
-docker compose up app-dev     # next dev, source live-synced  → http://localhost:3000
-docker compose up app-prod    # next build + start            → http://localhost:3000
+docker compose up app-dev     # next dev, source live-synced  → http://localhost:3001
+docker compose up app-prod    # next build + start            → http://localhost:3001
 ```
 
-Both services read `.env` and bind port 3000, so run one at a time.
+Both services read `.env` and bind port 3001, so run one at a time.
 
 ## Documentation
 

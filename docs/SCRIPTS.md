@@ -3,18 +3,18 @@
 ## Development
 
 ```bash
-npm run dev          # Start dev server with Turbopack
+npm run dev          # Start dev server with Turbopack on http://localhost:3001
 npm run dev:https    # The same, over HTTPS with a self-signed certificate
 npm run build        # Production build
 npm run analyze      # Production build with the bundle analyzer
-npm run start        # Start production server
+npm run start        # Start production server on http://localhost:3001
 ```
 
-**Port 3001.** The Relay API holds port 3000, so the dashboard runs on
-**3001**. Until Task 0 adds `-p 3001` to `dev`, `dev:https` and `start`
-([`docs/relay/README.md`](relay/README.md#task-0--wire-the-template-to-relay)),
-pass it yourself: `npm run dev -- -p 3001`. Start the API and its worker first,
-in `../relay-api` ([`docs/relay/README.md`](relay/README.md#run-both-locally)).
+**Port 3001.** The Relay API holds port 3000, so `dev`, `dev:https` and
+`start` pass `-p 3001`. Start the API and its worker first, in `../relay-api`
+([`docs/relay/README.md`](relay/README.md#run-both-locally)), and set
+`NEXT_PUBLIC_API_URL` in `.env.local` (copied from `.env.example`). Docker
+Compose reads `.env` instead.
 
 ---
 
