@@ -267,9 +267,10 @@ This repo's own API, under `/app/api/session/`. Each route file only re-exports 
 
 **Common to all three:**
 
-- `POST` only. First the `Origin` check: the header's host must equal the host the browser asked
-  for, from `Host` or the first `X-Forwarded-Host` value. Missing, unparsable (`null`) or different
-  → `403 FORBIDDEN`, no API call (SESSION-06).
+- `POST` only. First the `Origin` check: `Origin` must be present, and `Sec-Fetch-Site`, when the
+  browser sends it, must be `same-origin`; without it, the `Origin`'s host must equal the host the
+  browser asked for (the first `X-Forwarded-Host` value, else `Host`). Otherwise →
+  `403 FORBIDDEN`, no API call (SESSION-06).
   Browsers send `Origin` on every `POST`, so refusing a missing one costs the app nothing.
 - API calls: `fetch` to `NEXT_PUBLIC_API_URL` + the `/auth/*` path, `Content-Type:
 application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the value lives in the
@@ -627,14 +628,19 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
 - **The cookie's `Max-Age`** is left out when `exp` is unreadable **or** already past by the Next
   server's clock (a clock far ahead of the API's): `Max-Age=0` would delete the cookie the API just
   issued.
-- **The `Origin` check** (`lib/same-origin.ts`) compares the `Origin`'s host with `Host`, or with the
-  first `X-Forwarded-Host` value a reverse proxy adds, as Next's own Server Actions check does.
-  `request.nextUrl.origin` won't do: Next builds it from the address the server listens on
-  (`localhost`, `0.0.0.0`), so a LAN address, a container or any proxied host would get `403`. A
-  cross-site page can't set either header: the browser writes `Host`, and a custom header like
-  `X-Forwarded-Host` makes a cross-origin `fetch` send a preflight these handlers never allow. The
-  scheme isn't compared, as in Next's check. Opened at `127.0.0.1` the handlers pass, but the API's
-  CORS allows only `http://localhost:3001`.
+- **The `Origin` check** (`lib/same-origin.ts`) trusts `Sec-Fetch-Site` first: the browser
+  computes it from both origins, scheme and port included, a script can't set it, and no proxy
+  rewrites it. Only browsers that don't send it (Safari before 16.4, Firefox before 90) fall back to
+  comparing the `Origin`'s host with the first `X-Forwarded-Host` value, else `Host`, as Next's own
+  Server Actions check does. `request.nextUrl.origin` won't do: Next builds it from the address the
+  server listens on (`localhost`, `0.0.0.0`), so a LAN address, a container or any proxied host
+  would get `403`. A cross-site page can't set either header: the browser writes `Host`, and a custom
+  header like `X-Forwarded-Host` makes a cross-origin `fetch` send a preflight these handlers never
+  allow. The fallback ignores the scheme, so in those old browsers an `http://` page on the
+  dashboard's own host passes: deployed, the dashboard sends HSTS (F10.4). DNS rebinding passes too
+  and gains nothing: the cookie is host-only, so a rebound host never carries it. Opened at
+  `127.0.0.1` the handlers pass, but the API's CORS allows only `http://localhost:3001`. Never ship
+  `Referrer-Policy: no-referrer`: browsers then send `Origin: null` on same-origin `POST`s.
 - **The proxy** treats an empty cookie as absent, builds `next` with `encodeURIComponent`
   (`/jobs?status=FAILED` → `/login?next=%2Fjobs%3Fstatus%3DFAILED`), and redirects `/` too
   (`next=%2F`). With the cookie it answers `NextResponse.next()` and writes nothing.
@@ -644,8 +650,10 @@ each handler in `src/features/session-server/model/`:
 
 - `lib/same-origin.test.ts` — a request built on `http://localhost:3001`, as Next builds it, passes
   with its own `Origin` from `localhost`, a LAN address, `127.0.0.1`, a proxy that keeps `Host` and
-  one that sends `X-Forwarded-Host`; a missing, foreign, API, `null` or sibling-subdomain `Origin`
-  and a later `X-Forwarded-Host` value are refused.
+  one that sends `X-Forwarded-Host`; a missing, foreign, API, `null` or sibling-subdomain `Origin`,
+  a later `X-Forwarded-Host` value and an upstream `Host` beside `X-Forwarded-Host` are refused;
+  `Sec-Fetch-Site` decides when sent (`same-origin` passes behind a `Host`-rewriting proxy;
+  `same-site`, `cross-site`, `none` and an `http://` page on the same host are refused).
 - `handle-login.test.ts` — the `200` body without the refresh token; every cookie attribute, `Secure`
   and the name `__Host-relay_rt` with no `Domain` under `NODE_ENV=production`, no `Max-Age` without
   a readable `exp`; only `email` and `password` reach the API; `401`, `429` (with `Retry-After`) and
@@ -681,5 +689,6 @@ listener and the tests.
 
 ## Open questions
 
-- Once deployed (U3, F10.4), the reverse proxy must keep `Host` or send `X-Forwarded-Host`, or
-  every handler answers `403`.
+- Once deployed (U3, F10.4): the reverse proxy must keep `Host` or send `X-Forwarded-Host`, or
+  browsers without `Sec-Fetch-Site` get `403`; and the dashboard must send HSTS, or in those
+  browsers an `http://` page on its host passes the `Origin` check.

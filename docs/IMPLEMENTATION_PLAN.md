@@ -2001,7 +2001,8 @@ clear list of what deploying needs.
 - [ ] **F10.4 · Deploy readiness** · lead · **blocked on U3, U4**
   - **Build, once decided:** production `NEXT_PUBLIC_API_URL=https://relay-jobs.duckdns.org` (the
     live API, [Deployment facts](#deployment-facts)) set before `next build`; hosting with
-    HTTPS (Secure cookie, Web Locks); the `Origin` check behind the host's proxy; Dockerfile or the
+    HTTPS (Secure cookie, Web Locks) and HSTS; the `Origin` check behind the host's proxy (the proxy
+    keeps `Host` or sends `X-Forwarded-Host`; no `Referrer-Policy: no-referrer`); Dockerfile or the
     host's build; CI env; an ADR for hosting. Tell the user: the live API's `CORS_ORIGINS` and the
     prod bucket's CORS must name the dashboard's origin (the deploy template leaves `CORS_ORIGINS`
     empty, `relay-api/deploy/.env.example:20-22`; the live value can't be read from the repo);
