@@ -1591,7 +1591,7 @@ Gate **G4**.
   - **Accept:** IMPORT-14, OVER-01, PROD-15 (lookup); M1.
   - **Tests:** an import without a pipeline is skipped; none → `null`; RUNNING → `isRunning`.
 
-- [ ] **F4.3 · CSV checks and the S3 uploader** · lane P · deps G1 · W2 · parallel-safe (pure code)
+- [x] **F4.3 · CSV checks and the S3 uploader** · lane P · deps G1 · W2 · parallel-safe (pure code)
   - **Files:** `src/features/start-import/{lib,api,config}/**` (`npx plop feature start-import true`
     creates the slice), `src/features/start-import/{index.ts,ui/**,model/**}` as generator output
     left untouched for F4.4 (exempt from review grep 4 here; F4.4 clears its `TODO(generated)`),

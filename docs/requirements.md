@@ -274,7 +274,7 @@ api.md's route list one for one.
 ## IMPORT: new import + upload `/imports/new` (build step 3; spec `csv-import.md`)
 
 - **IMPORT-01** · Must · `screens.md:68`. Drop or pick one `.csv` file (keyboard-accessible, X-A11Y-01).
-- **IMPORT-02** · Must · `integration.md:247-252`, `domain.md:205-215`. Browser checks **before any slip is requested**: the name ends in `.csv`; size is 1 byte to 50 MB; the first line **split on commas** (BOM stripped, case-insensitive) contains `sku`, `name`, `price`, `currency`. A semicolon-separated file is refused with an explanation (the API reads commas only). The copy is derived.
+- **IMPORT-02** · Must · `integration.md:247-252`, `domain.md:205-215`. Browser checks **before any slip is requested**: the name ends in `.csv`; size is 1 byte to 50 MB; the header row, the first line with content, **split on commas** with CSV quoting (BOM stripped, cells trimmed, case-insensitive) contains `sku`, `name`, `price`, `currency`. A semicolon-separated file is refused with an explanation (the API reads commas only). The copy is derived.
 - **IMPORT-03** · Must · `screens.md:69`, `integration.md:251-252`. Preview the first 10 rows, parsed in the browser (standard CSV quoting). Read only the start of the file, not all 50 MB (derived).
 - **IMPORT-04** · Must · `screens.md:70-71`. Choice: **Import and enrich** (`POST /pipelines`) or **Import only** (`POST /jobs`, `type: 'import.csv'`).
 - **IMPORT-05** · Must · `screens.md:72-73`, `integration.md:253-260`. Start = slip → S3 → submit. One `Idempotency-Key`, made at the Start click, covers the submit and its retries.

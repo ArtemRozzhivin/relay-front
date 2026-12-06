@@ -252,8 +252,8 @@ socket.on('job.updated', applyJobEvent);
 
 The file goes from the browser **straight to S3**, with a slip the API signs. Relay never sees it.
 
-1. **Check the file first**, in the browser: it ends in `.csv`, is 1 byte to 50 MB, and its first
-   line, **split on commas**, holds `sku`, `name`, `price` and `currency` (case doesn't matter). The
+1. **Check the file first**, in the browser: it ends in `.csv`, is 1 byte to 50 MB, and its header
+   row (the first line with content, CSV quoting applies), **split on commas**, holds `sku`, `name`, `price` and `currency` (case doesn't matter). The
    API reads commas only: a semicolon-separated export (common from Excel in Europe) would be
    refused after the upload. Each slip counts against
    **20 a day**, so don't spend one on a file you'd refuse. This is also the moment for a preview
