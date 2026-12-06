@@ -6,6 +6,4 @@ export const apiKeyApi = api.injectEndpoints({
 	}),
 });
 
-// RTK Query hooks are re-exported here as you add endpoints
-// (via `npm run g` → endpoint):
 // plop:hook

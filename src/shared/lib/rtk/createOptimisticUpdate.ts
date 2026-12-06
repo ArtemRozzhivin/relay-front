@@ -3,11 +3,7 @@ import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 
 type PatchResult = { undo: () => void };
 
-// Shape that `util.updateQueryData` from any RTK api must be cast to before
-// being passed in. The base `api` has no endpoint map, so its real signature
-// types `endpointName` as `never` — incompatible with the string names we
-// pass per-patch. Cast at the call site: `api.util.updateQueryData as
-// OptimisticUpdateQueryData<TData>`.
+// Cast updateQueryData to this: the base api has no endpoint map, so it types endpointName as never.
 export type OptimisticUpdateQueryData<TData> = (
 	endpointName: string,
 	arg: any,
@@ -26,14 +22,7 @@ interface OptimisticConfig<TData, TArg> {
 	onRollback?: (arg: TArg, error: unknown) => void;
 }
 
-/**
- * Unbound primitive behind `optimisticUpdate` from `@/shared/api` — prefer that
- * one. Reach for this only when targeting a different `createApi` instance.
- *
- * Pass the base api's `util.updateQueryData`, not the one on the value returned
- * by `injectEndpoints`: referencing that value inside its own `injectEndpoints`
- * call throws a ReferenceError (temporal dead zone).
- */
+/** Pass the base api's util.updateQueryData: an injectEndpoints result read inside its own call throws (TDZ). */
 export function createOptimisticUpdate<TData, TArg>(
 	config: OptimisticConfig<TData, TArg>,
 ) {

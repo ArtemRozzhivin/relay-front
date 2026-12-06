@@ -23,14 +23,12 @@ import {
 const USER_ID = '0f6b9a2e-6c1d-4e8f-9a0b-1c2d3e4f5a6b';
 const OTHER_ID = '9d1c3b7a-2e4f-4a6b-8c0d-1e2f3a4b5c6d';
 
-// What the gate decodes from an access token: no createdAt (M7).
 const FROM_TOKEN: Viewer = {
 	id: USER_ID,
 	email: 'seller@example.com',
 	role: 'USER',
 };
 
-// What a sign-in answers: the API's whole User, updatedAt included.
 const SIGN_IN_USER = {
 	...FROM_TOKEN,
 	createdAt: '2026-11-20T08:15:00.000Z',

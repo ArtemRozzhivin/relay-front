@@ -2,24 +2,17 @@ import { JOB_RESULT_LABELS } from '../config/job-labels';
 import type { InvalidRowSample, Job } from '../model/job';
 import { formatCount } from './format-count';
 
-/** One labelled value of a result, ready to show. */
 export type ResultFact = {
 	key: keyof typeof JOB_RESULT_LABELS;
 	label: string;
 	value: string;
 };
 
-/** A succeeded job's result, by type (JOB-02). */
 export type ResultSummary = {
-	/** The counts and values, in display order. */
 	facts: ResultFact[];
-	/** `import.csv`: the first bad rows (`line` counts the header as 1), at most 10. */
 	invalidSamples: InvalidRowSample[];
-	/** `ai.enrich`, `image.process`: requested skus the account doesn't hold. */
 	notFound: string[];
-	/** `CHARGE`: a crashed worker's retry found the payment already made, the exactly-once proof. */
 	deduplicated: boolean;
-	/** `pipeline.finalize`: nothing of its own; its summary is on this pipeline's page. */
 	pipelineId: string | null;
 };
 
@@ -41,15 +34,6 @@ const EMPTY: ResultSummary = {
 	pipelineId: null,
 };
 
-/**
- * What a succeeded job did, with every result field of `docs/relay/api.md` §3
- * (DC13): superseded, already done and skus not found included for AI and image
- * batches. Per-item problems (bad rows, broken images) are numbers here, not a
- * failure (`docs/relay/domain.md:74`).
- *
- * @param job - Any job.
- * @returns The summary, or `null` unless the job `SUCCEEDED` with a result.
- */
 export function resultSummary(job: Job): ResultSummary | null {
 	if (job.status !== 'SUCCEEDED' || job.result === null) return null;
 

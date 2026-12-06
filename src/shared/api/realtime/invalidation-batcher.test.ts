@@ -32,7 +32,6 @@ const CONNECT_TYPES = ['Job', 'Pipeline', 'Product'] as const;
 
 let dispatch: Mock<InvalidationDispatch>;
 
-/** The tags of each `invalidateTags` dispatched so far, in order. */
 const invalidations = () =>
 	dispatch.mock.calls.map(([action]) => {
 		expect(action.type).toBe(api.util.invalidateTags.type);
@@ -58,7 +57,6 @@ describe('createInvalidationBatcher · schedule', () => {
 			batcher.schedule([{ type: 'Job', id: 'LIST' }]);
 			vi.advanceTimersByTime(18);
 		}
-		// 50 × 18 ms = 900 ms: still inside the 1 s window.
 		expect(dispatch).not.toHaveBeenCalled();
 
 		vi.advanceTimersByTime(INVALIDATION_BATCH_MS - 900);
@@ -95,7 +93,6 @@ describe('createInvalidationBatcher · schedule', () => {
 		vi.advanceTimersByTime(1_000);
 		expect(invalidations()).toEqual([[PIPELINE]]);
 
-		// The pipeline's next window starts; the list keeps waiting.
 		batcher.schedule([JOB_LIST, PIPELINE]);
 		vi.advanceTimersByTime(1_999);
 		expect(invalidations()).toEqual([[PIPELINE], [PIPELINE]]);
@@ -118,7 +115,6 @@ describe('createInvalidationBatcher · schedule', () => {
 	it('WHEN events keep coming THEN each tag is invalidated at most once per window', () => {
 		const batcher = createInvalidationBatcher({ dispatch });
 
-		// An event every 100 ms for 5 s, as a running pipeline sends them.
 		for (let i = 0; i < 50; i += 1) {
 			batcher.schedule([JOB_LIST]);
 			vi.advanceTimersByTime(100);
@@ -160,7 +156,6 @@ describe('createInvalidationBatcher · schedule', () => {
 		batcher.schedule([JOB_LIST]);
 		vi.advanceTimersByTime(300);
 		batcher.schedule([PIPELINE]);
-		// The first timer runs only once the clock is past both due times.
 		const late = performance.now() + 5_000;
 		const now = vi.spyOn(performance, 'now').mockReturnValue(late);
 		vi.advanceTimersToNextTimer();
@@ -176,7 +171,6 @@ describe('createInvalidationBatcher · schedule', () => {
 	])(
 		'WHEN the system clock is %s mid-window THEN no tag goes out before its window ends',
 		(_how, jumpMs) => {
-			// Both lists wait 3 s: one becomes pending before the jump, one after.
 			const windowFor = (tag: InvalidationTag) =>
 				typeof tag !== 'string' && tag.id === 'LIST'
 					? 3_000

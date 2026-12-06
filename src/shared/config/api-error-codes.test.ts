@@ -8,7 +8,6 @@ import {
 	isCapErrorCode,
 } from './api-error-codes';
 
-// docs/relay/api.md §9, in its order.
 const API_MD_CODES = [
 	'VALIDATION_FAILED',
 	'BAD_REQUEST',

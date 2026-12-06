@@ -8,7 +8,6 @@ const UNSAFE_ID = 'a/b?c#d e';
 type RouteTree = { readonly [key: string]: RouteTree | string | RouteBuilder };
 type RouteBuilder = (id: string) => string;
 
-/** Every path in a route tree, each builder called with `id`. */
 function collectPaths(tree: RouteTree, id: string): string[] {
 	return Object.values(tree).flatMap((value) => {
 		if (typeof value === 'string') return [value];

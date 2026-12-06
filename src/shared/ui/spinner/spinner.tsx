@@ -6,7 +6,6 @@ import { Text } from '../text';
 
 interface LoadingSpinnerProps {
 	size?: 'sm' | 'md' | 'lg';
-	/** `white` is for a spinner drawn on a brand (primary) fill. */
 	variant?: 'brand' | 'dark' | 'success' | 'white';
 	text?: string;
 }

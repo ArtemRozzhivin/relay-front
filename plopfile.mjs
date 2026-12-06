@@ -1,8 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
-/* ── helpers ─────────────────────────────────────────────────────────────── */
-
 const isKebab = (s) => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(String(s));
 const kebabValidate = (v) => isKebab(v) || 'Use kebab-case, e.g. my-slice';
 const entityExists = (v) => {
@@ -16,17 +14,12 @@ const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const ENDPOINT_KINDS = ['query', 'mutation', 'infinite'];
 
-// The suffix of the hook RTK Query generates for each endpoint kind.
 const RTK_HOOK_SUFFIX = {
 	query: 'Query',
 	mutation: 'Mutation',
 	infinite: 'InfiniteQuery',
 };
 
-/* ── marker edits ────────────────────────────────────────────────────────── */
-
-// The anchors `injectEndpoint` edits in `api/<entity>.ts`, as the entity
-// template writes them; `build` may already be named by an earlier endpoint.
 const SHARED_API_IMPORT =
 	/import\s+\{[^}]*\bapi\b[^}]*\}\s*from\s*'@\/shared\/api';/;
 const ENDPOINTS_OPENER = /endpoints:\s*\(\s*(?:build)?\s*\)\s*=>\s*\(\{/;
@@ -36,13 +29,6 @@ const markerMissing = (file, marker) =>
 		`${file}: "${marker}" is missing. Restore it (docs/PATTERNS.md → Keep the generator markers), then run the generator again.`,
 	);
 
-/**
- * Inserts `line` just above `marker`, at the marker's indentation, so the
- * marker stays last. A line already present is not added twice.
- *
- * @throws {Error} When `content` doesn't hold `marker`: a silent no-op would
- *   leave generated code that nothing exports.
- */
 function insertBeforeMarker(content, marker, line, file) {
 	const at = new RegExp(`^([ \\t]*)${escapeRegExp(marker)}`, 'm');
 	if (!at.test(content)) throw markerMissing(file, marker);
@@ -67,12 +53,6 @@ const localNameOf = (specifier) =>
 		.pop()
 		.trim();
 
-/**
- * Makes `names` importable from `source`, once. A name an import of `source`
- * already brings in is skipped; the others join an existing named import of
- * the same kind (a type joins a value import as `type X`), else a new import
- * goes below `import { api } …`. The `fix` action sorts them afterwards.
- */
 function ensureImport(content, { source, names, typeOnly = false }) {
 	const pattern = new RegExp(
 		`import\\s+(type\\s+)?\\{([^}]*)\\}\\s*from\\s*'${escapeRegExp(source)}';`,
@@ -101,15 +81,6 @@ function ensureImport(content, { source, names, typeOnly = false }) {
 	return content.replace(SHARED_API_IMPORT, (anchor) => `${anchor}\n${line}`);
 }
 
-/**
- * Checks that an entity's api file can take a new endpoint: every anchor
- * `injectEndpoint` edits is there, and neither the endpoint nor its hook
- * exists yet.
- *
- * @param names - `{ apiVar, endpoint, hook }`: `jobApi`, `getJobs`,
- *   `useGetJobsInfiniteQuery`.
- * @throws {Error} Naming the file and what is missing or already taken.
- */
 function assertEndpointAnchors(content, { apiVar, endpoint, hook }, file) {
 	if (!SHARED_API_IMPORT.test(content)) {
 		throw markerMissing(file, "import { api } from '@/shared/api';");
@@ -134,23 +105,6 @@ function assertEndpointAnchors(content, { apiVar, endpoint, hook }, file) {
 	}
 }
 
-/**
- * Injects an RTK Query endpoint and its hook export into an entity's api file.
- *
- * Edits only the anchors: `endpoints: () => ({` gains its `build` parameter,
- * the endpoint goes above `// plop:endpoint`, its hook export above
- * `// plop:hook`. `API_ROUTES` and `HTTP_METHODS`, plus what the kind needs
- * (`ApiSuccessResponse`; `Page` and `compactParams` for `infinite`), are
- * imported once, merged into any import of the same module.
- *
- * @param content - The api file.
- * @param kind - `query`, `mutation` or `infinite`.
- * @param names - `{ apiVar, endpoint, hook }`, as for `assertEndpointAnchors`.
- * @param snippet - The rendered `endpoint-<kind>.ts.hbs`.
- * @param file - The file's path, for error messages.
- * @returns The edited file.
- * @throws {Error} When an anchor or marker is missing, or the endpoint exists.
- */
 function injectEndpoint(content, kind, names, snippet, file) {
 	assertEndpointAnchors(content, names, file);
 
@@ -182,10 +136,6 @@ function injectEndpoint(content, kind, names, snippet, file) {
 	);
 }
 
-/**
- * The client's tag types (`API_TAG_TYPES` in `src/shared/api/api.ts`), read
- * from the source so a generated `providesTags` always type-checks.
- */
 function readTagTypes() {
 	const file = 'src/shared/api/api.ts';
 	if (!existsSync(file)) return [];
@@ -195,7 +145,6 @@ function readTagTypes() {
 	return list ? [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
 }
 
-/** Adds `line` after the file's last import statement, once. */
 function addImportLine(content, line, file) {
 	if (content.includes(line)) return content;
 	const last = [...content.matchAll(/^import\s[^;]*;$/gm)].at(-1);
@@ -204,14 +153,7 @@ function addImportLine(content, line, file) {
 	return `${content.slice(0, end)}\n${line}${content.slice(end)}`;
 }
 
-/* ── headless prompts ────────────────────────────────────────────────────── */
-
-/**
- * Agents and CI run plop without a terminal, where inquirer waits for ever on
- * a piped stdin (and crashes on `/dev/null`). Without a TTY a required
- * argument left out fails at once, and an `optional` prompt takes its default,
- * so `npx plop page jobs` never waits for the optional route segment.
- */
+// Without a TTY inquirer waits for ever on a piped stdin: fail on a missing argument, default the optional ones.
 function registerHeadlessPrompts(plop) {
 	const prompts = plop.inquirer.prompt.prompts;
 	const interactive = () => Boolean(process.stdin.isTTY);
@@ -245,20 +187,14 @@ function registerHeadlessPrompts(plop) {
 	);
 }
 
-/* ── plopfile ────────────────────────────────────────────────────────────── */
-
 export default function (plop) {
 	plop.setHelper('basename', (p) => String(p).split('/').pop());
 	registerHeadlessPrompts(plop);
 
-	// The same case helpers the templates use, so a name built here (a hook
-	// export, a path) always matches the one a template renders.
 	const camel = plop.getHelper('camelCase');
 	const pascal = plop.getHelper('pascalCase');
 	const kebab = plop.getHelper('kebabCase');
 
-	// eslint --fix (import order, unused imports) and Prettier on exactly the
-	// given paths, so the output passes the linters and no other file moves.
 	plop.setActionType('fix', (answers, config, plopApi) => {
 		const targets = config.paths.map((p) => plopApi.renderString(p, answers));
 		const leftOver = [];
@@ -267,7 +203,6 @@ export default function (plop) {
 				stdio: 'ignore',
 			});
 		} catch {
-			// Non-fatal: the files are written; the result line says what to check.
 			leftOver.push('eslint');
 		}
 		try {
@@ -282,13 +217,11 @@ export default function (plop) {
 			: `${targets.join(' ')} — ${leftOver.join(' and ')} still report problems: run npx ${leftOver[0]} on these files`;
 	});
 
-	/** The actions, then one `fix` over exactly the files they write (DC16). */
 	const withFix = (actions) => [
 		...actions,
 		{ type: 'fix', paths: actions.map((action) => action.path) },
 	];
 
-	/* entity ──────────────────────────────────────────────────────────────── */
 	plop.setGenerator('entity', {
 		description: 'entity slice (ui + api + model)',
 		prompts: [
@@ -336,7 +269,6 @@ export default function (plop) {
 		},
 	});
 
-	/* feature ─────────────────────────────────────────────────────────────── */
 	plop.setGenerator('feature', {
 		description: 'feature slice (ui + model)',
 		prompts: [
@@ -411,7 +343,6 @@ export default function (plop) {
 		},
 	});
 
-	/* widget ──────────────────────────────────────────────────────────────── */
 	plop.setGenerator('widget', {
 		description: 'widget slice (ui)',
 		prompts: [
@@ -444,7 +375,6 @@ export default function (plop) {
 		},
 	});
 
-	/* page ────────────────────────────────────────────────────────────────── */
 	plop.setGenerator('page', {
 		description: 'page slice (ui) + its route file',
 		prompts: [
@@ -489,7 +419,6 @@ export default function (plop) {
 		},
 	});
 
-	/* shared-ui ───────────────────────────────────────────────────────────── */
 	plop.setGenerator('shared-ui', {
 		description: 'shared UI-kit component',
 		prompts: [
@@ -528,7 +457,6 @@ export default function (plop) {
 		},
 	});
 
-	/* hook ────────────────────────────────────────────────────────────────── */
 	plop.setGenerator('hook', {
 		description: 'shared client hook (shared/lib/hooks)',
 		prompts: [
@@ -562,7 +490,6 @@ export default function (plop) {
 		},
 	});
 
-	/* @x cross-import ─────────────────────────────────────────────────────── */
 	plop.setGenerator('x', {
 		description: 'entity @x cross-import API',
 		prompts: [
@@ -589,7 +516,6 @@ export default function (plop) {
 			]),
 	});
 
-	/* endpoint ────────────────────────────────────────────────────────────── */
 	plop.setGenerator('endpoint', {
 		description: 'add an RTK Query endpoint + consumer hook to an entity',
 		prompts: [
@@ -624,8 +550,7 @@ export default function (plop) {
 				hook: `use${pascal(data.name)}${RTK_HOOK_SUFFIX[data.kind]}`,
 			};
 
-			// Every check runs before the first write, so a refused run leaves
-			// the entity untouched rather than half-edited.
+			// Every check runs before the first write, so a refused run leaves the entity untouched.
 			for (const file of [apiFile, modelIndex]) {
 				if (!existsSync(file)) throw new Error(`${file} doesn't exist.`);
 			}
@@ -676,7 +601,6 @@ export default function (plop) {
 		},
 	});
 
-	/* redux-slice ─────────────────────────────────────────────────────────── */
 	plop.setGenerator('redux-slice', {
 		description:
 			'Redux slice in a feature + its root-reducer entry (not used here: write slices by hand)',
@@ -729,7 +653,6 @@ export default function (plop) {
 		},
 	});
 
-	/* test ────────────────────────────────────────────────────────────────── */
 	plop.setGenerator('test', {
 		description:
 			'colocated test: a component under jsdom, or server code under node',

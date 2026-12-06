@@ -9,30 +9,15 @@ import {
 import type { Category } from '../model/category';
 import type { Product } from '../model/product';
 
-/** What a product's enrichment cell shows. */
 export type EnrichmentView = {
-	/** `unknown` only for an enrichment status this app doesn't know yet. */
 	state: EnrichmentState | 'unknown';
-	/** The category's label when `READY`; otherwise the state's text. */
 	label: string;
 	tone: BadgeTone;
-	/** `READY` only. */
 	category: Category | null;
-	/** The tag chips: `READY` only, and possibly none. */
 	tags: string[];
-	/** Why it failed, written for the owner; `FAILED` only, and may be `null`. */
 	reason: string | null;
 };
 
-/**
- * A product's enrichment (PROD-05; `docs/relay/domain.md` §5): `PENDING` →
- * "Not enriched yet"; `READY` → the category as a badge and the tags as chips;
- * `FAILED` → "Couldn't categorise" with the API's `error`.
- *
- * @param product - Its `enrichment`.
- * @returns The state, the label and tone of its badge, the category and tags
- *   when `READY`, and the failure reason when `FAILED`.
- */
 export function enrichmentView(
 	product: Pick<Product, 'enrichment'>,
 ): EnrichmentView {
@@ -51,7 +36,7 @@ export function enrichmentView(
 		case 'READY':
 			return {
 				state: 'ready',
-				// A category added to the API after this build shows as it is.
+				// Covers a category the API adds after this build.
 				label: CATEGORY_LABELS[enrichment.category] ?? enrichment.category,
 				tone: ENRICHMENT_STATE_TONES.ready,
 				category: enrichment.category,
@@ -69,7 +54,7 @@ export function enrichmentView(
 			};
 	}
 
-	// A status added to the API after this build: show it as it is, not as a guess.
+	// Reachable when the API adds a status after this build.
 	return {
 		state: 'unknown',
 		label: String((enrichment as { status: unknown }).status),

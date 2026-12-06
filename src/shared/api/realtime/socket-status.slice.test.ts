@@ -28,7 +28,6 @@ const at = (status: SocketStatus): SocketStatusState => ({
 const reduce = (state: SocketStatusState, action: UnknownAction) =>
 	socketStatusReducer(state, action);
 
-// The conditions of the common cases.
 const firstTry: SocketConditions = {
 	online: true,
 	wasLive: false,

@@ -6,13 +6,9 @@ import { cn } from '@/shared/lib';
 import { Text } from '../text';
 
 interface EmptyStateProps {
-	/** What is empty, in the page doc's exact copy, e.g. "No API keys yet". */
 	title: string;
-	/** What the user can do about it. */
 	description?: string;
-	/** A decorative icon; hidden from assistive technology. */
 	icon?: LucideIcon;
-	/** A call to action, e.g. a Button that creates the first item. */
 	action?: ReactNode;
 	className?: string;
 }

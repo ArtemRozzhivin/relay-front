@@ -26,33 +26,24 @@ import {
 	waitForRefresh,
 } from './session';
 
-// Both are in the API's CORS `exposedHeaders`
-// (`relay-api/src/configure-app.ts:49`), so the browser may read them.
 const REQUEST_ID_HEADER = 'X-Request-Id';
 const RETRY_AFTER_HEADER = 'Retry-After';
 
-// The routes that take no Bearer (X-ENV-04). Login and refresh go through the
-// session handlers, never here; register is called from the browser.
 const ROUTES_WITHOUT_BEARER: ReadonlySet<string> = new Set([
 	API_ROUTES.AUTH.LOGIN,
 	API_ROUTES.AUTH.REGISTER,
 	API_ROUTES.AUTH.REFRESH,
 ]);
 
-// A new token can't fix a 401 from a route that sends none, and the session
-// routes are this app's own, never the API's (`docs/specs/session.md` §5 step 6).
 const ROUTES_WITHOUT_REAUTH: ReadonlySet<string> = new Set([
 	...ROUTES_WITHOUT_BEARER,
 	...Object.values(SESSION_ROUTES),
 ]);
 
-// The API sends whole seconds (@nestjs/throttler's block remainder,
-// `relay-api/node_modules/@nestjs/throttler/dist/throttler.guard.js:128-130`).
+// The API sends Retry-After in whole seconds only.
 const DELTA_SECONDS = /^\d+$/;
 
-// The token one send carries, handed to `prepareHeaders` through
-// `extraOptions`, so the base query knows exactly which token each request
-// went out with, and a resend can carry another.
+// Passed through extraOptions so the base query knows which token each send carried.
 const BEARER = Symbol('relay.bearer');
 
 type FetchResult = QueryReturnValue<
@@ -72,12 +63,7 @@ function readBearer(extraOptions: unknown): string | null {
 }
 
 const fetchRelay = fetchBaseQuery({
-	// Required and absolute since F0.2 (L4): the API is another origin.
 	baseUrl: getPublicApiBaseUrl(),
-	// No `credentials` option: the default keeps cookies off a cross-origin
-	// request, and the API neither reads cookies nor allows credentials. No
-	// Content-Type either: fetchBaseQuery sets `application/json` for a plain
-	// object or array body only, and none for a request without a body.
 	prepareHeaders: (headers, { arg, extraOptions }) => {
 		const token = readBearer(extraOptions);
 
@@ -138,9 +124,6 @@ function finish(
 	};
 }
 
-// Only a missing, bad or expired access token: `401` with `UNAUTHORIZED`
-// (`relay-api/src/auth/guards/jwt-auth.guard.ts:32-34, 50-52`). Every other
-// 401 code (`INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, …) is final.
 function needsReauth(args: string | FetchArgs, result: FetchResult): boolean {
 	if (result.error?.status !== HTTP_STATUS_CODES.UNAUTHORIZED) return false;
 	if (ROUTES_WITHOUT_REAUTH.has(urlOf(args))) return false;
@@ -148,8 +131,6 @@ function needsReauth(args: string | FetchArgs, result: FetchResult): boolean {
 	return getRelayError(result.error).code === API_ERROR_CODES.UNAUTHORIZED;
 }
 
-// The refresh handler answered 429, 503 or nothing: the request fails as if
-// the API hadn't answered, and the user stays signed in (SESSION-17).
 function refreshUnavailable(
 	meta: FetchBaseQueryMeta | undefined,
 ): QueryReturnValue<unknown, RelayQueryError, FetchBaseQueryMeta> {
@@ -164,38 +145,6 @@ function refreshUnavailable(
 	};
 }
 
-/**
- * The base query every Relay endpoint runs through (C4): `fetchBaseQuery` on
- * `NEXT_PUBLIC_API_URL`, with
- *
- * - `Authorization: Bearer <token>` from the in-memory token holder on every
- *   route but `/auth/login`, `/auth/register` and `/auth/refresh`, and none
- *   while signed out (X-ENV-04, SESSION-11);
- * - `Content-Type: application/json` only when the body is an object or an
- *   array; never `credentials` (no cookie ever goes to the API);
- * - every error turned into a `RelayQueryError`: `fetchBaseQuery`'s error plus
- *   `requestId` (the body's, else the `X-Request-Id` header) and
- *   `retryAfterSeconds` from `Retry-After`, read from `meta.response` because
- *   a `FetchBaseQueryError` keeps no headers. Read it with `getRelayError`;
- * - re-authentication (SESSION-12, `docs/specs/session.md` §5). Before sending
- *   it waits for this tab's in-flight refresh. On `401` with code
- *   `UNAUTHORIZED`, and on no other answer:
- *   - the holder is empty (the session ended meanwhile) → the `401` as is;
- *   - the holder's token isn't the one the request went out with (a refresh
- *     settled meanwhile) → resent once with it, no refresh;
- *   - otherwise `refreshSession()`, shared with every caller in the tab. A
- *     session → resent once with the new Bearer: same URL, body and headers,
- *     `Idempotency-Key` included. `'signed-out'` → the holder is cleared,
- *     `sessionEnded({ reason: 'expired' })` is dispatched and the `401` is
- *     returned. `'unavailable'` → a `FETCH_ERROR` (a `network` `RelayError`),
- *     still signed in.
- *
- *   A resend's answer is final: a `401` on it is an ordinary error and the
- *   user stays signed in. The session routes never come through here.
- *
- * @returns `{ data, meta }` on success (the envelope, unwrapped per endpoint
- *   in `transformResponse`), else `{ error: RelayQueryError, meta }`.
- */
 export const baseQuery: BaseQueryFn<
 	string | FetchArgs,
 	unknown,
@@ -213,9 +162,7 @@ export const baseQuery: BaseQueryFn<
 	const current = getAccessToken();
 	if (current === null) return finish(first);
 
-	// The request carried a token the holder no longer has: a refresh settled
-	// while it was out, so the current token is already new. Refreshing again
-	// would spend the cookie for nothing (60 a minute per address, M11).
+	// A refresh settled while this request was out: resend rather than spend the cookie again.
 	if (current !== sentWith) {
 		return finish(await send(args, api, extraOptions, current));
 	}
@@ -229,8 +176,6 @@ export const baseQuery: BaseQueryFn<
 	}
 	if (outcome === 'unavailable') return refreshUnavailable(first.meta);
 
-	// Resent once, and its answer is final: the refresh just succeeded, so a
-	// second 401 isn't the session's fault, and only the refresh handler's 401
-	// ends a session (`docs/specs/session.md` §5 step 3). No loop either way.
+	// The resend's answer is final: a 401 right after a good refresh isn't the session's fault.
 	return finish(await send(args, api, extraOptions, outcome.accessToken));
 };

@@ -1,8 +1,3 @@
-/**
- * Every job type, in the API's own order (`docs/relay/api.md` §3;
- * `relay-api/src/jobs/jobs.schema.ts:62-120`). `pipeline.finalize` is written
- * only by a pipeline: `POST /jobs` refuses it.
- */
 export const JOB_TYPES = [
 	'MOCK',
 	'CHARGE',

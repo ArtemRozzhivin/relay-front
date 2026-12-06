@@ -1,4 +1,3 @@
-// Validate environment variables at build time.
 import './src/shared/config/env';
 
 import type { NextConfig } from 'next';
@@ -17,9 +16,6 @@ const nextConfig: NextConfig = {
 			},
 		},
 	},
-	// No `images.remotePatterns`: product images are already-resized S3 links,
-	// re-signed on every fetch, so the optimiser would only store a copy per
-	// signature. Products use a plain <img> (docs/relay/integration.md §4).
 	webpack(config) {
 		const fileLoaderRule = config.module.rules.find(
 			(rule: { test?: RegExp }) =>

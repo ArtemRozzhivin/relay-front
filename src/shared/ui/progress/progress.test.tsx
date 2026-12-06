@@ -29,7 +29,6 @@ describe('Progress', () => {
 	});
 
 	it('WHEN max is 0 THEN the indicator is empty', () => {
-		// Radix logs the invalid max on purpose; silence it so the run stays clean.
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { container } = render(
 			<Progress value={0} max={0} aria-label="Import progress" />,

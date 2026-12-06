@@ -1,6 +1,4 @@
 // @vitest-environment node
-// Node 24+ has a real `navigator.locks`; each test installs its own fake (or
-// none, for the L9 case), so these pass with or without the harness polyfill.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -21,7 +19,6 @@ function deferred(): Deferred {
 
 const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
-// A FIFO, exclusive lock per name, as the Web Locks API grants one.
 function createFakeLocks() {
 	const tails = new Map<string, Promise<void>>();
 	const requested: string[] = [];

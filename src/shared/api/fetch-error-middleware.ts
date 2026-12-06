@@ -8,8 +8,7 @@ import { getRelayError } from './api-error';
 
 const MUTATION_REJECTED_TYPE = `${api.reducerPath}/executeMutation/rejected`;
 
-// Sonner replaces a toast that has the same id: mutations failing together
-// while offline show one message, not one each.
+// One id, so Sonner shows one toast for mutations failing together, not one each.
 const NETWORK_TOAST_ID = 'relay-network-error';
 
 const isMutationRejected = (
@@ -19,12 +18,7 @@ const isMutationRejected = (
 	action !== null &&
 	(action as { type?: unknown }).type === MUTATION_REJECTED_TYPE;
 
-/**
- * Toasts "Can't reach Relay. Check your connection." when a **mutation** got
- * no answer at all (X-ERR-04, T0-07). A failed query shows the same copy
- * inline, in its `ErrorState` (U2), so queries are left alone; mutation hooks
- * don't toast a `network` error themselves, so it is shown once.
- */
+// Mutations only: a failed query shows this copy inline, in its ErrorState.
 export const fetchErrorToastMiddleware: Middleware =
 	() => (next) => (action: unknown) => {
 		if (

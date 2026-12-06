@@ -1,11 +1,4 @@
 // @vitest-environment node
-// Under jsdom every fetchBaseQuery request fails ("Expected signal … to be an
-// instance of AbortSignal", spike F0.5) until F1.9 bridges the two; Node's own
-// fetch, Request and AbortSignal run the real base query here. Node has no
-// page, so `location` is stubbed with the app's origin: MSW resolves the
-// refresh's relative `/api/session/refresh` against it, as a browser would.
-// Node 24+ has a real `navigator.locks`; each test installs its own fake (or
-// none, for the L9 case).
 import { configureStore, createReducer } from '@reduxjs/toolkit';
 import type { BaseQueryApi } from '@reduxjs/toolkit/query';
 import { delay, http, HttpResponse } from 'msw';
@@ -92,7 +85,6 @@ function deferred(): Deferred {
 
 const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
-// A FIFO, exclusive lock per name, as the Web Locks API grants one.
 function createFakeLocks(): LockManager {
 	const tails = new Map<string, Promise<void>>();
 
@@ -132,7 +124,6 @@ function installLocks(locks: LockManager | undefined): void {
 	);
 }
 
-// Counts the refresh handler's calls; answers each with `answer`.
 function serveRefresh(answer: () => Response | Promise<Response>) {
 	const calls = { count: 0 };
 	server.use(
@@ -151,6 +142,7 @@ type Sent = {
 };
 
 beforeEach(() => {
+	// Node has no page: MSW resolves the refresh's relative URL against location.
 	vi.stubGlobal('location', new URL(`${APP_ORIGIN}/jobs`));
 	installLocks(createFakeLocks());
 });
@@ -501,7 +493,6 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 				if (authorization === `Bearer ${NEW_TOKEN}`) {
 					return ok({ items: [], nextCursor: null });
 				}
-				// Another caller's refresh settled while this request was out.
 				setAccessToken(NEW_TOKEN);
 				return unauthorized();
 			}),
@@ -665,7 +656,6 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 		server.use(
 			http.get(`${API_URL}${API_ROUTES.JOBS.LIST}`, () => {
 				calls += 1;
-				// The session ended while this request was out.
 				clearAccessToken();
 				return unauthorized();
 			}),

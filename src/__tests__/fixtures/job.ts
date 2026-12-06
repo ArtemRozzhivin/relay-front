@@ -1,7 +1,3 @@
-// Job fixtures, shaped like the API's answers captured at F0.6 (`GET /jobs`,
-// `POST /jobs`, a dead-lettered `GET /jobs/:id`): every field present, in the
-// API's order, `null` where the API sends `null`. Types only from the entity,
-// so loading this file loads no app code.
 import type {
 	Job,
 	JobError,
@@ -18,13 +14,8 @@ import type {
 
 import { fakeUuid, FIXTURE_TIMES, FIXTURE_USER_ID } from './ids';
 
-/** Every field but `type`, `payload` and `result`, which depend on `type`. */
 type CommonJobFields = Omit<JobOfType<'MOCK'>, 'type' | 'payload' | 'result'>;
 
-/**
- * What a test may set on a job: any field, with `payload` and `result`
- * narrowed by `type`. Everything left out follows `type` and `status`.
- */
 export type JobFixture<TType extends JobType> = Partial<CommonJobFields> & {
 	type?: TType;
 	payload?: JobPayloadByType[TType];
@@ -41,7 +32,6 @@ const NO_MODEL_USAGE: JobModelUsage = {
 	estimatedCostUsd: 0,
 };
 
-// The payload as stored, the submit defaults filled in.
 const PAYLOADS: {
 	[T in JobType]: (context: Context) => JobPayloadByType[T];
 } = {
@@ -57,7 +47,6 @@ const PAYLOADS: {
 	}),
 };
 
-// What each handler returns on `SUCCEEDED`.
 const RESULTS: {
 	[T in JobType]: (context: Context) => JobResultByType[T];
 } = {
@@ -100,8 +89,6 @@ const RESULTS: {
 	}),
 };
 
-// `import.csv` reads a stream: no `total` (`JobProgress`). CHARGE and the
-// summary job report none.
 const PROGRESS: { [T in JobType]: (done: boolean) => JobProgress | null } = {
 	MOCK: (done) => ({ processed: done ? 3 : 1, total: 3 }),
 	CHARGE: () => null,
@@ -111,7 +98,6 @@ const PROGRESS: { [T in JobType]: (done: boolean) => JobProgress | null } = {
 	'pipeline.finalize': () => null,
 };
 
-// The `<suffix>` of a pipeline's own idempotency key, `pipeline:<id>:<suffix>`.
 const PIPELINE_KEY_SUFFIX: { [T in JobType]: string } = {
 	MOCK: 'mock',
 	CHARGE: 'charge',
@@ -128,13 +114,6 @@ const ERROR_MESSAGES: { [C in JobErrorCode]: string } = {
 	DELIVERY_ABANDONED: 'job stalled more than allowable limit',
 };
 
-/**
- * A job's `error` for `code`, as the API writes it: `attempt` on every code
- * but `DELIVERY_ABANDONED`.
- *
- * @param code - `ATTEMPT_FAILED` (a retry is coming), or a dead-letter code.
- * @param overrides - Any field, e.g. `{ reason: 'IMPORT_MOSTLY_INVALID' }`.
- */
 export function jobError(
 	code: JobErrorCode,
 	overrides: Partial<JobError> = {},
@@ -161,7 +140,6 @@ function timesFor(status: JobStatus) {
 				updatedAt: FIXTURE_TIMES.progressed,
 			};
 		case 'CANCELLED':
-			// Cancelled while it waited: it never started.
 			return {
 				startedAt: null,
 				finishedAt: FIXTURE_TIMES.finished,
@@ -176,25 +154,6 @@ function timesFor(status: JobStatus) {
 	}
 }
 
-/**
- * A job as `GET /jobs/:id` and the lists answer it. `type` defaults to
- * `MOCK`, `status` to `QUEUED`; the rest follows them the way the API does:
- *
- * - `QUEUED`: never started, `attempts` 0. `RUNNING`: one start, progress
- *   part way. `SUCCEEDED`: the type's `result`, full progress, `finishedAt`.
- *   `DEAD_LETTERED`: `attempts === maxAttempts`, an `ATTEMPTS_EXHAUSTED`
- *   error. `CANCELLED`: cancelled while queued, `finishedAt` set.
- * - `pipeline.finalize` belongs to a pipeline; any job given a `pipelineId`
- *   gets a pipeline's idempotency key (`pipeline:<id>:<stage>`).
- * - A succeeded `CHARGE` has `effectCommitted`; a succeeded `ai.enrich` has
- *   model usage.
- *
- * A fresh UUID per call for `id`, `correlationId` and the idempotency key.
- * For a retrying job: `job({ status: 'QUEUED', attempts: 1, error: jobError('ATTEMPT_FAILED') })`.
- *
- * @param fixture - `type`, `status` and any field to set; set fields win.
- * @returns A `JobOfType<type>`: `payload` and `result` narrowed.
- */
 export function job<TType extends JobType = 'MOCK'>(
 	fixture: JobFixture<TType> = {},
 ): JobOfType<TType> {
@@ -252,15 +211,10 @@ export function job<TType extends JobType = 'MOCK'>(
 		...fixture,
 	};
 
-	// The tables above are typed per `type`; TypeScript can't follow a generic
-	// `TType` through them into the union, hence the cast.
+	// TypeScript can't follow a generic TType through the per-type tables into the union.
 	return job as unknown as JobOfType<TType>;
 }
 
-/**
- * One job of each type, all in `status`: for a list or a table that must show
- * every type.
- */
 export function jobOfEachType(status: JobStatus = 'QUEUED'): Job[] {
 	return [
 		job({ type: 'MOCK', status }),
@@ -272,21 +226,12 @@ export function jobOfEachType(status: JobStatus = 'QUEUED'): Job[] {
 	];
 }
 
-/**
- * One `MOCK` job in each status, `QUEUED` to `CANCELLED`: for badges and
- * allowed actions.
- */
 export function jobInEachStatus(): Job[] {
 	return (
 		['QUEUED', 'RUNNING', 'SUCCEEDED', 'DEAD_LETTERED', 'CANCELLED'] as const
 	).map((status) => job({ status }));
 }
 
-/**
- * `POST /jobs`'s answer: a new `QUEUED` job and `replayed`.
- *
- * @param fixture - As for `job()`; `replayed` defaults to `false`.
- */
 export function submittedJob<TType extends JobType = 'MOCK'>(
 	fixture: JobFixture<TType> & { replayed?: boolean } = {},
 ): JobOfType<TType> & { replayed: boolean } {
@@ -294,15 +239,6 @@ export function submittedJob<TType extends JobType = 'MOCK'>(
 	return { ...job<TType>(rest as JobFixture<TType>), replayed };
 }
 
-/**
- * The `job.updated` event for `from`'s current state, as the API builds it
- * (`docs/relay/integration.md` §2): `result`, `error` and `progress` only
- * when set, `cancelRequested` only when true, and none of `type`,
- * `pipelineId`, `payload`, `startedAt`, `finishedAt`, `modelUsage`.
- *
- * @param from - The job after the change.
- * @param overrides - Fields to set on the event (they win).
- */
 export function jobUpdatedEvent(
 	from: Job,
 	overrides: Partial<JobUpdatedEvent> = {},

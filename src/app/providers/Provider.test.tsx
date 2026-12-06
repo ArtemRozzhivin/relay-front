@@ -14,9 +14,6 @@ import { AppProvider } from './Provider';
 
 const gate = vi.hoisted(() => ({ open: true }));
 
-// The slots change behaviour when F2.3 and F3.4 fill them (a start-up refresh,
-// a socket). Markers keep this test about the tree, so it holds after that:
-// the gate can be closed to stand for its loader or "Can't reach Relay" page.
 vi.mock('./session-gate', async () => {
 	const { createElement } = await import('react');
 	return {
@@ -67,7 +64,7 @@ function Throws(): never {
 
 beforeEach(() => {
 	gate.open = true;
-	// next-themes and sonner read the colour scheme; jsdom has no matchMedia.
+	// jsdom has no matchMedia, which next-themes and sonner read.
 	vi.stubGlobal(
 		'matchMedia',
 		vi.fn((query: string) => ({
@@ -123,8 +120,6 @@ describe('AppProvider', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Cancel job' }));
 
-		// ModalRenderer renders the content where it sits in the tree, not where
-		// openModal was called, so only a renderer inside Redux passes this.
 		const dialog = await screen.findByRole('dialog', { name: 'Cancel job?' });
 		expect(
 			within(dialog).getByText('Session unknown, socket idle'),
@@ -149,7 +144,7 @@ describe('AppProvider', () => {
 		gate.open = false;
 		rerender(page());
 
-		// `hidden`: the open dialog marks the rest of the page aria-hidden.
+		// `hidden`: else the dialog's aria-hidden would make this pass anyway.
 		expect(
 			screen.queryByRole('button', { name: 'Cancel job', hidden: true }),
 		).not.toBeInTheDocument();
@@ -173,7 +168,6 @@ describe('AppProvider', () => {
 	});
 
 	it('WHEN a page throws while rendering THEN the error page replaces it', () => {
-		// React reports the caught error on the console; keep the output clean.
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 
 		render(

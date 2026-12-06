@@ -9,6 +9,4 @@ export * from './rtk';
 export * from './url';
 export * from './utils';
 export * from './validation';
-// React hooks are client-only — import them from '@/shared/lib/hooks' directly
-// so this barrel stays server-safe (usable from Server Components and from
-// features/session-server).
+// No hooks here, so this barrel stays server-safe: import them from '@/shared/lib/hooks'.

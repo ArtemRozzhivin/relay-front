@@ -10,7 +10,6 @@ vi.mock('socket.io-client', () => ({
 
 type AuthOption = (cb: (data: object) => void) => void;
 
-/** The `auth` function the last `io(…)` call received. */
 function lastAuth(): AuthOption {
 	const options = vi.mocked(io).mock.lastCall?.[1];
 	if (typeof options?.auth !== 'function') {
@@ -19,7 +18,6 @@ function lastAuth(): AuthOption {
 	return options.auth as AuthOption;
 }
 
-/** What one handshake would send: calls `auth` the way socket.io-client does. */
 function handshakeAuth(auth: AuthOption): object {
 	const cb = vi.fn();
 	auth(cb);
@@ -37,8 +35,6 @@ describe('createRelaySocket', () => {
 		const socket = createRelaySocket();
 
 		expect(io).toHaveBeenCalledTimes(1);
-		// No `path`, `transports` or `withCredentials`: an exact match proves
-		// they stay socket.io's defaults (RT-01).
 		expect(io).toHaveBeenCalledWith('http://localhost:3000/events', {
 			auth: expect.any(Function),
 			autoConnect: false,
@@ -79,7 +75,6 @@ describe('createRelaySocket', () => {
 	});
 
 	it('WHEN code calls socket.emit THEN it does not type-check: the client sends nothing (RT-16)', () => {
-		// Type-level only: `tsc` fails if `emit` ever accepts an event.
 		const neverRuns = (socket: RelaySocket) => {
 			// @ts-expect-error -- the emit map is empty.
 			socket.emit('join', 'room');

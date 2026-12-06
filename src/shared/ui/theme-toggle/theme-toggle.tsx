@@ -6,10 +6,6 @@ import { Moon, Sun } from 'lucide-react';
 
 import { Button } from '../button';
 
-/**
- * Light/dark theme switch. Reads/writes the theme via next-themes and stays
- * hydration-safe by rendering a stable icon until mounted.
- */
 export function ThemeToggle(): JSX.Element {
 	const { resolvedTheme, setTheme } = useTheme();
 	const [mounted, setMounted] = useState(false);

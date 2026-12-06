@@ -19,19 +19,11 @@ export {
 	type ValidationFieldError,
 } from '@/shared/lib';
 
-/**
- * What the base query fails with: `fetchBaseQuery`'s error plus the two
- * headers it drops. A `FetchBaseQueryError` keeps no headers, so only the base
- * query, which still holds `meta.response`, can read them.
- */
 export type RelayQueryError = FetchBaseQueryError & {
-	/** The body's `requestId`, else the `X-Request-Id` header; `null` without an answer. */
 	requestId: string | null;
-	/** `Retry-After` in whole seconds, when the answer carried one. */
 	retryAfterSeconds: number | null;
 };
 
-/** `RelayError.code` for the two kinds that carry no API code (CCR-W1a-1). */
 export const CLIENT_ERROR_CODES = {
 	NETWORK_ERROR: 'NETWORK_ERROR',
 	UNKNOWN_ERROR: 'UNKNOWN_ERROR',
@@ -40,24 +32,12 @@ export const CLIENT_ERROR_CODES = {
 export type ClientErrorCode =
 	(typeof CLIENT_ERROR_CODES)[keyof typeof CLIENT_ERROR_CODES];
 
-/** A per-screen wording: fixed text, or built from the error. */
 export type ErrorMessageCopy = string | ((error: RelayError) => string);
 
 export type GetErrorMessageOptions = {
-	/**
-	 * Per-screen overrides by `RelayError.code`, checked before the shared
-	 * map, e.g. the sign-in form words `FORBIDDEN` as the generic reference
-	 * copy instead of the map's page copy (`docs/specs/session.md` → Copy).
-	 */
 	copy?: Readonly<
 		Partial<Record<ApiErrorCode | ClientErrorCode, ErrorMessageCopy>>
 	>;
-	/**
-	 * Replaces the generic "Something went wrong. Reference: …" for anything
-	 * unexpected: an `unknown` error, an API code whose `ERROR_COPY` rule is
-	 * `reference` (`INTERNAL_ERROR`, `NOT_FOUND`, `BAD_REQUEST`, …), or one the
-	 * map doesn't know. When you pass it, show the `requestId` yourself.
-	 */
 	fallback?: string;
 };
 
@@ -72,14 +52,11 @@ const RELAY_ERROR_KINDS: ReadonlySet<unknown> = new Set([
 	'unknown',
 ]);
 
-// RTK's own statuses for a request that got no answer at all.
 const NO_ANSWER_STATUSES: ReadonlySet<unknown> = new Set([
 	FETCH_QUERY_ERROR_STATUS,
 	'TIMEOUT_ERROR',
 ]);
 
-// The detail the API gives a path id that isn't a UUID: Zod's message, with
-// no field in front (`docs/relay/api.md` §1, "The envelope").
 const INVALID_PATH_ID_DETAIL = 'Invalid UUID';
 
 function readEnvelope(
@@ -102,8 +79,6 @@ function readEnvelope(
 		);
 	}
 
-	// `requestId` sits beside `error`; one inside it (or a `category`) isn't
-	// Relay's and is ignored.
 	const requestId =
 		typeof data.requestId === 'string' && data.requestId.trim() !== ''
 			? data.requestId.trim()
@@ -164,8 +139,6 @@ function apiError(
 		kind: 'api',
 		status,
 		code: error.code,
-		// No `requestId` here: the reference is shown on its own line beside
-		// this message; `getErrorMessage` folds it in for one-line use.
 		message: resolveErrorCopy(error.code, {
 			message: error.message,
 			retryAfterSeconds,
@@ -173,8 +146,7 @@ function apiError(
 		details: error.details ?? [],
 		requestId,
 		retryAfterSeconds,
-		// `TOO_MANY_REQUESTS` is the rate limit by definition, even when its
-		// `Retry-After` couldn't be read; every other 429 without one is a cap.
+		// Caps answer 429 without Retry-After; TOO_MANY_REQUESTS is the rate limit even without one.
 		isCap:
 			status === HTTP_STATUS_CODES.TOO_MANY_REQUESTS &&
 			retryAfterSeconds === null &&
@@ -182,7 +154,6 @@ function apiError(
 	};
 }
 
-/** True when `value` is already a `RelayError` (so `getRelayError` keeps it). */
 export function isRelayError(value: unknown): value is RelayError {
 	return (
 		isObject(value) &&
@@ -194,26 +165,6 @@ export function isRelayError(value: unknown): value is RelayError {
 	);
 }
 
-/**
- * Reads anything a query, a mutation or `.unwrap()` rejected with into one
- * `RelayError` (C1, L2). Never throws.
- *
- * - An answer carrying Relay's error envelope → `kind: 'api'`, with the API's
- *   `code` and `details`, `requestId` from the body (else the `X-Request-Id`
- *   header the base query captured), `retryAfterSeconds` and `isCap`.
- * - No answer (`FETCH_ERROR`, `TIMEOUT_ERROR`) → `kind: 'network'`, code
- *   `NETWORK_ERROR`, "Can't reach Relay. Check your connection." (X-ERR-04).
- * - Anything else — an answer that isn't the envelope (a proxy's HTML `502`,
- *   an empty `500`), a `PARSING_ERROR`, a `SerializedError` from a thrown
- *   exception, `null` → `kind: 'unknown'`, code `UNKNOWN_ERROR`, with the
- *   HTTP status and `requestId` when there was an answer.
- *
- * `message` is the shared copy (`ERROR_COPY`), never a framework code's raw
- * `error.message` (AD2), and without the reference: see `RelayError.message`.
- *
- * @param e - Usually a `RelayQueryError`; a `RelayError` is returned as is.
- * @returns The normalised error.
- */
 export function getRelayError(e: unknown): RelayError {
 	if (isRelayError(e)) return e;
 	if (!isObject(e)) return unknownError(null, null);
@@ -240,26 +191,6 @@ export function getRelayError(e: unknown): RelayError {
 	return unknownError(null, readCapturedRequestId(e));
 }
 
-/**
- * One line to tell the user what went wrong, for a toast or a form's error
- * line (X-ERR-02..04). The wording comes from the code → copy map
- * (`ERROR_COPY`, `@/shared/config`), so a framework code's raw message
- * (`"Cannot GET /jobz"`) is never shown.
- *
- * In order: `options.copy[code]`; the network copy for `network`; for anything
- * unexpected (an `unknown` error, an API code whose rule is `reference`, or a
- * code the map doesn't know) `options.fallback`, else "Something went wrong.
- * Reference: {requestId}" (or the retry copy without a `requestId`); else the
- * map's rule for the API code (with the `Retry-After` wait).
- *
- * Beside a separate "Reference" line (as `ErrorState` shows it) use
- * `getRelayError(e).message` instead, so the reference isn't printed twice.
- *
- * @param e - Anything a request rejected with (see `getRelayError`).
- * @param options - Per-screen `copy` overrides and a `fallback`; both
- *   optional.
- * @returns The text to show; never empty.
- */
 export function getErrorMessage(
 	e: unknown,
 	options: GetErrorMessageOptions = {},
@@ -271,7 +202,6 @@ export function getErrorMessage(
 		return typeof override === 'function' ? override(error) : override;
 	}
 	if (error.kind === 'network') return error.message;
-	// `getErrorCopy` gives a code the map doesn't know the reference rule too.
 	if (error.kind !== 'api' || getErrorCopy(error.code).kind === 'reference') {
 		return options.fallback ?? referenceErrorMessage(error.requestId);
 	}
@@ -281,31 +211,16 @@ export function getErrorMessage(
 	});
 }
 
-/**
- * True for a cap on the account: a `429` without `Retry-After`
- * (`TOO_MANY_UNFINISHED_JOBS`, `TOO_MANY_RUNNING_PIPELINES`,
- * `TOO_MANY_UPLOADS`, `TOO_MANY_API_KEYS`; X-429-02). Never retry one on a
- * timer.
- */
 export function isCapError(e: unknown): boolean {
 	return getRelayError(e).isCap;
 }
 
-/**
- * True when the record a page asked for doesn't exist, or isn't the
- * account's: show the not-found state, without Retry (X-VAL-03).
- *
- * That is a `404` with a domain code (`JOB_NOT_FOUND`, `PIPELINE_NOT_FOUND`,
- * `ERROR_REPORT_NOT_FOUND`, `API_KEY_NOT_FOUND`, and any the API adds), or a
- * `400 VALIDATION_FAILED` whose details hold the bare `"Invalid UUID"` a path
- * id that isn't a UUID gets. `404 NOT_FOUND` is not: it means an unknown route,
- * a client bug that shows the reference copy.
- */
 export function isNotFound(e: unknown): boolean {
 	const error = getRelayError(e);
 	if (error.kind !== 'api') return false;
 
 	if (error.status === HTTP_STATUS_CODES.NOT_FOUND) {
+		// A plain NOT_FOUND is an unknown route, a client bug, not a missing record.
 		return error.code !== API_ERROR_CODES.NOT_FOUND;
 	}
 	return (

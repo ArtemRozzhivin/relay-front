@@ -79,7 +79,6 @@ import {
 
 vi.mock('socket.io-client', () => import('./mocks/socket-io-client'));
 
-// A probe endpoint on the real `api`: the real base query, the real store.
 const probeApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		harnessJobs: build.query<Page<Job>, void>({
@@ -352,7 +351,6 @@ describe('the navigator.locks fake', () => {
 	it('WHEN a jsdom test starts THEN navigator.locks is a fresh FakeLockManager', () => {
 		expect('locks' in navigator).toBe(true);
 		expect(navigator.locks).toBeInstanceOf(FakeLockManager);
-		// The proxy keeps jsdom's own getters working.
 		expect(navigator.userAgent).toContain('jsdom');
 	});
 
@@ -439,13 +437,9 @@ describe('the unhandled-request guard', () => {
 		await fetch(`${apiUrl}/nowhere`).catch(() => undefined);
 
 		expect(() => assertNoUnhandledRequests()).toThrow(`GET ${apiUrl}/nowhere`);
-		// The guard forgot it: this test's own afterEach check passes.
 		expect(takeUnhandledRequests()).toStrictEqual([]);
 	});
 
-	// Inverted on purpose: this test passes only because the setup's afterEach
-	// fails it. If the guard weren't wired, the test would pass and `fails`
-	// would report it as a failure.
 	it.fails(
 		'WHEN a test leaves an unhandled request behind THEN the setup fails that test',
 		async () => {
@@ -604,7 +598,6 @@ describe('the fixtures', () => {
 		expectTypeOf(viewer()).toEqualTypeOf<Viewer>();
 		expectTypeOf(signedInAnswer()).toEqualTypeOf<SignedIn>();
 
-		// The values too, as a consumer would hold them.
 		const samples = {
 			jobs: jobOfEachType('SUCCEEDED') satisfies Job[],
 			submitted: submittedJob() satisfies SubmittedJob,
@@ -682,7 +675,6 @@ describe('the setup', () => {
 	});
 
 	it('WHEN a token is held in one test THEN the next test starts without it', () => {
-		// Set here; the next `it` in this block proves the reset.
 		setAccessToken(fakeAccessToken());
 		expect(getAccessToken()).not.toBeNull();
 	});

@@ -4,16 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { BADGE_TONES } from './badge';
 
-/*
- * The palette's contrast guard (R11). It reads globals.css itself, so a later
- * palette swap is checked too: every fill against its -foreground, every -text
- * token and --muted-foreground against each surface, and every status pair, in
- * :root and .dark, must clear WCAG AA for small text.
- */
-
 const GLOBALS_CSS = path.resolve(process.cwd(), 'src/app/styles/globals.css');
 const AA_SMALL_TEXT = 4.5;
-// The surfaces text tokens are drawn on.
 const SURFACES = ['--background', '--card', '--popover', '--muted'];
 
 type Tokens = Map<string, string>;
@@ -42,7 +34,6 @@ function readTokens(selector: string): Tokens {
 
 const rootTokens = readTokens(':root');
 const darkOnlyTokens = readTokens('.dark');
-// .dark overrides :root; anything it doesn't redeclare is inherited.
 const darkTokens: Tokens = new Map([...rootTokens, ...darkOnlyTokens]);
 const themeInline = readTokens('@theme inline');
 
@@ -53,7 +44,6 @@ function resolve(tokens: Tokens, name: string): string {
 	return reference ? resolve(tokens, reference[1]) : value;
 }
 
-/** Parses a literal `oklch(L C H [/ A])`; L and A may be percentages, H may be `none`. */
 function parseOklch(value: string): { l: number; c: number; h: number } {
 	const match =
 		/^oklch\(\s*([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+|none)\s*(?:\/\s*([\d.]+%?))?\s*\)$/.exec(
@@ -74,12 +64,7 @@ function parseOklch(value: string): { l: number; c: number; h: number } {
 	};
 }
 
-/**
- * OKLCH → OKLab → linear sRGB (Björn Ottosson's matrices, as in CSS Color 4),
- * clipped to the gamut and gamma-encoded to sRGB channels in 0..1. Browsers map
- * out-of-gamut colours by reducing chroma instead of clipping; for these shades
- * the two differ by a few hundredths of a contrast ratio.
- */
+// Clips to the gamut; browsers reduce chroma instead, a few hundredths of a ratio apart here.
 function oklchToSrgb(value: string): Rgb {
 	const { l, c, h } = parseOklch(value);
 	const hue = (h * Math.PI) / 180;
@@ -105,7 +90,6 @@ function oklchToSrgb(value: string): Rgb {
 	}) as Rgb;
 }
 
-/** WCAG 2 relative luminance of an sRGB colour (the sRGB standard's 0.04045 knee). */
 function luminance(rgb: Rgb): number {
 	const [r, g, b] = rgb.map((channel) =>
 		channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
@@ -121,7 +105,6 @@ function contrast(first: string, second: string): number {
 	return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** Every [surface, text] pair the palette promises, found by name so new tokens are covered. */
 function pairsOf(tokens: Tokens): Array<[string, string]> {
 	const pairs = new Map<string, [string, string]>();
 	const add = (surface: string, text: string): void => {

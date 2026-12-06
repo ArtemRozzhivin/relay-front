@@ -18,7 +18,6 @@ const READY: ReadyProductImage = {
 		'https://bucket.s3.eu-central-1.amazonaws.com/products/u/p/large.webp?X-Amz-Signature=l',
 };
 
-// The whole product, `imageUrl` included, so a test would see the view reach for it.
 function product(image: ProductImage | null): Product {
 	return {
 		id: '5b1e0c55-8a4f-4f0e-9c1a-2d3e4f5a6b7c',

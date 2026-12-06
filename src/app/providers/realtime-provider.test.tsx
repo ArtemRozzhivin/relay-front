@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { RealtimeProvider } from './realtime-provider';
 
-// The pass-through slot (C11): F3.4 replaces these cases when it fills the slot.
 describe('RealtimeProvider (slot)', () => {
 	it('WHEN it wraps content THEN the content renders unchanged, with nothing added', () => {
 		const { container } = render(

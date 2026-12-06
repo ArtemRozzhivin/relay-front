@@ -1,9 +1,4 @@
 // @vitest-environment node
-// `refreshSession` runs a real `fetch` (F0.5: under jsdom only the harness
-// bridge makes that work). Node has no page, so `location` is stubbed with the
-// app's origin: MSW resolves the relative `/api/session/refresh` against it,
-// as a browser would. Node 24+ has a real `navigator.locks`; each test
-// installs its own fake (or none, for the L9 case).
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,8 +54,6 @@ const failure = (status: number, code: string) =>
 		{ status },
 	);
 
-// A FIFO, exclusive lock per name, as the Web Locks API grants one. Shared by
-// every "tab" of a test, as a browser shares it.
 function createFakeLocks() {
 	const tails = new Map<string, Promise<void>>();
 	const requested: string[] = [];
@@ -105,6 +98,7 @@ function installLocks(locks: LockManager | undefined): void {
 let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+	// Node has no page: MSW resolves the refresh's relative URL against location.
 	vi.stubGlobal('location', new URL(`${APP_ORIGIN}/jobs`));
 	warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
@@ -270,13 +264,10 @@ describe('refreshSession — one at a time', () => {
 				const call = started;
 				started += 1;
 				await gates[call]?.promise;
-				// Each answer carries the next cookie; the lock makes the next tab
-				// send it, never the one just spent.
 				return signedIn(`tab-token-${call}`);
 			}),
 		);
-		// Each "tab" is its own copy of the session modules (its own holder,
-		// promise and queue) over the one browser-wide lock.
+		// resetModules gives each "tab" its own session modules over the one shared lock.
 		vi.resetModules();
 		const tabA = {
 			session: await import('./refresh-session'),
@@ -419,7 +410,6 @@ describe('refreshSession — without navigator.locks (L9)', () => {
 		server.use(
 			http.post(REFRESH_URL, () => {
 				calls += 1;
-				// After the sign-out the handler finds no cookie (CCR-W1a-7).
 				return cookieCleared
 					? failure(401, 'INVALID_REFRESH_TOKEN')
 					: signedIn(NEW_TOKEN);
@@ -470,7 +460,6 @@ describe('refreshSession — without navigator.locks (L9)', () => {
 		});
 		expect(warn).toHaveBeenCalledTimes(2);
 
-		// The old promise settling later must not drop a newer in-flight one.
 		const third = refreshSession();
 		gates[0]?.resolve();
 		await hung;

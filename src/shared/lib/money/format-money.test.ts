@@ -12,7 +12,6 @@ describe('formatMoney', () => {
 	});
 
 	it('WHEN a EUR price with a German locale THEN the locale decides the form', () => {
-		// \s: ICU puts a no-break space before the sign.
 		expect(formatMoney(1234.5, 'EUR', { locale: 'de-DE' })).toMatch(
 			/^1\.234,50\s€$/,
 		);

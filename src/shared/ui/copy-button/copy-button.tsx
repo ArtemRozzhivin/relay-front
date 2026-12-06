@@ -12,7 +12,6 @@ import { Check, Copy } from 'lucide-react';
 
 import { Button } from '../button';
 
-// Long enough to notice the check mark, short enough that a second copy shows feedback again.
 const FEEDBACK_MS = 2000;
 
 const COPIED_MESSAGE = 'Copied';
@@ -22,24 +21,13 @@ const SELECTED_MESSAGE =
 type CopyStatus = 'idle' | 'copied' | 'selected';
 
 interface CopyButtonProps {
-	/** The text written to the clipboard. */
 	value: string;
-	/**
-	 * The element that shows `value` on screen. When the clipboard refuses, its
-	 * text is selected so the user can copy it by hand.
-	 */
 	targetRef: RefObject<HTMLElement | null>;
-	/** The button's accessible name, and its visible text with `showLabel`. */
 	label?: string;
-	/** Show `label` beside the icon instead of an icon-only button. */
 	showLabel?: boolean;
 	className?: string;
 }
 
-/**
- * Selects the text of `element`: the value of an input or textarea (focused,
- * so the selection shows), or every child of any other element.
- */
 function selectText(element: HTMLElement | null): void {
 	if (!element) return;
 	if (
@@ -53,14 +41,6 @@ function selectText(element: HTMLElement | null): void {
 	window.getSelection()?.selectAllChildren(element);
 }
 
-/**
- * Copies `value` with `navigator.clipboard.writeText`.
- *
- * On success the icon turns into a check mark and a polite live region says
- * "Copied". When the clipboard is missing (outside a secure context, e.g. plain
- * http on a LAN address) or refuses, the text of `targetRef` is selected
- * instead and the live region says so. Feedback clears after two seconds.
- */
 export function CopyButton({
 	value,
 	targetRef,

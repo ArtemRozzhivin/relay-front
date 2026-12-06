@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { SessionGate } from './session-gate';
 
-// The pass-through slot (C11): F2.3 replaces these cases when it fills the slot.
 describe('SessionGate (slot)', () => {
 	it('WHEN it wraps content THEN the content renders unchanged, with nothing added', () => {
 		const { container } = render(

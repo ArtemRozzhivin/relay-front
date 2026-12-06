@@ -1,20 +1,9 @@
-// Upload slip fixtures, shaped like the `POST /uploads` answer captured at
-// F0.6: the same fields in the same order (the uploader sends them in order,
-// the file last). Every value is made up: an example bucket, AWS's documented
-// example access key id, a fake policy and signature. Types only.
 import type { UploadSlip } from '@/entities/upload';
 
 import { fakeUuid, FIXTURE_USER_ID } from './ids';
 
 const BUCKET = 'example-bucket';
 
-/**
- * An upload slip as `POST /uploads` answers it: a `uploads/<userId>/<uuid>.csv`
- * key, the bucket's URL, the presigned form fields (opaque: send them as they
- * are, in order), a one-minute expiry and the 50 MB limit.
- *
- * @param fixture - Any field to set; set fields win.
- */
 export function uploadSlip(fixture: Partial<UploadSlip> = {}): UploadSlip {
 	const key = fixture.key ?? `uploads/${FIXTURE_USER_ID}/${fakeUuid()}.csv`;
 

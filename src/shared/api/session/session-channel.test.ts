@@ -1,7 +1,4 @@
 // @vitest-environment node
-// Node's BroadcastChannel delivers between channel objects of one process as
-// a browser does between tabs: a raw `new BroadcastChannel('relay-auth')`
-// stands in for another tab.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -76,8 +73,7 @@ describe('subscribeSignedOutBroadcast', () => {
 		otherTab.postMessage(null);
 		otherTab.postMessage({ type: 'token', accessToken: 'a.b.c' });
 		otherTab.postMessage({ type: 'signed-in' });
-		// Messages from one sender arrive in order: once this one is heard, the
-		// ones before it were seen and ignored.
+		// One sender's messages arrive in order: hearing this one means the ones before it were ignored.
 		otherTab.postMessage({ type: 'signed-out' });
 
 		await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));

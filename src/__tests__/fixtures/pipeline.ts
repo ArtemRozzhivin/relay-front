@@ -1,6 +1,3 @@
-// Pipeline fixtures, shaped like `GET /pipelines/:id` and `POST /pipelines`
-// in the API's OpenAPI document captured at F0.6 (no live pipeline was
-// captured). Types only, so this file loads no app code.
 import type {
 	Pipeline,
 	PipelineJobCounts,
@@ -11,9 +8,6 @@ import type {
 
 import { fakeUuid, FIXTURE_TIMES, FIXTURE_USER_ID } from './ids';
 
-// Counts by type and status, as `GET /pipelines/:id` counts them live. A
-// RUNNING pipeline's import has fanned out; FAILED's never did, so it has no
-// batch keys at all.
 const JOB_COUNTS: { [S in PipelineStatus]: PipelineJobCounts } = {
 	RUNNING: {
 		'import.csv': { SUCCEEDED: 1 },
@@ -50,7 +44,6 @@ const SUMMARIES: { [S in PipelineStatus]: PipelineSummary | null } = {
 		enrich: { batches: 6, failedBatches: 1, enriched: 98, failed: 1 },
 		images: { batches: 3, failedBatches: 1, processed: 79, failed: 2 },
 	},
-	// The import didn't succeed: no import counts, nothing enriched or imaged.
 	FAILED: {
 		import: null,
 		enrich: { batches: 0, failedBatches: 0, enriched: 0, failed: 0 },
@@ -58,25 +51,12 @@ const SUMMARIES: { [S in PipelineStatus]: PipelineSummary | null } = {
 	},
 };
 
-/**
- * A pipeline's summary as its `pipeline.finalize` job writes it.
- *
- * @param status - A final status; `RUNNING` has none and returns `null`.
- */
 export function pipelineSummary(
 	status: PipelineStatus = 'COMPLETED',
 ): PipelineSummary | null {
 	return structuredClone(SUMMARIES[status]);
 }
 
-/**
- * A pipeline as `GET /pipelines/:id` answers it. `status` defaults to
- * `RUNNING`; `jobs` counts, `summary` and `finishedAt` follow it (a summary
- * and `finishedAt` exactly when final). Fresh UUIDs for `id`, `importJobId`
- * and `correlationId`; a UUID idempotency key, as one Start click sends.
- *
- * @param fixture - Any field to set; set fields win.
- */
 export function pipeline(fixture: Partial<Pipeline> = {}): Pipeline {
 	const status = fixture.status ?? 'RUNNING';
 	const final = status !== 'RUNNING';
@@ -96,12 +76,6 @@ export function pipeline(fixture: Partial<Pipeline> = {}): Pipeline {
 	};
 }
 
-/**
- * `POST /pipelines`'s answer: a `RUNNING` pipeline whose import is queued
- * (no batch counts yet) and `replayed`.
- *
- * @param fixture - Any field to set; `replayed` defaults to `false`.
- */
 export function startedPipeline(
 	fixture: Partial<StartedPipeline> = {},
 ): StartedPipeline {

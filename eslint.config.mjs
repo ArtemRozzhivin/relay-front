@@ -42,7 +42,6 @@ const eslintConfig = [
 					: 'off',
 			'react/jsx-uses-react': 'off',
 			'react/react-in-jsx-scope': 'off',
-			// Import order follows the FSD layer hierarchy (top → bottom).
 			'simple-import-sort/imports': [
 				'error',
 				{
@@ -74,12 +73,9 @@ const eslintConfig = [
 				},
 			],
 			'@typescript-eslint/no-explicit-any': 'warn',
-			// Catch circular dependencies (e.g. the barrel-import trap).
 			'import/no-cycle': ['error', { ignoreExternal: true }],
 		},
 	},
-	// Feature-Sliced Design import boundaries (complements Steiger; also covers
-	// the `pages` layer). Downward-only imports + public-API-only entry points.
 	{
 		files: ['src/**/*.{ts,tsx}'],
 		ignores: ['**/*.test.*', '**/*.spec.*', 'src/__tests__/**'],
@@ -121,7 +117,7 @@ const eslintConfig = [
 						},
 						{ from: 'widgets', allow: ['features', 'entities', 'shared'] },
 						{ from: 'features', allow: ['entities', 'shared'] },
-						// `entities` for `@x` only: Steiger's fsd/forbidden-imports refuses cross-entity imports that skip it.
+						// entities → entities for @x only: Steiger refuses cross-entity imports that skip it.
 						{ from: 'entities', allow: ['entities', 'shared'] },
 						{ from: 'shared', allow: ['shared'] },
 					],
@@ -140,11 +136,6 @@ const eslintConfig = [
 			],
 		},
 	},
-	// L1 guard: features/session-server runs only on the Next server (the
-	// session route handlers). These modules would pull the RTK Query client,
-	// the in-memory token holder, the UI kit or client hooks into its bundle;
-	// entities lend it types only. No `server-only` package (ADR 0002).
-	// Its node-env tests never ship and need MSW from @/shared/api/msw.
 	{
 		files: ['src/features/session-server/**/*.{ts,tsx}'],
 		ignores: ['**/*.test.*', '**/*.spec.*'],
@@ -177,7 +168,6 @@ const eslintConfig = [
 		},
 	},
 	{
-		// Config files legitimately use anonymous default exports.
 		files: [
 			'*.config.{js,mjs,ts}',
 			'plopfile.mjs',

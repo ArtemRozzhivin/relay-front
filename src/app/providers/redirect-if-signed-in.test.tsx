@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { RedirectIfSignedIn } from './redirect-if-signed-in';
 
-// The pass-through slot (C11): F2.3 replaces these cases when it fills the slot.
 describe('RedirectIfSignedIn (slot)', () => {
 	it('WHEN it wraps content THEN the content renders unchanged, with nothing added', () => {
 		const { container } = render(

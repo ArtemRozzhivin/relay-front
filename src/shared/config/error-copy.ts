@@ -12,17 +12,6 @@ import {
 	VALIDATION_ERROR_MESSAGE,
 } from './messages';
 
-/**
- * How the dashboard words one error code.
- *
- * - `text` — fixed copy, shown as written.
- * - `server-message` — the API's `error.message`, which it writes for the
- *   owner and which names the limit; `fallback` when the message is blank.
- *   Only domain codes may use it (see `ERROR_COPY`).
- * - `retry-after` — the rate-limit copy with the `Retry-After` wait.
- * - `reference` — a client bug or anything unexpected: generic copy with the
- *   `requestId`, so the user can quote it.
- */
 export type ErrorCopy =
 	| { readonly kind: 'text'; readonly text: string }
 	| { readonly kind: 'server-message'; readonly fallback: string }
@@ -34,26 +23,7 @@ export type ErrorCopyKind = ErrorCopy['kind'];
 const text = (value: string): ErrorCopy => ({ kind: 'text', text: value });
 const REFERENCE: ErrorCopy = { kind: 'reference' };
 
-/**
- * The one code → copy map (`docs/relay/domain.md` §8), complete for every
- * `API_ERROR_CODES` member (the `satisfies` check fails the build otherwise).
- *
- * **Why framework codes never echo `error.message`:** `api.md` calls the
- * message "safe to show", but that holds only for the API's own domain errors.
- * The codes Nest, the body parser, the rate limiter and the catch-all write
- * (`FRAMEWORK_ERROR_CODES`) carry raw framework text, e.g. `"Cannot GET
- * /jobz"`, a JSON parser's message, `"Forbidden"` or `"Internal server
- * error"` (`relay-api/src/common/filters/domain-exception.filter.ts:75-83,
- * 96-114`; AD2). So every framework code maps to fixed copy, a `Retry-After`
- * rule or the reference rule, and `server-message` is kept for domain codes
- * whose doc row says "use `error.message`".
- *
- * Deltas from `domain.md` §8: `PIPELINE_NOT_FOUND` has pipeline wording (U9c);
- * `SERVICE_UNAVAILABLE` (AD3; the session handlers' "try again later") reads
- * as the network copy. Screens add their own behaviour on top (a link to the
- * running pipeline, a refetch, a new `Idempotency-Key`); `getErrorMessage`
- * takes per-screen overrides.
- */
+// Framework codes never use `server-message`: their `error.message` is raw framework text.
 export const ERROR_COPY = {
 	VALIDATION_FAILED: text(VALIDATION_ERROR_MESSAGE),
 	BAD_REQUEST: REFERENCE,
@@ -87,14 +57,12 @@ export const ERROR_COPY = {
 	PAYLOAD_TOO_LARGE: REFERENCE,
 	UNSUPPORTED_MEDIA_TYPE: REFERENCE,
 
-	// Not the user's fault, and the screen must make a new key (X-IDEM-03).
 	IDEMPOTENCY_KEY_REUSED: text(UNKNOWN_ERROR_MESSAGE),
 	UPLOAD_NOT_FOUND: text(
 		"The upload didn't finish, or has expired. Please choose the file again.",
 	),
 
 	TOO_MANY_REQUESTS: { kind: 'retry-after' },
-	// The API's message names the job type and its cap.
 	TOO_MANY_UNFINISHED_JOBS: {
 		kind: 'server-message',
 		fallback:
@@ -112,40 +80,18 @@ export const ERROR_COPY = {
 	SERVICE_UNAVAILABLE: text(NETWORK_ERROR_MESSAGE),
 } as const satisfies Record<ApiErrorCode, ErrorCopy>;
 
-/**
- * The copy rule for any `error.code`, known or not.
- *
- * @param code - `error.code` from the envelope.
- * @returns Its `ERROR_COPY` entry; an unknown code gets `INTERNAL_ERROR`'s
- *   (generic copy with the reference), so a code the API adds later still
- *   reads sensibly.
- */
 export function getErrorCopy(code: string): ErrorCopy {
 	return isApiErrorCode(code)
 		? ERROR_COPY[code]
 		: ERROR_COPY[API_ERROR_CODES.INTERNAL_ERROR];
 }
 
-/** What an error answer carries that its copy may need. */
 export type ErrorCopyContext = {
-	/** `error.message`; read only for `server-message` codes. */
 	readonly message?: string | null;
-	/** The answer's `requestId`; leave it out where the UI shows it apart. */
 	readonly requestId?: string | null;
-	/** `Retry-After`, in seconds, when the answer had one. */
 	readonly retryAfterSeconds?: number | null;
 };
 
-/**
- * The text to show for one error code, by its `ERROR_COPY` rule.
- *
- * @param code - `error.code` from the envelope; unknown codes are read as
- *   unexpected (generic copy with the reference).
- * @param context - The parts of the answer a rule may use. Missing parts fall
- *   back: no `Retry-After` → "try again shortly"; no `requestId` → the retry
- *   copy; a blank `server-message` → its fallback.
- * @returns Copy for a person; never a framework code's raw `error.message`.
- */
 export function resolveErrorCopy(
 	code: string,
 	context: ErrorCopyContext = {},

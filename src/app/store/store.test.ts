@@ -39,8 +39,6 @@ const INITIAL_SOCKET_STATUS: SocketStatusState = {
 	since: null,
 };
 
-// A mutation that fails the way the base query reports "no answer", without a
-// request: what is under test is the store's middleware chain, not the network.
 const probeApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		storeProbeUnreachable: build.mutation<unknown, void>({

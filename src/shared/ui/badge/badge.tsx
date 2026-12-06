@@ -15,10 +15,6 @@ import { Slot } from 'radix-ui';
 
 import { cn } from '@/shared/lib';
 
-/**
- * Status tones: seven visual states plus `neutral`. Tones are visual only; the
- * entity that owns a status decides which tone it gets.
- */
 const BADGE_TONES = [
 	'waiting',
 	'running',
@@ -32,7 +28,6 @@ const BADGE_TONES = [
 
 type BadgeTone = (typeof BADGE_TONES)[number];
 
-// Every tone carries an icon as well as a colour, so no state depends on colour alone (X-A11Y-01).
 const TONE_ICONS: Record<BadgeTone, LucideIcon> = {
 	waiting: Clock,
 	running: LoaderCircle,
@@ -69,7 +64,7 @@ const badgeVariants = cva(
 				cancelled: 'bg-status-cancelled text-status-cancelled-foreground',
 				'completed-with-errors':
 					'bg-status-completed-with-errors text-status-completed-with-errors-foreground',
-				// Outlined, so it never reads as the (also grey) cancelled tone.
+				// Outlined, so it never reads as the grey cancelled tone.
 				neutral: 'border-border text-foreground',
 			},
 		},
@@ -90,20 +85,10 @@ type BadgeProps = Omit<React.ComponentProps<'span'>, 'children'> & {
 		| {
 				tone: BadgeTone;
 				variant?: never;
-				/** The status label. Always rendered: the colour and icon only repeat it. */
 				children: React.ReactNode;
 		  }
 	);
 
-/**
- * shadcn's badge, plus status tones.
- *
- * With `tone`, the badge takes that tone's `--status-*` colours (from
- * `globals.css`) and puts the tone's icon, `aria-hidden`, before the label, so
- * the label carries the meaning and colour never stands alone. The running
- * spinner turns only under `prefers-reduced-motion: no-preference`. `tone` and
- * `variant` are exclusive: without a tone, the shadcn variants apply as before.
- */
 function Badge({
 	className,
 	variant = 'default',

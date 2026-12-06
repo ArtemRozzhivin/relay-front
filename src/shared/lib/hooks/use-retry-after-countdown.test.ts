@@ -40,7 +40,6 @@ describe('useRetryAfterCountdown', () => {
 		const { result } = renderHook(() => useRetryAfterCountdown());
 		act(() => result.current.start(60));
 
-		// The clock jumps while timers didn't run (a throttled background tab).
 		vi.setSystemTime(Date.now() + 61_000);
 		act(() => vi.advanceTimersByTime(250));
 

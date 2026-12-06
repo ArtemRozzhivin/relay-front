@@ -18,12 +18,7 @@ function TooltipProvider({
 	);
 }
 
-/**
- * Tooltip root that brings its own `TooltipProvider`, so it renders anywhere
- * without an app-level provider (shadcn's radix-nova version throws without
- * one). Each tooltip therefore keeps its own open delay; adjacent tooltips do
- * not share Radix's skip-delay window.
- */
+// Brings its own provider, so a tooltip renders anywhere without an app-level one.
 function Tooltip({
 	...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
