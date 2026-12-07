@@ -486,8 +486,8 @@ the feature that shows it.
 | Any query or action, signed in            | refresh `'unavailable'`, or no answer                                    | "Can't reach Relay. Check your connection."                                                                                                                                                             |
 | User menu, account page                   | the sign-out control                                                     | "Sign out (all devices)"                                                                                                                                                                                |
 | User menu, account page                   | beside it (DC15)                                                         | "Ends your session here and on every other device. Other devices are signed out within 15 minutes."                                                                                                     |
-| The sign-out control                      | `endSession()` resolved `{ cookieCleared: false }`                       | "We couldn't finish signing you out on this device. Reconnect and sign out again."                                                                                                                      |
-| The sign-out control                      | `endSession()` resolved `{ cookieCleared: true, revoked: false }`        | "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Never when another tab's sign-out already ended this one ([§7](#7-sign-out-all-devices)) |
+| `/login`, after this tab's sign-out       | `endSession()` resolved `{ cookieCleared: false }`                       | "We couldn't finish signing you out on this device. Reconnect and sign out again."                                                                                                                      |
+| `/login`, after this tab's sign-out       | `endSession()` resolved `{ cookieCleared: true, revoked: false }`        | "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Never when another tab's sign-out already ended this one ([§7](#7-sign-out-all-devices)) |
 
 ## Failure & edge cases
 
@@ -614,7 +614,7 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
 
 ## Implementation
 
-- **Pages:** [`docs/pages/login.md`](../pages/login.md) (F2.4), [`docs/pages/register.md`](../pages/register.md) (F2.5), `overview.md`
+- **Pages:** [`docs/pages/login.md`](../pages/login.md) (F2.4), [`docs/pages/register.md`](../pages/register.md) (F2.5), [`docs/pages/overview.md`](../pages/overview.md)
   → App shell (F2.7: loader, "Can't reach Relay", the user menu), `account.md` (F7.4). Each links
   this spec from "For developers".
 - **Code:**
@@ -634,7 +634,9 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
     `app/api/session/{login,refresh,logout}/route.ts`; `proxy.ts` at the repo root.
   - `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx` and
     `src/app/providers/session/**` — start-up, timers, the channel listener, the guards (F2.3).
-  - `src/features/{sign-in,register,sign-out}` — the forms and the sign-out control (F2.4–F2.6).
+  - `src/features/{sign-in,register,sign-out}` — the forms, the sign-out controls (`SignOutButton`,
+    `useSignOut`) and `IncompleteSignOutNotice`, which `/login` renders once after this tab's sign-out
+    (F2.4–F2.6).
 - **API:** `POST /auth/register` from the browser; `POST /auth/login`, `/auth/refresh`, `/auth/logout`
   from the handlers only ([`api.md` §2](../relay/api.md#2-sessions)). No `Idempotency-Key`. Retries:
   the re-auth resend only ([§5](#5-a-request-meets-a-401)).
@@ -828,7 +830,7 @@ the loader and calls `retryStartupRefresh()`, which calls `refreshSession()` aga
 
 `useEndSession` neither navigates nor disconnects the socket: `RequireSession` sends the user to
 `/login` when the status changes (F2.6 also navigates), and the realtime provider follows the status.
-It resolves `{ cookieCleared, revoked }` for the sign-out control's message
+It resolves `{ cookieCleared, revoked }` for the warning `/login` shows after this tab's sign-out
 ([§7](#7-sign-out-all-devices)), and sends nothing when another tab's sign-out already ended this
 one.
 

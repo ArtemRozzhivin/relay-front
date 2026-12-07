@@ -14,6 +14,7 @@ import {
 	SIGN_OUT_EXPLANATION,
 	SIGN_OUT_LABEL,
 	SIGN_OUT_PENDING_LABEL,
+	UNREVOKED_SIGN_OUT_MESSAGE,
 } from '../config';
 import { IncompleteSignOutNotice } from './incomplete-sign-out-notice';
 import { SignOutButton } from './sign-out-button';
@@ -158,4 +159,18 @@ describe('SignOutButton', () => {
 			expect(getAccessToken()).toBeNull();
 		},
 	);
+
+	it("WHEN the handler clears the cookie but couldn't revoke the other sessions THEN it goes to /login and says the other devices are still signed in", async () => {
+		setAccessToken(fakeAccessToken());
+		answerLogout(() => HttpResponse.json({ revoked: false }));
+		const { store } = renderButton();
+
+		fireEvent.click(signOutButton());
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			UNREVOKED_SIGN_OUT_MESSAGE,
+		);
+		expect(router.replace).toHaveBeenCalledExactlyOnceWith(ROUTING_PATH.LOGIN);
+		expect(store.getState().session.status).toBe('signed-out');
+	});
 });

@@ -4,13 +4,16 @@ import type { JSX } from 'react';
 
 import { Text } from '@/shared/ui';
 
-import { INCOMPLETE_SIGN_OUT_MESSAGE } from '../config';
+import {
+	INCOMPLETE_SIGN_OUT_MESSAGE,
+	UNREVOKED_SIGN_OUT_MESSAGE,
+} from '../config';
 import { useIncompleteSignOut } from '../model';
 
 export function IncompleteSignOutNotice(): JSX.Element | null {
-	const isIncomplete = useIncompleteSignOut();
+	const incomplete = useIncompleteSignOut();
 
-	if (!isIncomplete) return null;
+	if (incomplete === null) return null;
 
 	return (
 		<div
@@ -18,7 +21,9 @@ export function IncompleteSignOutNotice(): JSX.Element | null {
 			className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2"
 		>
 			<Text className="text-destructive-text">
-				{INCOMPLETE_SIGN_OUT_MESSAGE}
+				{incomplete === 'cookie'
+					? INCOMPLETE_SIGN_OUT_MESSAGE
+					: UNREVOKED_SIGN_OUT_MESSAGE}
 			</Text>
 		</div>
 	);

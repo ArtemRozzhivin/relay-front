@@ -25,8 +25,7 @@ export function useSignOut(): UseSignOutReturn {
 
 		running.current = true;
 		try {
-			const { cookieCleared } = await endSession();
-			recordSignOutOutcome(cookieCleared);
+			recordSignOutOutcome(await endSession());
 			router.replace(ROUTING_PATH.LOGIN);
 		} finally {
 			running.current = false;

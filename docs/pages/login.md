@@ -71,9 +71,9 @@ they did it themselves.
 ## What's on the page
 
 A card titled "Sign in". Above the form, a notice when the session has ended or a new account is
-ready, and a warning when the sign-out just before couldn't finish. Then the Email and Password
-fields, the message of the last failed attempt, and the
-**Sign in** button. Under the form, the "No account yet? Create one" link.
+ready, and a warning when the sign-out just before couldn't finish, here or on the other devices.
+Then the Email and Password fields, the message of the last failed attempt, and the **Sign in**
+button. Under the form, the "No account yet? Create one" link.
 
 ## Fields, filters & statuses
 
@@ -85,26 +85,27 @@ fields, the message of the last failed attempt, and the
 
 ## States & messages
 
-| State             | When                                                                               | What the user sees                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Loading           | the page opens, until the dashboard knows whether a session exists                 | "Loading..." with a spinner                                                                       |
-| Signing in        | from pressing the button until Relay answers (at most 15 seconds)                  | the button reads "Signing in…" and is disabled                                                    |
-| Field error       | the email is empty                                                                 | "Enter your email address." under Email                                                           |
-| Field error       | the email isn't an email address                                                   | "Enter a valid email address." under Email                                                        |
-| Field error       | the password is empty                                                              | "Enter your password." under Password                                                             |
-| Field error       | the password is shorter than 8 characters                                          | "Passwords have at least 8 characters." under Password                                            |
-| Error             | the email or the password is wrong (one message for both: it never says which)     | "Email or password is incorrect."                                                                 |
-| Error             | too many attempts, a wait under 2 minutes                                          | "Too many requests — try again in {N} s.", counting down; the button is disabled until it ends    |
-| Error             | too many attempts, a wait of 2 minutes or more                                     | "Too many requests — try again in {M} min.", counting down; the button is disabled until it ends  |
-| Error             | too many attempts, no wait given                                                   | "Too many requests — try again shortly."                                                          |
-| Error             | Relay, or the dashboard's own server, doesn't answer                               | "Can't reach Relay. Check your connection."                                                       |
-| Error             | Relay refused a field                                                              | Relay's message under that field; when it names no field of the form, "Some fields aren't valid." |
-| Error             | anything unexpected                                                                | "Something went wrong. Reference: {reference}"                                                    |
-| Notice            | the session ended (expired, signed out on another device, account gone)            | "Your session has ended. Please sign in again."                                                   |
-| Notice            | a new account was made but its automatic sign-in failed                            | "Your account is ready. Sign in to continue." and the email filled in                             |
-| Warning           | this browser was just signed out, but the dashboard's own server didn't confirm it | "We couldn't finish signing you out on this device. Reconnect and sign out again."                |
-| Success           | signed in                                                                          | "Loading..." briefly, then the return page or the overview                                        |
-| Already signed in | the page is opened with a live session                                             | "Loading...", then the return page or the overview                                                |
+| State             | When                                                                                   | What the user sees                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Loading           | the page opens, until the dashboard knows whether a session exists                     | "Loading..." with a spinner                                                                                    |
+| Signing in        | from pressing the button until Relay answers (at most 15 seconds)                      | the button reads "Signing in…" and is disabled                                                                 |
+| Field error       | the email is empty                                                                     | "Enter your email address." under Email                                                                        |
+| Field error       | the email isn't an email address                                                       | "Enter a valid email address." under Email                                                                     |
+| Field error       | the password is empty                                                                  | "Enter your password." under Password                                                                          |
+| Field error       | the password is shorter than 8 characters                                              | "Passwords have at least 8 characters." under Password                                                         |
+| Error             | the email or the password is wrong (one message for both: it never says which)         | "Email or password is incorrect."                                                                              |
+| Error             | too many attempts, a wait under 2 minutes                                              | "Too many requests — try again in {N} s.", counting down; the button is disabled until it ends                 |
+| Error             | too many attempts, a wait of 2 minutes or more                                         | "Too many requests — try again in {M} min.", counting down; the button is disabled until it ends               |
+| Error             | too many attempts, no wait given                                                       | "Too many requests — try again shortly."                                                                       |
+| Error             | Relay, or the dashboard's own server, doesn't answer                                   | "Can't reach Relay. Check your connection."                                                                    |
+| Error             | Relay refused a field                                                                  | Relay's message under that field; when it names no field of the form, "Some fields aren't valid."              |
+| Error             | anything unexpected                                                                    | "Something went wrong. Reference: {reference}"                                                                 |
+| Notice            | the session ended (expired, signed out on another device, account gone)                | "Your session has ended. Please sign in again."                                                                |
+| Notice            | a new account was made but its automatic sign-in failed                                | "Your account is ready. Sign in to continue." and the email filled in                                          |
+| Warning           | this browser was just signed out, but the dashboard's own server didn't confirm it     | "We couldn't finish signing you out on this device. Reconnect and sign out again."                             |
+| Warning           | this browser was just signed out, but Relay didn't confirm that the other devices were | "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." |
+| Success           | signed in                                                                              | "Loading..." briefly, then the return page or the overview                                                     |
+| Already signed in | the page is opened with a live session                                                 | "Loading...", then the return page or the overview                                                             |
 
 ## Known limitations
 
