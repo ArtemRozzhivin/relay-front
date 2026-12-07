@@ -1,0 +1,62 @@
+'use client';
+
+import type { JSX, ReactNode } from 'react';
+
+import type { Job } from '@/entities/job';
+
+import { cn } from '@/shared/lib';
+import { LoadMoreButton, Table, TableBody } from '@/shared/ui';
+
+import { DeadLetterRow } from './dead-letter-row';
+import { DeadLettersTableHeader } from './dead-letters-table-header';
+
+const TABLE_LABEL = 'Failed jobs';
+
+export type DeadLettersTableProps = {
+	items: readonly Job[];
+	emptyState: ReactNode;
+	hasMore?: boolean;
+	isLoadingMore?: boolean;
+	onLoadMore?: () => void;
+	retryWarning?: (job: Job) => ReactNode | undefined;
+	label?: string;
+	className?: string;
+};
+
+export function DeadLettersTable({
+	items,
+	emptyState,
+	hasMore = false,
+	isLoadingMore = false,
+	onLoadMore,
+	retryWarning,
+	label = TABLE_LABEL,
+	className,
+}: DeadLettersTableProps): JSX.Element {
+	if (items.length === 0) return <div className={className}>{emptyState}</div>;
+
+	return (
+		<div className={cn('flex flex-col gap-4', className)}>
+			<Table aria-label={label}>
+				<DeadLettersTableHeader />
+				<TableBody>
+					{items.map((job) => (
+						<DeadLetterRow
+							key={job.id}
+							job={job}
+							retryWarning={retryWarning?.(job)}
+						/>
+					))}
+				</TableBody>
+			</Table>
+			{onLoadMore ? (
+				<LoadMoreButton
+					hasNextPage={hasMore}
+					isFetchingNextPage={isLoadingMore}
+					onLoadMore={onLoadMore}
+					className="self-center"
+				/>
+			) : null}
+		</div>
+	);
+}

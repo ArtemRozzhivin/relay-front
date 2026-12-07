@@ -88,7 +88,9 @@ same in its own words (**Stopping…**, **Cancelled**, **Done**).
 can't do what the user expects. A retried import of a `FAILED` pipeline saves the products but
 starts no batches ([`domain.md` §4](../relay/domain.md#4-pipelines)), so the page warns and points
 to a new import. The warning applies to Retry and Start over alike: both are retries of the same
-import.
+import. A list row (the failed-jobs page) can't tell a `FAILED` pipeline from one that finished with
+errors, so it passes a conditional warning for every `import.csv` with a `pipelineId`; job details
+knows the pipeline's status and warns only when it is `FAILED`.
 
 ### 3. Download the error report
 
