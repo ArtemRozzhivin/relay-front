@@ -14,12 +14,12 @@ import {
 	TEST_REQUEST_ID,
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+import { formatDateTime } from '@/shared/lib';
 import { EmptyState } from '@/shared/ui';
 
 import { fakeUuid, job, jobError } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
-import { formatDateTime } from '../lib';
 import { JobsTable, type JobsTableProps } from './jobs-table';
 
 const EMPTY = 'No jobs yet';
