@@ -1,0 +1,126 @@
+'use client';
+
+import { type JSX, useState } from 'react';
+
+import { rateLimitMessage } from '@/shared/config';
+import { cn } from '@/shared/lib';
+import { Button, Modal, Text } from '@/shared/ui';
+
+import {
+	capsFullMessage,
+	confirmTitle,
+	doneMessage,
+	progressMessage,
+	REDRIVE_COPY,
+	stoppedMessage,
+} from '../config';
+import {
+	type RedriveFilter,
+	type RedriveOutcome,
+	type RedriveView,
+	useRedriveDeadLetters,
+} from '../model';
+
+type RedriveButtonProps = {
+	filter: RedriveFilter;
+	disabled?: boolean;
+	onFinished?: (outcome: RedriveOutcome) => void;
+	className?: string;
+};
+
+function statusMessage(view: RedriveView): string | null {
+	switch (view.phase) {
+		case 'nothing':
+			return REDRIVE_COPY.nothingToRetry;
+		case 'running':
+			return progressMessage(view.redriven);
+		case 'stopped':
+			return stoppedMessage(view.redriven);
+		case 'done':
+			return doneMessage(view.redriven);
+		case 'caps-full':
+			return view.redriven > 0
+				? `${doneMessage(view.redriven)} ${capsFullMessage(view.remaining)}`
+				: capsFullMessage(view.remaining);
+		default:
+			return null;
+	}
+}
+
+function actionLabel(view: RedriveView): string {
+	if (view.phase === 'counting') return REDRIVE_COPY.checking;
+	if (view.phase === 'running') return REDRIVE_COPY.retrying;
+	return REDRIVE_COPY.retryAll;
+}
+
+export function RedriveButton({
+	filter,
+	disabled = false,
+	onFinished,
+	className,
+}: RedriveButtonProps): JSX.Element {
+	const { view, waitSeconds, start, confirm, dismiss, resume } =
+		useRedriveDeadLetters({ filter, onFinished });
+	// Kept after the dialog closes, so its title doesn't change while it fades out.
+	const [shownRemaining, setShownRemaining] = useState(0);
+	if (view.phase === 'confirming' && view.remaining !== shownRemaining) {
+		setShownRemaining(view.remaining);
+	}
+
+	const isWaiting = waitSeconds > 0;
+	const isSending = view.phase === 'counting' || view.phase === 'running';
+
+	return (
+		<div className={cn('flex flex-col items-start gap-2', className)}>
+			{view.phase === 'stopped' ? (
+				<Button
+					type="button"
+					disabled={disabled || isWaiting}
+					onClick={() => void resume()}
+				>
+					{REDRIVE_COPY.resume}
+				</Button>
+			) : (
+				<Button
+					type="button"
+					disabled={disabled || isWaiting || isSending}
+					aria-busy={isSending}
+					onClick={() => void start()}
+				>
+					{actionLabel(view)}
+				</Button>
+			)}
+			<Text role="status" variant="secondary" className="empty:sr-only">
+				{statusMessage(view)}
+			</Text>
+			{isWaiting ? (
+				<Text role="timer" variant="secondary">
+					{rateLimitMessage(waitSeconds)}
+				</Text>
+			) : null}
+			<Modal
+				open={view.phase === 'confirming'}
+				onClose={dismiss}
+				title={confirmTitle(shownRemaining)}
+				align="left"
+				footer={
+					<>
+						<Button
+							type="button"
+							variant="outline"
+							color="secondary"
+							onClick={dismiss}
+						>
+							{REDRIVE_COPY.back}
+						</Button>
+						<Button type="button" onClick={() => void confirm()}>
+							{REDRIVE_COPY.startRetrying}
+						</Button>
+					</>
+				}
+			>
+				<Text>{REDRIVE_COPY.confirmBody}</Text>
+			</Modal>
+		</div>
+	);
+}
