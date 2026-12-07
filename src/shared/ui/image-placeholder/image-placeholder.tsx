@@ -18,12 +18,12 @@ export function ImagePlaceholder({
 		<div
 			aria-hidden
 			className={cn(
-				'flex size-full items-center justify-center bg-image-placeholder',
+				'flex size-full items-center justify-center bg-muted',
 				className,
 			)}
 		>
 			<Icon
-				className={cn('size-6 text-text-secondary', iconClassName)}
+				className={cn('size-6 text-muted-foreground', iconClassName)}
 				aria-hidden
 			/>
 		</div>

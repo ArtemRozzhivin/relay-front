@@ -1,5 +1,22 @@
-import { {{pascalCase name}}Page } from '@/_pages/{{kebabCase name}}';
+import type { JSX } from 'react';
 
-export default function Page(): React.JSX.Element {
+import { {{pascalCase name}}Page } from '@/_pages/{{kebabCase name}}';
+{{#if param}}
+
+// TODO(generated): move this file to its route, e.g. app/(dashboard)/…/[{{param}}]/page.tsx.
+export default async function Page({
+	params,
+}: {
+	params: Promise<{ {{param}}: string }>;
+}): Promise<JSX.Element> {
+	const { {{param}} } = await params;
+
+	return <{{pascalCase name}}Page {{param}}={ {{param}} } />;
+}
+{{else}}
+
+// TODO(generated): move this file into its route group, e.g. app/(dashboard)/…/page.tsx.
+export default function Page(): JSX.Element {
 	return <{{pascalCase name}}Page />;
 }
+{{/if}}

@@ -115,7 +115,7 @@ npm run test:coverage    # Generate coverage report
 
 ```bash
 npm run cypress:open     # Open Cypress test runner (interactive)
-npm run cypress:run      # Run E2E tests headless (CI)
+npm run cypress:run      # Run E2E tests headless (no specs until F10.1; not run in CI)
 ```
 
 ---
@@ -176,8 +176,8 @@ git push --no-verify
 | `npm run lint:fix`    | Before commit              | ~3-5s    |
 | `npm run type-check`  | Before push                | ~10-20s  |
 | `npm run test`        | Before push, after changes | ~5-15s   |
-| `npm run build`       | Before deploy, CI/CD       | ~30-60s  |
-| `npm run cypress:run` | Before deploy, CI/CD       | ~1-5min  |
+| `npm run build`       | Before push (hook), CI     | ~30-60s  |
+| `npm run cypress:run` | Against the running API    | ~1-5min  |
 
 ---
 
@@ -223,5 +223,11 @@ npm run lint:fsd         # Steiger (FSD architecture)
 npm run format:check     # Check formatting
 npm run test             # Run unit tests
 npm run build            # Build project
-npm run cypress:run      # Run E2E tests
+```
+
+The same steps run in `.github/workflows/ci.yml` (Node 24) on every pull request and push to
+`main`. E2E needs the running API stack, so CI doesn't run it.
+
+```bash
+npm run cypress:run      # E2E, by hand against the running API (from F10.1)
 ```

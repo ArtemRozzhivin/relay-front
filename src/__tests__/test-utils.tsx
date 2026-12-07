@@ -1,25 +1,122 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { render, type RenderOptions } from '@testing-library/react';
+import {
+	render,
+	renderHook,
+	type RenderHookOptions,
+	type RenderOptions,
+} from '@testing-library/react';
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
+import {
+	NuqsTestingAdapter,
+	type OnUrlUpdateFunction,
+} from 'nuqs/adapters/testing';
+import { vi } from 'vitest';
 
-import { type AppStore, makeStore } from '@/app/store';
+import { type AppStore, makeStore, type RootState } from '@/app/store';
 
-interface ExtendedRenderOptions extends Omit<RenderOptions, 'wrapper'> {
+import { initialSessionState, type Viewer } from '@/entities/session';
+
+import { ModalProvider, ModalRenderer } from '@/shared/ui';
+
+import { viewer as fixtureViewer } from './fixtures/session';
+
+export {
+	FakeLockManager,
+	installFakeLocks,
+	removeLocks,
+} from './mocks/web-locks';
+
+export type ProviderOptions = {
+	preloadedState?: Partial<RootState>;
 	store?: AppStore;
+	searchParams?: string | Record<string, string> | URLSearchParams;
+	onUrlUpdate?: OnUrlUpdateFunction;
+	withModal?: boolean;
+};
+
+function createWrapper(
+	store: AppStore,
+	{ searchParams, onUrlUpdate, withModal = false }: ProviderOptions,
+) {
+	return function Providers({ children }: { children: ReactNode }) {
+		return (
+			<NuqsTestingAdapter
+				searchParams={searchParams}
+				onUrlUpdate={onUrlUpdate}
+				hasMemory
+			>
+				<Provider store={store}>
+					{withModal ? (
+						<ModalProvider>
+							{children}
+							<ModalRenderer />
+						</ModalProvider>
+					) : (
+						children
+					)}
+				</Provider>
+			</NuqsTestingAdapter>
+		);
+	};
 }
 
-/**
- * Render a component wrapped in a real Redux store (fresh per call, unless you
- * pass one) so RTK Query hooks and slices behave exactly as in the app. Returns
- * the render result plus the `store` for dispatching/asserting.
- */
 export function renderWithProviders(
 	ui: ReactElement,
-	{ store = makeStore(), ...options }: ExtendedRenderOptions = {},
+	{
+		preloadedState,
+		store = makeStore(preloadedState),
+		searchParams,
+		onUrlUpdate,
+		withModal,
+		...renderOptions
+	}: ProviderOptions & Omit<RenderOptions, 'wrapper'> = {},
 ) {
-	function Wrapper({ children }: { children: ReactNode }): ReactElement {
-		return <Provider store={store}>{children}</Provider>;
-	}
+	const wrapper = createWrapper(store, {
+		searchParams,
+		onUrlUpdate,
+		withModal,
+	});
 
-	return { store, ...render(ui, { wrapper: Wrapper, ...options }) };
+	return { store, ...render(ui, { wrapper, ...renderOptions }) };
+}
+
+export function renderHookWithProviders<TResult, TProps>(
+	hook: (props: TProps) => TResult,
+	{
+		preloadedState,
+		store = makeStore(preloadedState),
+		searchParams,
+		onUrlUpdate,
+		withModal,
+		...hookOptions
+	}: ProviderOptions & Omit<RenderHookOptions<TProps>, 'wrapper'> = {},
+) {
+	const wrapper = createWrapper(store, {
+		searchParams,
+		onUrlUpdate,
+		withModal,
+	});
+
+	return { store, ...renderHook(hook, { wrapper, ...hookOptions }) };
+}
+
+export function signedInState(
+	viewer: Viewer = fixtureViewer(),
+): Partial<RootState> {
+	return {
+		session: { ...initialSessionState, status: 'signed-in', viewer },
+	};
+}
+
+/** jsdom's FormData reaches MSW as "[object FormData]": swaps in Node's; build each Blob or File after calling it. */
+export async function installNodeFormData(): Promise<void> {
+	// Node exports no FormData class by name; a parsed form is an instance.
+	const nodeForm = await new Response('a=1', {
+		headers: { 'content-type': 'application/x-www-form-urlencoded' },
+	}).formData();
+
+	vi.stubGlobal('FormData', nodeForm.constructor);
+	vi.stubGlobal('Blob', NodeBlob);
+	vi.stubGlobal('File', NodeFile);
 }

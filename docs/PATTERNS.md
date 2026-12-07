@@ -1,14 +1,24 @@
 # Code Patterns & Syntax Rules
 
 Conventions enforced across this project. Follow these exactly when adding new
-code.
+code. Where code goes (layers, slices, the Next.js route files, the server-only
+session slice) is in [`docs/STRUCTURE.md`](STRUCTURE.md). What the Relay API
+answers is in [`docs/relay/`](relay/README.md), and it wins over any example
+here.
 
 > **Scaffold, don't hand-roll.** `npm run g` (alias for `npm run plop`) generates
 > `entity` / `feature` / `widget` / `page` / `shared-ui` slices with the
-> canonical segments (`ui`, `api`, `model`, `lib`, `config`) and public-API
-> barrels already wired to these patterns. The segment set is closed — any
+> segments they need (`ui`, `api`, `model`) and public-API barrels already
+> wired to these patterns; add `lib` and `config` by hand when a slice needs
+> them. Hand-finish points are marked `// TODO(generated): …`, and none may
+> survive review. The segment set is closed — any
 > folder other than those five is the "desegmentation" anti-pattern (see
 > `docs/STRUCTURE.md`). Component files are **kebab-case** (`sign-in-form.tsx`).
+
+The templates below use `X` or a made-up entity (`order`, `project`) on purpose:
+they show a shape, not Relay's names. Relay's real names (routes, error codes,
+copy, types) are frozen in `src/shared/**` and the entity slices; read them
+there.
 
 ---
 
@@ -23,23 +33,48 @@ src/entities/<entity>/api/index.ts   ← re-exports
 
 ### Rules
 
-- Import the shared `api` instance from `@/shared/api`.
-- Always import `API_ROUTES` (and `HTTP_METHODS` when needed) from `@/shared/config`.
-- Import response/request types from the entity's own model: `../model` (or the
-  specific per-operation file, e.g. `../model/create-x`).
-- Use `providesTags` on queries and `invalidatesTags` on mutations for cache
-  management. Register each tag `type` in `tagTypes` in `src/shared/api/api.ts`.
-- Use `transformResponse` to unwrap `.data` when you want the query to return the
-  bare data (extract a mapper into `lib/` when you also rename/restructure).
+- Import the shared `api` instance from `@/shared/api`. Its base query already
+  adds `Authorization: Bearer <token>` from the in-memory token holder, sets a
+  JSON `Content-Type` for object bodies only, never sends cookies
+  (`credentials`), refreshes and retries once on `401 UNAUTHORIZED`, and turns
+  every failure into an error carrying the `requestId` (from the body, else the
+  `X-Request-Id` header) and `retryAfterSeconds`. Don't repeat any of that in an
+  endpoint, and never create a second client.
+- Always import `API_ROUTES` and `HTTP_METHODS` from `@/shared/config` — never a
+  path string or a bare `'GET'`.
+- Import response/request types from the entity's own model: the specific
+  per-operation file (`../model/create-x`) or `../model`.
+- **Tags** follow the tag contract in
+  [`docs/specs/realtime.md`](specs/realtime.md): a single item is
+  `{ type, id }`, a list is `{ type, id: 'LIST' }`. `tagTypes` in
+  `src/shared/api/api.ts` is already `['Job', 'Pipeline', 'Product', 'ApiKey']`.
+  A cursor list provides only its list tag (`LIST`; the admin key list
+  `ADMIN_LIST`), never one per row: invalidating
+  `{ type: 'Job', id }` would otherwise refetch every loaded page of every list
+  holding that job.
+- Use `transformResponse` to unwrap `.data` (extract a mapper into `lib/` when
+  you also rename or restructure).
+- **Query parameters** go through `compactParams` from `@/shared/lib`, which
+  drops `undefined`, `null` and `''`. `fetchBaseQuery` drops only `undefined`
+  and would send `cursor=null`, and the API's strict schemas refuse an empty or
+  unknown parameter with a `400`. No cache-busters.
+- **`Idempotency-Key`** goes only on `POST /jobs` and `POST /pipelines`; nothing
+  else takes it. The endpoint receives the key in its argument and sets the
+  header; the caller makes the key with `useIdempotencyKey` (see Forms).
+- **Use the answer.** A mutation that returns the resource writes it into the
+  cache (`api.util.upsertQueryData` or `updateQueryData` in `onQueryStarted`)
+  instead of invalidating the single-item query: every `GET` spends a
+  300-a-minute counter shared by all tabs.
+- **Keep the generator markers.** `// plop:endpoint` and `// plop:hook` stay in
+  `api/<entity>.ts`, and `// plop:model` stays the last line of
+  `model/index.ts`: `npx plop endpoint` injects at them and fails without them.
 - **The backend is the Relay API** — its contract is in
   [`docs/relay/api.md`](relay/api.md), and it wins over any example here. Every
   answer is `{ success: true, data, requestId }` (no `message`, no `meta`); a
   failure is `{ success: false, error: { code, message, details? }, requestId }`.
   Ids are UUID **strings**, paths have **no `/api` prefix**, and a list is
-  `Page<T> = { items: T[]; nextCursor: string | null }`, paged by cursor.
-- A mutation that starts work (`POST /jobs`, `POST /pipelines`) sends an
-  `Idempotency-Key` header: one per user intent, held by the form hook
-  ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
+  `Page<T> = { items: T[]; nextCursor: string | null }`, paged by cursor
+  ([Cursor lists](#cursor-lists-infinite-queries)).
 
 ### Template
 
@@ -49,29 +84,101 @@ import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 
 import type { CreateXRequest, CreateXResponse } from '../model/create-x';
 import type { GetXResponse } from '../model/get-x';
+import type { X } from '../model/x';
 
 export const xApi = api.injectEndpoints({
 	endpoints: (build) => ({
-		getX: build.query<GetXResponse, void>({
-			query: () => ({
-				url: API_ROUTES.X.LIST,
+		getX: build.query<X, string>({
+			query: (id) => ({
+				url: API_ROUTES.X.BY_ID(id),
 				method: HTTP_METHODS.GET,
 			}),
-			providesTags: ['X'],
+			transformResponse: (response: GetXResponse) => response.data,
+			providesTags: (_result, _error, id) => [{ type: 'X', id }],
 		}),
-		createX: build.mutation<CreateXResponse, CreateXRequest>({
-			query: (body) => ({
+		createX: build.mutation<X, CreateXRequest>({
+			// Only POST /jobs and POST /pipelines take an Idempotency-Key.
+			query: ({ idempotencyKey, ...body }) => ({
 				url: API_ROUTES.X.CREATE,
 				method: HTTP_METHODS.POST,
+				headers: { 'Idempotency-Key': idempotencyKey },
 				body,
 			}),
-			invalidatesTags: ['X'],
+			transformResponse: (response: CreateXResponse) => response.data,
+			invalidatesTags: [{ type: 'X', id: 'LIST' }],
+			async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+				try {
+					const { data } = await queryFulfilled;
+					dispatch(xApi.util.upsertQueryData('getX', data.id, data));
+				} catch {
+					// The caller gets the failure from the mutation's own result.
+				}
+			},
 		}),
+		// plop:endpoint
 	}),
 });
 
 export const { useGetXQuery, useCreateXMutation } = xApi;
+// plop:hook
 ```
+
+---
+
+## Errors: inline for queries, toasts for mutations
+
+One rule everywhere (it settles Task 0's "query failures" item): a failed
+**query** shows inline, where its data would be; a failed **mutation** shows a
+toast, unless the caller handles that error code itself.
+
+| What failed                                                                | Where it shows                                                               | How                                                                                                                                                                             |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A query (a list, a record)                                                 | `ErrorState` from `@/shared/ui`, in place of the data                        | `error.message` from the query hook (`getRelayError(e).message`), with `requestId` passed to `ErrorState` for "Reference: {requestId}" and a copy button; Retry calls `refetch` |
+| A record that doesn't exist (`isNotFound`), or a URL id that isn't a UUID  | `ErrorState`'s not-found variant, without Retry                              | The copy from the code → copy map; a non-UUID id (`isUuid`) sends no request                                                                                                    |
+| A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                                                                                                |
+| A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                                                                                                       |
+| No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                                                                                                     |
+
+- **Query hooks never toast.** They return `error: RelayError | null` and
+  `refetch`, and the component renders `ErrorState`. A toast would fire again
+  on every remount and refetch, and it can't hold the Reference or a Retry
+  button.
+- **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
+  success, the `RelayError` on failure. They toast a failure unless its `code`
+  is in `handledCodes`, and never toast a `kind: 'network'` failure:
+  `fetchErrorToastMiddleware` (`@/shared/api`) already did.
+- `getRelayError(e)` (`@/shared/api`) reads any caught error into a
+  `RelayError`: `kind`, `status`, `code`, `message`, `details`, `requestId`,
+  `retryAfterSeconds`, `isCap`. It never throws, and returns a `RelayError` it
+  is given as is. `Result<T>` and `RelayError` are types from `@/shared/types`:
+  `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }`.
+  `RelayError.code` is always a string: the API's code for `kind: 'api'`,
+  `'NETWORK_ERROR'` for `network` and `'UNKNOWN_ERROR'` for `unknown`
+  (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
+  works for every kind. `RelayError.message` is the shared copy **without** the
+  "Reference: …" line: show it beside the `requestId`, as `ErrorState` does.
+- `getErrorMessage(e, options?)` (`@/shared/api`) gives one line with the
+  reference folded in, for a toast or a form. Both options are optional:
+  `copy` overrides the wording per code (a string, or `(error) => string`);
+  `fallback` replaces the generic "Something went wrong. Reference:
+  {requestId}" for anything unexpected (an `unknown` error, a code whose
+  `ERROR_COPY` rule is `reference`, a code the map doesn't know), so pass it
+  only where you show the `requestId` yourself.
+- **Branch on `error.code`** (`API_ERROR_CODES` from `@/shared/config`), never on
+  the message or on the status alone. User copy comes from the code → copy map
+  (`ERROR_COPY`) through `getErrorMessage`, which never shows a framework
+  error's raw message (Nest's "Cannot GET /x"); show `error.message` only where
+  [`docs/relay/domain.md`](relay/domain.md) says to.
+- **`429`.** With `retryAfterSeconds` it is a rate limit
+  (`TOO_MANY_REQUESTS`): disable the action that hit it with
+  `useRetryAfterCountdown` (`@/shared/lib/hooks`). Without it, `isCap` is true:
+  an account cap; show the copy or `error.message` and **never retry on a
+  timer**. A `429` never means signed out.
+- **`401 UNAUTHORIZED`** is handled by the base query (refresh, retry once,
+  or end the session) before any hook sees it. A hook never refreshes or signs
+  out on its own.
+- Show the `requestId` as "Reference: …" for anything unexpected (a `5xx`, an
+  unknown code).
 
 ---
 
@@ -90,13 +197,16 @@ src/entities/<entity>/model/index.ts           ← re-exports
   from the entity's public `index.ts`, to avoid circular dependencies.
 - Never expose raw RTK state (`data`, `isError`, `isSuccess`) — shape the return
   to what callers actually need.
-- Handle errors inside the hook:
-  - Queries: watch `isError` in a `useEffect` and call `toast.error(...)`.
-  - Mutations: use `.unwrap()` inside a `try/catch` and call `toast.error(...)`.
-- Use `getApiErrorMessage` from `@/shared/api` to extract the message from a
-  caught error (`getApiError` is available too when you need the full envelope).
-- Import `toast` from `@/shared/ui`.
-- Wrap mutation calls in `useCallback`.
+- **Query hooks** return their data (the generator names it `data`; rename it
+  for what it is, e.g. `job`), `isLoading`, `error: RelayError | null` and
+  `refetch` ([Cursor lists](#cursor-lists-infinite-queries) add `hasMore`,
+  `loadMore`, `isLoadingMore`). No toast, no `useEffect` watching `isError`.
+- **Mutation hooks** take `{ handledCodes }`, `.unwrap()` inside a `try/catch`,
+  wrap the call in `useCallback`, and return `Promise<Result<T>>`. They toast
+  failures outside `handledCodes`; success copy belongs to the caller (the
+  envelope has no `message`).
+- Import `toast` from `@/shared/ui`; `getRelayError` and `getErrorMessage` from
+  `@/shared/api`.
 - Name query hooks `useGet<Entity>` / `useGet<Entity>ById`.
 - Name mutation hooks after the action: `useCreate<Entity>`, `useUpdate<Entity>`,
   `useDelete<Entity>` (file `use-create-<entity>.ts`, etc.).
@@ -106,24 +216,34 @@ src/entities/<entity>/model/index.ts           ← re-exports
 ```typescript
 'use client';
 
+import { getRelayError } from '@/shared/api';
+import type { RelayError } from '@/shared/types';
+
 import { useGetXQuery } from '../api/x';
 import type { X } from './x';
 
 interface UseGetXReturn {
-	items: X[];
+	x: X | undefined;
 	isLoading: boolean;
+	error: RelayError | null;
+	refetch: () => void;
 }
 
-export function useGetX(): UseGetXReturn {
-	const { data, isLoading } = useGetXQuery();
+export function useGetX(id: string): UseGetXReturn {
+	const { data, isLoading, error, refetch } = useGetXQuery(id);
 
 	return {
-		// A Relay list answers a Page<T>: { items, nextCursor }.
-		items: data?.data.items ?? [],
+		x: data, // transformResponse already unwrapped `.data`
 		isLoading,
+		error: error ? getRelayError(error) : null,
+		refetch,
 	};
 }
 ```
+
+The component renders, in order: a skeleton while `isLoading`; `ErrorState`
+when `error` is set (its not-found variant when `isNotFound(error)`); the empty
+state; the data.
 
 ### Mutation hook template
 
@@ -132,38 +252,48 @@ export function useGetX(): UseGetXReturn {
 
 import { useCallback } from 'react';
 
-import { getApiErrorMessage } from '@/shared/api';
+import { getErrorMessage, getRelayError } from '@/shared/api';
+import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
 import { useCreateXMutation } from '../api/x';
 import type { CreateXRequest } from './create-x';
+import type { X } from './x';
+
+const NO_HANDLED_CODES: readonly string[] = [];
+
+interface UseCreateXOptions {
+	/** Error codes the caller shows itself (field errors, a countdown): not toasted here. */
+	handledCodes?: readonly string[];
+}
 
 interface UseCreateXReturn {
-	createX: (payload: CreateXRequest) => Promise<string | undefined>;
+	createX: (payload: CreateXRequest) => Promise<Result<X>>;
 	isLoading: boolean;
 }
 
-export function useCreateX(): UseCreateXReturn {
-	const [createX, { isLoading }] = useCreateXMutation();
+export function useCreateX({
+	handledCodes = NO_HANDLED_CODES,
+}: UseCreateXOptions = {}): UseCreateXReturn {
+	const [mutate, { isLoading }] = useCreateXMutation();
 
-	const handleCreate = useCallback(
-		async (payload: CreateXRequest): Promise<string | undefined> => {
+	const createX = useCallback(
+		async (payload: CreateXRequest): Promise<Result<X>> => {
 			try {
-				const response = await createX(payload).unwrap();
-				// Relay's success envelope has no `message`: the copy is ours.
-				toast.success('Created');
-				return response.data.id; // a UUID string
-			} catch (error) {
-				const message = getApiErrorMessage(error, {
-					fallbackMessage: 'Failed to create item',
-				});
-				if (message) toast.error(message);
+				return { ok: true, data: await mutate(payload).unwrap() };
+			} catch (caught) {
+				const error = getRelayError(caught);
+				// fetchErrorToastMiddleware already toasted a network failure.
+				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
+					toast.error(getErrorMessage(caught));
+				}
+				return { ok: false, error };
 			}
 		},
-		[createX],
+		[mutate, handledCodes],
 	);
 
-	return { createX: handleCreate, isLoading };
+	return { createX, isLoading };
 }
 ```
 
@@ -171,10 +301,10 @@ export function useCreateX(): UseCreateXReturn {
 
 ## Summary: Two-Layer Rule
 
-| Layer | File                    | Responsibility                                             |
-| ----- | ----------------------- | ---------------------------------------------------------- |
-| API   | `api/<entity>.ts`       | RTK Query declaration only — no UX logic                   |
-| Hook  | `model/use-<action>.ts` | Consumer-facing wrapper — toasts, callbacks, shaped return |
+| Layer | File                    | Responsibility                                                                                                                  |
+| ----- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| API   | `api/<entity>.ts`       | RTK Query declarations only — routes, params, headers, tags, cache writes from answers. No UX logic                             |
+| Hook  | `model/use-<action>.ts` | Consumer-facing wrapper — shaped return; queries expose `error` for an inline `ErrorState`; mutations toast and return `Result` |
 
 ### Why this separation exists
 
@@ -190,6 +320,144 @@ needs to show a different success message in a new context, we create a new hook
 — the API file never changes. This prevents side-effect logic from leaking into
 components or being duplicated across features.
 
+Returning `Result<T>` instead of throwing lets a form put a `VALIDATION_FAILED`
+answer under its fields while every other caller still gets the generic toast:
+the caller states which codes it handles, and nothing is shown twice.
+
+---
+
+## Cursor lists (infinite queries)
+
+Every Relay list paged by cursor (`GET /jobs`, `GET /jobs/dead-letters`,
+`GET /products`, the admin key list) is an RTK Query **infinite query**
+([ADR 0004](adr/0004-infinite-queries-for-cursor-lists.md)). `GET /api-keys`
+is a plain array and a plain query. Scaffold one with
+`npx plop endpoint <entity> <name> infinite`.
+
+### Rules
+
+- `build.infiniteQuery<Page<T>, Args, string | null>` with
+  `initialPageParam: null` and
+  `getNextPageParam: (lastPage) => lastPage.nextCursor`. RTK's `hasNextPage`
+  tests `!= null`, so the last page's `nextCursor: null` ends the list.
+- `query` receives `{ queryArg, pageParam }`; send `cursor: pageParam` through
+  `compactParams`, so the first page sends no cursor.
+- The filters (and `limit`) are the query argument, so **each filter set is its
+  own cache entry**, and changing a filter starts a new chain without a cursor.
+  The API only shape-checks a cursor and would page a foreign one from its
+  position, so a cursor never crosses filters.
+- Provide only the list tag the tag contract names, `{ type, id: 'LIST' }`
+  (`{ type: 'ApiKey', id: 'ADMIN_LIST' }` for the admin key list, so creating
+  a key doesn't refetch its pages), never a per-row tag.
+- **One invalidation costs one request per loaded page**: a 3-page list
+  refetches 3 pages in sequence from the first, keeps the old pages on screen
+  until all succeed, and keeps them if one fails. Socket-driven invalidations
+  of a list therefore go through the invalidation batcher, whose window for a
+  `LIST` tag grows with the loaded pages (`max(1 s, pages × 1 s)`,
+  [`docs/specs/realtime.md`](specs/realtime.md)).
+- No `maxPages`: it drops the newest page and needs a backward cursor the API
+  doesn't have.
+- Patch a loaded row with `api.util.updateQueryData(endpoint, args, updater)`:
+  the draft is `{ pages, pageParams }`, rows sit in `draft.pages[i].items`.
+  `api.util.selectCachedArgsForQuery(state, endpoint)` lists the argument sets
+  in the cache.
+- The shaped hook returns
+  `{ items, hasMore, loadMore, isLoading, isLoadingMore, error, refetch }`. The
+  UI shows "Load more" with `LoadMoreButton` (hidden when there is no next
+  page). No totals, page numbers or "showing 20 of N".
+
+### Template
+
+```typescript
+// api/x.ts — inside injectEndpoints
+getXs: build.infiniteQuery<Page<X>, GetXsArgs, string | null>({
+	infiniteQueryOptions: {
+		initialPageParam: null,
+		getNextPageParam: (lastPage) => lastPage.nextCursor,
+	},
+	query: ({ queryArg, pageParam }) => ({
+		url: API_ROUTES.X.LIST,
+		method: HTTP_METHODS.GET,
+		params: compactParams({ ...queryArg, cursor: pageParam }),
+	}),
+	transformResponse: (response: GetXsResponse) => response.data,
+	providesTags: [{ type: 'X', id: 'LIST' }],
+}),
+```
+
+```typescript
+// model/use-get-xs.ts
+export function useGetXs(args: GetXsArgs): UseGetXsReturn {
+	const {
+		data,
+		hasNextPage,
+		fetchNextPage,
+		isLoading,
+		isFetchingNextPage,
+		error,
+		refetch,
+	} = useGetXsInfiniteQuery(args);
+
+	return {
+		items: data?.pages.flatMap((page) => page.items) ?? [],
+		hasMore: hasNextPage,
+		loadMore: fetchNextPage,
+		isLoading,
+		isLoadingMore: isFetchingNextPage,
+		error: error ? getRelayError(error) : null,
+		refetch,
+	};
+}
+```
+
+---
+
+## Socket reactions return tags
+
+The socket is a hint and `GET` is the truth
+([`docs/relay/integration.md` §2](relay/integration.md#2-realtime)). The cache
+rules (R1–R9), the connection states and the tag contract are in
+[`docs/specs/realtime.md`](specs/realtime.md). The code splits three ways:
+
+- **Transport**, in `@/shared/api` (its realtime part): `createRelaySocket`, the
+  socket-status slice, `createInvalidationBatcher`.
+- **Reactions**, in the entity whose cache they touch (`entities/<e>/model/`):
+  `applyJobEvent` (job), `refreshUnfinishedPipelines` (pipeline),
+  `refreshProductsOnJobEvent` (product). A reaction takes the event, plus what
+  it needs from the store, and **returns the tags** to invalidate. It may patch
+  caches (`applyJobEvent` is a thunk for that), but it never dispatches
+  `invalidateTags`, never starts a request and never `GET`s a job because an
+  event named it.
+- **The provider owns the batcher.** `src/app/providers/realtime/**` listens to
+  `job.updated`, calls every reaction and schedules the union of their tags into
+  the one batcher, which dedupes them and invalidates each tag at most once per
+  window. Only mounted queries refetch.
+
+_Why:_ one batcher is the only place the rate budget is enforced (`GET /jobs`
+has one 300-a-minute counter shared by every tab), and a reaction that returns
+its tags is tested on a real store, without a socket or timers.
+
+---
+
+## Redux slices
+
+Server data lives in the RTK Query cache; a Redux slice holds only client state
+(the session, the socket's connection status).
+
+- Write slices **by hand** with `createSlice`, in the slice that owns the state:
+  `entities/session/model/session.slice.ts`,
+  `shared/api/realtime/socket-status.slice.ts`. Don't use
+  `npx plop redux-slice`: it writes the slice into `features/` and edits
+  `src/app/store/root-reducer.ts`, which is frozen.
+- Register the reducer in `src/app/store/root-reducer.ts` (frozen after G1: a
+  CCR, applied by the lead).
+- Export selectors beside the slice, typed on the slice's own key —
+  `(state: { session: SessionState }) => state.session.viewer` — so they need
+  no `RootState`, which lives in `app`.
+- Below `app`, read state with `useSelector(selector)` from `react-redux` and
+  dispatch with `useDispatch`. The typed `useAppSelector` / `useAppDispatch`
+  (`@/app/store`) are for `src/app` only: lower layers can't import upward.
+
 ---
 
 ## Types
@@ -199,6 +467,7 @@ components or being duplicated across features.
 ```
 src/entities/<entity>/model/<operation>.ts   ← one file per endpoint operation
 src/entities/<entity>/model/<entity>.ts      ← shared domain model
+src/entities/<entity>/model/<leaf>.ts        ← a union or constant another entity needs
 src/entities/<entity>/model/index.ts         ← re-exports everything
 ```
 
@@ -209,11 +478,17 @@ src/entities/<entity>/model/index.ts         ← re-exports everything
 - Each file contains the request type and the data shape specific to that operation.
 - Use `ApiSuccessResponse<T>`, `ApiErrorResponse` and `Page<T>` from
   `@/shared/types` — never define a local response envelope. Their shapes are
-  Relay's ([`docs/relay/api.md` §1](relay/api.md#the-envelope)).
+  Relay's ([`docs/relay/api.md` §1](relay/api.md#the-envelope)). `Result<T>`,
+  `RelayError`, `AuthUser` and `SignedIn` come from there too; that folder
+  imports nothing from the client, so server code may use it.
 - Write the types by hand from [`docs/relay/api.md`](relay/api.md); don't
-  generate them from the API's OpenAPI document.
+  generate them from the API's OpenAPI document. A job's `payload` and `result`
+  are discriminated unions on `type`.
 - If the same domain model is referenced by more than one operation file, extract
   it into `<entity>.ts` and import from there.
+- A union or constant that another entity needs (a status, a type) lives in its
+  own **leaf file** that imports no `api` and no hook, so `@x` can re-export it
+  alone ([Cross-Entity Imports](#cross-entity-imports-x)).
 - Never put all endpoint types into a single file (e.g. a monolithic `types.ts`
   or `<entity>-responses.ts`).
 
@@ -255,14 +530,14 @@ export interface Order {
 ```
 
 (`order` is only an illustration; Relay's entities are jobs, pipelines,
-products, API keys and the session.)
+products, API keys, uploads and the session.)
 
 ---
 
 ## Cross-Entity Imports (`@x`)
 
-Slices on the same layer must **not** import each other directly — `entities/sales`
-reaching into `@/entities/products` is forbidden. When one entity genuinely needs
+Slices on the same layer must **not** import each other directly — `entities/pipeline`
+reaching into `@/entities/job` is forbidden. When one entity genuinely needs
 a type or value from another, the **producing** entity exposes a dedicated,
 per-consumer public API under `@x/`, and the consumer imports from there.
 
@@ -279,43 +554,52 @@ producer and re-exports only what that one consumer is allowed to use.
 
 - Cross-entity imports go **only** through `@x/<consumer>` — never reach into
   another entity's `model`, `api`, `ui`, or root `index.ts`.
-- Name the file after the consuming entity: `products/@x/sales.ts` means "what
-  `products` exposes to `sales`".
+- Name the file after the consuming entity: `job/@x/pipeline.ts` means "what
+  `job` exposes to `pipeline`".
 - Re-export the **minimum** that consumer needs — prefer `export type` for types;
-  re-export values only when a value is genuinely required (e.g. an enum used at
-  runtime).
-- Import with the slice alias: `import type { ListingStatus } from '@/entities/products/@x/sales';`.
+  re-export values only when a value is genuinely required (e.g. a constant used
+  at runtime).
+- **Re-export from leaf files only** (`../model/job-status`), never from
+  `../model` or `../api`. The `model/index.ts` barrel also exports the hooks,
+  which import the `api` file: the consumer would load another entity's
+  endpoints, and two entities that lend each other types (job ↔ pipeline) would
+  form an import cycle.
+- Import with the slice alias: `import type { JobStatus } from '@/entities/job/@x/pipeline';`.
 - The producer's own root `index.ts` does **not** re-export `@x` — it is a
   side-channel for peer entities, not part of the entity's main public API.
-- A consumer imports from the file named after **itself** (`products/@x/sales` is
-  for `sales`) — never borrow another consumer's file.
+- A consumer imports from the file named after **itself** (`job/@x/pipeline` is
+  for `pipeline`) — never borrow another consumer's file.
+- Only entities import `@x`. Features, widgets and pages use the entity's root
+  `index.ts`.
+- Lint: ESLint `boundaries` lets entities import entities only so that `@x`
+  works (its entry points are `index.ts` and `@x/*.ts`); Steiger's
+  `fsd/forbidden-imports` is what refuses a cross-entity import that skips
+  `@x`, so run `npm run lint:fsd` too.
 
 ### Why this separation exists
 
 FSD forbids same-layer slice coupling because direct entity-to-entity imports turn
 independent slices into a tangle. The `@x` convention makes the few legitimate
-cross-dependencies **explicit and auditable**: reading `products/@x/` tells you
-exactly which other entities depend on `products` and precisely what each one
+cross-dependencies **explicit and auditable**: reading `job/@x/` tells you
+exactly which other entities depend on `job` and precisely what each one
 consumes. Because every consumer has its own file exposing the narrowest possible
-surface, widening what `sales` can see never accidentally widens what `wishlist`
+surface, widening what `pipeline` can see never accidentally widens what `product`
 can see, and the coupling can't silently grow through a shared barrel.
 
-### Example (`entities/products`)
+### Example (Relay's `@x` files)
+
+`job/@x/pipeline.ts`, `job/@x/product.ts` and `pipeline/@x/job.ts`:
 
 ```typescript
-// src/entities/products/@x/sales.ts — what products exposes to the sales entity
-export type { ListingStatus } from '../model/listing-status';
+// src/entities/job/@x/product.ts — what job exposes to the product entity
+export type { JobStatus } from '../model/job-status';
+export type { JobType } from '../model/job-type';
+export type { JobUpdatedEvent } from '../model/job-updated-event';
 ```
 
 ```typescript
-// src/entities/products/@x/wishlist.ts — exposes a runtime value + a type to wishlist
-export { ListingStatusEnum } from '../model/listing-status';
-export type { ListingStatus } from '../model/listing-status';
-```
-
-```typescript
-// src/entities/sales/model/sale-item.ts — the consumer
-import type { ListingStatus } from '@/entities/products/@x/sales';
+// src/entities/product/model/refresh-products-on-job-event.ts — the consumer
+import type { JobType, JobUpdatedEvent } from '@/entities/job/@x/product';
 ```
 
 ---
@@ -337,13 +621,15 @@ Two questions decide where it goes: **whose data is it** (which owns the file) a
   Example: `entities/sales/lib/map-sale-list-item-to-card.ts` →
   `mapListItemToCard(item): EstateSaleCardData`.
 - **A transform that only one feature needs** (e.g. form values → request body) →
-  that feature's own `src/features/<...>/lib/map-*.ts`.
-  Example: `features/sales/edit-estate-sale/lib/map-edit-sale-to-update.ts` →
+  that feature's own `src/features/<feature>/lib/map-*.ts`.
+  Example: `features/edit-estate-sale/lib/map-edit-sale-to-update.ts` →
   `mapEstateSaleToUpdateRequest(...)`.
 
 > Slice-internal helpers (mappers, formatters, guards) live in the `lib/` segment
 > — never a top-level `utils/` or `constants/` segment (that's desegmentation).
-> Slice-specific constants belong in the `config/` segment.
+> Slice-specific constants belong in the `config/` segment. Feature names are
+> flat (`features/edit-estate-sale`, never `features/sales/edit-estate-sale`):
+> see [`docs/STRUCTURE.md`](STRUCTURE.md#slices).
 
 ### Where the mapper is invoked
 
@@ -433,7 +719,7 @@ getProject: build.query<Project, string>({
 		method: HTTP_METHODS.GET,
 	}),
 	transformResponse: (response: GetProjectResponse) => mapProject(response.data),
-	providesTags: ['Project'],
+	providesTags: (_result, _error, id) => [{ type: 'Project', id }],
 }),
 ```
 
@@ -456,27 +742,43 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - The schema file exports the schema, the inferred value type
   (`z.infer<typeof schema>`), and the exported default values — never write the
   value type by hand.
-- Shared validation primitives live in `@/shared/lib` — reuse them instead of
-  repeating regex inline.
+- Shared schemas live in `@/shared/lib`: `emailSchema` (trimmed and lower-cased,
+  because the API doesn't lower-case emails) and `passwordSchema` (8 or more
+  characters). Reuse them instead of repeating rules inline, and replace Zod's
+  English default messages with our own copy.
 - Mirror the API's own limits in the schema (an 8-character password, a name of
   1–100 characters…: [`docs/relay/api.md`](relay/api.md)), so most mistakes never
-  reach it. What still comes back as `400 VALIDATION_FAILED` carries
-  `error.details` as `"<field>: <message>"` strings: put each under its field
-  with `setError`.
-- A form that starts work makes one `Idempotency-Key` when it is submitted and
-  reuses it while that submit is retried
-  ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
+  reach it.
+- **Server field errors.** What still comes back as `400 VALIDATION_FAILED`
+  carries `error.details` as `"<field>: <message>"` strings. The form hook lists
+  `VALIDATION_FAILED` in the entity hook's `handledCodes`, then calls
+  `applyServerFieldErrors(setError, error.details, fieldMap?)` (`@/shared/lib`):
+  it puts each detail under its field (`fieldMap` renames an API path such as
+  `payload.skus` to the form's field) and returns the messages it couldn't place,
+  which the form shows above its submit button.
+- **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
+  `handledCodes`, call `start(error.retryAfterSeconds)` on
+  `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
+  disabled while `isBlocked` and show `remaining`. Never resubmit on a timer.
+- **A form that starts work** (`POST /jobs`, `POST /pipelines`) holds
+  `useIdempotencyKey()` (`@/shared/lib/hooks`): `get()` returns the same key
+  until `reset()`, so a retried submit reuses it. Call `reset()` after success,
+  and after `IDEMPOTENCY_KEY_REUSED` (the entity hook shows its copy; the next
+  submit is a new intent). Never make a key per fetch attempt, and never one
+  starting with `pipeline:` ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
-  effects: it calls the entity mutation hook, `.unwrap()`s inside a `try/catch`,
-  fires `toast` on success/failure, and returns a **narrow interface** — typically
-  `{ control, errors, onSubmit, isLoading }`. It does **not** return the raw
-  `UseFormReturn`.
+  effects: it calls the entity mutation hook, branches on its `Result`, shows the
+  success copy, resets or redirects, and returns a **narrow interface** —
+  typically `{ control, errors, formError, onSubmit, isLoading }`. It does
+  **not** return the raw `UseFormReturn`.
 - The `ui/<feature>-form.tsx` component is thin: it consumes the hook and wires
   `control`/`errors`/`onSubmit` to fields. No mutation or toast logic in the UI.
-- Display field errors via react-hook-form's `Controller` + the shared `Input`
-  (`fieldState.error?.message`) or `errors.field?.message`.
+- Fields use react-hook-form's `Controller` with `Label` and `Input` (or
+  `Textarea`, `Select`, `Checkbox`) from `@/shared/ui`. Each error is linked to
+  its field with `aria-describedby`, and the field gets `aria-invalid`. The
+  submit button is disabled while the request runs.
 
 ### Why the form hook owns the side effects
 
@@ -493,9 +795,15 @@ directly; the hook is the seam.
 // src/features/create-x/model/create-x.schema.ts
 import { z } from 'zod';
 
+import { emailSchema } from '@/shared/lib';
+
 export const createXSchema = z.object({
-	name: z.string().min(1, 'Name is required'),
-	email: z.string().email('Invalid email'),
+	name: z
+		.string()
+		.trim()
+		.min(1, 'Enter a name.')
+		.max(100, 'Use 100 characters or fewer.'),
+	email: emailSchema,
 });
 
 export type CreateXValues = z.infer<typeof createXSchema>;
@@ -512,11 +820,14 @@ export const createXDefaultValues: CreateXValues = {
 // src/features/create-x/model/use-create-x-form.ts
 'use client';
 
+import { useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { useCreateX } from '@/entities/x';
-import { getApiErrorMessage } from '@/shared/api';
+import { API_ERROR_CODES } from '@/shared/config';
+import { applyServerFieldErrors } from '@/shared/lib';
+import { useIdempotencyKey } from '@/shared/lib/hooks';
 import { toast } from '@/shared/ui';
 
 import {
@@ -525,9 +836,13 @@ import {
 	type CreateXValues,
 } from './create-x.schema';
 
+// Shown by this form; the entity hook toasts every other failure.
+const HANDLED_CODES = [API_ERROR_CODES.VALIDATION_FAILED];
+
 interface UseCreateXFormResult {
 	control: Control<CreateXValues>;
 	errors: FieldErrors<CreateXValues>;
+	formError: string | null;
 	onSubmit: () => void;
 	isLoading: boolean;
 }
@@ -537,27 +852,43 @@ export function useCreateXForm(): UseCreateXFormResult {
 		control,
 		handleSubmit,
 		reset,
+		setError,
 		formState: { errors },
 	} = useForm<CreateXValues>({
 		resolver: zodResolver(createXSchema),
 		defaultValues: createXDefaultValues,
 		mode: 'onTouched',
 	});
-
-	const { createX, isLoading } = useCreateX();
+	const [formError, setFormError] = useState<string | null>(null);
+	// Only forms that start work (POST /jobs, POST /pipelines) hold a key.
+	const idempotencyKey = useIdempotencyKey();
+	const { createX, isLoading } = useCreateX({ handledCodes: HANDLED_CODES });
 
 	const onSubmit = handleSubmit(async (values) => {
-		try {
-			await createX(values);
-			toast.success('Created');
-			reset();
-		} catch (error) {
-			const message = getApiErrorMessage(error);
-			if (message) toast.error(message);
+		setFormError(null);
+		const result = await createX({
+			...values,
+			idempotencyKey: idempotencyKey.get(),
+		});
+
+		if (!result.ok) {
+			const { error } = result;
+			if (error.code === API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED) {
+				idempotencyKey.reset();
+			}
+			if (error.code === API_ERROR_CODES.VALIDATION_FAILED) {
+				const unplaced = applyServerFieldErrors(setError, error.details);
+				setFormError(unplaced.length > 0 ? unplaced.join(' ') : null);
+			}
+			return;
 		}
+
+		idempotencyKey.reset();
+		toast.success('Created.');
+		reset();
 	});
 
-	return { control, errors, onSubmit, isLoading };
+	return { control, errors, formError, onSubmit, isLoading };
 }
 ```
 
@@ -567,19 +898,44 @@ export function useCreateXForm(): UseCreateXFormResult {
 // src/features/create-x/ui/create-x-form.tsx
 'use client';
 
-import { Button } from '@/shared/ui';
+import { Controller } from 'react-hook-form';
+
+import { Button, Input, Label, Text } from '@/shared/ui';
 
 import { useCreateXForm } from '../model/use-create-x-form';
 
 export function CreateXForm() {
-	const { control, errors, onSubmit, isLoading } = useCreateXForm();
+	const { control, errors, formError, onSubmit, isLoading } = useCreateXForm();
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-4">
-			{/* Wire fields to `control` with react-hook-form's <Controller>
-			    + shared Input components; show errors from `errors`. */}
+		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+			<Controller
+				name="name"
+				control={control}
+				render={({ field }) => (
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="create-x-name">Name</Label>
+						<Input
+							id="create-x-name"
+							aria-invalid={Boolean(errors.name)}
+							aria-describedby={errors.name ? 'create-x-name-error' : undefined}
+							{...field}
+						/>
+						{errors.name ? (
+							<Text id="create-x-name-error" size="sm" className="text-destructive-text">
+								{errors.name.message}
+							</Text>
+						) : null}
+					</div>
+				)}
+			/>
+			{formError ? (
+				<Text role="alert" size="sm" className="text-destructive-text">
+					{formError}
+				</Text>
+			) : null}
 			<Button type="submit" disabled={isLoading}>
-				Submit
+				Create
 			</Button>
 		</form>
 	);
@@ -588,61 +944,86 @@ export function CreateXForm() {
 
 ---
 
+## URL state
+
+Filters a user can share or reload (`/jobs`: status, type; `/failed`: type,
+error code, dates) are URL state, read and written with **nuqs**
+(`useQueryState(s)` with a parser such as `parseAsStringLiteral`). A value the
+parser doesn't know is dropped, never sent: the API's strict query would answer
+`400`. Keep the hook in the page's `model/` (for example
+`_pages/jobs/model/use-jobs-filters.ts`).
+
+A component that reads nuqs or `useSearchParams` must render below
+`SessionGate`, or inside a `<Suspense>` boundary:
+[`docs/STRUCTURE.md`](STRUCTURE.md#nextjs-integration) explains why.
+
+---
+
 ## Config: Routes & API Routes
 
 ### Location
 
 ```
-src/shared/config/path-routes.ts   ← frontend routes  → ROUTING_PATH
-src/shared/config/api-routes.ts     ← backend API routes → API_ROUTES
-src/shared/config/http.ts           ← HTTP_METHODS, HTTP_STATUS_CODES
+src/shared/config/path-routes.ts      ← frontend routes  → ROUTING_PATH
+src/shared/config/api-routes.ts       ← Relay API routes → API_ROUTES
+src/shared/config/session-routes.ts   ← this app's own session handlers → SESSION_ROUTES
+src/shared/config/http.ts             ← HTTP_METHODS, HTTP_STATUS_CODES
+src/shared/config/api-error-codes.ts  ← API_ERROR_CODES (every error.code)
+src/shared/config/error-copy.ts       ← ERROR_COPY (error.code → user copy)
+src/shared/config/messages.ts         ← generic copy (network, unknown, rate limit…)
+src/shared/config/realtime.ts         ← timing constants (batch windows, refresh lead…)
 ```
 
-All are re-exported from `@/shared/config`.
+All are re-exported from `@/shared/config`, which is server-safe.
 
 ### Rules
 
 - `ROUTING_PATH` and `API_ROUTES` use `SCREAMING_SNAKE_CASE` keys grouped by domain
-  (`AUTH`, `ORDERS`, `PRODUCTS`, …).
+  (`AUTH`, `JOBS`, `PRODUCTS`, …).
 - Static routes are plain strings; dynamic routes are arrow functions with a typed
-  parameter: `(id: string) => \`/path/${id}\`` (Relay's ids are UUID strings).
+  parameter that encode it: `(id: string) => \`/jobs/${encodeURIComponent(id)}\``
+  (Relay's ids are UUID strings).
 - Mark the entire object `as const` for full type inference.
 - API routes are the Relay API's paths exactly as
   [`docs/relay/api.md`](relay/api.md) lists them: **no `/api/` prefix** and no
   version (`/jobs`, `/auth/login`). The base URL comes from
-  `NEXT_PUBLIC_API_URL`, never from the route. The app's own route handlers
-  (`/api/session/*`, see [`docs/relay/integration.md`](relay/integration.md#1-session))
-  are called with `fetch` on the same origin, not through `API_ROUTES`.
-- Group nested domains (e.g. `SELLER_DASHBOARD`) as nested objects inside the root
+  `NEXT_PUBLIC_API_URL`, never from the route.
+- The app's own route handlers (`/api/session/login`, `/refresh`, `/logout`,
+  see [`docs/relay/integration.md`](relay/integration.md#1-session)) are called
+  with a same-origin `fetch` through `SESSION_ROUTES`, never through
+  `API_ROUTES` or the RTK Query client.
+- Group nested domains (e.g. `SETTINGS`) as nested objects inside the root
   constant.
 - Use `HTTP_METHODS` / `HTTP_STATUS_CODES` from `http.ts` — never bare `'GET'`
-  string literals or magic status numbers. Branch on Relay's `error.code` rather
-  than on the status alone: two different `429`s need different handling
-  ([`docs/relay/api.md` §1](relay/api.md#rate-limits-and-429)).
+  string literals or magic status numbers. Branch on Relay's `error.code`
+  (`API_ERROR_CODES`) rather than on the status alone: two different `429`s need
+  different handling ([`docs/relay/api.md` §1](relay/api.md#rate-limits-and-429)).
+- User-facing error copy lives only in `ERROR_COPY` and `messages.ts`; a timing
+  constant only in `realtime.ts`.
 - Never hardcode URL strings in components, hooks, or API files — always reference
-  `ROUTING_PATH` or `API_ROUTES`.
+  `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
 
 ### Template
 
 ```typescript
-// src/shared/config/api-routes.ts
+// src/shared/config/api-routes.ts (an excerpt; the file lists every route)
 export const API_ROUTES = {
 	JOBS: {
 		LIST: '/jobs',
 		CREATE: '/jobs',
-		BY_ID: (id: string) => `/jobs/${id}`,
-		CANCEL: (id: string) => `/jobs/${id}/cancel`,
+		BY_ID: (id: string) => `/jobs/${encodeURIComponent(id)}`,
+		CANCEL: (id: string) => `/jobs/${encodeURIComponent(id)}/cancel`,
 		DEAD_LETTERS: '/jobs/dead-letters',
 	},
 } as const;
 ```
 
 ```typescript
-// src/shared/config/path-routes.ts
+// src/shared/config/path-routes.ts (an excerpt)
 export const ROUTING_PATH = {
 	HOME: '/',
 	LOGIN: '/login',
-	JOB_DETAILS: (id: string) => `/jobs/${id}`,
+	JOB_DETAILS: (id: string) => `/jobs/${encodeURIComponent(id)}`,
 	SETTINGS: {
 		ROOT: '/settings',
 		API_KEYS: '/settings/api-keys',
@@ -659,12 +1040,69 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 ### Rules
 
 - **Design tokens only.** Use Tailwind v4 token classes — never raw hex, `rgb()`, or arbitrary values (`bg-[#0f172a]`, `rounded-[7px]`). The tokens themselves are defined with `@theme` in `src/app/styles/globals.css` (there is no `tailwind.config.js`) — that file is the single source of truth for token _names_; don't enumerate them elsewhere, read them from there.
-- **No inline `style=`** unless there is genuinely no token/utility alternative (e.g. a computed transform).
+- **No inline `style=`** unless there is genuinely no token/utility alternative (e.g. a computed transform, or a runtime percentage such as the fill of `Progress`).
 - **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props.
-- **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings.
+- **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings. `cn` is the only class-merging helper (`clsx` + `tailwind-merge`).
+
+### Adding a shadcn primitive
+
+`src/shared/ui/**` is frozen after G1, so a new primitive is a CCR the lead
+applies. The steps, one primitive at a time:
+
+1. `npx plop shared-ui <name>` — the folder, its barrel and the `@/shared/ui`
+   export.
+2. `npx shadcn add <name>` (the `radix-nova` style in `components.json`), then
+   move the flat file it writes over the placeholder in
+   `src/shared/ui/<name>/<name>.tsx`; import siblings relatively; add
+   `'use client'` where Radix holds state.
+3. **Fix the `cn` import.** The registry imports `cn` from an npm package named
+   `cn` and installs it: point the import at `@/shared/lib` and
+   `npm uninstall cn`. A second class-merging library is not allowed.
+4. Adapt `buttonVariants({ variant: … })` calls to the kit's `variant` ×
+   `color` `Button`, swap arbitrary values for token classes, and review the
+   `globals.css` and `package.json` diffs.
+5. Never add `dialog` or `alert-dialog`: dialogs reuse `Modal`.
 
 ### Why
 
 Tokens keep light/dark theming and the design system coherent; a raw hex value silently opts out of both. Routing UI through `Text`/`H1` means one place controls the type scale. These are enforced only by review (not lint), so they live here as the reference and are summarized — not re-specified — in CLAUDE.md and the skill.
 
 ---
+
+## Tests
+
+The full guide is the `test-writer` agent
+([`.claude/agents/test-writer.md`](../.claude/agents/test-writer.md)). The rules
+every test follows:
+
+- Name tests WHEN → THEN; place them beside the code they cover.
+- Mock the network with MSW at the network boundary, per test, with
+  `server.use(...)` and the envelope helpers in `src/shared/api/msw`. Never mock
+  `fetch` or the RTK Query client. `src/shared/api/msw/handlers.ts` holds only
+  shared defaults and is frozen.
+- Use a real store (`renderWithProviders`, `renderHookWithProviders` from
+  `@/__tests__/test-utils`), never a mocked one.
+
+The harness (C10), all from `@/__tests__/test-utils` unless named:
+
+| Need                          | Use                                                                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Render with the app's wiring  | `renderWithProviders(ui, { preloadedState, store, searchParams, onUrlUpdate, withModal })`: a real store from `makeStore`, the nuqs testing adapter, `ModalProvider` + `ModalRenderer` on request         |
+| A signed-in store             | `preloadedState: signedInState(viewer?)`                                                                                                                                                                  |
+| An API answer                 | ``server.use(http.get(`${apiUrl}${API_ROUTES.JOBS}`, () => ok(page([job()], null))))``with`ok`, `fail(status, code, message, { details, headers })`, `page`, `apiUrl`, `sessionUrl`from`@/shared/api/msw` |
+| Data                          | factories from `@/__tests__/fixtures`: `job({ type, status })`, `pipeline`, `product`, `apiKey`, `uploadSlip`, `viewer`, …, shaped like the API's real answers, with made-up values                       |
+| Cross-tab lock                | a fake `navigator.locks` is installed before each jsdom test; `removeLocks()` takes it away (the no-locks path)                                                                                           |
+| The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
+| `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
+
+After each test the setup resets the handlers, the token holder, the in-flight refresh, the socket
+mock and every `vi.stubGlobal`, so stub globals per test. A request no handler answers fails the
+test even when the code catches the error.
+
+- Server code (the session route handlers, `proxy.ts`) runs under the
+  `// @vitest-environment node` docblock, with a real `NextRequest`.
+  `npx plop test <path> <Export> node` scaffolds that variant (`.test.ts`, the
+  docblock first); without `node` it scaffolds a component test
+  (`.test.tsx`, `renderWithProviders`).
+- Cypress runs against the **real** API; `cy.intercept` only forces a rare
+  failure the real API can't be made to produce.

@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: "Use this agent to write unit, component, or end-to-end tests for the Next.js + React (FSD) project. Trigger it after writing or modifying a component, feature, entity, or utility to create or update coverage.\n\n<example>\nContext: A new shared Button component.\nuser: \"I just created the Button component in src/shared/ui/button/button.tsx\"\nassistant: \"I'll use the test-writer agent to generate tests for the Button component.\"\n</example>\n\n<example>\nContext: A completed login feature needing e2e.\nuser: \"The login flow in src/features/auth is done, can you write e2e tests?\"\nassistant: \"I'll launch the test-writer agent to create a Cypress spec for the login journey.\"\n</example>\n\n<example>\nContext: A new utility.\nuser: \"Write tests for the formatNumber util in src/shared/lib/format-number.ts\"\nassistant: \"I'll use the test-writer agent to write Vitest unit tests for formatNumber.\"\n</example>"
+description: "Use this agent to write unit, component, or end-to-end tests for the Next.js + React (FSD) project. Trigger it after writing or modifying a component, feature, entity, or utility to create or update coverage.\n\n<example>\nContext: A new shared Button component.\nuser: \"I just created the Button component in src/shared/ui/button/button.tsx\"\nassistant: \"I'll use the test-writer agent to generate tests for the Button component.\"\n</example>\n\n<example>\nContext: A completed sign-in feature needing e2e.\nuser: \"The sign-in flow in src/features/sign-in is done, can you write e2e tests?\"\nassistant: \"I'll launch the test-writer agent to create a Cypress spec for the sign-in journey.\"\n</example>\n\n<example>\nContext: A new utility.\nuser: \"Write tests for the formatNumber util in src/shared/lib/format-number.ts\"\nassistant: \"I'll use the test-writer agent to write Vitest unit tests for formatNumber.\"\n</example>"
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 color: green
@@ -15,8 +15,10 @@ Before writing any test, you MUST:
 
 1. **Read the project docs first — they are the source of truth:**
    - `CLAUDE.md` — project rules (FSD layers, shared components, styling/naming).
-   - `docs/PATTERNS.md` — the code patterns your tests must exercise (the Two-Layer Rule, form hooks that own submit + toasts, per-operation types) so you test the right seams.
+   - `docs/PATTERNS.md` — the code patterns your tests must exercise (the Two-Layer Rule, query hooks that return `error` for an inline `ErrorState`, mutation hooks that return `Result<T>` and take `handledCodes`, form hooks, infinite queries, socket reactions that return tags) so you test the right seams.
    - `docs/STRUCTURE.md` — layers, segments, and where the test file belongs.
+   - The page doc (`docs/pages/<page>.md`) or spec (`docs/specs/<flow>.md`) of the code under test: assert its **exact** copy and its failure cases.
+   - What the API answers: `docs/relay/api.md`. Mocked answers use Relay's envelope and real error codes, never invented ones.
 2. Identify the FSD layer of the code under test (`app`, `_pages`, `widgets`, `features`, `entities`, `shared`) to place the test correctly.
 3. Read the source file(s) in full before writing a line of test code.
 4. Identify all public behaviors, props, states, and user interactions.
@@ -33,12 +35,30 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 
 ### Stack & helpers (already set up in this repo)
 
-- Runner: **Vitest** (`describe`, `it`, `expect`, `beforeEach`, `afterEach`, `vi`). Globals are enabled; setup is `src/__tests__/setup.ts`.
-- Rendering: **`renderWithProviders`** from `@/__tests__/test-utils` — wraps the component in a real Redux store (fresh per call) so RTK Query hooks and slices work. Use it instead of RTL's bare `render` whenever the unit touches the store, and pass a store when you need to seed/inspect state: `const { store } = renderWithProviders(<X />)`.
-- Network: **MSW** — the server is started in setup; add handlers in `src/shared/api/msw/handlers.ts` (or override per-test with `server.use(...)`). Do **not** mock `fetch` or the RTK Query client directly; mock at the network boundary with MSW.
+- Runner: **Vitest** (`describe`, `it`, `expect`, `beforeEach`, `afterEach`, `vi`). Globals are enabled; setup is `src/__tests__/setup.ts`. Keep Vitest's default `forks` pool: `threads` leaks `BroadcastChannel` messages between files.
+- Rendering, from `@/__tests__/test-utils`:
+  - **`renderWithProviders(ui, { preloadedState, searchParams, withModal })`** — a real Redux store (`makeStore(preloadedState)`, fresh per call), the nuqs testing adapter seeded with `searchParams`, and `ModalProvider` + `ModalRenderer` when `withModal` is set. Returns the render result plus `store` for dispatching and asserting.
+  - **`renderHookWithProviders`** — the same wrapper for a hook (entity hooks, form hooks).
+  - **`signedInState()`** — a `preloadedState` with a signed-in session.
+- Network: **MSW**. The server starts in setup with `onUnhandledRequest: 'error'`, and a request no handler answers fails the test even when the code catches the fetch error. Add the answers a test needs **in that test**, with `server.use(...)` and the envelope helpers from `src/shared/api/msw` (`apiUrl`, `sessionUrl`, `ok`, `fail(status, code, message, { details, headers })`, `page` for a `Page<T>`). `src/shared/api/msw/handlers.ts` holds only shared defaults and is frozen: never add to it. Do **not** mock `fetch` or the RTK Query client.
+- Data: fixture factories in `src/__tests__/fixtures/` (job, pipeline, product, API key, upload, session), shaped like the API's real answers. Override the fields a test cares about; a new kind of fixture goes in a **new** file there, imported by its path (`fixtures/index.ts` is the lead's).
 - **State**: use the real Redux store (via `renderWithProviders`); do not mock the store.
 - Interactions: `@testing-library/user-event` — always `userEvent.setup()` and `await` interactions.
 - Matchers: `@testing-library/jest-dom`.
+- The socket: `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers. Its socket and its Manager (`socket.io`) are **separate** emitters, as in socket.io-client 4.8: `reconnect_attempt`, `reconnect_error`, `reconnect_failed` and `reconnect` fire only on the Manager. `renderWithProviders` never mounts the realtime provider.
+
+### Server code (route handlers, `proxy.ts`)
+
+- Start the file with the `// @vitest-environment node` docblock, build a `NextRequest` (from `next/server`) and call the handler; MSW answers for the API (`server.use(...)` with the envelope helpers, as above). The `features/session-server` import guard covers the slice's source files only, so its tests may import `@/shared/api/msw`.
+- Read and set cookies through `request.cookies` / `response.cookies` in assertions; the handlers never use `cookies()` from `next/headers`.
+- A test that loads `next/experimental/testing/server` sets `globalThis.AsyncLocalStorage` first, in `vi.hoisted`. Test the proxy matcher with `unstable_doesMiddlewareMatch` (`unstable_doesProxyMatch` doesn't exist in Next 16.3.0).
+
+### Browser APIs jsdom lacks or gets wrong
+
+- `navigator.locks`: setup installs a FIFO fake before each jsdom test. `removeLocks()` (from `@/__tests__/test-utils`) takes it away; `installFakeLocks(manager)` installs your own. Both go through a `Proxy` on `navigator`: a plain object breaks jsdom's getters.
+- `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test and builds the body under the stub.
+- Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
+- Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.
 
 ### Structure & naming
 
@@ -56,18 +76,18 @@ Group by public behavior with `describe`. **Name every test with the WHEN → TH
 
 ### Behavioral focus
 
-Test what a user sees and can do, not internals. Do NOT write tautological tests (asserting a `vi.fn()` was called with internal args when it has no user-visible consequence). DO assert rendered output, a11y/enabled-disabled state, visible text, and navigation/side-effect outcomes.
+Test what a user sees and can do, not internals. Do NOT write tautological tests (asserting a `vi.fn()` was called with internal args when it has no user-visible consequence). DO assert rendered output, a11y/enabled-disabled state, visible text, and navigation/side-effect outcomes. For the data layer, assert what the API sees (query strings, headers such as `Idempotency-Key`, bodies) and what the hook returns, through MSW and a real store.
 
 ### Coverage per file
 
 1. **Happy path** — valid, typical inputs.
 2. **Edge cases** — empty arrays, zero/boundary values, long strings, omitted optional props.
-3. **Error states** — invalid inputs, API errors (MSW error responses), missing data, loading states.
+3. **Error states** — invalid inputs, API errors (MSW error responses), missing data, loading states. A query error renders the inline `ErrorState` with its Reference; a mutation error is a toast unless the caller handles that code; a network failure shows "Can't reach Relay. Check your connection.".
 
 ### Mocking guidelines
 
-- Prefer **MSW** for network; reach for `vi.mock()` only at true module boundaries.
-- Mock `next/navigation` hooks (`useRouter`, `usePathname`, `useSearchParams`) as needed.
+- Prefer **MSW** for network; reach for `vi.mock()` only at true module boundaries (`next/navigation`, `socket.io-client`).
+- Mock `next/navigation` hooks (`useRouter`, `usePathname`, `useParams`) as needed. For URL state, seed the nuqs testing adapter through `renderWithProviders(…, { searchParams })` instead of mocking `useSearchParams`.
 - Restore spies with `vi.restoreAllMocks()` in `afterEach` when using `vi.spyOn`.
 
 ### Async
@@ -76,7 +96,12 @@ Always `await` `userEvent` interactions; use `findBy*`/`waitFor` for async updat
 
 ## E2E tests (Cypress)
 
-Location `cypress/e2e/<feature>.cy.ts`. Structure with `describe` + `beforeEach(() => cy.visit('/route'))`. Prefer role/label/text selectors; stub network with `cy.intercept()` and `cy.wait('@alias')`. Cover the happy-path journey, form validation feedback, API error responses, and loading/empty states. Never select by class or fragile CSS.
+Location `cypress/e2e/<feature>.cy.ts`. E2E runs against the **real** API (`http://localhost:3000`) and the real app (`http://localhost:3001`), never a stubbed backend.
+
+- Sign in **once per spec** with a custom command that calls `cy.request('POST', '/api/session/login', …)` with an `Origin` header set to `Cypress.config('baseUrl')` (`cy.request` sends none, and the session handlers refuse a request without one), and `testIsolation: false`. Never `cy.session()`: refresh tokens work once, so a restored session would be signed out. Credentials come from `CYPRESS_RELAY_EMAIL` / `CYPRESS_RELAY_PASSWORD`, never from the repo.
+- `cy.intercept()` **only to force a rare failure** the real API can't be made to produce on demand (a `500`, a dropped connection), with `cy.wait('@alias')`. Never stub a happy path or an answer the API gives for real.
+- Mind the API's limits, counted per address and shared by every local account: 5 registrations an hour, 10 sign-ins a minute. Sign in as the one pre-registered account; a spec that registers spends one of the 5.
+- Structure with `describe` + `beforeEach(() => cy.visit('/route'))`. Prefer role/label/text selectors. Cover the happy-path journey, form validation feedback, API error responses, and loading/empty states. Never select by class or fragile CSS.
 
 ## Output requirements
 
@@ -87,10 +112,13 @@ Location `cypress/e2e/<feature>.cy.ts`. Structure with `describe` + `beforeEach(
 
 ## Self-verification checklist
 
-- [ ] Imports valid, correct FSD aliases; uses `renderWithProviders` where the store is involved.
+- [ ] Imports valid, correct FSD aliases; uses `renderWithProviders` / `renderHookWithProviders` where the store is involved.
 - [ ] No queries by class/id/CSS (unless an existing `data-testid`).
-- [ ] No tautological mock-assertion tests; network mocked via MSW, not `fetch`.
+- [ ] No tautological mock-assertion tests; network mocked via MSW with `server.use(...)` in the test, not `fetch` and not `handlers.ts`.
+- [ ] Mocked answers use Relay's envelope and real error codes; copy matches the page doc or spec exactly.
+- [ ] Server code runs under `// @vitest-environment node`.
 - [ ] Happy path, edge cases, AND error states covered.
 - [ ] All async interactions awaited; no arbitrary delays.
 - [ ] Colocated correctly; mocks scoped/cleaned up.
+- [ ] E2E: real API, signed in once per spec, `cy.intercept` only for a rare failure.
 - [ ] File **written to disk** at its colocated path (not returned as text); the run passes.

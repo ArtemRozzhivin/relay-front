@@ -44,8 +44,13 @@ First-time setup of the API (database, `.env`, S3) is in `../relay-api/README.md
 tie the two together:
 
 1. **The dashboard runs on port 3001**, because the API holds 3000.
-2. **The API allows that origin:** `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`
-   (restart the API after changing it). Without it every request fails as a network error.
+2. **The API allows that origin:** set `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`
+   and restart the API. A `.env` copied from the API's `.env.example` holds
+   `CORS_ORIGINS=http://localhost:3000`, the API's own port (`relay-api/.env.example:36`): change
+   it. Otherwise the API answers without an `Access-Control-Allow-Origin` for 3001 (it allows only
+   the listed origins, `relay-api/src/configure-app.ts:33, 47-50`), and the browser turns every
+   request into a network error. To check, this must print `http://localhost:3001`:
+   `curl -si -X OPTIONS http://localhost:3000/jobs -H 'Origin: http://localhost:3001' -H 'Access-Control-Request-Method: GET' | grep -i '^access-control-allow-origin'`.
 3. **The S3 bucket allows that origin too**, or CSV uploads from the browser fail. The operator sets
    it once, in the AWS console (bucket → Permissions → CORS):
    `[{ "AllowedOrigins": ["http://localhost:3001"], "AllowedMethods": ["POST"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3000 }]`.
@@ -61,15 +66,18 @@ And in this repo's `.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3000`.
 - Image links in a demo CSV must be **public internet** addresses: the worker refuses `localhost`
   and private networks on purpose.
 - An admin account is made by hand: register it, then run the SQL in `../relay-api/README.md`.
-- The API's own reference, always current: `http://localhost:3000/docs`, and the OpenAPI document at
-  `/docs/openapi.json`.
+- The API's own reference: `http://localhost:3000/docs`, and the OpenAPI document at
+  `/docs/openapi.json`. Its route schemas are built from the routes themselves
+  (`relay-api/src/docs/api-docs.ts:54-58, 85-87`); its introduction does not quite follow them: it
+  says refresh needs the `Authorization: Bearer` header (it doesn't), implies a `GET` on uploads,
+  omits `error.details`, and calls every list newest first
+  (`relay-api/src/docs/api-docs.ts:21, 27, 40, 50`). Where they differ,
+  [api.md](api.md) and the API's answers win.
 
-The API's `.env.example` still names `http://localhost:3000` in `CORS_ORIGINS`: use 3001 in the
-real `.env`, as above.
-
-**Deployed**, the API will answer at `https://<name>.duckdns.org` (the name isn't chosen yet), and
-the dashboard's own origin, wherever it ends up, must be added to the API's `CORS_ORIGINS` and to
-the prod bucket's CORS rule: [integration.md §5](integration.md#5-deployment).
+**Deployed**, the API answers at **`https://relay-jobs.duckdns.org`**, with its reference at
+`/docs` (`relay-api/README.md:183-184`). The dashboard's own origin, wherever it ends up, must be
+added to the API's `CORS_ORIGINS` and to the prod bucket's CORS rule:
+[integration.md §5](integration.md#5-deployment).
 
 ---
 
@@ -81,8 +89,9 @@ the prod bucket's CORS rule: [integration.md §5](integration.md#5-deployment).
    workaround in [screens.md](screens.md) or leave it out and say so in the page doc's "Known
    limitations". Don't mock data in shipped screens.
 3. **The envelope is `{ success, data, requestId }`** or `{ success: false, error: { code, message, details? }, requestId }`. No `message`, `meta` or `category` ([api.md §1](api.md#the-envelope)).
-4. **Branch on `error.code`**, never on the message or only the status. Show `error.message` when
-   it is meant for the user, and the `requestId` for anything unexpected.
+4. **Branch on `error.code`**, never on the message or only the status. Show `error.message` only
+   for the API's own domain codes (framework codes carry raw text: [api.md §1](api.md#the-envelope)),
+   and the `requestId` for anything unexpected.
 5. **Ids are UUID strings.** Paths have **no `/api` prefix**.
 6. **Every request that starts work carries one `Idempotency-Key` per click**, reused if that
    request is retried ([api.md §1](api.md#idempotency-key)).
@@ -129,33 +138,33 @@ Blocking — nothing works without them:
 
 Before the first feature:
 
-- [ ] **`HTTP_STATUS_CODES`** (`src/shared/config/http.ts`): add `202` (every start, cancel and
+- [x] **`HTTP_STATUS_CODES`** (`src/shared/config/http.ts`): add `202` (every start, cancel and
       retry answers it), `413`, `422` and `503` (the session handler's "try again later").
-- [ ] **Query failures** are silent today (the network-error toast covers mutations only): decide
+- [x] **Query failures** are silent today (the network-error toast covers mutations only): decide
       how a failed query shows (an error state in the page, or a toast) and make it consistent.
-- [ ] **Shared UI:** `Input` is referenced by the form templates but missing; the Relay screens also
+- [x] **Shared UI:** `Input` is referenced by the form templates but missing; the Relay screens also
       need Label, Textarea, Select, Checkbox, Table, Badge, Card, Tabs, Tooltip, DropdownMenu and
       Progress. Add them with `npx shadcn add …` and move each into the template's
       `src/shared/ui/<name>/` folder shape. Reuse the existing `Modal` for dialogs rather than adding
       a second one.
-- [ ] **`socket.io-client@4.8.x`** as a dependency.
-- [ ] **Status colours** as tokens in `src/app/styles/globals.css`: waiting, running, retrying,
+- [x] **`socket.io-client@4.8.x`** as a dependency.
+- [x] **Status colours** as tokens in `src/app/styles/globals.css`: waiting, running, retrying,
       done, failed, cancelled, completed-with-errors. The brand colours there are another product's:
       ask the user before replacing them.
 
 Cleanup — any time, in their own commit:
 
-- [ ] `package.json` name (`relay-front`), the README (what this is, how to run it beside the API),
+- [x] `package.json` name (`relay-front`), the README (what this is, how to run it beside the API),
       the page title in `app/layout.tsx`.
-- [ ] Template leftovers: `cypress/e2e/home.cy.ts` (fails today), Cypress's `projectId` and example
+- [x] Template leftovers: `cypress/e2e/home.cy.ts` (fails today), Cypress's `projectId` and example
       fixture, `src/shared/lib/validation/phone.ts` and its exports, unused packages (`cmdk`,
       `embla-carousel-react`, `input-otp`, `@types/qs`) unless a shadcn component needs them.
-- [ ] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
+- [x] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
       generator writes at.
-- [ ] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
+- [x] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
       Relay's envelope.
-- [ ] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
-- [ ] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
+- [x] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
+- [x] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
       hosting is decided ([integration.md §5](integration.md#5-deployment)), but don't rely on it.
 
 ---

@@ -1,25 +1,92 @@
+// Keep imports narrow: a module loaded here is cached before a test's vi.mock can replace it.
 import '@testing-library/jest-dom';
 
 import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { transferableAbortController } from 'node:util';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 
-import { server } from '@/shared/api/msw/server';
+import {
+	clearAccessToken,
+	resetSessionStateForTests,
+} from '@/shared/api/session';
+
+import { resetSocketIoMock } from './mocks/socket-io-client';
+import { installFakeLocks } from './mocks/web-locks';
 
 expect.extend(matchers);
 
-// jsdom does not implement ResizeObserver; polyfill it for component tests.
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-	observe: vi.fn(),
-	unobserve: vi.fn(),
-	disconnect: vi.fn(),
-}));
+const isBrowser = typeof window !== 'undefined';
 
-// MSW: intercept network calls in tests. Unhandled requests fail loudly so you
-// always mock explicitly (add handlers in src/shared/api/msw/handlers.ts).
+// Next's runtime sets it; NextRequest and NextResponse throw without it.
+(globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??=
+	AsyncLocalStorage;
+
+if (isBrowser) {
+	// A class, not a vi.fn(), so a test's vi.resetAllMocks() can't empty it.
+	globalThis.ResizeObserver = class ResizeObserverStub {
+		observe(): void {}
+		unobserve(): void {}
+		disconnect(): void {}
+	};
+
+	installSignalBridgingRequest();
+}
+
+// Imported after the bridge: MSW's interceptor extends the global Request at import time.
+const { server, assertNoUnhandledRequests } =
+	await import('@/shared/api/msw/server');
+
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+
+beforeEach(() => {
+	if (isBrowser) installFakeLocks();
+});
+
 afterEach(() => {
 	cleanup();
 	server.resetHandlers();
+	clearAccessToken();
+	resetSessionStateForTests();
+	resetSocketIoMock();
+	vi.unstubAllGlobals();
+	// Last, so the resets above run even when it fails the test.
+	assertNoUnhandledRequests();
 });
+
 afterAll(() => server.close());
+
+// jsdom replaces AbortSignal but not Node's Request, which refuses a foreign signal.
+function installSignalBridgingRequest(): void {
+	const NativeRequest = globalThis.Request;
+	// jsdom has replaced the global AbortController; node:util still hands out Node's.
+	const NativeAbortController = transferableAbortController()
+		.constructor as typeof AbortController;
+	// Loose type: TypeScript sees every AbortSignal as the DOM's, so instanceof would narrow the foreign one away.
+	const NativeAbortSignal: Function = new NativeAbortController().signal
+		.constructor;
+
+	function bridge(init: RequestInit | undefined): RequestInit | undefined {
+		const signal = init?.signal;
+		if (!signal || signal instanceof NativeAbortSignal) return init;
+
+		const native = new NativeAbortController();
+		if (signal.aborted) native.abort(signal.reason);
+		else {
+			signal.addEventListener('abort', () => native.abort(signal.reason), {
+				once: true,
+			});
+		}
+		return { ...init, signal: native.signal };
+	}
+
+	class SignalBridgingRequest extends NativeRequest {
+		constructor(input: RequestInfo | URL, init?: RequestInit) {
+			super(input, bridge(init));
+		}
+	}
+
+	// Assigned, not vi.stubGlobal-ed, so a test's vi.unstubAllGlobals() can't remove it.
+	globalThis.Request = SignalBridgingRequest;
+}

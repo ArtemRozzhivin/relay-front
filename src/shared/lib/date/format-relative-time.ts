@@ -12,7 +12,6 @@ const DIVISIONS: { amount: number; unit: Intl.RelativeTimeFormatUnit }[] = [
 	{ amount: Number.POSITIVE_INFINITY, unit: 'year' },
 ];
 
-/** Human "time ago" label, e.g. "just now", "5 minutes ago", "2 days ago". */
 export function formatRelativeTime(iso: string): string {
 	const timestamp = new Date(iso).getTime();
 	if (Number.isNaN(timestamp)) {

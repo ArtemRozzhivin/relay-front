@@ -17,8 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: 'Next.js FSD Template',
-	description: 'A Next.js starter structured with Feature-Sliced Design.',
+	title: 'Relay dashboard',
+	description:
+		'Upload a product catalog, watch its background jobs run live, and retry what failed.',
 };
 
 export default function RootLayout({

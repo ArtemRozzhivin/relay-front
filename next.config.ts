@@ -1,8 +1,7 @@
+import './src/shared/config/env';
+
 import type { NextConfig } from 'next';
 import bundleAnalyzer from '@next/bundle-analyzer';
-
-// Validate environment variables at build time.
-import { env } from './src/shared/config/env';
 
 const withBundleAnalyzer = bundleAnalyzer({
 	enabled: process.env.ANALYZE === 'true',
@@ -16,16 +15,6 @@ const nextConfig: NextConfig = {
 				as: '*.js',
 			},
 		},
-	},
-	images: {
-		remotePatterns: env.NEXT_PUBLIC_MEDIA_HOST
-			? [
-					{
-						protocol: 'https',
-						hostname: env.NEXT_PUBLIC_MEDIA_HOST,
-					},
-				]
-			: [],
 	},
 	webpack(config) {
 		const fileLoaderRule = config.module.rules.find(

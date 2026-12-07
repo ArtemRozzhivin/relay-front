@@ -5,8 +5,10 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 import { {{export}} } from './{{basename path}}';
 
 describe('{{export}}', () => {
-	it('renders without crashing', () => {
+	// TODO(generated): one test per behaviour a user sees, named WHEN → THEN; MSW answers per test with server.use(...) (.claude/agents/test-writer.md).
+	it('WHEN it renders THEN it mounts without an error', () => {
 		const { container } = renderWithProviders(<{{export}} />);
-		expect(container).toBeTruthy();
+
+		expect(container).toBeInTheDocument();
 	});
 });

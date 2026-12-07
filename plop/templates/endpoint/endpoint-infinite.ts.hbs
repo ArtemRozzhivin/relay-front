@@ -1,0 +1,19 @@
+// TODO(generated): the item type and the filters (the query argument, without `cursor`) from ../model/{{kebabCase name}}, and the path from API_ROUTES in place of the DOCS placeholder.
+{{camelCase name}}: build.infiniteQuery<Page<unknown>, { limit?: number }, string | null>({
+	infiniteQueryOptions: {
+		initialPageParam: null,
+		getNextPageParam: (lastPage) => lastPage.nextCursor,
+	},
+	query: ({ queryArg, pageParam }) => ({
+		url: API_ROUTES.DOCS,
+		method: HTTP_METHODS.GET,
+		// compactParams drops the first page's null cursor, which fetchBaseQuery would send as `cursor=null`.
+		params: compactParams({ ...queryArg, cursor: pageParam }),
+	}),
+	transformResponse: (response: ApiSuccessResponse<Page<unknown>>) => response.data,
+{{#if tagType}}
+	providesTags: [{ type: '{{tagType}}', id: 'LIST' }],
+{{else}}
+	// TODO(generated): provide this list's tag, { type, id: 'LIST' }: '{{pascalCase entity}}' isn't in API_TAG_TYPES (src/shared/api/api.ts; adding one is a CCR).
+{{/if}}
+}),

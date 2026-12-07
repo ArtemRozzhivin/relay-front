@@ -4,6 +4,15 @@ Deep-dives into the app's **complex and sensitive flows** — one Markdown file 
 
 The Relay flows that need one are named in [`docs/relay/screens.md`](../relay/screens.md) (marked **spec**): `session.md`, `job-actions.md`, `csv-import.md`, `pipeline.md`, `dead-letter-redrive.md` and `api-keys.md`. A spec states what the dashboard does; for what the API does, link to [`docs/relay/`](../relay/README.md) rather than restating it, so the two can't drift.
 
+## Index
+
+| Spec                         | Flow                                                                                                                                                 | Requirement |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [`session.md`](session.md)   | Sign-in, register, staying signed in across reloads and tabs, sign-out of every device; the session route handlers and `proxy.ts`                    | SPEC-01     |
+| [`realtime.md`](realtime.md) | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget | SPEC-07     |
+
+_Add a row whenever a spec is added, renamed, or removed._
+
 ## When a flow needs a spec
 
 Write one when a flow is either:

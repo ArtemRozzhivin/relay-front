@@ -1,6 +1,3 @@
-export {
-	phoneSchema,
-	optionalPhoneSchema,
-	maskPhone,
-	formatPhoneNational,
-} from './phone';
+export * from './email';
+export * from './password';
+export * from './uuid';

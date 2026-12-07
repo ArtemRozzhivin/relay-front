@@ -14,6 +14,10 @@ import {
 	Toaster as ToasterContainer,
 } from '@/shared/ui';
 
+import { RealtimeProvider } from './realtime-provider';
+import { SessionGate } from './session-gate';
+
+// Modals and toasts: outside SessionGate so it can't unmount them, inside Redux so modals can read the store.
 export const AppProvider = ({
 	children,
 }: {
@@ -32,7 +36,9 @@ export const AppProvider = ({
 				<ErrorBoundary>
 					<Provider store={store}>
 						<ModalProvider>
-							{children}
+							<SessionGate>
+								<RealtimeProvider>{children}</RealtimeProvider>
+							</SessionGate>
 							<ModalRenderer />
 							<ToasterContainer />
 						</ModalProvider>

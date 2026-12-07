@@ -36,7 +36,9 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 - Lowercase and trim the email; require 8+ character passwords in the form.
 - After sign-in, go to the page the user was sent away from, or `/`.
 - Limits to expect: 10 sign-in attempts a minute and 5 registrations an hour per address
-  (`429 TOO_MANY_REQUESTS` with `Retry-After`): show the wait, and disable the button for it.
+  (`429 TOO_MANY_REQUESTS` with `Retry-After`): show the wait, and disable the button for it. The
+  attempt over a limit blocks the route for a full window, so a 6th registration waits a whole
+  hour ([api.md §1](api.md#rate-limits-and-429)).
 - **spec:** `session.md` — sign-in, start-up refresh, refresh across tabs, sign-out of every device.
 
 ## Jobs · `/jobs` — buildable now
@@ -142,7 +144,10 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 ## Account · `/settings` — partly buildable
 
 - Email and role, read from the session (there is no `/auth/me`; `createdAt` is only known right
-  after a sign-in). **Sign out (all devices)**, as in [integration.md §1](integration.md#1-session).
+  after a sign-in). **Sign out (all devices)**, with "Other devices are signed out within 15
+  minutes.": logout revokes the refresh tokens, but an access token already issued lives until it
+  expires ([integration.md §1](integration.md#1-session), step 5;
+  `relay-api/src/auth/auth.service.ts:96-98`).
 - Gap: no password change or reset, no email change, no account deletion. Leave them out.
 
 ## Overview · `/` — partly buildable

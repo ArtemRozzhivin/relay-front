@@ -8,9 +8,7 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
 
-/** ISO string for `ms` milliseconds before the (faked) current time. */
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
-/** ISO string for `ms` milliseconds after the (faked) current time. */
 const ahead = (ms: number): string => new Date(Date.now() + ms).toISOString();
 
 describe('formatRelativeTime', () => {

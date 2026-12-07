@@ -1,22 +1,47 @@
 'use client';
 
+import { useCallback } from 'react';
+
+import { getErrorMessage, getRelayError } from '@/shared/api';
+import type { Result } from '@/shared/types';
+import { toast } from '@/shared/ui';
+
 import { use{{pascalCase name}}Mutation } from '../api/{{kebabCase entity}}';
 
-/**
- * Consumer hook for the `{{camelCase name}}` mutation. Recommended: wrap the
- * trigger to own toasts + error handling (the two-layer pattern), e.g.
- *
- *   const [trigger, { isLoading }] = use{{pascalCase name}}Mutation();
- *   const submit = useCallback(async (args) => {
- *     try {
- *       await trigger(args).unwrap();
- *       toast.success('Saved');                    // from '@/shared/ui'
- *     } catch (error) {
- *       const message = getApiErrorMessage(error);  // from '@/shared/api'
- *       if (message) toast.error(message);
- *     }
- *   }, [trigger]);
- */
-export function use{{pascalCase name}}() {
-	return use{{pascalCase name}}Mutation();
+// TODO(generated): import the argument and data types from ./{{kebabCase name}} in place of these two.
+type {{pascalCase name}}Args = Record<string, unknown>;
+type {{pascalCase name}}Data = unknown;
+
+const NO_HANDLED_CODES: readonly string[] = [];
+
+interface Use{{pascalCase name}}Options {
+	handledCodes?: readonly string[];
+}
+
+interface Use{{pascalCase name}}Return {
+	{{camelCase name}}: (args: {{pascalCase name}}Args) => Promise<Result<{{pascalCase name}}Data>>;
+	isLoading: boolean;
+}
+
+export function use{{pascalCase name}}({
+	handledCodes = NO_HANDLED_CODES,
+}: Use{{pascalCase name}}Options = {}): Use{{pascalCase name}}Return {
+	const [mutate, { isLoading }] = use{{pascalCase name}}Mutation();
+
+	const {{camelCase name}} = useCallback(
+		async (args: {{pascalCase name}}Args): Promise<Result<{{pascalCase name}}Data>> => {
+			try {
+				return { ok: true, data: await mutate(args).unwrap() };
+			} catch (caught) {
+				const error = getRelayError(caught);
+				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
+					toast.error(getErrorMessage(caught));
+				}
+				return { ok: false, error };
+			}
+		},
+		[mutate, handledCodes],
+	);
+
+	return { {{camelCase name}}, isLoading };
 }

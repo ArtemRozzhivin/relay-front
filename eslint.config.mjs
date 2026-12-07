@@ -42,7 +42,6 @@ const eslintConfig = [
 					: 'off',
 			'react/jsx-uses-react': 'off',
 			'react/react-in-jsx-scope': 'off',
-			// Import order follows the FSD layer hierarchy (top → bottom).
 			'simple-import-sort/imports': [
 				'error',
 				{
@@ -74,12 +73,9 @@ const eslintConfig = [
 				},
 			],
 			'@typescript-eslint/no-explicit-any': 'warn',
-			// Catch circular dependencies (e.g. the barrel-import trap).
 			'import/no-cycle': ['error', { ignoreExternal: true }],
 		},
 	},
-	// Feature-Sliced Design import boundaries (complements Steiger; also covers
-	// the `pages` layer). Downward-only imports + public-API-only entry points.
 	{
 		files: ['src/**/*.{ts,tsx}'],
 		ignores: ['**/*.test.*', '**/*.spec.*', 'src/__tests__/**'],
@@ -121,7 +117,7 @@ const eslintConfig = [
 						},
 						{ from: 'widgets', allow: ['features', 'entities', 'shared'] },
 						{ from: 'features', allow: ['entities', 'shared'] },
-						// `entities` for `@x` only: Steiger's fsd/forbidden-imports refuses cross-entity imports that skip it.
+						// entities → entities for @x only: Steiger refuses cross-entity imports that skip it.
 						{ from: 'entities', allow: ['entities', 'shared'] },
 						{ from: 'shared', allow: ['shared'] },
 					],
@@ -141,7 +137,37 @@ const eslintConfig = [
 		},
 	},
 	{
-		// Config files legitimately use anonymous default exports.
+		files: ['src/features/session-server/**/*.{ts,tsx}'],
+		ignores: ['**/*.test.*', '**/*.spec.*'],
+		rules: {
+			'@typescript-eslint/no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: [
+								'@/shared/api',
+								'@/shared/api/**',
+								'@/shared/ui',
+								'@/shared/ui/**',
+								'@/shared/lib/hooks',
+								'@/shared/lib/hooks/**',
+							],
+							message:
+								'features/session-server is server code: no @/shared/api, @/shared/ui or @/shared/lib/hooks (docs/STRUCTURE.md → Server code).',
+						},
+						{
+							group: ['@/entities/*', '@/entities/*/**'],
+							allowTypeImports: true,
+							message:
+								'features/session-server may import only types from entities: use `import type` (docs/STRUCTURE.md → Server code).',
+						},
+					],
+				},
+			],
+		},
+	},
+	{
 		files: [
 			'*.config.{js,mjs,ts}',
 			'plopfile.mjs',

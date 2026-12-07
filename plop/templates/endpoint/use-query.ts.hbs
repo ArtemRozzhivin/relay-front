@@ -1,11 +1,25 @@
 'use client';
 
+import { getRelayError } from '@/shared/api';
+import type { RelayError } from '@/shared/types';
+
 import { use{{pascalCase name}}Query } from '../api/{{kebabCase entity}}';
 
-/**
- * Consumer hook for the `{{camelCase name}}` query. Shape the result / surface
- * errors here so components stay declarative.
- */
-export function use{{pascalCase name}}() {
-	return use{{pascalCase name}}Query();
+// TODO(generated): rename `data` for what it is (e.g. `job`), and type it and the argument from ./{{kebabCase name}}.
+interface Use{{pascalCase name}}Return {
+	data: unknown;
+	isLoading: boolean;
+	error: RelayError | null;
+	refetch: () => void;
+}
+
+export function use{{pascalCase name}}(): Use{{pascalCase name}}Return {
+	const { data, isLoading, error, refetch } = use{{pascalCase name}}Query();
+
+	return {
+		data, // transformResponse already unwrapped `.data`
+		isLoading,
+		error: error ? getRelayError(error) : null,
+		refetch,
+	};
 }

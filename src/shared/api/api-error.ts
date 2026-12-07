@@ -1,155 +1,230 @@
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 
 import {
+	API_ERROR_CODES,
+	type ApiErrorCode,
 	FETCH_QUERY_ERROR_STATUS,
+	getErrorCopy,
+	HTTP_STATUS_CODES,
+	NETWORK_ERROR_MESSAGE,
+	referenceErrorMessage,
+	resolveErrorCopy,
 	UNKNOWN_ERROR_MESSAGE,
 } from '@/shared/config';
-import type { ApiError, ApiErrorResponse } from '@/shared/types';
+import type { ApiError, RelayError } from '@/shared/types';
 
-export type GetApiErrorMessageOptions = {
-	fallbackMessage?: string;
-	silentOnFetchError?: boolean;
+export {
+	type ParsedValidationDetails,
+	parseValidationDetails,
+	type ValidationFieldError,
+} from '@/shared/lib';
+
+export type RelayQueryError = FetchBaseQueryError & {
+	requestId: string | null;
+	retryAfterSeconds: number | null;
 };
 
-/** A `VALIDATION_FAILED` detail that names a field, e.g. `payload.skus`. */
-export type ValidationFieldError = {
-	field: string;
-	message: string;
+export const CLIENT_ERROR_CODES = {
+	NETWORK_ERROR: 'NETWORK_ERROR',
+	UNKNOWN_ERROR: 'UNKNOWN_ERROR',
+} as const;
+
+export type ClientErrorCode =
+	(typeof CLIENT_ERROR_CODES)[keyof typeof CLIENT_ERROR_CODES];
+
+export type ErrorMessageCopy = string | ((error: RelayError) => string);
+
+export type GetErrorMessageOptions = {
+	copy?: Readonly<
+		Partial<Record<ApiErrorCode | ClientErrorCode, ErrorMessageCopy>>
+	>;
+	fallback?: string;
 };
 
-/** `VALIDATION_FAILED` details, split by whether they name a field. */
-export type ParsedValidationDetails = {
-	fieldErrors: ValidationFieldError[];
-	formErrors: string[];
-};
+type Loose = Record<string, unknown>;
 
-const DETAIL_PATH_SEPARATOR = ': ';
+const isObject = (value: unknown): value is Loose =>
+	typeof value === 'object' && value !== null;
 
-// Relay's validation pipe (Nest's StandardSchemaValidationPipe) joins an
-// issue's path keys and array indexes with dots (`payload.skus.0`) and adds the
-// prefix only when the issue has a path. A prefix with anything else in it,
-// such as the space in `Unrecognized key: "extra"`, is part of a message, not a
-// field.
-const FIELD_PATH = /^[\w$-]+(?:\.[\w$-]+)*$/;
+const RELAY_ERROR_KINDS: ReadonlySet<unknown> = new Set([
+	'api',
+	'network',
+	'unknown',
+]);
 
-function readErrorEnvelope(data: unknown): ApiErrorResponse | null {
-	if (typeof data !== 'object' || data === null) return null;
+const NO_ANSWER_STATUSES: ReadonlySet<unknown> = new Set([
+	FETCH_QUERY_ERROR_STATUS,
+	'TIMEOUT_ERROR',
+]);
 
-	const body = data as {
-		success?: unknown;
-		error?: unknown;
-		requestId?: unknown;
-	};
+const INVALID_PATH_ID_DETAIL = 'Invalid UUID';
 
-	if (body.success !== false) return null;
-	if (typeof body.error !== 'object' || body.error === null) return null;
+function readEnvelope(
+	data: unknown,
+): { error: ApiError; requestId: string | null } | null {
+	if (!isObject(data) || data.success !== false || !isObject(data.error)) {
+		return null;
+	}
 
-	const err = body.error as Partial<Record<keyof ApiError, unknown>>;
-
-	if (typeof err.code !== 'string' || err.code === '') return null;
+	const { code, message, details } = data.error;
+	if (typeof code !== 'string' || code === '') return null;
 
 	const error: ApiError = {
-		code: err.code,
-		message: typeof err.message === 'string' ? err.message.trim() : '',
+		code,
+		message: typeof message === 'string' ? message.trim() : '',
 	};
-
-	if (Array.isArray(err.details)) {
-		error.details = err.details.filter(
+	if (Array.isArray(details)) {
+		error.details = details.filter(
 			(detail): detail is string => typeof detail === 'string',
 		);
 	}
 
+	const requestId =
+		typeof data.requestId === 'string' && data.requestId.trim() !== ''
+			? data.requestId.trim()
+			: null;
+
+	return { error, requestId };
+}
+
+function readCapturedRequestId(e: Loose): string | null {
+	return typeof e.requestId === 'string' && e.requestId.trim() !== ''
+		? e.requestId.trim()
+		: null;
+}
+
+function readRetryAfter(e: Loose): number | null {
+	const value = e.retryAfterSeconds;
+	return typeof value === 'number' && Number.isFinite(value) && value >= 0
+		? value
+		: null;
+}
+
+function networkError(): RelayError {
 	return {
-		success: false,
-		error,
-		// TODO(F1.2): fall back to the X-Request-Id header. A FetchBaseQueryError
-		// keeps no headers, so only the base query can capture it.
-		requestId: typeof body.requestId === 'string' ? body.requestId : '',
+		kind: 'network',
+		status: null,
+		code: CLIENT_ERROR_CODES.NETWORK_ERROR,
+		message: NETWORK_ERROR_MESSAGE,
+		details: [],
+		requestId: null,
+		retryAfterSeconds: null,
+		isCap: false,
 	};
 }
 
-/**
- * Reads Relay's error envelope from an RTK Query error.
- *
- * @param error - What a rejected query or `.unwrap()` threw, usually a
- *   `FetchBaseQueryError`.
- * @returns The envelope with `requestId` read from the top level of the body,
- *   or `null` for a network failure or a body that isn't Relay's envelope
- *   (an HTML proxy page, an empty `204`, a thrown `Error`).
- */
-export function getApiError(error: unknown): ApiErrorResponse | null {
-	const e = error as FetchBaseQueryError | null;
-	if (typeof e !== 'object' || e === null) return null;
-	if (e.status === FETCH_QUERY_ERROR_STATUS) return null;
-
-	return readErrorEnvelope(e.data);
+function unknownError(
+	status: number | null,
+	requestId: string | null,
+): RelayError {
+	return {
+		kind: 'unknown',
+		status,
+		code: CLIENT_ERROR_CODES.UNKNOWN_ERROR,
+		message: UNKNOWN_ERROR_MESSAGE,
+		details: [],
+		requestId,
+		retryAfterSeconds: null,
+		isCap: false,
+	};
 }
 
-/** True when the request got no answer at all (offline, CORS, DNS). */
-export function isFetchBaseQueryNetworkError(error: unknown): boolean {
+function apiError(
+	status: number,
+	error: ApiError,
+	requestId: string | null,
+	retryAfterSeconds: number | null,
+): RelayError {
+	return {
+		kind: 'api',
+		status,
+		code: error.code,
+		message: resolveErrorCopy(error.code, {
+			message: error.message,
+			retryAfterSeconds,
+		}),
+		details: error.details ?? [],
+		requestId,
+		retryAfterSeconds,
+		// Caps answer 429 without Retry-After; TOO_MANY_REQUESTS is the rate limit even without one.
+		isCap:
+			status === HTTP_STATUS_CODES.TOO_MANY_REQUESTS &&
+			retryAfterSeconds === null &&
+			error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS,
+	};
+}
+
+export function isRelayError(value: unknown): value is RelayError {
 	return (
-		typeof error === 'object' &&
-		error !== null &&
-		'status' in error &&
-		(error as FetchBaseQueryError).status === FETCH_QUERY_ERROR_STATUS
+		isObject(value) &&
+		RELAY_ERROR_KINDS.has(value.kind) &&
+		typeof value.code === 'string' &&
+		typeof value.message === 'string' &&
+		Array.isArray(value.details) &&
+		typeof value.isCap === 'boolean'
 	);
 }
 
-/**
- * The message to show for a failed request: Relay's `error.message`, else the
- * fallback.
- *
- * @param error - What a rejected query or `.unwrap()` threw.
- * @param options.fallbackMessage - Shown when the body carries no message.
- *   Defaults to `UNKNOWN_ERROR_MESSAGE`.
- * @param options.silentOnFetchError - For a network failure, return `''`
- *   (default `true`). `fetchErrorToastMiddleware` toasts rejected **mutations**
- *   only, so pass `false` when showing a query's error state.
- * @returns The message, `''` for a silenced network failure, or the fallback.
- */
-export function getApiErrorMessage(
-	error: unknown,
-	options?: GetApiErrorMessageOptions,
-): string {
-	const fallback = options?.fallbackMessage ?? UNKNOWN_ERROR_MESSAGE;
-	const silentOnFetchError = options?.silentOnFetchError ?? true;
+export function getRelayError(e: unknown): RelayError {
+	if (isRelayError(e)) return e;
+	if (!isObject(e)) return unknownError(null, null);
 
-	if (isFetchBaseQueryNetworkError(error)) {
-		return silentOnFetchError ? '' : fallback;
+	const { status } = e;
+
+	if (NO_ANSWER_STATUSES.has(status)) return networkError();
+
+	if (typeof status === 'number') {
+		const envelope = readEnvelope(e.data);
+		const requestId = envelope?.requestId ?? readCapturedRequestId(e);
+
+		return envelope
+			? apiError(status, envelope.error, requestId, readRetryAfter(e))
+			: unknownError(status, requestId);
 	}
-	return getApiError(error)?.error.message || fallback;
+
+	if (status === 'PARSING_ERROR') {
+		const original =
+			typeof e.originalStatus === 'number' ? e.originalStatus : null;
+		return unknownError(original, readCapturedRequestId(e));
+	}
+
+	return unknownError(null, readCapturedRequestId(e));
 }
 
-/**
- * Splits `VALIDATION_FAILED` details into field errors and form-level
- * messages. Each detail is split on its first `": "`: `"payload.skus: Too big"`
- * becomes field `payload.skus` with message `Too big`. A detail without a field
- * path in front (`"Invalid UUID"`, `"Unrecognized key: \"extra\""`) is a
- * form-level message, kept whole.
- *
- * @param details - `error.details` from the envelope; `undefined` is read as
- *   no details.
- * @returns Field errors in their original order, keyed by the API's dotted
- *   path (map it onto form field names yourself), and the form-level messages.
- */
-export function parseValidationDetails(
-	details: readonly string[] | undefined,
-): ParsedValidationDetails {
-	const parsed: ParsedValidationDetails = { fieldErrors: [], formErrors: [] };
+export function getErrorMessage(
+	e: unknown,
+	options: GetErrorMessageOptions = {},
+): string {
+	const error = getRelayError(e);
+	const override = options.copy?.[error.code as ApiErrorCode | ClientErrorCode];
 
-	for (const detail of details ?? []) {
-		const at = detail.indexOf(DETAIL_PATH_SEPARATOR);
-		const field = at === -1 ? '' : detail.slice(0, at);
-
-		if (FIELD_PATH.test(field)) {
-			parsed.fieldErrors.push({
-				field,
-				message: detail.slice(at + DETAIL_PATH_SEPARATOR.length),
-			});
-		} else {
-			parsed.formErrors.push(detail);
-		}
+	if (override !== undefined) {
+		return typeof override === 'function' ? override(error) : override;
 	}
+	if (error.kind === 'network') return error.message;
+	if (error.kind !== 'api' || getErrorCopy(error.code).kind === 'reference') {
+		return options.fallback ?? referenceErrorMessage(error.requestId);
+	}
+	return resolveErrorCopy(error.code, {
+		message: error.message,
+		retryAfterSeconds: error.retryAfterSeconds,
+	});
+}
 
-	return parsed;
+export function isCapError(e: unknown): boolean {
+	return getRelayError(e).isCap;
+}
+
+export function isNotFound(e: unknown): boolean {
+	const error = getRelayError(e);
+	if (error.kind !== 'api') return false;
+
+	if (error.status === HTTP_STATUS_CODES.NOT_FOUND) {
+		// A plain NOT_FOUND is an unknown route, a client bug, not a missing record.
+		return error.code !== API_ERROR_CODES.NOT_FOUND;
+	}
+	return (
+		error.code === API_ERROR_CODES.VALIDATION_FAILED &&
+		error.details.includes(INVALID_PATH_ID_DETAIL)
+	);
 }

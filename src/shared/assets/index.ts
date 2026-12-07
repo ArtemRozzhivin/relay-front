@@ -1,3 +1,2 @@
-// Assets are imported by direct path (see ./README.md); this barrel exists to
-// satisfy the FSD public-API convention for the segment.
+// Assets are imported by path; this empty barrel only satisfies FSD's public-API rule.
 export {};

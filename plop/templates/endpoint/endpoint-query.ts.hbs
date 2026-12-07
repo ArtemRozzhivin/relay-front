@@ -1,0 +1,8 @@
+// TODO(generated): the data type and the argument from ../model/{{kebabCase name}}, the path from API_ROUTES in place of the DOCS placeholder, and the tags (docs/specs/realtime.md → Tag contract).
+{{camelCase name}}: build.query<unknown, void>({
+	query: () => ({
+		url: API_ROUTES.DOCS,
+		method: HTTP_METHODS.GET,
+	}),
+	transformResponse: (response: ApiSuccessResponse<unknown>) => response.data,
+}),

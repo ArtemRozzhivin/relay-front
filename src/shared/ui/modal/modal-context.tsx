@@ -13,9 +13,6 @@ export interface ModalConfig {
 	className?: string;
 	size?: ModalSize;
 	align?: 'center' | 'left';
-	// Hide the default title/header row and render only a floating close button,
-	// letting `children` own the full layout. `title` is still used as an
-	// accessible (screen-reader-only) dialog title.
 	hideHeader?: boolean;
 	onClose?: () => void;
 }

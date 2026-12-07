@@ -1,18 +1,44 @@
 'use client';
 
 import type { JSX } from 'react';
+import { Controller } from 'react-hook-form';
 
-import { Button } from '@/shared/ui';
+import { Button, Input, Label, Text } from '@/shared/ui';
 
 import { use{{pascalCase name}}Form } from '../model';
 
 export function {{pascalCase name}}Form(): JSX.Element {
-	const { onSubmit, isLoading } = use{{pascalCase name}}Form();
+	const { control, errors, formError, onSubmit, isLoading } =
+		use{{pascalCase name}}Form();
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-4">
-			{/* Wire fields to `control` from use{{pascalCase name}}Form() using
-			    react-hook-form's <Controller> + shared Input components. */}
+		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+			{/* TODO(generated): one Controller per schema field, each with its Label, aria-invalid and its error linked by aria-describedby; the submit label. */}
+			<Controller
+				name="name"
+				control={control}
+				render={({ field }) => (
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="{{kebabCase name}}-name">Name</Label>
+						<Input
+							id="{{kebabCase name}}-name"
+							aria-invalid={Boolean(errors.name)}
+							aria-describedby={errors.name ? '{{kebabCase name}}-name-error' : undefined}
+							{...field}
+						/>
+						{errors.name ? (
+							<Text id="{{kebabCase name}}-name-error" size="sm" className="text-destructive-text">
+								{errors.name.message}
+							</Text>
+						) : null}
+					</div>
+				)}
+			/>
+			{formError ? (
+				<Text role="alert" size="sm" className="text-destructive-text">
+					{formError}
+				</Text>
+			) : null}
 			<Button type="submit" disabled={isLoading}>
 				Submit
 			</Button>

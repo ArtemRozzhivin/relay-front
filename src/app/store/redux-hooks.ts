@@ -1,6 +1,9 @@
-import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux';
+'use client';
 
-import type { AppDispatch, RootState } from '@/app/store';
+import { useDispatch, useSelector } from 'react-redux';
 
-export const useAppDispatch: () => AppDispatch = useDispatch;
-export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
+import type { RootState } from './root-reducer';
+import type { AppDispatch } from './store';
+
+export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
+export const useAppSelector = useSelector.withTypes<RootState>();

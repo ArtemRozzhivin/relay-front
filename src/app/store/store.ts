@@ -2,11 +2,12 @@ import { configureStore } from '@reduxjs/toolkit';
 
 import { api, fetchErrorToastMiddleware } from '@/shared/api';
 
-import rootReducer from './root-reducer';
+import rootReducer, { type RootState } from './root-reducer';
 
-export function makeStore() {
+export function makeStore(preloadedState?: Partial<RootState>) {
 	return configureStore({
 		reducer: rootReducer,
+		preloadedState,
 		middleware: (getDefaultMiddleware) =>
 			getDefaultMiddleware().concat(api.middleware, fetchErrorToastMiddleware),
 		devTools: process.env.NODE_ENV !== 'production',
@@ -14,5 +15,4 @@ export function makeStore() {
 }
 
 export type AppStore = ReturnType<typeof makeStore>;
-export type RootState = ReturnType<AppStore['getState']>;
 export type AppDispatch = AppStore['dispatch'];
