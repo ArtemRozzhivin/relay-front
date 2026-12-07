@@ -225,7 +225,9 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
   copy's wasn't → `{Job,id}`. Only a mounted `getJob` refetches, for the fields the event lacks
   (`finishedAt`, `modelUsage`): lists provide no per-item tags, and RTK drops an unmounted entry
   instead of refetching it (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2502-2509`;
-  L13, DC9, RT-09).
+  L13, DC9, RT-09). A final event that lands while that `getJob` is still loading, with no data yet,
+  also returns `{Job,id}`: its answer may predate the event, and a final job sends no more events.
+  RTK's delayed invalidation refetches once the first answer lands.
 - **R7 · An unknown job refetches the lists, never itself.** An event for a job with no cached copy
   (a new job, a pipeline's batch) → `{Job,'LIST'}`. Never `GET /jobs/:id` for it (RT-10, RT-14).
 
