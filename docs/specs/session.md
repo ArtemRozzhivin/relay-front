@@ -202,8 +202,9 @@ Inside `withSessionLock` — the same `relay-refresh` lock (L7), or without lock
 of [§6](#6-one-refresh-at-a-time-in-every-tab):
 
 1. `POST /api/session/logout` with the current `Authorization: Bearer <token>`, when there is one.
-   The handler revokes every refresh token of the account, clears the cookie and answers `204`
-   ([the handlers](#logout)).
+   The handler asks the API to revoke every refresh token of the account and clears the cookie. It
+   answers `204` when the API confirmed the revocation, and `200 { revoked: false }` when it didn't:
+   other devices may still be signed in ([the handlers](#logout)).
 2. Clear the token holder.
 3. Dispatch `signedOut` (no reason).
 4. `api.util.resetApiState()`.
@@ -278,7 +279,8 @@ application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the va
   API doesn't hold the `relay-refresh` lock, and every tab with it._
 - What an API error becomes is in each handler's own table, not shared: Login passes a Relay
   envelope through unchanged (status, body, and `Retry-After` when present: SESSION-02); Refresh
-  passes `401` and `429` through and answers `503` for anything else; Logout always answers `204`.
+  passes `401` and `429` through and answers `503` for anything else; Logout passes no error on
+  and answers `204` or `200 { revoked: false }`.
   In Login and Refresh, no answer, a timeout, or a body that isn't a Relay envelope (say, a reverse
   proxy's HTML `502`) → `503 SERVICE_UNAVAILABLE`.
 - Errors the handler makes itself are envelopes:
@@ -339,13 +341,19 @@ cookie and answers `503`; the next refresh uses the new cookie.
 2. API `POST /auth/logout` with the request's `Authorization` header. `204` → clear the cookie,
    `204`. No `Authorization` header → straight to step 3, as if the API had answered `401`.
 3. API `401` (the access token expired, or none was sent) and a cookie is present → API
-   `POST /auth/refresh` with the cookie's token → `200` → API `POST /auth/logout` with that new access
-   token (its answer is ignored) → clear the cookie, `204`. The refresh token that refresh returned is
-   never set: the logout revokes it.
-4. Anything else (that refresh fails, the API is down, a timeout, another status) → clear the
-   cookie, `204`.
+   `POST /auth/refresh` with the cookie's token → `200` with an access token → API
+   `POST /auth/logout` with that new access token → `204` → clear the cookie, `204`. The refresh
+   token that refresh returned is never set: the logout revokes it, and a failed logout leaves it
+   unused.
+4. Anything else → clear the cookie, `200 { revoked: false }`: the API didn't confirm the
+   revocation, so other devices may still be signed in. That covers no `Authorization` and no
+   cookie; a `401` with no cookie; a refresh that fails or answers without an access token; a
+   retried logout that fails; any other answer to the first logout (`403`, `429`, `5xx`, not an
+   envelope, none, a timeout); and an unexpected error.
 
-The handler always answers `204` past the `Origin` check, whatever the API did.
+Past the `Origin` check the cookie is always cleared: this browser is signed out either way. Only
+the API's `204` to a logout gives `204`. The `{ revoked: false }` body is bare, as the other
+handlers' success bodies are.
 
 ## States & transitions
 
@@ -448,7 +456,7 @@ the feature that shows it.
 | The handler's 10 s timeout fires after the API spent the token                                                                       | `503`, cookie kept (it is spent): `'unavailable'` now, `'signed-out'` at the next refresh. Same as above                                                                                                                                                                                                      | "Can't reach Relay. Check your connection.", then the session-ended message                        |
 | The tab holding the lock closes mid-refresh                                                                                          | The browser releases the lock; the next tab refreshes with whatever cookie the jar holds                                                                                                                                                                                                                      | Nothing, or the row above                                                                          |
 | Sign-out with an expired access token                                                                                                | The logout handler gets `401`, refreshes with the cookie, logs out with the new token: every refresh token is revoked                                                                                                                                                                                         | `/login`                                                                                           |
-| Sign-out while the API is down                                                                                                       | The cookie is cleared and the handler answers `204`; this browser is signed out, other devices' refresh tokens are **not** revoked                                                                                                                                                                            | `/login`, no warning (a known limit)                                                               |
+| Sign-out while the API is down                                                                                                       | The cookie is cleared and the handler answers `200 { revoked: false }`; this browser is signed out, other devices' refresh tokens are **not** revoked                                                                                                                                                         | `/login`, with a warning that other devices weren't signed out                                     |
 | API down at start-up, with a cookie                                                                                                  | `503` → `'unavailable'` → full page with Retry; Retry calls `refreshSession()` again                                                                                                                                                                                                                          | "Can't reach Relay. Check your connection." and Retry                                              |
 | API down at start-up, no cookie                                                                                                      | The refresh handler answers `401` without calling the API: the form shows; signing in then gets `503`                                                                                                                                                                                                         | The sign-in page; on submit, "Can't reach Relay. Check your connection."                           |
 | API down mid-session                                                                                                                 | Refreshes give `'unavailable'`; still signed in; proactive retry every 15 s while the token is valid; requests fail as network errors                                                                                                                                                                         | "Can't reach Relay. Check your connection." in each failing view, with Retry                       |
@@ -622,9 +630,12 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   `accessToken` is missing, isn't a JWT, or lacks `sub`, `email` or a known role stores the new
   cookie and answers `503`.
 - **Logout.** Besides a missing `Authorization`, only an API `401` on the forwarded token leads to
-  the refresh-and-retry; any other answer (`204`, `403 API_KEY_NOT_ALLOWED`, `429`, `5xx`, none)
-  goes straight to "clear, `204`". An unexpected error in the API calls still ends in "clear,
-  `204`".
+  the refresh-and-retry. The API's `204` (as built, any `2xx` with an empty body or a
+  `success: true` envelope) goes straight to "clear, `204`"; any other answer
+  (`403 API_KEY_NOT_ALLOWED`, `429`, `5xx`, not an envelope, none) to "clear,
+  `200 { revoked: false }`", and so does an unexpected error in the API calls. The API answers its
+  logout only after it revoked every token (`relay-api/src/auth/auth.controller.ts:71-78`), so that
+  answer is the only proof of revocation.
 - **The cookie's `Max-Age`** is left out when `exp` is unreadable **or** already past by the Next
   server's clock (a clock far ahead of the API's): `Max-Age=0` would delete the cookie the API just
   issued.
@@ -671,10 +682,14 @@ each handler in `src/features/session-server/model/`:
   production: the token read from and stored in `__Host-relay_rt`; a planted plain `relay_rt` beside
   it never reaches the API; a plain `relay_rt` alone → `401`, no call.
 - `handle-logout.test.ts` — `Authorization` forwarded, `204`, cookie cleared; an expired token →
-  refresh with the cookie, logout with the new token, the minted refresh token never set; no
-  `Authorization` → the same; no cookie → no refresh; a refused, rate-limited or unanswered refresh →
-  one logout only, `204`; the API down, `500`, `403` or `429` → no refresh, `204`; a bad `Origin` →
-  `403`, no call, cookie untouched; in production the retry reads and clears `__Host-relay_rt`.
+  refresh with the cookie, logout with the new token, `204`, the minted refresh token never set; no
+  `Authorization` → the same; in production the retry reads and clears `__Host-relay_rt`. Each of
+  these clears the cookie and answers `200 { revoked: false }`: an expired token and no cookie →
+  no refresh; no `Authorization` and no cookie → no API call; a refused, rate-limited, `503`,
+  unanswered or token-less refresh → one logout only; the retried logout answering `401`, `429`,
+  `503` or nothing; the first logout unanswered, `500`, `503`, HTML, `403` or `429` → no refresh;
+  the first logout stalled past 10 s; in production, `__Host-relay_rt` cleared. A bad `Origin` →
+  `403`, no call, cookie untouched.
 - `handle-proxy.test.ts` — no cookie → `307` to the encoded `next`, `/` included; an empty cookie
   counts as none; a cookie → passes, nothing written; in production a plain `relay_rt` → `307`,
   `__Host-relay_rt` → passes; the root `proxy` delegates; the matcher

@@ -43,15 +43,17 @@ server and call the API server-to-server. Their logic belongs in a slice, not in
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/session/login`   | Body `{ email, password }` → API `POST /auth/login` → set the cookie → answer `{ accessToken, user }`. Pass the API's error through unchanged (status, envelope, and the `Retry-After` header of a `429`).                                                                                                                                                                                                                                                                                                           |
 | `POST /api/session/refresh` | Read the cookie → API `POST /auth/refresh` → set the new cookie → answer `{ accessToken, user }`, with `user` = `{ id: sub, email, role }` decoded from the new access token's payload (the API returns no user here). No cookie → `401 INVALID_REFRESH_TOKEN` without calling the API and without a `Set-Cookie`; an API `401` → clear the cookie and answer `401`. A `429` (pass `Retry-After` on), any other API status or no answer → **keep the cookie** and answer `429`/`503`: the session may still be good. |
-| `POST /api/session/logout`  | Forward the browser's `Authorization` header to API `POST /auth/logout`. If the API answers `401` (the access token expired), refresh with the cookie's token and log out with the new access token: otherwise nothing is revoked. Then **always** clear the cookie → `204`.                                                                                                                                                                                                                                         |
+| `POST /api/session/logout`  | Forward the browser's `Authorization` header to API `POST /auth/logout`. If the API answers `401` (the access token expired), refresh with the cookie's token and log out with the new access token: otherwise nothing is revoked. Then **always** clear the cookie, and answer `204` only when an API logout answered `204`; anything else → `200 { revoked: false }`, so the UI can say other devices weren't signed out.                                                                                          |
 
 - **Bodies** (plan, Lead decision L6): a success is bare `{ accessToken, user }` (logout's is a
-  `204` with no body), no envelope, and never holds the refresh token. Every error is a Relay
-  envelope (`{ success: false, error: { code, message }, requestId }`), so one error parser reads
-  every answer. On login the API's errors pass through unchanged (status, envelope, and a `429`'s
-  `Retry-After`). On refresh only the API's `401` and `429` pass through; anything else is `503`
-  with the cookie kept. Logout answers `204` whatever the API says. The handler builds its own, in
-  the same shape with a generated `requestId`, for: a missing or foreign `Origin` → `403 FORBIDDEN`;
+  `204` with no body, or `200 { revoked: false }`), no envelope, and never holds the refresh
+  token. Every error is a Relay envelope
+  (`{ success: false, error: { code, message }, requestId }`), so one error parser reads every
+  answer. On login the API's errors pass through unchanged (status,
+  envelope, and a `429`'s `Retry-After`). On refresh only the API's `401` and `429` pass through;
+  anything else is `503` with the cookie kept. Logout passes no API error on: `204` when the API
+  revoked, else `200 { revoked: false }`. The handler builds its own, in the same shape with a
+  generated `requestId`, for: a missing or foreign `Origin` → `403 FORBIDDEN`;
   no answer from the API on login or refresh, or any API status but `401` and `429` on refresh →
   `503 SERVICE_UNAVAILABLE`; a login body over 60 000 bytes → `413 PAYLOAD_TOO_LARGE`, without
   calling the API; refresh with no cookie → `401 INVALID_REFRESH_TOKEN`, without calling
@@ -138,7 +140,8 @@ but an access token is checked only by its signature and `exp`
 (`src/events/events.gateway.ts:44-64`). So this browser is signed out at once, and another device
 at its next refresh: within the access token's lifetime, 15 minutes by default
 (`src/config/env.schema.ts:101`). Say exactly that in the UI: "Sign out (all devices)", with
-"Other devices are signed out within 15 minutes."
+"Other devices are signed out within 15 minutes." When the handler answers `200 { revoked: false }`
+the API didn't revoke anything: say so, since other devices stay signed in.
 
 Write all of this down as [`docs/specs/session.md`](../specs/README.md) before building it: it is
 the most failure-prone flow in the app.

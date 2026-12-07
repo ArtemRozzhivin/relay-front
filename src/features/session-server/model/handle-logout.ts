@@ -8,27 +8,33 @@ import {
 	forbiddenOriginResponse,
 	isSameOrigin,
 	noContentResponse,
+	notRevokedResponse,
 	readRefreshCookie,
 } from '../lib';
 
-async function revokeEverySession(request: NextRequest): Promise<void> {
+async function revokeEverySession(request: NextRequest): Promise<boolean> {
 	const authorization = request.headers.get('Authorization');
 	if (authorization) {
 		const result = await relayLogout(authorization);
+		if (result.kind === 'success') return true;
+
 		const expired =
 			result.kind === 'failure' &&
 			result.status === HTTP_STATUS_CODES.UNAUTHORIZED;
-		if (!expired) return;
+		if (!expired) return false;
 	}
 
 	const refreshToken = readRefreshCookie(request);
-	if (!refreshToken) return;
+	if (!refreshToken) return false;
 
-	// Logout needs a live access token; the refresh token minted here is revoked by that logout and never stored.
+	// Logout needs a live access token. The refresh token minted here is never stored, revoked or not.
 	const refreshed = await relayRefresh(refreshToken);
-	if (refreshed.kind !== 'success' || !refreshed.data.accessToken) return;
+	if (refreshed.kind !== 'success' || !refreshed.data.accessToken) {
+		return false;
+	}
 
-	await relayLogout(`Bearer ${refreshed.data.accessToken}`);
+	const retried = await relayLogout(`Bearer ${refreshed.data.accessToken}`);
+	return retried.kind === 'success';
 }
 
 export async function handleLogout(
@@ -36,9 +42,9 @@ export async function handleLogout(
 ): Promise<NextResponse> {
 	if (!isSameOrigin(request)) return forbiddenOriginResponse();
 
-	await revokeEverySession(request).catch(() => undefined);
+	const revoked = await revokeEverySession(request).catch(() => false);
 
-	const response = noContentResponse();
+	const response = revoked ? noContentResponse() : notRevokedResponse();
 	clearRefreshCookie(response);
 	return response;
 }

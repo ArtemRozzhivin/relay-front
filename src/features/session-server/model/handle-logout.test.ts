@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { apiUrl, appUrl, fail, ok, server } from '@/shared/api/msw';
@@ -54,15 +54,29 @@ function answer(url: string, resolver: Resolver) {
 
 const noContent = () => new HttpResponse(null, { status: 204 });
 
-function expectClearedNoContent(response: Response, cookieName = 'relay_rt') {
-	expect(response.status).toBe(204);
-	expect(response.body).toBeNull();
+function expectCookieCleared(response: Response, cookieName: string) {
 	const setCookie = response.headers.get('set-cookie') ?? '';
 	expect(setCookie.startsWith(`${cookieName}=;`)).toBe(true);
 	expect(setCookie).toContain('Max-Age=0');
 	expect(setCookie).toContain('HttpOnly');
 	expect(setCookie).toContain('SameSite=lax');
 	expect(setCookie).toContain('Path=/');
+}
+
+function expectClearedNoContent(response: Response, cookieName = 'relay_rt') {
+	expect(response.status).toBe(204);
+	expect(response.body).toBeNull();
+	expectCookieCleared(response, cookieName);
+}
+
+async function expectClearedNotRevoked(
+	response: Response,
+	cookieName = 'relay_rt',
+) {
+	expect(response.status).toBe(200);
+	expect(await response.json()).toStrictEqual({ revoked: false });
+	expect(response.headers.get('Cache-Control')).toBe('no-store');
+	expectCookieCleared(response, cookieName);
 }
 
 afterEach(() => {
@@ -148,7 +162,7 @@ describe('handleLogout', () => {
 		);
 	});
 
-	it('WHEN the access token has expired and there is no cookie THEN nothing is refreshed and the answer is still 204', async () => {
+	it('WHEN the access token has expired and there is no cookie THEN nothing is refreshed, the cookie is cleared and the answer is 200 { revoked: false }', async () => {
 		answer(LOGOUT_URL, () =>
 			fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized'),
 		);
@@ -158,7 +172,22 @@ describe('handleLogout', () => {
 
 		const response = await handleLogout(logoutRequest({ cookie: null }));
 
-		expectClearedNoContent(response);
+		await expectClearedNotRevoked(response);
+		expect(refreshes).toHaveLength(0);
+	});
+
+	it('WHEN neither an Authorization header nor a cookie is sent THEN the API is never called and the answer is 200 { revoked: false }', async () => {
+		const logouts = answer(LOGOUT_URL, noContent);
+		const refreshes = answer(REFRESH_URL, () =>
+			ok({ accessToken: FRESH_ACCESS, refreshToken: MINTED_TOKEN }),
+		);
+
+		const response = await handleLogout(
+			logoutRequest({ authorization: null, cookie: null }),
+		);
+
+		await expectClearedNotRevoked(response);
+		expect(logouts).toHaveLength(0);
 		expect(refreshes).toHaveLength(0);
 	});
 
@@ -174,9 +203,17 @@ describe('handleLogout', () => {
 					headers: { 'Retry-After': '30' },
 				}),
 		],
+		[
+			'the refresh answers 503',
+			() => fail(503, API_ERROR_CODES.SERVICE_UNAVAILABLE, 'Unavailable'),
+		],
 		['the refresh gets no answer', () => HttpResponse.error()],
+		[
+			'the refresh answers without an access token',
+			() => ok({ refreshToken: MINTED_TOKEN }),
+		],
 	])(
-		'WHEN the access token has expired and %s THEN no second logout is sent, the cookie is cleared and the answer is 204',
+		'WHEN the access token has expired and %s THEN no second logout is sent, the cookie is cleared and the answer is 200 { revoked: false }',
 		async (_label, refresh) => {
 			const logouts = answer(LOGOUT_URL, () =>
 				fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized'),
@@ -185,27 +222,76 @@ describe('handleLogout', () => {
 
 			const response = await handleLogout(logoutRequest());
 
-			expectClearedNoContent(response);
+			await expectClearedNotRevoked(response);
 			expect(logouts).toHaveLength(1);
 		},
 	);
 
 	it.each([
-		['is down', () => HttpResponse.error()],
+		[
+			'answers 401',
+			() => fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized'),
+		],
+		[
+			'is rate limited',
+			() => fail(429, API_ERROR_CODES.TOO_MANY_REQUESTS, 'Too many'),
+		],
+		[
+			'answers 503',
+			() => fail(503, API_ERROR_CODES.SERVICE_UNAVAILABLE, 'Unavailable'),
+		],
+		['gets no answer', () => HttpResponse.error()],
+	])(
+		'WHEN the access token has expired, the refresh succeeds and the second logout %s THEN the cookie is cleared and the answer is 200 { revoked: false }',
+		async (_label, retriedLogout) => {
+			const logouts = answer(LOGOUT_URL, (request) =>
+				request.headers.get('Authorization') === STALE_BEARER
+					? fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized')
+					: retriedLogout(),
+			);
+			answer(REFRESH_URL, () =>
+				ok({ accessToken: FRESH_ACCESS, refreshToken: MINTED_TOKEN }),
+			);
+
+			const response = await handleLogout(logoutRequest());
+
+			await expectClearedNotRevoked(response);
+			expect(logouts.map((call) => call.headers.get('Authorization'))).toEqual([
+				STALE_BEARER,
+				`Bearer ${FRESH_ACCESS}`,
+			]);
+			expect(response.headers.get('set-cookie')).not.toContain(MINTED_TOKEN);
+		},
+	);
+
+	it.each([
+		['gets no answer', () => HttpResponse.error()],
 		[
 			'answers 500',
 			() => fail(500, API_ERROR_CODES.INTERNAL_ERROR, 'Internal server error'),
+		],
+		[
+			'answers 503',
+			() => fail(503, API_ERROR_CODES.SERVICE_UNAVAILABLE, 'Unavailable'),
+		],
+		[
+			'answers with HTML',
+			() =>
+				new HttpResponse('<html>Bad gateway</html>', {
+					status: 502,
+					headers: { 'Content-Type': 'text/html' },
+				}),
 		],
 		[
 			'refuses an API key with 403',
 			() => fail(403, API_ERROR_CODES.API_KEY_NOT_ALLOWED, 'Not allowed'),
 		],
 		[
-			'rate limits the logout',
+			'is rate limited',
 			() => fail(429, API_ERROR_CODES.TOO_MANY_REQUESTS, 'Too many'),
 		],
 	])(
-		'WHEN the API %s THEN nothing is refreshed, the cookie is cleared and the answer is 204',
+		'WHEN the API logout %s THEN nothing is refreshed, the cookie is cleared and the answer is 200 { revoked: false }',
 		async (_label, logout) => {
 			answer(LOGOUT_URL, logout);
 			const refreshes = answer(REFRESH_URL, () =>
@@ -214,10 +300,44 @@ describe('handleLogout', () => {
 
 			const response = await handleLogout(logoutRequest());
 
-			expectClearedNoContent(response);
+			await expectClearedNotRevoked(response);
 			expect(refreshes).toHaveLength(0);
 		},
 	);
+
+	it('WHEN the API logout does not answer within 10 s THEN the call is aborted, nothing is refreshed and the answer is 200 { revoked: false }', async () => {
+		const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+		const timeout = vi
+			.spyOn(AbortSignal, 'timeout')
+			.mockImplementation(() => realTimeout(20));
+		answer(LOGOUT_URL, async () => {
+			await delay('infinite');
+			return noContent();
+		});
+		const refreshes = answer(REFRESH_URL, () =>
+			ok({ accessToken: FRESH_ACCESS, refreshToken: MINTED_TOKEN }),
+		);
+
+		const response = await handleLogout(logoutRequest());
+
+		expect(timeout).toHaveBeenCalledWith(10_000);
+		await expectClearedNotRevoked(response);
+		expect(refreshes).toHaveLength(0);
+	});
+
+	it('WHEN in production and the API logout fails THEN __Host-relay_rt is cleared, Secure, and the answer is 200 { revoked: false }', async () => {
+		vi.stubEnv('NODE_ENV', 'production');
+		answer(LOGOUT_URL, () =>
+			fail(503, API_ERROR_CODES.SERVICE_UNAVAILABLE, 'Unavailable'),
+		);
+
+		const response = await handleLogout(
+			logoutRequest({ cookieName: '__Host-relay_rt' }),
+		);
+
+		await expectClearedNotRevoked(response, '__Host-relay_rt');
+		expect(response.headers.get('set-cookie')).toContain('Secure');
+	});
 
 	it.each([
 		['missing', null],

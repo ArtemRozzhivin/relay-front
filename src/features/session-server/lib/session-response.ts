@@ -34,6 +34,16 @@ export function noContentResponse(): NextResponse {
 	});
 }
 
+export function notRevokedResponse(): NextResponse {
+	return NextResponse.json(
+		{ revoked: false },
+		{
+			status: HTTP_STATUS_CODES.OK,
+			headers: NO_STORE,
+		},
+	);
+}
+
 export function sessionErrorResponse(
 	status: number,
 	code: ApiErrorCode,

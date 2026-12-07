@@ -1274,7 +1274,8 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     call. Refresh: no cookie → 401 `INVALID_REFRESH_TOKEN` without a call (CCR-W1a-7); API 401
     of **any** code → clear the cookie, 401; 429 → keep, pass `Retry-After`; any other status or a timeout → keep,
     503 `SERVICE_UNAVAILABLE`. Logout: forward `Authorization`; on 401 refresh with the cookie's token
-    and retry; always clear and answer 204. Route files only re-export (SESSION-07). `proxy.ts`:
+    and retry; always clear the cookie; answer 204 only when the API confirmed a logout, else
+    200 `{ revoked: false }`. Route files only re-export (SESSION-07). `proxy.ts`:
     cookie absent on a dashboard path → `/login?next=<path>`; matcher skips `/login`, `/register`,
     `/api`, `/_next`, `/samples`, files; never calls the API (SESSION-15).
   - **Accept:** SESSION-02..07, 15, 17 (handler side), 20 (cookie kept on 429/503); SHELL-07 (proxy);
