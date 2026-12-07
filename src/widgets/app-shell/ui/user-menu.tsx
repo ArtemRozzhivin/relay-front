@@ -12,7 +12,7 @@ import {
 	useSignOut,
 } from '@/features/sign-out';
 
-import { selectViewer } from '@/entities/session';
+import { ROLE_LABELS, selectViewer } from '@/entities/session';
 
 import { ROUTING_PATH } from '@/shared/config';
 import {
@@ -25,8 +25,6 @@ import {
 	DropdownMenuTrigger,
 	Text,
 } from '@/shared/ui';
-
-import { ROLE_LABELS } from '../config';
 
 export function UserMenu(): JSX.Element | null {
 	const viewer = useSelector(selectViewer);

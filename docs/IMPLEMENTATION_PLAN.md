@@ -1864,7 +1864,7 @@ with "Sign out (all devices)".
   - **Tests:** empty state; the usage block shows the configured base URL.
   - **Docs:** `docs/pages/api-keys.md` (PDOC-10, `real`).
 
-- [ ] **F7.4 · Account page** · lane K · deps F2.6 · W4 · parallel-safe
+- [x] **F7.4 · Account page** · lane K · deps F2.6 · W4 · parallel-safe
   - **Files:** `src/_pages/account/**`, `app/(dashboard)/settings/page.tsx`, `docs/pages/account.md`.
   - **Build:** email and role; `createdAt` only when known; `SignOutButton` with the DC15 explanation;
     a note that a role change shows after the next refresh; no password, email or deletion controls.
