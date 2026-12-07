@@ -1,0 +1,38 @@
+'use client';
+
+import { useCallback } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query/react';
+
+import { getRelayError } from '@/shared/api';
+import type { RelayError } from '@/shared/types';
+
+import { useGetPipelineQuery } from '../api/pipeline';
+import type { Pipeline } from './pipeline';
+
+interface UseGetPipelineReturn {
+	pipeline: Pipeline | undefined;
+	isLoading: boolean;
+	error: RelayError | null;
+	refetch: () => void;
+}
+
+export function useGetPipeline(
+	id: string | null | undefined,
+): UseGetPipelineReturn {
+	const { currentData, isFetching, error, refetch } = useGetPipelineQuery(
+		id ? id : skipToken,
+	);
+
+	const refetchStarted = useCallback(() => {
+		// RTK throws when a skipped query is refetched.
+		if (id) void refetch();
+	}, [id, refetch]);
+
+	return {
+		// currentData, not data: when the id changes, the previous pipeline must not show as this one.
+		pipeline: currentData,
+		isLoading: currentData === undefined && isFetching,
+		error: error ? getRelayError(error) : null,
+		refetch: refetchStarted,
+	};
+}

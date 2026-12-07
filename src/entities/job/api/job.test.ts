@@ -1,0 +1,469 @@
+import { waitFor } from '@testing-library/react';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import { makeStore } from '@/app/store';
+
+import { api } from '@/shared/api';
+import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
+import { API_ROUTES } from '@/shared/config';
+
+import { job, submittedJob } from '@/__tests__/fixtures';
+
+import { jobApi } from './job';
+
+const probeApi = api.injectEndpoints({
+	endpoints: (build) => ({
+		probePipeline: build.query<unknown, string>({
+			query: (id) => API_ROUTES.PIPELINES.BY_ID(id),
+			providesTags: (_result, _error, id) => [{ type: 'Pipeline', id }],
+		}),
+	}),
+});
+
+const settle = () => new Promise((done) => setTimeout(done, 50));
+
+function countRequests(method: 'get' | 'post', path: string, answer: unknown) {
+	const seen: Request[] = [];
+	server.use(
+		http[method](`${apiUrl}${path}`, ({ request }) => {
+			seen.push(request.clone());
+			return ok(answer, { status: method === 'post' ? 202 : 200 });
+		}),
+	);
+	return seen;
+}
+
+describe('submitJob', () => {
+	it('WHEN a job is submitted THEN the key goes in the Idempotency-Key header and not in the body (X-IDEM-01)', async () => {
+		const store = makeStore();
+		const answer = submittedJob();
+		const seen = countRequests('post', API_ROUTES.JOBS.CREATE, answer);
+
+		await store
+			.dispatch(
+				jobApi.endpoints.submitJob.initiate({
+					idempotencyKey: 'key-1',
+					type: 'MOCK',
+					payload: { durationMs: 5000, steps: 10 },
+				}),
+			)
+			.unwrap();
+
+		expect(seen).toHaveLength(1);
+		expect(seen[0].headers.get('Idempotency-Key')).toBe('key-1');
+		await expect(seen[0].json()).resolves.toStrictEqual({
+			type: 'MOCK',
+			payload: { durationMs: 5000, steps: 10 },
+		});
+	});
+
+	it('WHEN the answer is a replay THEN it resolves as success and getJob holds the job without `replayed` (X-IDEM-02)', async () => {
+		const store = makeStore();
+		const answer = submittedJob({ replayed: true });
+		countRequests('post', API_ROUTES.JOBS.CREATE, answer);
+
+		const data = await store
+			.dispatch(
+				jobApi.endpoints.submitJob.initiate({
+					idempotencyKey: 'key-1',
+					type: 'MOCK',
+					payload: {},
+				}),
+			)
+			.unwrap();
+
+		const { replayed: _replayed, ...stored } = answer;
+		expect(data.replayed).toBe(true);
+		await waitFor(() =>
+			expect(
+				jobApi.endpoints.getJob.select(answer.id)(store.getState()).data,
+			).toStrictEqual(stored),
+		);
+	});
+
+	it('WHEN a submit succeeds THEN the job lists refetch', async () => {
+		const store = makeStore();
+		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));
+		countRequests('post', API_ROUTES.JOBS.CREATE, submittedJob());
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+
+		await store.dispatch(
+			jobApi.endpoints.submitJob.initiate({
+				idempotencyKey: 'key-1',
+				type: 'MOCK',
+				payload: {},
+			}),
+		);
+
+		await waitFor(() => expect(lists).toHaveLength(2));
+	});
+
+	it('WHEN a submit is refused THEN no list refetches', async () => {
+		const store = makeStore();
+		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, () =>
+				fail(429, 'TOO_MANY_UNFINISHED_JOBS', 'You have 100 unfinished jobs'),
+			),
+		);
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+
+		await store.dispatch(
+			jobApi.endpoints.submitJob.initiate({
+				idempotencyKey: 'key-1',
+				type: 'MOCK',
+				payload: {},
+			}),
+		);
+		await settle();
+
+		expect(lists).toHaveLength(1);
+	});
+});
+
+describe('cancelJob and retryJob', () => {
+	it('WHEN a cancel succeeds THEN getJob holds the answer and no GET /jobs/:id is sent (X-STATE-04)', async () => {
+		const store = makeStore();
+		const running = job({ status: 'RUNNING' });
+		const answer = {
+			...running,
+			cancelRequested: true,
+			updatedAt: '2026-12-01T09:00:03.000Z',
+		};
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(running.id),
+			running,
+		);
+		countRequests('post', API_ROUTES.JOBS.CANCEL(running.id), answer);
+		await store.dispatch(jobApi.endpoints.getJob.initiate(running.id));
+
+		await store.dispatch(jobApi.endpoints.cancelJob.initiate(running.id));
+		await settle();
+
+		expect(
+			jobApi.endpoints.getJob.select(running.id)(store.getState()).data,
+		).toStrictEqual(answer);
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN a retry succeeds THEN getJob takes the reset job from the answer, cancelRequested cleared too (JOB-08)', async () => {
+		const store = makeStore();
+		const dead = job({ status: 'DEAD_LETTERED', cancelRequested: true });
+		const answer = job({
+			id: dead.id,
+			status: 'QUEUED',
+			attempts: 0,
+			createdAt: dead.createdAt,
+			updatedAt: '2026-12-01T09:10:00.000Z',
+		});
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(dead.id), dead);
+		countRequests('post', API_ROUTES.JOBS.RETRY(dead.id), answer);
+		await store.dispatch(jobApi.endpoints.getJob.initiate(dead.id));
+
+		await store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id }));
+		await settle();
+
+		expect(
+			jobApi.endpoints.getJob.select(dead.id)(store.getState()).data,
+		).toMatchObject({
+			status: 'QUEUED',
+			attempts: 0,
+			error: null,
+			result: null,
+			progress: null,
+			cancelRequested: false,
+			startedAt: null,
+			finishedAt: null,
+		});
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN a retry starts over THEN the request carries from=start, and a resume carries no query (JOB-08)', async () => {
+		const store = makeStore();
+		const dead = job({ status: 'DEAD_LETTERED', type: 'import.csv' });
+		const seen = countRequests(
+			'post',
+			API_ROUTES.JOBS.RETRY(dead.id),
+			job({ id: dead.id, type: 'import.csv' }),
+		);
+
+		await store.dispatch(
+			jobApi.endpoints.retryJob.initiate({ id: dead.id, from: 'start' }),
+		);
+		await store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id }));
+
+		expect(seen.map((request) => new URL(request.url).search)).toStrictEqual([
+			'?from=start',
+			'',
+		]);
+		expect(
+			seen.every((request) => !request.headers.has('Idempotency-Key')),
+		).toBe(true);
+	});
+
+	it('WHEN the cached job is newer than the answer THEN the cached copy is kept', async () => {
+		const store = makeStore();
+		const running = job({ status: 'RUNNING' });
+		const cancelled = {
+			...running,
+			status: 'CANCELLED' as const,
+			cancelRequested: true,
+			updatedAt: '2026-12-01T09:00:09.000Z',
+		};
+		const answer = {
+			...running,
+			cancelRequested: true,
+			updatedAt: '2026-12-01T09:00:03.000Z',
+		};
+		countRequests('get', API_ROUTES.JOBS.BY_ID(running.id), cancelled);
+		countRequests('post', API_ROUTES.JOBS.CANCEL(running.id), answer);
+		await store.dispatch(jobApi.endpoints.getJob.initiate(running.id));
+
+		await store.dispatch(jobApi.endpoints.cancelJob.initiate(running.id));
+		await settle();
+
+		expect(
+			jobApi.endpoints.getJob.select(running.id)(store.getState()).data,
+		).toStrictEqual(cancelled);
+	});
+
+	it('WHEN a pipeline job is cancelled THEN the job lists and that pipeline refetch, the job itself does not', async () => {
+		const store = makeStore();
+		const pipelineId = crypto.randomUUID();
+		const batch = job({ type: 'ai.enrich', status: 'QUEUED', pipelineId });
+		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([batch]));
+		const pipelines = countRequests(
+			'get',
+			API_ROUTES.PIPELINES.BY_ID(pipelineId),
+			{},
+		);
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(batch.id), batch);
+		countRequests('post', API_ROUTES.JOBS.CANCEL(batch.id), {
+			...batch,
+			status: 'CANCELLED',
+		});
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+		await store.dispatch(probeApi.endpoints.probePipeline.initiate(pipelineId));
+		await store.dispatch(jobApi.endpoints.getJob.initiate(batch.id));
+
+		await store.dispatch(jobApi.endpoints.cancelJob.initiate(batch.id));
+
+		await waitFor(() => expect(lists).toHaveLength(2));
+		await waitFor(() => expect(pipelines).toHaveLength(2));
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN a cancel is refused THEN nothing refetches', async () => {
+		const store = makeStore();
+		const done = job({ status: 'SUCCEEDED' });
+		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([done]));
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.CANCEL(done.id)}`, () =>
+				fail(409, 'JOB_ALREADY_FINISHED', 'The job has already finished'),
+			),
+		);
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+
+		await store.dispatch(jobApi.endpoints.cancelJob.initiate(done.id));
+		await settle();
+
+		expect(lists).toHaveLength(1);
+	});
+});
+
+describe('retryDeadLetters', () => {
+	it('WHEN a dry run answers THEN no list and no pipeline refetches', async () => {
+		const store = makeStore();
+		const pipelineId = crypto.randomUUID();
+		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));
+		const deadLetters = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTERS,
+			page([]),
+		);
+		const pipelines = countRequests(
+			'get',
+			API_ROUTES.PIPELINES.BY_ID(pipelineId),
+			{},
+		);
+		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
+			redriven: 0,
+			remaining: 42,
+		});
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+		await store.dispatch(jobApi.endpoints.getDeadLetters.initiate({}));
+		await store.dispatch(probeApi.endpoints.probePipeline.initiate(pipelineId));
+
+		await store.dispatch(
+			jobApi.endpoints.retryDeadLetters.initiate({
+				errorCode: 'ATTEMPTS_EXHAUSTED',
+				dryRun: true,
+			}),
+		);
+		await settle();
+
+		await expect(runs[0].json()).resolves.toStrictEqual({
+			errorCode: 'ATTEMPTS_EXHAUSTED',
+			dryRun: true,
+		});
+		expect(
+			[lists, deadLetters, pipelines].map((seen) => seen.length),
+		).toStrictEqual([1, 1, 1]);
+	});
+
+	it('WHEN a re-drive answers THEN the job lists and every pipeline refetch', async () => {
+		const store = makeStore();
+		const pipelineId = crypto.randomUUID();
+		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));
+		const deadLetters = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTERS,
+			page([]),
+		);
+		const pipelines = countRequests(
+			'get',
+			API_ROUTES.PIPELINES.BY_ID(pipelineId),
+			{},
+		);
+		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
+			redriven: 42,
+			remaining: 0,
+		});
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+		await store.dispatch(jobApi.endpoints.getDeadLetters.initiate({}));
+		await store.dispatch(probeApi.endpoints.probePipeline.initiate(pipelineId));
+
+		await store.dispatch(
+			jobApi.endpoints.retryDeadLetters.initiate({
+				type: 'ai.enrich',
+				deadLetteredTo: '2026-12-01T10:00:00.000Z',
+				limit: 500,
+				dryRun: false,
+			}),
+		);
+
+		await waitFor(() =>
+			expect(
+				[lists, deadLetters, pipelines].map((seen) => seen.length),
+			).toStrictEqual([2, 2, 2]),
+		);
+		await expect(runs[0].json()).resolves.toStrictEqual({
+			type: 'ai.enrich',
+			deadLetteredTo: '2026-12-01T10:00:00.000Z',
+			limit: 500,
+			dryRun: false,
+		});
+	});
+});
+
+describe('countDeadLetters', () => {
+	it('WHEN two subscribers ask for one filter THEN one POST with dryRun: true answers both with `remaining` (FAIL-03)', async () => {
+		const store = makeStore();
+		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
+			redriven: 0,
+			remaining: 7,
+		});
+
+		const [first, second] = await Promise.all([
+			store.dispatch(
+				jobApi.endpoints.countDeadLetters.initiate({
+					errorCode: 'TERMINAL_FAILURE',
+				}),
+			),
+			store.dispatch(
+				jobApi.endpoints.countDeadLetters.initiate({
+					errorCode: 'TERMINAL_FAILURE',
+				}),
+			),
+		]);
+
+		expect([first.data, second.data]).toStrictEqual([7, 7]);
+		expect(runs).toHaveLength(1);
+		await expect(runs[0].json()).resolves.toStrictEqual({
+			errorCode: 'TERMINAL_FAILURE',
+			dryRun: true,
+		});
+	});
+
+	it('WHEN every Job and Pipeline tag is invalidated THEN the count is not asked again', async () => {
+		const store = makeStore();
+		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
+			redriven: 0,
+			remaining: 7,
+		});
+		await store.dispatch(
+			jobApi.endpoints.countDeadLetters.initiate({
+				errorCode: 'TERMINAL_FAILURE',
+			}),
+		);
+
+		store.dispatch(api.util.invalidateTags(['Job', 'Pipeline', 'Product']));
+		await settle();
+
+		expect(runs).toHaveLength(1);
+	});
+});
+
+describe('getDeadLetters', () => {
+	it('WHEN the dates carry an offset THEN `+` is sent as %2B and reads back unchanged (FAIL-01)', async () => {
+		const store = makeStore();
+		const seen = countRequests('get', API_ROUTES.JOBS.DEAD_LETTERS, page([]));
+
+		await store.dispatch(
+			jobApi.endpoints.getDeadLetters.initiate({
+				type: 'image.process',
+				errorCode: 'DELIVERY_ABANDONED',
+				deadLetteredFrom: '2026-12-01T10:00:00+02:00',
+				deadLetteredTo: '2026-12-02T10:00:00+02:00',
+			}),
+		);
+
+		const url = new URL(seen[0].url);
+		expect(url.search).toContain(
+			'deadLetteredFrom=2026-12-01T10%3A00%3A00%2B02%3A00',
+		);
+		expect(url.search).not.toContain('+');
+		expect(Object.fromEntries(url.searchParams)).toStrictEqual({
+			type: 'image.process',
+			errorCode: 'DELIVERY_ABANDONED',
+			deadLetteredFrom: '2026-12-01T10:00:00+02:00',
+			deadLetteredTo: '2026-12-02T10:00:00+02:00',
+		});
+	});
+});
+
+describe('the cached pages', () => {
+	it('WHEN a loaded row is patched with updateQueryData THEN the draft is { pages, pageParams } and every page stays (X-LIST-03)', async () => {
+		const store = makeStore();
+		const [first, second] = [
+			job({ status: 'RUNNING' }),
+			job({ status: 'QUEUED' }),
+		];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) =>
+				new URL(request.url).searchParams.get('cursor') === 'c1'
+					? ok(page([second]))
+					: ok(page([first], 'c1')),
+			),
+		);
+		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+		await store.dispatch(
+			jobApi.endpoints.getJobs.initiate({}, { direction: 'forward' }),
+		);
+
+		store.dispatch(
+			jobApi.util.updateQueryData('getJobs', {}, (draft) => {
+				expect(draft.pageParams).toStrictEqual([null, 'c1']);
+				draft.pages[1].items[0].progress = { processed: 1, total: 3 };
+			}),
+		);
+
+		const data = jobApi.endpoints.getJobs.select({})(store.getState()).data;
+		expect(data?.pages.map((loaded) => loaded.items)).toStrictEqual([
+			[first],
+			[{ ...second, progress: { processed: 1, total: 3 } }],
+		]);
+	});
+});

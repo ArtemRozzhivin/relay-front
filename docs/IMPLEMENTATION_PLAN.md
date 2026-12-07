@@ -1403,7 +1403,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 
 ### Tasks
 
-- [ ] **F3.1 · Job endpoints and hooks** · lane J · deps G1 · W2 · ⚠ `src/entities/job/{api,model}` (one owner)
+- [x] **F3.1 · Job endpoints and hooks** · lane J · deps G1 · W2 · ⚠ `src/entities/job/{api,model}` (one owner)
   - **Scaffold, one at a time:** `npx plop endpoint job get-jobs infinite`, `… get-job query`,
     `… submit-job mutation`, `… cancel-job mutation`, `… retry-job mutation`,
     `… get-dead-letters infinite`, `… retry-dead-letters mutation`, `… count-dead-letters query`,
@@ -1427,7 +1427,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     header; a dry run refetches no list; two `countDeadLetters` subscribers → one POST with
     `dryRun: true`; `pages` can be patched with `updateQueryData`.
 
-- [ ] **F3.2 · Job UI pieces** · lane J · deps G1 · W2 · parallel-safe (`src/entities/job/ui/**`)
+- [x] **F3.2 · Job UI pieces** · lane J · deps G1 · W2 · parallel-safe (`src/entities/job/ui/**`)
   - **Build:** `JobStatusBadge`, `JobProgress` ("{processed} rows read" for an import),
     `AttemptsLabel`, `JobTypeLabel`, `JobErrorMessage` (meaning + `error.message` for domain codes
     only, AD2; the `IMPORT_MOSTLY_INVALID` hint), `JobResultSummary` per type (`superseded`,
@@ -1436,7 +1436,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
   - **Tests:** one per component (CANCELLED with an old `ATTEMPT_FAILED` → Cancelled, no failure
     text; a RUNNING import shows no total; AI results show superseded).
 
-- [ ] **F3.3 · Job event merge** · lane J · deps F3.1 · W3 · ⚠ `src/entities/job/model`
+- [x] **F3.3 · Job event merge** · lane J · deps F3.1 · W3 · ⚠ `src/entities/job/model`
   - **Files:** `src/entities/job/model/{apply-job-event,select-cached-job-type,select-loaded-job-list-pages}.ts`, `model/index.ts`.
   - **Build:** `applyJobEvent(event)` — a thunk that patches caches per realtime.md R1–R7 and
     **returns** the tags to schedule; `selectCachedJobType(state, id)` (via
@@ -1494,7 +1494,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     both empty states.
   - **Docs:** `docs/pages/jobs.md` (PDOC-04, `real`).
 
-- [ ] **F3.7 · Cancel and retry actions** · lane J · deps F3.1 · W3 · parallel-safe
+- [x] **F3.7 · Cancel and retry actions** · lane J · deps F3.1 · W3 · parallel-safe
   - **Files:** `src/features/{cancel-job,retry-job}/**`, `docs/specs/job-actions.md`.
   - **Build:** `CancelJobButton` when `canCancel`, Stopping… while pending, post-202 copy from
     `effectCommitted`; `JOB_ALREADY_FINISHED` → copy + refetch, `JOB_NOT_CANCELLABLE` → copy.
@@ -1507,7 +1507,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     message.
   - **Docs:** `docs/specs/job-actions.md` (SPEC-02) with **Never:** lines.
 
-- [ ] **F3.8 · Download error report** · lane J · deps F3.1 · W3 · parallel-safe
+- [x] **F3.8 · Download error report** · lane J · deps F3.1 · W3 · parallel-safe
   - **Files:** `src/features/download-error-report/**`.
   - **Build:** shown when `canDownloadErrorReport`; each click fetches a fresh link →
     `window.location.assign(url)`; `ERROR_REPORT_NOT_FOUND` copy; busy while fetching.
@@ -1561,7 +1561,7 @@ Gate **G4**.
 
 ### Tasks
 
-- [ ] **F4.1 · Pipeline and upload data** · lane P · deps G1 · W2 · ⚠ `src/entities/{pipeline,upload}`
+- [x] **F4.1 · Pipeline and upload data** · lane P · deps G1 · W2 · ⚠ `src/entities/{pipeline,upload}`
   - **Build:** `getPipeline(id)`; `startPipeline({ key, idempotencyKey })` (header, upsert, `replayed`
     = success with current state); `createUploadSlip()` (no body);
     `model/refresh-unfinished-pipelines.ts` (on any event, returns `{Pipeline,id}` for each cached
@@ -1778,7 +1778,7 @@ paging through everything.
 
 ### Tasks
 
-- [ ] **F6.1 · Product data and event reaction** · lane C · deps G1 · W2 · ⚠ `src/entities/product/{api,model}`
+- [x] **F6.1 · Product data and event reaction** · lane C · deps G1 · W2 · ⚠ `src/entities/product/{api,model}`
   - **Build:** `getProducts` infinite, `limit` ≤ 100, no other params;
     `model/refresh-products-on-job-event.ts(event, cachedType)` → `[{Product,'LIST'}]` on SUCCEEDED
     unless the type is MOCK or CHARGE (unknown counts, DC3), its job types imported from
@@ -1790,7 +1790,7 @@ paging through everything.
   - **Tests:** Load more sends the cursor; reaction table (MOCK → none, unknown → LIST, RUNNING →
     none); two loaded pages → `selectLoadedProductPages` is 2.
 
-- [ ] **F6.2 · Product UI pieces** · lane C · deps F6.1 · W3 · parallel-safe (`src/entities/product/ui/**`)
+- [x] **F6.2 · Product UI pieces** · lane C · deps F6.1 · W3 · parallel-safe (`src/entities/product/ui/**`)
   - **Build:** `ProductThumbnail` — plain `<img>`, fixed square, `object-contain`, `image.thumb` only;
     keeps the signed URL it holds while its path (URL minus query) is unchanged, **until it fails to
     load**: on error it marks it stale and calls `onExpired` once, then adopts the next `src` prop
@@ -1834,27 +1834,29 @@ with "Sign out (all devices)".
 
 ### Tasks
 
-- [ ] **F7.1 · API key data and UI** · lane K · deps G1 · W2 · ⚠ `src/entities/api-key`
+- [x] **F7.1 · API key data and UI** · lane K · deps G1 · W2 · ⚠ `src/entities/api-key`
   - **Build:** `getApiKeys` (plain array; item tags + LIST); `createApiKey` (LIST; the secret only in
     the mutation result); `revokeApiKey(id)`; UI `ApiKeyPrefix`, `ApiKeyScopes`, `ApiKeyStatus`, last
     used ("never").
   - **Accept:** KEYS-01 (data, display), KEYS-05 (transport); X-LIST-02.
   - **Tests:** revoke refetches the list; no query cache entry holds a `key` field.
 
-- [ ] **F7.2 · Create and revoke** · lane K · deps F7.1 · W3 · parallel-safe
+- [x] **F7.2 · Create and revoke** · lane K · deps F7.1 · W3 · parallel-safe
   - **Files:** `src/features/{create-api-key,revoke-api-key}/**`, `docs/specs/api-keys.md`.
   - **Build:** name (trimmed, 1–100) + scopes (≥ 1); the secret once in a `Modal` with `CopyButton`,
-    closing calls the mutation's `reset()`; "New key" disabled while an active key exists;
+    held only in the dialog's own state and dropped on close (`useCreateApiKey` runs the mutation
+    untracked, so the store never holds it, and there is no `reset()`); never the raw
+    `apiKeyApi.useCreateApiKeyMutation`; "New key" disabled while an active key exists;
     `API_KEYS_DISABLED` keeps the list; `TOO_MANY_API_KEYS` and the hour-long 429 (minutes, no
     retry: AD1); validation under fields; revoke behind a confirm `Modal`; `API_KEY_NOT_FOUND` →
-    refetch.
+    the copy, then the caller refetches the list (a refused revoke invalidates nothing).
   - **Accept:** KEYS-02..05, 07..09; SPEC-06; M10.
   - **Tests:** the secret is gone after closing (store and DOM); disabled with an active key; 403
     keeps the list; revoke needs the confirm.
   - **Docs:** `docs/specs/api-keys.md` (SPEC-06), **Never:** (store, log or re-show the secret;
     enable "New key" while a key is active).
 
-- [ ] **F7.3 · API keys page** · lane K · deps F7.2 · W4 · parallel-safe
+- [x] **F7.3 · API keys page** · lane K · deps F7.2 · W4 · parallel-safe
   - **Files:** `src/_pages/api-keys/**`, `app/(dashboard)/settings/api-keys/page.tsx`, `docs/pages/api-keys.md`.
   - **Build:** list, actions, empty state; "Using your key" (Bearer against `NEXT_PUBLIC_API_URL`,
     what `read` and `write` allow, a `curl` example, link to `/docs`); rotation = revoke then create.

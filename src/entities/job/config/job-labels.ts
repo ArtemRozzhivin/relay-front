@@ -84,5 +84,5 @@ export const JOB_RESULT_LABELS = {
 	withoutImage: 'Without image',
 	sleptMs: 'Slept',
 	charged: 'Charged',
-	reference: 'Reference',
+	reference: 'Charge reference',
 } as const;
