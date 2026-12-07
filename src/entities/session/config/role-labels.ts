@@ -1,4 +1,4 @@
-import type { Role } from '@/entities/session';
+import type { Role } from '../model/session';
 
 export const ROLE_LABELS: Record<Role, string> = {
 	USER: 'User',
