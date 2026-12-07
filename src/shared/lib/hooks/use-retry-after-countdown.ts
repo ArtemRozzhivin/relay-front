@@ -6,6 +6,7 @@ export type RetryAfterCountdown = {
 	remaining: number;
 	isBlocked: boolean;
 	start: (seconds: number | null | undefined) => void;
+	reset: () => void;
 };
 
 const SECOND_MS = 1000;
@@ -25,6 +26,11 @@ export function useRetryAfterCountdown(): RetryAfterCountdown {
 		setRemaining(whole);
 	}, []);
 
+	const reset = useCallback((): void => {
+		setDeadline(null);
+		setRemaining(0);
+	}, []);
+
 	useEffect(() => {
 		if (deadline === null) return;
 
@@ -37,5 +43,5 @@ export function useRetryAfterCountdown(): RetryAfterCountdown {
 		return () => clearInterval(timer);
 	}, [deadline]);
 
-	return { remaining, isBlocked: remaining > 0, start };
+	return { remaining, isBlocked: remaining > 0, start, reset };
 }

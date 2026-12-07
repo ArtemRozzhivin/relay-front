@@ -494,9 +494,9 @@ Every PR also passes the gate recipe before it is offered.
 | PR24  | `feat(jobs): add the jobs list and job details pages`                           | `feat/jobs-pages`         | F3.5, F3.6, F3.9  | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                         | **G3**                                                                                                      |
 | PR25  | `feat(imports): add csv checks, the s3 uploader and the start-import flow`      | `feat/start-import`       | F4.3, F4.4        | PR24   | The import feature without its page: CSV checks in the browser, XHR upload to the slip, the submit state machine; `csv-import.md`, ADR 0005             | Order, same-key retry and `AccessDenied` tests                                                              |
 | PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.2, F4.5        | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
-| PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.7, F4.8  | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                     | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
+| PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.8        | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                     | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
 | PR28  | `docs(demo): add the failed-ai-batch demo kit`                                  | `docs/demo-kit`           | F4.9              | PR27   | `docs/demo.md`, two CSVs and a README link: a failed AI batch, fixed and retried in three minutes                                                       | **G4**, the kit's story included, on the user's local worker with `FAKE_LLM_DIRECTIVES=true`                |
-| PR29  | `feat(failed): add the failed-jobs page with retry all`                         | `feat/failed-jobs`        | F5.1, F5.2        | PR28   | `/failed`: reason tabs with counts, Retry one, the capped Retry-all loop with Resume; `dead-letter-redrive.md`                                          | **G5**                                                                                                      |
+| PR29  | `feat(failed): add the failed-jobs page with retry all`                         | `feat/failed-jobs`        | F4.7, F5.1, F5.2  | PR28   | `/failed`: reason tabs with counts, Retry one, the capped Retry-all loop with Resume; `dead-letter-redrive.md`                                          | **G5**                                                                                                      |
 | PR30  | `feat(products): add the products page`                                         | `feat/products-page`      | F6.3              | PR29   | `/products` with Load more, live refresh, the loaded-rows filter, the detail modal                                                                      | **G6**                                                                                                      |
 | PR31  | `feat(api-keys): add api key creation, revocation and the keys page`            | `feat/api-keys`           | F7.1, F7.2, F7.3  | PR30   | `/settings/api-keys`: the secret shown once, one active key, revoke behind a confirm; `api-keys.md`                                                     | Create → `curl` with the key → 200; revoke → 401                                                            |
 | PR32  | `feat(account): add the account page`                                           | `feat/account`            | F7.4              | PR31   | `/settings`: email, role, `createdAt` when known, sign out of every device                                                                              | **G7**                                                                                                      |
@@ -508,6 +508,9 @@ Every PR also passes the gate recipe before it is offered.
 | PR38  | `fix: close the states and accessibility sweep findings`                        | `fix/states-a11y-sweep`   | F10.2             | PR37   | One `fix(<scope>)` commit per finding: states, keyboard paths, focus, labels, both themes                                                               | The sweep's per-page list, both themes                                                                      |
 | PR39  | `docs: sweep the docs and hand over`                                            | `docs/handover`           | F10.3             | PR38   | Page docs equal to the pages, Task 0 all ticked, README and SCRIPTS current, the CCR log closed                                                         | **G10** while F10.4 is parked                                                                               |
 | PR40  | `chore(deploy): prepare the production build` — **blocked on U3, U4**           | `chore/deploy`            | F10.4             | PR39   | The production `NEXT_PUBLIC_API_URL`, hosting, the CI env, a hosting ADR                                                                                | `npm run build` with the production env; **G10** once F10.4 is done                                         |
+
+F4.7 moved from PR27 to PR29 (2026-12-07): the failed-jobs page needs the dead-letters table, which needs
+F3.7 alone, so PR29 stacks on PR23 (job actions) and PR27 builds on it once PR22 and PR29 have merged.
 
 _Why the freeze is ten PRs (PR05–PR14):_ each holds one or two contracts a reviewer can read on its
 own; a single freeze PR would be the project's largest diff. _Why F3.4 is its own PR:_ it is the
@@ -1647,7 +1650,7 @@ Gate **G4**.
     its status and summary don't: PIPE-14), **Never:** (offer a pipeline cancel, Cancel on the import
     stage included; derive status from the summary).
 
-- [ ] **F4.7 · Dead-letters table widget** · lane P · deps F3.1, F3.2, F3.7 · W4 · parallel-safe
+- [x] **F4.7 · Dead-letters table widget** · lane P · deps F3.1, F3.2, F3.7 · W4 · parallel-safe
   - **Files:** `src/widgets/dead-letters-table/**`.
   - **Build:** rows: type, reason in plain words + message, attempts, failed (relative), pipeline and
     details links, `RetryJobButton` (Start over for imports); `items` + Load-more props; empty state.
@@ -1719,12 +1722,12 @@ the caps and the 10-a-minute bulk limit.
 
 ### Tasks
 
-- [ ] **F5.1 · Bulk re-drive** · lane F · deps F3.1 · W4 · parallel-safe
+- [x] **F5.1 · Bulk re-drive** · lane F · deps F3.1 · W4 · parallel-safe
   - **Files:** `src/features/redrive-dead-letters/**`, `docs/specs/dead-letter-redrive.md`.
   - **Build:** `model/use-redrive-dead-letters.ts` + `ui/RedriveButton` take the full filter
     `{ type?, errorCode, deadLetteredFrom?, deadLetteredTo? }` and send it unchanged in the dry run
     and every loop call (FAIL-07: "with the current filters"), replacing only `deadLetteredTo` with
-    min(the user's "to", now), fixed at confirm; dry run → "Retry {remaining} failed jobs?"; loop
+    min(the user's "to", now), fixed at the Retry all click, so the dry run counts exactly what the loop retries; dry run → "Retry {remaining} failed jobs?"; loop
     while `remaining > 0 && redriven > 0` with `limit: 500, dryRun: false` as JSON number and boolean;
     progress "Retried {n} so far"; `redriven: 0` with `remaining > 0` → stop with the caps-full copy;
     429 → stop, countdown, **Resume** after `Retry-After` (U12); network → stop with the count; every
@@ -1737,7 +1740,7 @@ the caps and the 10-a-minute bulk limit.
   - **Docs:** `dead-letter-redrive.md` (SPEC-05) with **Never:** (no automatic resume; no request
     without a filter).
 
-- [ ] **F5.2 · Failed-jobs page** · lane F · deps F5.1, F4.7 · W5 · parallel-safe
+- [x] **F5.2 · Failed-jobs page** · lane F · deps F5.1, F4.7 · W5 · parallel-safe
   - **Files:** `src/_pages/failed-jobs/**`, `app/(dashboard)/failed/page.tsx`, `docs/pages/failed-jobs.md`.
   - **Build:** nuqs filters type, reason tab (`errorCode`), from, to; native `datetime-local` → ISO
     with the local offset, `from < to` checked (L15); three reason tabs with counts from F3.1's
