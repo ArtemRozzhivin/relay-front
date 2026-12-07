@@ -144,7 +144,9 @@ toast, unless the caller handles that error code itself.
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
   on every remount and refetch, and it can't hold the Reference or a Retry
-  button. A lazy query a user action fires counts as a mutation here (below).
+  button. A lazy query a user action fires counts as a mutation here (below),
+  except that it toasts a `kind: 'network'` failure itself: the middleware
+  sees only mutations.
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
   success, the `RelayError` on failure. They toast a failure unless its `code`
   is in `handledCodes`, and never toast a `kind: 'network'` failure:
