@@ -24,6 +24,11 @@ const isBrowser = typeof window !== 'undefined';
 	AsyncLocalStorage;
 
 if (isBrowser) {
+	// jsdom has no pointer capture or scrolling, which Radix Select calls when it opens.
+	Element.prototype.hasPointerCapture ??= () => false;
+	Element.prototype.releasePointerCapture ??= () => {};
+	Element.prototype.scrollIntoView ??= () => {};
+
 	// A class, not a vi.fn(), so a test's vi.resetAllMocks() can't empty it.
 	globalThis.ResizeObserver = class ResizeObserverStub {
 		observe(): void {}

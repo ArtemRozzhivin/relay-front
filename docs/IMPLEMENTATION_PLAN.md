@@ -1474,13 +1474,13 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
   - **Tests:** a page renders and Load more appends; empty → `emptyState`; 500 → the reference;
     `pipelineId` → a link.
 
-- [ ] **F3.6 · Jobs page** · lane J · deps F3.5 · W4 · parallel-safe
+- [x] **F3.6 · Jobs page** · lane J · deps F3.5 · W4 · parallel-safe
   - **Files:** `src/_pages/jobs/**`, `app/(dashboard)/jobs/page.tsx`, `docs/pages/jobs.md`.
   - **Build:** `model/use-jobs-filters.ts` (nuqs `parseAsStringLiteral`, unknown values dropped);
     `Select` filter bar with UI names; empty states (none at all → start an import; no match → clear
     filters).
   - **Accept:** JOBS-01, 04 (via F3.4), 05, 06, 07; X-URL-01.
-  - **Tests:** `?status=FAILED` sends it; `?status=bogus` sends nothing; changing type updates the URL;
+  - **Tests:** `?status=DEAD_LETTERED` sends it (the URL holds API values; `FAILED` is dropped); `?status=bogus` sends nothing; changing type updates the URL;
     both empty states.
   - **Docs:** `docs/pages/jobs.md` (PDOC-04, `real`).
 

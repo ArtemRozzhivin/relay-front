@@ -1,0 +1,151 @@
+---
+routes:
+  - /jobs
+page: jobs
+status: real
+---
+
+# Jobs
+
+## Purpose
+
+Lists every job of the account, newest first, so its owner can see what is waiting, running,
+finished, failed or cancelled, narrow the list to one status and one type, and open any job or its
+pipeline.
+
+## Access
+
+Signed-in users only. Each account sees its own jobs, however they were started: imports and their
+pipeline steps, and jobs sent with the account's API keys. A signed-out visitor is sent to Sign in
+and comes back to this page, filters included, after signing in.
+
+## User flows
+
+### Browse the jobs
+
+- **Starts from:** Jobs in the navigation, or a link to this page.
+- **Goal:** see what Relay is doing, or did, for the account.
+- **Steps:** read the list; press **Load more** at the bottom for older jobs.
+- **Result:** the older jobs are added under the ones already shown. **Load more** disappears once
+  the oldest job is shown.
+- **Next:** open a job, or its pipeline.
+- **Blocked when:** —
+
+### Filter the list
+
+- **Starts from:** the Status and Type filters above the list.
+- **Goal:** find jobs of one status, one type, or both.
+- **Steps:** pick a status, a type, or both. **Any status** or **Any type** removes that filter.
+- **Result:** the list starts again from the newest job that matches. The filters are kept in the
+  page's address, so a filtered list survives a reload and can be bookmarked or shared.
+- **Next:** open a job, change the filters, or clear them.
+- **Blocked when:** one status and one type at most; there is no date, pipeline or text filter.
+
+### Clear the filters when nothing matches
+
+- **Starts from:** the "No jobs match these filters" message.
+- **Goal:** get back to the whole list.
+- **Steps:** press **Clear filters**.
+- **Result:** both filters are removed from the page and its address, and every job shows again.
+- **Next:** browse or filter again.
+- **Blocked when:** —
+
+### Start the first import
+
+- **Starts from:** the "No jobs yet" message, shown when the account has no jobs.
+- **Goal:** give Relay its first work.
+- **Steps:** press **Start an import**.
+- **Result:** New import opens.
+- **Next:** once the import starts, its jobs appear here.
+- **Blocked when:** —
+
+### Open a job or its pipeline
+
+- **Starts from:** a row of the list.
+- **Goal:** see one job in full, or the pipeline it belongs to.
+- **Steps:** click the job's type, or anywhere else on its row, to open the job. Click **View
+  pipeline** to open its pipeline instead.
+- **Result:** the job's page, or its pipeline's page, opens.
+- **Next:** —
+- **Blocked when:** selecting text in a row doesn't open the job.
+
+## What's on the page
+
+The title "Jobs", then the Status and Type filters. Under them, the list of jobs, newest first:
+each row shows the job's type, its status, its progress, its attempts, when it was created, and a
+link to its pipeline when it belongs to one. **Load more** sits under the list while older jobs
+remain. The list never says how many jobs there are in total.
+
+While the page is open, rows follow their jobs live: progress, attempts and messages change in
+place. When a job changes status, or a new job starts, the list reloads by itself within a few
+seconds; the more pages are loaded, the longer it waits between reloads.
+
+## Fields, filters & statuses
+
+| Name     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                               |
+| -------- | ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status   | Filter | Optional    | **Any status** (the default), Waiting, Running, Done, Failed or Cancelled. One at a time. Waiting also holds jobs being retried, and Running jobs being stopped: "Retrying" and "Stopping…" can't be picked. Kept in the address              |
+| Type     | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. One at a time. Kept in the address                                                                                                                    |
+| Type     | Column | Always      | The job's type, as in the Type filter. A link to the job's page                                                                                                                                                                               |
+| Status   | Column | Always      | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with "Attempt {n} of {max}" once an attempt has failed · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                       |
+| Progress | Column | Conditional | "{done} of {total}" with a bar; "{n} rows read" or "{n} processed" when the job reports no total; "Stopped at …" for a cancelled job. The job's own progress message, when it has one, shows under it. Empty when the job reports no progress |
+| Attempts | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                             |
+| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"). Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                    |
+| Pipeline | Column | Conditional | **View pipeline**, a link to the pipeline the job belongs to. Empty for a job outside a pipeline                                                                                                                                              |
+
+## States & messages
+
+| State        | When                                                                   | What the user sees                                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading      | the page opens, or a filter changes                                    | placeholder rows in the shape of the list; screen readers hear "Loading jobs…"                                                                             |
+| Loading more | **Load more** is pressed                                               | a spinner in the button, which can't be pressed again until the jobs arrive                                                                                |
+| Empty        | the account has no jobs, and no filter is set                          | "No jobs yet" — "Start an import and its jobs show up here as they run." and the **Start an import** button                                                |
+| Empty        | a filter is set and no job matches it                                  | "No jobs match these filters" — "Try another status or type, or clear the filters." and the **Clear filters** button                                       |
+| Error        | Relay answers with an unexpected error                                 | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                 |
+| Error        | too many requests                                                      | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more, "… try again shortly." with no wait given), the reference, and **Retry** |
+| Error        | Relay is unavailable                                                   | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                  |
+| Error        | Relay doesn't answer at all                                            | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                               |
+| Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again                        |
+| Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                        |
+
+**Retry** loads the list again. The table is announced to screen readers as "Jobs".
+
+## Known limitations
+
+- One status and one type at most: the list can't show, for example, Failed and Cancelled together.
+- No filter by date, by pipeline, or by text; no other order than newest first.
+- No total: the page never says how many jobs there are, only whether there are more to load.
+- "Retrying" and "Stopping…" can't be filtered on: they are Waiting and Running jobs to Relay.
+- Relay sends the account's jobs at most 300 times a minute, every open tab together, and each
+  page of the list counts once; past that, the "Too many requests" message shows until the wait
+  ends.
+- A mistyped filter in the address stays in the address, ignored, until that filter is changed or
+  the filters are cleared.
+
+## For developers
+
+- **Code:** `src/_pages/jobs` composes `JobsTable` (`src/widgets/jobs-table`) with the page's own
+  `JobsFilterBar` and the two empty states (`ui/jobs-empty-state.tsx`). The filters come from
+  `useJobsFilters` (`model/use-jobs-filters.ts`): nuqs `useQueryStates` with
+  `parseAsStringLiteral(JOB_STATUSES)` and `parseAsStringLiteral(JOB_TYPES)`. Route file
+  `app/(dashboard)/jobs/page.tsx`.
+- **Data:** `useJobs` (`src/entities/job`) → the `getJobs` infinite query, `GET /jobs` with
+  `status`, `type` and `cursor` (the API's default `limit`, 20). It provides `{Job,'LIST'}`. Each
+  filter pair is its own cache entry, so a change starts from the first page. Nothing is written.
+- **Live rows (JOBS-04) come with F3.4.** This page has no socket code: the realtime provider
+  (`src/app/providers/realtime-provider.tsx`) runs `applyJobEvent`, which patches a row in place
+  when its status is unchanged and otherwise schedules `{Job,'LIST'}` through the invalidation
+  batcher (one window per loaded page). On a branch without F3.4 the list changes only on a reload,
+  a filter change, **Load more** or **Retry**. Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+- **Spec:** none; the page has no multi-step or irreversible flow.
+- **Gotchas:**
+  - The address holds the API's values, not the UI names: `/jobs?status=DEAD_LETTERED&type=import.csv`.
+    `?status=FAILED` is unknown and dropped. An unknown value parses to `null` and is never sent, as
+    the strict query would answer `400 VALIDATION_FAILED`. Clearing sets both keys to `null`, which
+    removes unknown values too.
+  - Which empty state shows depends on the parsed filters, so `?status=bogus` with no jobs shows "No
+    jobs yet", not the no-match state.
+  - "Any" is the Select value `any`: Radix Select refuses an empty item value.
+  - The page reads nuqs without a `<Suspense>` boundary because it renders below `SessionGate`,
+    which never renders on the server ([`docs/STRUCTURE.md`](../STRUCTURE.md#nextjs-integration)).
+  - URL writes use nuqs's defaults: `history: 'replace'`, shallow.
