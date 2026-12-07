@@ -1417,7 +1417,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     header; a dry run refetches no list; two `countDeadLetters` subscribers → one POST with
     `dryRun: true`; `pages` can be patched with `updateQueryData`.
 
-- [ ] **F3.2 · Job UI pieces** · lane J · deps G1 · W2 · parallel-safe (`src/entities/job/ui/**`)
+- [x] **F3.2 · Job UI pieces** · lane J · deps G1 · W2 · parallel-safe (`src/entities/job/ui/**`)
   - **Build:** `JobStatusBadge`, `JobProgress` ("{processed} rows read" for an import),
     `AttemptsLabel`, `JobTypeLabel`, `JobErrorMessage` (meaning + `error.message` for domain codes
     only, AD2; the `IMPORT_MOSTLY_INVALID` hint), `JobResultSummary` per type (`superseded`,
