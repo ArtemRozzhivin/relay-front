@@ -1780,7 +1780,7 @@ paging through everything.
   - **Tests:** Load more sends the cursor; reaction table (MOCK → none, unknown → LIST, RUNNING →
     none); two loaded pages → `selectLoadedProductPages` is 2.
 
-- [ ] **F6.2 · Product UI pieces** · lane C · deps F6.1 · W3 · parallel-safe (`src/entities/product/ui/**`)
+- [x] **F6.2 · Product UI pieces** · lane C · deps F6.1 · W3 · parallel-safe (`src/entities/product/ui/**`)
   - **Build:** `ProductThumbnail` — plain `<img>`, fixed square, `object-contain`, `image.thumb` only;
     keeps the signed URL it holds while its path (URL minus query) is unchanged, **until it fails to
     load**: on error it marks it stale and calls `onExpired` once, then adopts the next `src` prop

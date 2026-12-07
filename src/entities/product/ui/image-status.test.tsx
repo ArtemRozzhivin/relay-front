@@ -1,0 +1,117 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import type { ProductImage } from '../model/product';
+import { ImageStatus } from './image-status';
+
+const READY: ProductImage = {
+	status: 'READY',
+	thumb:
+		'https://example-bucket.s3.eu-central-1.amazonaws.com/products/u/p/thumb.webp?X-Amz-Signature=t',
+	medium:
+		'https://example-bucket.s3.eu-central-1.amazonaws.com/products/u/p/medium.webp?X-Amz-Signature=m',
+	large:
+		'https://example-bucket.s3.eu-central-1.amazonaws.com/products/u/p/large.webp?X-Amz-Signature=l',
+};
+
+describe('ImageStatus', () => {
+	it.each<[string, ProductImage | null, boolean, string, string]>([
+		['no image', null, true, 'No image', 'neutral'],
+		[
+			'PENDING while a pipeline runs',
+			{ status: 'PENDING' },
+			true,
+			'Processing',
+			'running',
+		],
+		[
+			'PENDING with no pipeline running',
+			{ status: 'PENDING' },
+			false,
+			'Not processed',
+			'waiting',
+		],
+		['READY', READY, false, 'Ready', 'done'],
+	])(
+		'WHEN the image is %s THEN the badge reads its label in its tone, with nothing to hover',
+		(_, image, pipelineRunning, label, tone) => {
+			renderWithProviders(
+				<ImageStatus image={image} pipelineRunning={pipelineRunning} />,
+			);
+
+			expect(screen.getByText(label)).toHaveAttribute('data-tone', tone);
+			expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		},
+	);
+
+	it('WHEN the image FAILED THEN "Image failed", and focusing it shows the API’s error as a tooltip', async () => {
+		const user = userEvent.setup();
+		renderWithProviders(
+			<ImageStatus
+				image={{
+					status: 'FAILED',
+					error: 'Gave up after 5 attempts: Timed out',
+				}}
+				pipelineRunning={false}
+			/>,
+		);
+
+		const badge = screen.getByRole('button', { name: 'Image failed' });
+		expect(badge).toHaveAttribute('data-tone', 'failed');
+
+		await user.tab();
+
+		expect(badge).toHaveFocus();
+		expect(
+			await screen.findByRole('tooltip', {
+				name: 'Gave up after 5 attempts: Timed out',
+			}),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN the image FAILED and the reason is asked for as text THEN the error shows beside the badge', () => {
+		renderWithProviders(
+			<ImageStatus
+				image={{ status: 'FAILED', error: 'The server answered 404' }}
+				pipelineRunning={false}
+				reasonAs="text"
+			/>,
+		);
+
+		expect(screen.getByText('Image failed')).toHaveAttribute(
+			'data-tone',
+			'failed',
+		);
+		expect(screen.getByText('The server answered 404')).toBeVisible();
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the image FAILED without an error THEN only the badge, with nothing to hover', () => {
+		renderWithProviders(
+			<ImageStatus image={{ status: 'FAILED', error: null }} pipelineRunning />,
+		);
+
+		expect(screen.getByText('Image failed')).toHaveAttribute(
+			'data-tone',
+			'failed',
+		);
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the API sends an image status this build doesn’t know THEN it is shown as it is', () => {
+		renderWithProviders(
+			<ImageStatus
+				image={{ status: 'QUARANTINED' } as unknown as ProductImage}
+				pipelineRunning={false}
+			/>,
+		);
+
+		expect(screen.getByText('QUARANTINED')).toHaveAttribute(
+			'data-tone',
+			'neutral',
+		);
+	});
+});
