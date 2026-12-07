@@ -16,4 +16,7 @@ export const REFRESH_RETRY_MS = 15_000;
 // Above the session handler's 10 s API timeout, so a responsive handler always answers first.
 export const REFRESH_CLIENT_TIMEOUT_MS = 15_000;
 
+// The logout handler may call the API three times in a row; cutting it short would leave its cookie set.
+export const SIGN_OUT_CLIENT_TIMEOUT_MS = 3 * REFRESH_CLIENT_TIMEOUT_MS;
+
 export const IMPORT_QUIET_MS = 10_000;

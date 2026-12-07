@@ -1,0 +1,108 @@
+import type { ComponentType } from 'react';
+import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+	INCOMPLETE_SIGN_OUT_MESSAGE,
+	IncompleteSignOutNotice,
+} from '@/features/sign-out';
+import {
+	INCOMPLETE_SIGN_OUT_KEY,
+	recordSignOutOutcome,
+} from '@/features/sign-out/model/incomplete-sign-out';
+
+import { ROUTING_PATH } from '@/shared/config';
+
+import { viewer } from '@/__tests__/fixtures';
+import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
+
+import { AppShell, type AppShellProps } from './app-shell';
+
+vi.mock('next/navigation', () => ({
+	usePathname: () => ROUTING_PATH.JOBS,
+	useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
+
+const COOKIE_KEPT = { cookieCleared: false, revoked: false };
+
+function renderShell(Shell: ComponentType<AppShellProps> = AppShell) {
+	return renderWithProviders(
+		<Shell>
+			<main>Jobs page</main>
+		</Shell>,
+		{ preloadedState: signedInState() },
+	);
+}
+
+afterEach(() => {
+	// A test that reloads leaves this page's copy of the warning behind.
+	recordSignOutOutcome({ cookieCleared: true, revoked: true });
+	window.sessionStorage.clear();
+});
+
+describe('AppShell', () => {
+	it('WHEN a viewer is signed in THEN the page sits beside the navigation, under a header with the connection status and the user menu', () => {
+		const me = viewer({ email: 'seller@example.com' });
+
+		renderWithProviders(
+			<AppShell>
+				<main>Jobs page</main>
+			</AppShell>,
+			{ preloadedState: signedInState(me) },
+		);
+
+		expect(screen.getByRole('main')).toHaveTextContent('Jobs page');
+		expect(screen.getByRole('link', { name: 'Relay' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.HOME,
+		);
+		expect(
+			screen.getByRole('navigation', { name: 'Main' }),
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Jobs' })).toHaveAttribute(
+			'aria-current',
+			'page',
+		);
+		expect(screen.getByRole('banner')).toContainElement(
+			screen.getByRole('status'),
+		);
+		expect(screen.getByRole('banner')).toContainElement(
+			screen.getByRole('button', { name: 'seller@example.com' }),
+		);
+	});
+
+	it("WHEN the tab reloaded after a sign-out that couldn't clear the cookie, and the start-up refresh signed it back in THEN the warning shows above the page, once", async () => {
+		recordSignOutOutcome(COOKIE_KEPT);
+
+		vi.resetModules();
+		const { AppShell: ReloadedAppShell } = await import('./app-shell');
+		const first = renderShell(ReloadedAppShell);
+
+		const alert = screen.getByRole('alert');
+		expect(alert).toHaveTextContent(INCOMPLETE_SIGN_OUT_MESSAGE);
+		expect(
+			alert.compareDocumentPosition(screen.getByRole('main')) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(window.sessionStorage.getItem(INCOMPLETE_SIGN_OUT_KEY)).toBeNull();
+		first.unmount();
+
+		renderShell(ReloadedAppShell);
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN another notice (the /login page) already showed the warning THEN the shell shows nothing', () => {
+		recordSignOutOutcome(COOKIE_KEPT);
+		render(<IncompleteSignOutNotice />).unmount();
+
+		renderShell();
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN no sign-out left a warning THEN the shell shows none', () => {
+		renderShell();
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+});

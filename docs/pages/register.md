@@ -1,0 +1,131 @@
+---
+routes:
+  - /register
+page: register
+status: real
+---
+
+# Create an account
+
+## Purpose
+
+Lets a new person make a Relay account and signs them in straight away, so they land in the
+dashboard without a second step.
+
+## Access
+
+Anyone can open it. Someone already signed in never sees the form: they are sent on to the page
+named in the link they followed, or to the overview.
+
+## User flows
+
+### Create an account
+
+- **Starts from:** the "No account yet? Create one" link on Sign in, or the address typed in.
+- **Goal:** get an account and into the dashboard.
+- **Steps:** type an email and a password of at least 8 characters, press **Create account**.
+- **Result:** the account exists and the user is signed in. The email is saved without surrounding
+  spaces and in lower case, whatever was typed.
+- **Next:** the page the visitor wanted before (carried over from Sign in), or the overview.
+- **Blocked when:** too many accounts from one address (5 an hour). The attempt over the limit
+  blocks registering for a full hour: the button stays disabled for the wait, shown in minutes.
+
+### The account was made, but signing in failed
+
+- **Starts from:** Create account, when Relay made the account but the automatic sign-in that
+  follows was refused (too many sign-in attempts) or got no answer.
+- **Goal:** still get in.
+- **Steps:** nothing to do on this page: it moves to Sign in on its own.
+- **Result:** Sign in opens with the email filled in and "Your account is ready. Sign in to
+  continue." Nothing is retried automatically.
+- **Next:** Sign in, then the page the visitor wanted.
+- **Blocked when:** —
+
+### The email already has an account
+
+- **Starts from:** Create account with an email that is already registered.
+- **Goal:** get in with the existing account.
+- **Steps:** follow the "Sign in" link in the message.
+- **Result:** Sign in opens, keeping the page the visitor wanted.
+- **Next:** as Sign in.
+- **Blocked when:** —
+
+### Sign in instead
+
+- **Starts from:** the "Already have an account? Sign in" link under the form.
+- **Goal:** use an existing account.
+- **Steps:** follow the link.
+- **Result:** Sign in opens, keeping the page the visitor wanted.
+- **Next:** as Sign in.
+- **Blocked when:** —
+
+## What's on the page
+
+A card titled "Create an account": the Email field, the Password field with the hint "At least 8
+characters.", the message of the last failed attempt, and the **Create account** button. Under the
+form, the "Already have an account? Sign in" link.
+
+## Fields, filters & statuses
+
+| Name     | Type  | Required | Rules / meaning                                                                                             |
+| -------- | ----- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| Email    | Field | Always   | An email address. Spaces around it are removed and it is lower-cased before it is sent.                     |
+| Password | Field | Always   | At least 8 characters. Saved exactly as typed: spaces count.                                                |
+| Return   | —     | Optional | The page to go to once signed in, carried in the address. Kept on the links to Sign in and when moved there |
+
+## States & messages
+
+| State             | When                                                               | What the user sees                                                                                            |
+| ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Loading           | the page opens, until the dashboard knows whether a session exists | "Loading..." with a spinner                                                                                   |
+| Creating          | from pressing the button until the account is made and signed in   | the button reads "Creating your account…" and is disabled                                                     |
+| Field error       | the email is empty                                                 | "Enter your email address." under Email                                                                       |
+| Field error       | the email isn't an email address                                   | "Enter a valid email address." under Email                                                                    |
+| Field error       | the password is empty                                              | "Enter your password." under Password                                                                         |
+| Field error       | the password is shorter than 8 characters                          | "Passwords have at least 8 characters." under Password                                                        |
+| Error             | the email already has an account                                   | "An account with this email already exists. Sign in instead?" followed by a "Sign in" link                    |
+| Error             | too many accounts from this address, a wait of 2 minutes or more   | "Too many requests — try again in {M} min." (usually 60), counting down; the button is disabled until it ends |
+| Error             | too many accounts from this address, a wait under 2 minutes        | "Too many requests — try again in {N} s.", counting down; the button is disabled until it ends                |
+| Error             | too many accounts, no wait given                                   | "Too many requests — try again shortly."                                                                      |
+| Error             | Relay doesn't answer                                               | a pop-up message "Can't reach Relay. Check your connection."; the form stays as it was, with nothing under it |
+| Error             | Relay refused a field                                              | Relay's message under that field; when it names no field of the form, "Some fields aren't valid."             |
+| Error             | anything unexpected                                                | "Something went wrong. Reference: {reference}"                                                                |
+| Moved to Sign in  | the account was made, the automatic sign-in failed                 | Sign in, with "Your account is ready. Sign in to continue." and the email filled in                           |
+| Success           | the account was made and signed in                                 | "Loading..." briefly, then the return page or the overview                                                    |
+| Already signed in | the page is opened with a live session                             | "Loading...", then the return page or the overview                                                            |
+
+## Known limitations
+
+- No password reset, and no email confirmation: an account works as soon as it is made.
+- Emails are lower-cased by the dashboard, because Relay treats `Bob@example.com` and
+  `bob@example.com` as two different accounts.
+- Registering is limited to 5 accounts an hour from one address, and the attempt over the limit
+  blocks for a full hour. The automatic sign-in that follows counts against the sign-in limit (10 a
+  minute), which once deployed is shared by all users of the dashboard.
+- The "already exists" message tells anyone that an email has an account. That is Relay's design;
+  the hourly limit bounds how many emails one address can test.
+- The countdown isn't kept across a reload; Relay still refuses until the wait is over.
+
+## For developers
+
+- **Code:** `src/_pages/register` composes `RegisterForm` from `src/features/register`. Route file
+  `app/(auth)/register/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
+  `SessionGate`, so nothing here renders on the server.
+- **Data:** `useRegister` (`src/entities/session`): `POST /auth/register` straight to the API
+  through RTK Query (no handler, so each user's own address counts against the limit), then the
+  sign-in through `/api/session/login`. On a failed sign-in step it has already dispatched
+  `emailRemembered`, which Sign in reads. `next` comes from the URL through nuqs; the page builds
+  the `/login` link from it (dropped unless `safeReturnPath` accepts it) and passes it to the form.
+- **Spec:** [`docs/specs/session.md`](../specs/session.md) — §2 Register, Return paths, Copy.
+- **Gotchas:**
+  - `useRegister` never toasts. Register is an RTK mutation, so a request with no answer gets one
+    "Can't reach Relay" toast from `fetchErrorToastMiddleware`, and the form shows nothing inline
+    for it. Every other failure is inline: `EMAIL_ALREADY_REGISTERED` with the "Sign in" link,
+    `TOO_MANY_REQUESTS` (with `Retry-After` → the countdown, never a retry), `VALIDATION_FAILED`
+    under the fields, every other code (`SERVICE_UNAVAILABLE` included) the Reference copy.
+  - `step: 'sign-in'` → `router.replace` to the `/login` link, whatever the sign-in's error was.
+  - On success the form calls `router.replace(safeReturnPath(next))`, and `RedirectIfSignedIn`
+    replaces to the same path: two calls, one destination.
+  - No link here points at a dashboard route. One that is added needs `prefetch={false}`: a
+    prefetch made while signed out caches the proxy's redirect to `/login`, which could outlive the
+    sign-in.

@@ -8,4 +8,5 @@ export * from './messages';
 export * from './path-routes';
 export * from './public-api-url';
 export * from './realtime';
+export * from './security-headers';
 export * from './session-routes';

@@ -1,0 +1,281 @@
+import { act, waitFor } from '@testing-library/react';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import { api } from '@/shared/api';
+import {
+	apiUrl,
+	fail,
+	ok,
+	page,
+	server,
+	TEST_REQUEST_ID,
+} from '@/shared/api/msw';
+import { API_ROUTES } from '@/shared/config';
+
+import { product } from '@/__tests__/fixtures';
+import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
+
+import type { Product } from './product';
+import { useProducts } from './use-products';
+
+const cursorAfter = (last: Product) => btoa(JSON.stringify({ sku: last.sku }));
+
+const FIRST_PAGE = [
+	product({ sku: 'BAG-010', name: 'Canvas tote' }),
+	product({ sku: 'MUG-001', name: 'Stoneware mug' }),
+];
+const SECOND_PAGE = [product({ sku: 'TEE-204', name: 'Cotton tee' })];
+const SECOND_PAGE_SEARCH = `?cursor=${encodeURIComponent(cursorAfter(FIRST_PAGE[1]))}`;
+
+function answerCatalogue(
+	pages: Product[][],
+	{ holdLaterPages }: { holdLaterPages?: Promise<unknown> } = {},
+) {
+	const cursors = pages.map((items) => cursorAfter(items[items.length - 1]));
+	const searches: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async ({ request }) => {
+			const url = new URL(request.url);
+			searches.push(url.search);
+			const cursor = url.searchParams.get('cursor');
+			if (cursor !== null) await holdLaterPages;
+			const index = cursor === null ? 0 : cursors.indexOf(cursor) + 1;
+			const isLast = index === pages.length - 1;
+			return ok(page(pages[index], isLast ? null : cursors[index]));
+		}),
+	);
+	return searches;
+}
+
+function refuseCatalogue() {
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
+			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+				headers: { 'Retry-After': '30' },
+			}),
+		),
+	);
+}
+
+const settle = () =>
+	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+function renderProducts(limit?: number) {
+	return renderHookWithProviders(
+		({ limit: current }: { limit?: number }) =>
+			useProducts(current === undefined ? undefined : { limit: current }),
+		{ preloadedState: signedInState(), initialProps: { limit } },
+	);
+}
+
+async function renderTwoLoadedPages() {
+	const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+	const rendered = renderProducts();
+	await waitFor(() => expect(rendered.result.current.hasMore).toBe(true));
+	act(() => rendered.result.current.loadMore());
+	await waitFor(() => expect(rendered.result.current.products).toHaveLength(3));
+	return { ...rendered, searches };
+}
+
+describe('useProducts', () => {
+	it('WHEN mounted THEN it GETs /products with no cursor and no other parameter, and returns the items in the API’s sku order', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+
+		const { result } = renderProducts();
+
+		expect(result.current.isLoading).toBe(true);
+		await waitFor(() =>
+			expect(result.current.products).toStrictEqual(FIRST_PAGE),
+		);
+		expect(result.current).toMatchObject({
+			hasMore: true,
+			isLoading: false,
+			isLoadingMore: false,
+			error: null,
+		});
+		expect(searches).toStrictEqual(['']);
+	});
+
+	it('WHEN loadMore is called THEN the next request sends the last page’s nextCursor and its products are appended', async () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE], {
+			holdLaterPages: held,
+		});
+		const { result } = renderProducts();
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.isLoadingMore).toBe(true));
+		expect(result.current.isLoading).toBe(false);
+		expect(result.current.products).toStrictEqual(FIRST_PAGE);
+
+		release();
+		await waitFor(() =>
+			expect(result.current.products).toStrictEqual([
+				...FIRST_PAGE,
+				...SECOND_PAGE,
+			]),
+		);
+		expect(result.current).toMatchObject({
+			hasMore: false,
+			isLoadingMore: false,
+		});
+		expect(searches).toStrictEqual(['', SECOND_PAGE_SEARCH]);
+	});
+
+	it('WHEN the last page is loaded THEN hasMore is false and loadMore sends nothing', async () => {
+		const searches = answerCatalogue([FIRST_PAGE]);
+		const { result } = renderProducts();
+		await waitFor(() => expect(result.current.products).toHaveLength(2));
+
+		expect(result.current.hasMore).toBe(false);
+		act(() => result.current.loadMore());
+		await settle();
+
+		expect(searches).toStrictEqual(['']);
+		expect(result.current.products).toStrictEqual(FIRST_PAGE);
+	});
+
+	it('WHEN a limit is given THEN every page asks for it', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result } = renderProducts(50);
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		expect(searches).toStrictEqual([
+			'?limit=50',
+			`?limit=50&${SECOND_PAGE_SEARCH.slice(1)}`,
+		]);
+	});
+
+	it('WHEN a limit above 100 is asked for THEN the request asks for 100, the most the API allows', async () => {
+		const searches = answerCatalogue([FIRST_PAGE]);
+		const { result } = renderProducts(500);
+
+		await waitFor(() => expect(result.current.products).toHaveLength(2));
+		expect(searches).toStrictEqual(['?limit=100']);
+	});
+
+	it('WHEN the API refuses the list THEN error carries its code, requestId and Retry-After, with no products and not loading', async () => {
+		refuseCatalogue();
+
+		const { result } = renderProducts();
+
+		await waitFor(() => expect(result.current.error).not.toBeNull());
+		expect(result.current.error).toMatchObject({
+			kind: 'api',
+			status: 429,
+			code: 'TOO_MANY_REQUESTS',
+			requestId: TEST_REQUEST_ID,
+			retryAfterSeconds: 30,
+		});
+		expect(result.current).toMatchObject({
+			products: [],
+			hasMore: false,
+			isLoading: false,
+		});
+	});
+
+	it('WHEN a refetch fails THEN the loaded products stay, with the error beside them', async () => {
+		const { result } = await renderTwoLoadedPages();
+		refuseCatalogue();
+
+		act(() => result.current.refetch());
+
+		await waitFor(() => expect(result.current.error).not.toBeNull());
+		expect(result.current.products).toStrictEqual([
+			...FIRST_PAGE,
+			...SECOND_PAGE,
+		]);
+		expect(result.current.isLoading).toBe(false);
+	});
+
+	it('WHEN the limit changes THEN the previous limit’s products never show while the new list loads', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result, rerender } = renderProducts(20);
+		await waitFor(() =>
+			expect(result.current.products).toStrictEqual(FIRST_PAGE),
+		);
+
+		rerender({ limit: 50 });
+
+		expect(result.current.products).toStrictEqual([]);
+		expect(result.current.isLoading).toBe(true);
+		expect(result.current.hasMore).toBe(false);
+		await waitFor(() => expect(result.current.isLoading).toBe(false));
+		expect(result.current.products).toStrictEqual(FIRST_PAGE);
+		expect(searches).toStrictEqual(['?limit=20', '?limit=50']);
+	});
+
+	it('WHEN loadMore or refetch is called THEN it returns nothing, so no promise reaches a click handler', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result } = renderProducts();
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+		let fromLoadMore: unknown = 'not called';
+		act(() => {
+			fromLoadMore = result.current.loadMore();
+		});
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		let fromRefetch: unknown = 'not called';
+		act(() => {
+			fromRefetch = result.current.refetch();
+		});
+		await waitFor(() => expect(searches).toHaveLength(4));
+		await settle();
+
+		expect(fromLoadMore).toBeUndefined();
+		expect(fromRefetch).toBeUndefined();
+	});
+
+	it('WHEN refetch is called THEN every loaded page is fetched again, from the first', async () => {
+		const { result, searches } = await renderTwoLoadedPages();
+
+		act(() => result.current.refetch());
+
+		await waitFor(() => expect(searches).toHaveLength(4));
+		await settle();
+		expect(searches).toStrictEqual([
+			'',
+			SECOND_PAGE_SEARCH,
+			'',
+			SECOND_PAGE_SEARCH,
+		]);
+		expect(result.current.products).toStrictEqual([
+			...FIRST_PAGE,
+			...SECOND_PAGE,
+		]);
+	});
+
+	it('WHEN refetch is called 20 times at once THEN the loaded pages are fetched once', async () => {
+		const { result, searches } = await renderTwoLoadedPages();
+
+		act(() => {
+			for (let i = 0; i < 20; i += 1) result.current.refetch();
+		});
+		await waitFor(() => expect(searches).toHaveLength(4));
+		await settle();
+
+		expect(searches).toHaveLength(4);
+	});
+
+	it('WHEN {Product,LIST} is invalidated THEN the mounted list refetches every loaded page, and another type’s LIST leaves it alone', async () => {
+		const { store, searches } = await renderTwoLoadedPages();
+
+		store.dispatch(api.util.invalidateTags([{ type: 'Job', id: 'LIST' }]));
+		await settle();
+		expect(searches).toHaveLength(2);
+
+		store.dispatch(api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]));
+		await waitFor(() => expect(searches).toHaveLength(4));
+		await settle();
+		expect(searches.slice(2)).toStrictEqual(['', SECOND_PAGE_SEARCH]);
+	});
+});

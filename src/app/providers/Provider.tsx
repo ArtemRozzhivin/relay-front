@@ -14,6 +14,7 @@ import {
 	Toaster as ToasterContainer,
 } from '@/shared/ui';
 
+import { CloseModalsOnSessionChange } from './close-modals-on-session-change';
 import { RealtimeProvider } from './realtime-provider';
 import { SessionGate } from './session-gate';
 
@@ -36,6 +37,7 @@ export const AppProvider = ({
 				<ErrorBoundary>
 					<Provider store={store}>
 						<ModalProvider>
+							<CloseModalsOnSessionChange />
 							<SessionGate>
 								<RealtimeProvider>{children}</RealtimeProvider>
 							</SessionGate>
