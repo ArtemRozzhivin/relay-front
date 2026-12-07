@@ -146,7 +146,24 @@ describe('useEndSession', () => {
 			'api reset',
 			'broadcast',
 		]);
-		expect(ended).toStrictEqual({ cookieCleared: true });
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		await vi.waitFor(() =>
+			expect(heard).toStrictEqual([{ type: 'signed-out' }]),
+		);
+	});
+
+	it('WHEN the logout answers 200 { revoked: false } THEN this browser is signed out, the cookie is reported cleared and the other sessions not revoked', async () => {
+		setAccessToken(fakeAccessToken());
+		countLogouts(() => HttpResponse.json({ revoked: false }));
+		const { result, store } = await renderSignedIn();
+		const heard = listenAsAnotherTab();
+
+		const ended = await endSessionIn(result);
+
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: false });
+		expect(getAccessToken()).toBeNull();
+		expect(store.getState().session.status).toBe('signed-out');
+		expect(store.getState().api.queries).toStrictEqual({});
 		await vi.waitFor(() =>
 			expect(heard).toStrictEqual([{ type: 'signed-out' }]),
 		);
@@ -183,8 +200,12 @@ describe('useEndSession', () => {
 		['gets no answer', () => HttpResponse.error()],
 		['is refused with 403', () => fail(403, 'FORBIDDEN', 'Foreign origin')],
 		['fails with 500', () => fail(500, 'INTERNAL_ERROR', 'Boom')],
+		[
+			'fails with 503',
+			() => fail(503, 'SERVICE_UNAVAILABLE', 'Relay is unavailable'),
+		],
 	])(
-		'WHEN the logout call %s THEN this browser is signed out all the same and the cookie is reported not cleared',
+		'WHEN the logout call %s THEN this browser is signed out all the same, and neither the cookie nor the revocation is reported done',
 		async (_, answer) => {
 			setAccessToken(fakeAccessToken());
 			countLogouts(answer);
@@ -193,7 +214,7 @@ describe('useEndSession', () => {
 
 			const ended = await endSessionIn(result);
 
-			expect(ended).toStrictEqual({ cookieCleared: false });
+			expect(ended).toStrictEqual({ cookieCleared: false, revoked: false });
 			expect(getAccessToken()).toBeNull();
 			expect(store.getState().session.status).toBe('signed-out');
 			expect(store.getState().api.queries).toStrictEqual({});
@@ -221,7 +242,10 @@ describe('useEndSession', () => {
 		expect(store.getState().session.status).toBe('signed-in');
 		deadline.abort(new DOMException('timed out', 'TimeoutError'));
 		await act(async () => {
-			await expect(ending).resolves.toStrictEqual({ cookieCleared: false });
+			await expect(ending).resolves.toStrictEqual({
+				cookieCleared: false,
+				revoked: false,
+			});
 		});
 
 		expect(store.getState().session.status).toBe('signed-out');
@@ -283,7 +307,7 @@ describe('useEndSession', () => {
 		const ended = await endSessionIn(result);
 
 		expect(authorizations).toStrictEqual([null]);
-		expect(ended).toStrictEqual({ cookieCleared: true });
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
 		expect(store.getState().session.status).toBe('signed-out');
 	});
 
@@ -312,7 +336,7 @@ describe('useEndSession', () => {
 		const ended = await endSessionIn(result);
 
 		expect(authorizations).toStrictEqual([`Bearer ${token}`]);
-		expect(ended).toStrictEqual({ cookieCleared: true });
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
 		expect(getAccessToken()).toBeNull();
 		expect(store.getState().session.status).toBe('signed-out');
 		expect(store.getState().api.queries).toStrictEqual({});
@@ -321,7 +345,7 @@ describe('useEndSession', () => {
 		);
 	});
 
-	it('WHEN the lock manager fails and the logout gets no answer THEN the browser is signed out and the cookie is reported not cleared', async () => {
+	it('WHEN the lock manager fails and the logout gets no answer THEN the browser is signed out, and neither the cookie nor the revocation is reported done', async () => {
 		failLocks();
 		setAccessToken(fakeAccessToken());
 		const authorizations = countLogouts(() => HttpResponse.error());
@@ -330,7 +354,7 @@ describe('useEndSession', () => {
 		const ended = await endSessionIn(result);
 
 		expect(authorizations).toHaveLength(1);
-		expect(ended).toStrictEqual({ cookieCleared: false });
+		expect(ended).toStrictEqual({ cookieCleared: false, revoked: false });
 		expect(getAccessToken()).toBeNull();
 		expect(store.getState().session.status).toBe('signed-out');
 	});

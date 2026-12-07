@@ -107,14 +107,14 @@ export async function requestSignIn({
 
 export async function requestSignOut(
 	accessToken: string | null,
-): Promise<Result<null>> {
+): Promise<Result<{ status: number }>> {
 	const response = await post(
 		SESSION_ROUTES.LOGOUT,
 		{ headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} },
 		SIGN_OUT_CLIENT_TIMEOUT_MS,
 	);
 	if (!response) return noAnswer();
-	if (response.ok) return { ok: true, data: null };
+	if (response.ok) return { ok: true, data: { status: response.status } };
 
 	return failure(response, await readBody(response));
 }

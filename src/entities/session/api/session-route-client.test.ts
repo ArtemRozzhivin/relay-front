@@ -210,7 +210,7 @@ describe('requestSignIn', () => {
 });
 
 describe('requestSignOut', () => {
-	it('WHEN a token is given THEN it POSTs with Authorization: Bearer <token>, and 204 is ok', async () => {
+	it('WHEN a token is given THEN it POSTs with Authorization: Bearer <token>, and 204 is ok with that status', async () => {
 		const token = fakeAccessToken();
 		let authorization: string | null = null;
 		server.use(
@@ -222,9 +222,20 @@ describe('requestSignOut', () => {
 
 		await expect(requestSignOut(token)).resolves.toStrictEqual({
 			ok: true,
-			data: null,
+			data: { status: 204 },
 		});
 		expect(authorization).toBe(`Bearer ${token}`);
+	});
+
+	it('WHEN the handler answers 200 { revoked: false } THEN ok with status 200', async () => {
+		server.use(
+			http.post(LOGOUT_URL, () => HttpResponse.json({ revoked: false })),
+		);
+
+		await expect(requestSignOut('a.b.c')).resolves.toStrictEqual({
+			ok: true,
+			data: { status: 200 },
+		});
 	});
 
 	it('WHEN no token is held THEN it POSTs without Authorization', async () => {

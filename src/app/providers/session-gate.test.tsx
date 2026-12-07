@@ -399,6 +399,33 @@ describe('SessionGate while signed in', () => {
 
 		expect(store.getState().api.queries).toStrictEqual({});
 	});
+
+	it("WHEN a token whose user can't be read is followed by one for the viewer shown THEN the API cache is reset again, and a later token for that viewer keeps it", async () => {
+		answerRefreshes(session());
+		const { store } = renderGate();
+		await screen.findByText('Overview');
+		const shown = store.getState().session.viewer;
+		const later = (seconds: number) =>
+			fakeAccessToken({ iat: Math.floor(Date.now() / 1000) + seconds });
+
+		act(() => {
+			setAccessToken('not-a-jwt');
+		});
+		await seedApiCache(store);
+		act(() => {
+			setAccessToken(later(1));
+		});
+
+		expect(store.getState().session.viewer).toStrictEqual(shown);
+		expect(store.getState().api.queries).toStrictEqual({});
+
+		await seedApiCache(store);
+		act(() => {
+			setAccessToken(later(2));
+		});
+
+		expect(Object.keys(store.getState().api.queries)).toHaveLength(1);
+	});
 });
 
 describe('SessionGate on a page restored from the back/forward cache', () => {

@@ -29,6 +29,8 @@ export type SessionRuntime = {
 export function startSessionRuntime(store: AppStore): SessionRuntime {
 	let stopped = false;
 	let adopted: string | null = null;
+	// The viewer stays in the store past an unreadable token, so it can't tell whose data was cached.
+	let lastTokenUnattributed = false;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	// This browser's clock from the token's receipt, never exp: exp is on the API's clock.
 	let dueAt = Number.POSITIVE_INFINITY;
@@ -70,14 +72,22 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 		if (stopped || token === adopted) return;
 		adopted = token;
 		cancelRefresh();
-		if (token === null) return;
+		if (token === null) {
+			// Every cleared token comes with a move to signed-out, and that resets the cache.
+			lastTokenUnattributed = false;
+			return;
+		}
 
 		const viewer = viewerFromToken(token);
 		const current = selectViewer(store.getState());
 		// A token we can't attribute may be another account's: its cache must not stay beside it.
-		if (current !== null && viewer?.id !== current.id) {
+		if (
+			current !== null &&
+			(viewer?.id !== current.id || lastTokenUnattributed)
+		) {
 			store.dispatch(api.util.resetApiState());
 		}
+		lastTokenUnattributed = viewer === null;
 		if (viewer) store.dispatch(signedIn(viewer));
 
 		const lifetimeMs = getAccessTokenLifetimeMs();
