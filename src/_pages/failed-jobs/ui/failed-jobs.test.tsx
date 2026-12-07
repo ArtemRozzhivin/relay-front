@@ -761,6 +761,51 @@ describe('FailedJobsPage: the list', () => {
 		expect(retryAll()).toBeEnabled();
 	});
 
+	it('WHEN the list is being asked again, as all through Retry all THEN Load more is disabled and a press asks nothing', async () => {
+		answerBulkRetry();
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let firstPages = 0;
+		const searches: string[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`,
+				async ({ request }) => {
+					const url = new URL(request.url);
+					searches.push(url.search);
+					if (!url.searchParams.has('cursor') && ++firstPages > 1) await held;
+					return ok(page([deadBatch()], 'c1'));
+				},
+			),
+		);
+		const { user, store } = renderPage();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Job', id: 'LIST' }, 'Job']),
+			);
+		});
+		await waitFor(() => expect(searches).toHaveLength(2));
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+		await waitFor(() =>
+			expect(loadMore).toHaveAttribute('aria-disabled', 'true'),
+		);
+		await user.click(loadMore);
+		expect(searches.filter((search) => search.includes('cursor'))).toHaveLength(
+			0,
+		);
+
+		release();
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Load more' }),
+			).not.toHaveAttribute('aria-disabled', 'true'),
+		);
+	});
+
 	it('WHEN more rows remain and Load more is pressed THEN the next page is asked with the same filters, oldest first kept (FAIL-01)', async () => {
 		answerBulkRetry();
 		const [older, newer] = [deadBatch(), deadBatch()];

@@ -34,8 +34,16 @@ export function ReasonPanel({
 	onRedriveFinished,
 	onRedriveRunningChange,
 }: ReasonPanelProps): JSX.Element {
-	const { jobs, hasMore, loadMore, isLoading, isLoadingMore, error, refetch } =
-		useDeadLetters(filter);
+	const {
+		jobs,
+		hasMore,
+		loadMore,
+		isLoading,
+		isLoadingMore,
+		isFetching,
+		error,
+		refetch,
+	} = useDeadLetters(filter);
 
 	const errorState = error ? (
 		<ErrorState
@@ -64,7 +72,8 @@ export function ReasonPanel({
 						items={jobs}
 						emptyState={emptyState}
 						hasMore={hasMore}
-						isLoadingMore={isLoadingMore}
+						// RTK drops a next-page request while the list is being asked again, as it is all through Retry all.
+						isLoadingMore={isLoadingMore || isFetching}
 						onLoadMore={loadMore}
 						retryWarning={importRetryWarning}
 					/>
