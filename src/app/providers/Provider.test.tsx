@@ -198,6 +198,44 @@ describe('AppProvider', () => {
 		);
 	});
 
+	it("WHEN another account's token arrives while a modal is open THEN the modal closes, and the same account's keeps it", async () => {
+		const user = userEvent.setup();
+		const first = viewer();
+		let store!: AppStore;
+		render(
+			<AppProvider>
+				<CapturesStore
+					onStore={(appStore) => {
+						store = appStore;
+					}}
+				/>
+				<RequireSession>
+					<OpensModal content="This stops the job." />
+				</RequireSession>
+			</AppProvider>,
+		);
+		act(() => {
+			store.dispatch(signedIn(first));
+		});
+		await user.click(screen.getByRole('button', { name: 'Cancel job' }));
+		expect(
+			await screen.findByRole('dialog', { name: 'Cancel job?' }),
+		).toBeVisible();
+
+		act(() => {
+			store.dispatch(signedIn({ ...first }));
+		});
+		expect(screen.getByRole('dialog', { name: 'Cancel job?' })).toBeVisible();
+
+		act(() => {
+			store.dispatch(signedIn(viewer({ id: crypto.randomUUID() })));
+		});
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+	});
+
 	it('WHEN the gate hides the page THEN a toast still shows', async () => {
 		gate.open = false;
 		render(

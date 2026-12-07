@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initialSessionState, signedOut } from '@/entities/session';
+import { initialSessionState, signedIn, signedOut } from '@/entities/session';
 
 import { sessionEnded } from '@/shared/api';
 import { fail, server, sessionUrl } from '@/shared/api/msw';
 import { ROUTING_PATH, SESSION_ROUTES } from '@/shared/config';
 
+import { viewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { RequireSession } from './require-session';
@@ -111,5 +113,32 @@ describe('RequireSession', () => {
 			),
 		);
 		expect(screen.queryByText('Failed jobs')).not.toBeInTheDocument();
+	});
+
+	it("WHEN another account's token arrives without a sign-out THEN the page starts over, and the same account's keeps it", () => {
+		let mounts = 0;
+		function CountsMounts() {
+			const [mount] = useState(() => ++mounts);
+			return <p>Mount {mount}</p>;
+		}
+		const first = viewer();
+		const { store } = renderWithProviders(
+			<RequireSession>
+				<CountsMounts />
+			</RequireSession>,
+			{ preloadedState: signedInState(first) },
+		);
+		expect(screen.getByText('Mount 1')).toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(signedIn({ ...first }));
+		});
+		expect(screen.getByText('Mount 1')).toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(signedIn(viewer({ id: crypto.randomUUID() })));
+		});
+		expect(screen.getByText('Mount 2')).toBeInTheDocument();
+		expect(router.replace).not.toHaveBeenCalled();
 	});
 });
