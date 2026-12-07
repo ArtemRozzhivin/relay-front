@@ -34,6 +34,7 @@ export function useDownloadErrorReport(
 		inFlight.current = true;
 		try {
 			const result = await getErrorReport(jobId);
+			if (result === null) return;
 			if (result.ok) {
 				// A navigation, not fetch(): the bucket serves it as a download and allows no cross-origin read.
 				window.location.assign(result.data.url);

@@ -16,7 +16,7 @@ interface UseGetErrorReportOptions {
 }
 
 interface UseGetErrorReportReturn {
-	getErrorReport: (id: string) => Promise<Result<ErrorReportLink>>;
+	getErrorReport: (id: string) => Promise<Result<ErrorReportLink> | null>;
 	isLoading: boolean;
 }
 
@@ -28,9 +28,11 @@ export function useGetErrorReport({
 	const [trigger, { isFetching }] = useLazyGetErrorReportQuery();
 
 	const getErrorReport = useCallback(
-		async (id: string): Promise<Result<ErrorReportLink>> => {
+		async (id: string): Promise<Result<ErrorReportLink> | null> => {
 			try {
-				return { ok: true, data: await trigger(id).unwrap() };
+				const link = await trigger(id).unwrap();
+				// Unmounted mid-request: RTK drops the entry, so the call settles with nothing at all.
+				return link === undefined ? null : { ok: true, data: link };
 			} catch (caught) {
 				const error = getRelayError(caught);
 				if (!handledCodes.includes(error.code)) {

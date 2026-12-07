@@ -265,6 +265,33 @@ describe('RetryJobButton: the warning', () => {
 		await waitFor(() => expect(searches).toStrictEqual(['?from=start']));
 	});
 
+	it('WHEN the job runs again while the dialog is open and later fails again THEN the dialog stays closed', async () => {
+		const user = userEvent.setup();
+		const dead = job({ type: 'MOCK', status: 'DEAD_LETTERED' });
+		const searches = answerRetry(dead);
+		const { rerender } = renderWithProviders(
+			<RetryJobButton job={dead} warning={WARNING} />,
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+		rerender(<RetryJobButton job={requeued(dead)} warning={WARNING} />);
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		rerender(
+			<RetryJobButton
+				job={{ ...dead, updatedAt: '2026-12-01T09:00:09.000Z' }}
+				warning={WARNING}
+			/>,
+		);
+
+		expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(searches).toHaveLength(0);
+	});
+
 	it('WHEN no warning is given THEN Retry sends at once, with no dialog', async () => {
 		const user = userEvent.setup();
 		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });

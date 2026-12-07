@@ -240,4 +240,40 @@ describe('DownloadErrorReportButton: failures', () => {
 			screen.getByRole('button', { name: 'Download error report' }),
 		).toBeDisabled();
 	});
+
+	it('WHEN the button unmounts while the link is on its way THEN nothing navigates and nothing throws', async () => {
+		const user = userEvent.setup();
+		const assign = stubNavigation();
+		const imported = withBadRows();
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.ERROR_REPORT(imported.id)}`,
+				async () => {
+					await held;
+					return ok({
+						url: 'https://bucket.test/report.csv',
+						expiresAt: EXPIRES_AT,
+					});
+				},
+			),
+		);
+		const { unmount } = renderWithProviders(
+			<DownloadErrorReportButton job={imported} />,
+		);
+
+		await user.click(
+			screen.getByRole('button', { name: 'Download error report' }),
+		);
+		unmount();
+		// Long enough for RTK to drop the unused entry before the answer lands.
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		release();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(assign).not.toHaveBeenCalled();
+	});
 });

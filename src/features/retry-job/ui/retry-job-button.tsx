@@ -31,6 +31,8 @@ export function RetryJobButton({
 	const [confirmMode, setConfirmMode] = useState<RetryMode>('resume');
 	const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
+	// The dialog belongs to this dead letter: once the job runs again, a later failure mustn't reopen it.
+	if (isConfirmOpen && !canRetry(current)) setIsConfirmOpen(false);
 	if (!canRetry(current)) return null;
 
 	const disabled = pendingMode !== null || isBlocked;
