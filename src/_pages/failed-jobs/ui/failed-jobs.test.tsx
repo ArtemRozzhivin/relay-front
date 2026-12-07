@@ -1,0 +1,833 @@
+import { StrictMode } from 'react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { http } from 'msw';
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+
+import type { AppStore } from '@/app/store';
+
+import type { DeadLetterErrorCode, Job } from '@/entities/job';
+
+import { api } from '@/shared/api';
+import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+import { toast } from '@/shared/ui';
+
+import { job, jobError } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { FailedJobsPage } from './failed-jobs';
+
+const ORIGINAL_TZ = process.env.TZ;
+
+const PIPELINE_ID = '3f1e2d4c-5b6a-4798-8a9b-0c1d2e3f4a5b';
+
+const FROM = '2026-12-01T00:00:00+02:00';
+const TO = '2026-12-02T00:00:00+02:00';
+
+const COUNTS: Record<DeadLetterErrorCode, number> = {
+	TERMINAL_FAILURE: 2,
+	ATTEMPTS_EXHAUSTED: 1200,
+	DELIVERY_ABANDONED: 0,
+};
+
+const TAB = {
+	TERMINAL_FAILURE: "Can't be fixed by retrying",
+	ATTEMPTS_EXHAUSTED: 'Gave up after retries',
+	DELIVERY_ABANDONED: 'Workers lost it',
+} as const;
+
+type BulkBody = Record<string, unknown>;
+
+type BulkAnswer =
+	| { redriven: number; remaining: number }
+	| (() => Response | Promise<Response>);
+
+function respond(answer: BulkAnswer | undefined): Response | Promise<Response> {
+	if (answer === undefined) {
+		return fail(500, 'INTERNAL_ERROR', 'No answer scripted for this call');
+	}
+	return typeof answer === 'function' ? answer() : ok(answer, { status: 202 });
+}
+
+function answerBulkRetry({
+	count = (errorCode) => ({ redriven: 0, remaining: COUNTS[errorCode] }),
+	dryRun,
+	loop = [],
+}: {
+	count?: (errorCode: DeadLetterErrorCode) => BulkAnswer;
+	dryRun?: BulkAnswer;
+	loop?: BulkAnswer[];
+} = {}) {
+	const counts: BulkBody[] = [];
+	const dryRuns: BulkBody[] = [];
+	const loops: BulkBody[] = [];
+	server.use(
+		http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, async ({ request }) => {
+			const body = (await request.json()) as BulkBody;
+			if (body.dryRun !== true) {
+				loops.push(body);
+				return respond(loop[loops.length - 1]);
+			}
+			// Retry all fixes the end of its window; the counts send the reason alone.
+			if ('deadLetteredTo' in body) {
+				dryRuns.push(body);
+				return respond(dryRun);
+			}
+			counts.push(body);
+			return respond(count(body.errorCode as DeadLetterErrorCode));
+		}),
+	);
+	return { counts, dryRuns, loops };
+}
+
+type ListAnswer = Job[] | { items: Job[]; next: string } | Response;
+
+function answerDeadLetters(
+	answer: (params: URLSearchParams) => ListAnswer = () => [deadBatch()],
+): string[] {
+	const searches: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, ({ request }) => {
+			const url = new URL(request.url);
+			searches.push(url.search);
+			const answered = answer(url.searchParams);
+			if (answered instanceof Response) return answered;
+			return Array.isArray(answered)
+				? ok(page(answered))
+				: ok(page(answered.items, answered.next));
+		}),
+	);
+	return searches;
+}
+
+function deadBatch(overrides: Partial<Job> = {}): Job {
+	return job({
+		type: 'ai.enrich',
+		status: 'DEAD_LETTERED',
+		pipelineId: PIPELINE_ID,
+		error: jobError('ATTEMPTS_EXHAUSTED', {
+			message: 'A service the job calls is busy; retry after 60000 ms',
+		}),
+		...overrides,
+	});
+}
+
+function deadImport(overrides: Partial<Job> = {}): Job {
+	return job({
+		type: 'import.csv',
+		status: 'DEAD_LETTERED',
+		error: jobError('TERMINAL_FAILURE'),
+		...overrides,
+	});
+}
+
+function renderPage(searchParams = '', { store }: { store?: AppStore } = {}) {
+	const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+	const user = userEvent.setup();
+	const view = renderWithProviders(
+		<StrictMode>
+			<FailedJobsPage />
+		</StrictMode>,
+		{ searchParams, onUrlUpdate, store },
+	);
+	return { ...view, user, onUrlUpdate };
+}
+
+function lastUrl(onUrlUpdate: Mock<OnUrlUpdateFunction>): URLSearchParams {
+	return onUrlUpdate.mock.lastCall?.[0].searchParams ?? new URLSearchParams();
+}
+
+const tab = (errorCode: DeadLetterErrorCode) =>
+	screen.getByRole('tab', { name: new RegExp(`^${TAB[errorCode]}`) });
+
+const refreshCounts = () =>
+	screen.getByRole('button', { name: 'Refresh counts' });
+
+const retryAll = () => screen.getByRole('button', { name: 'Retry all' });
+
+async function countsShown(): Promise<void> {
+	await screen.findByRole('tab', { name: `${TAB.TERMINAL_FAILURE} 2` });
+	await screen.findByRole('tab', { name: `${TAB.ATTEMPTS_EXHAUSTED} 1,200` });
+	await screen.findByRole('tab', { name: `${TAB.DELIVERY_ABANDONED} 0` });
+}
+
+async function pickType(user: UserEvent, option: string): Promise<void> {
+	await user.click(screen.getByRole('combobox', { name: 'Type' }));
+	await user.click(await screen.findByRole('option', { name: option }));
+}
+
+function setDate(label: 'Failed from' | 'Failed before', value: string) {
+	fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function rowOf(subject: Job): HTMLElement {
+	const link = screen
+		.getAllByRole('link')
+		.find(
+			(candidate) =>
+				candidate.getAttribute('href') === ROUTING_PATH.JOB_DETAILS(subject.id),
+		);
+	const row = link?.closest('tr');
+	if (!row) throw new Error(`No row for job ${subject.id}`);
+	return row;
+}
+
+const settle = () =>
+	act(() => new Promise<void>((done) => setTimeout(done, 50)));
+
+function deferred() {
+	let release!: () => void;
+	const promise = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return { promise, release };
+}
+
+afterEach(() => {
+	process.env.TZ = ORIGINAL_TZ;
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe('FailedJobsPage: counts per reason', () => {
+	it('WHEN the page opens in Strict Mode THEN exactly three dry runs go, each with its reason alone, and each tab shows its count (FAIL-02, FAIL-03)', async () => {
+		const { counts } = answerBulkRetry();
+		answerDeadLetters();
+
+		renderPage();
+		await countsShown();
+		await settle();
+
+		expect(
+			screen.getAllByRole('tab').map((trigger) => trigger.textContent),
+		).toStrictEqual([
+			`${TAB.TERMINAL_FAILURE} 2`,
+			`${TAB.ATTEMPTS_EXHAUSTED} 1,200`,
+			`${TAB.DELIVERY_ABANDONED} 0`,
+		]);
+		expect(
+			screen.getByText('Counts by reason; other filters not applied.'),
+		).toBeInTheDocument();
+		expect(counts.map((body) => body.errorCode).sort()).toStrictEqual([
+			'ATTEMPTS_EXHAUSTED',
+			'DELIVERY_ABANDONED',
+			'TERMINAL_FAILURE',
+		]);
+		for (const body of counts) {
+			expect(Object.keys(body).sort()).toStrictEqual(['dryRun', 'errorCode']);
+			expect(body.dryRun).toBe(true);
+		}
+	});
+
+	it('WHEN the tab, the type and the dates change THEN no dry run is sent again (FAIL-03)', async () => {
+		const { counts } = answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+
+		await user.click(tab('ATTEMPTS_EXHAUSTED'));
+		await pickType(user, 'Images');
+		setDate('Failed from', '2026-12-01T10:00');
+		await waitFor(() => expect(searches.at(-1)).toMatch(/deadLetteredFrom=/));
+		await settle();
+
+		expect(counts).toHaveLength(3);
+	});
+
+	it('WHEN the page is left and opened again within 60 s THEN the counts are reused; after 60 s THEN three dry runs go again', async () => {
+		const { counts } = answerBulkRetry();
+		answerDeadLetters();
+		const first = renderPage();
+		await countsShown();
+
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		first.unmount();
+		act(() => vi.advanceTimersByTime(59_000));
+		const second = renderPage('', { store: first.store });
+		expect(
+			screen.getByRole('tab', { name: `${TAB.ATTEMPTS_EXHAUSTED} 1,200` }),
+		).toBeInTheDocument();
+		act(() => vi.advanceTimersByTime(60_000));
+		vi.useRealTimers();
+		await settle();
+		expect(counts).toHaveLength(3);
+
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		second.unmount();
+		act(() => vi.advanceTimersByTime(60_000));
+		vi.useRealTimers();
+		renderPage('', { store: first.store });
+
+		await countsShown();
+		await settle();
+		expect(counts).toHaveLength(6);
+	});
+
+	it('WHEN Refresh counts is pressed THEN the three counts are asked again and shown', async () => {
+		const remaining = { ...COUNTS };
+		const { counts } = answerBulkRetry({
+			count: (errorCode) => ({ redriven: 0, remaining: remaining[errorCode] }),
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		remaining.ATTEMPTS_EXHAUSTED = 7;
+
+		await user.click(refreshCounts());
+
+		expect(
+			await screen.findByRole('tab', { name: `${TAB.ATTEMPTS_EXHAUSTED} 7` }),
+		).toBeInTheDocument();
+		expect(counts).toHaveLength(6);
+	});
+
+	it('WHEN a count is rate limited THEN the wait copy shows and Refresh counts stays disabled until Retry-After passes, with nothing sent meanwhile (FAIL-11)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const error = vi.spyOn(toast, 'error');
+		const { counts } = answerBulkRetry({
+			count: (errorCode) =>
+				errorCode === 'TERMINAL_FAILURE'
+					? () =>
+							fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+								headers: { 'Retry-After': '40' },
+							})
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+
+		expect(await screen.findByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 40 s.',
+		);
+		expect(refreshCounts()).toBeDisabled();
+		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
+			/^Can't be fixed by retrying$/,
+		);
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(error).not.toHaveBeenCalled();
+
+		act(() => vi.advanceTimersByTime(39_000));
+		expect(screen.getByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 1 s.',
+		);
+		expect(refreshCounts()).toBeDisabled();
+
+		act(() => vi.advanceTimersByTime(1_000));
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(refreshCounts()).toBeEnabled();
+		expect(counts).toHaveLength(3);
+
+		await user.click(refreshCounts());
+		await waitFor(() => expect(counts).toHaveLength(6));
+	});
+
+	it('WHEN a count fails on the server THEN the counts say so with the reference, and that tab shows no number', async () => {
+		answerBulkRetry({
+			count: (errorCode) =>
+				errorCode === 'DELIVERY_ABANDONED'
+					? () => fail(500, 'INTERNAL_ERROR', 'Internal server error')
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+
+		renderPage();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent(/^Couldn't load the counts\. /);
+		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
+		await screen.findByRole('tab', { name: `${TAB.TERMINAL_FAILURE} 2` });
+		expect(tab('DELIVERY_ABANDONED')).toHaveTextContent(/^Workers lost it$/);
+		expect(refreshCounts()).toBeEnabled();
+	});
+
+	it('WHEN the dead-letter list is invalidated, as a job event does THEN the list is asked again and the counts are not (FAIL-12)', async () => {
+		const { counts } = answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { store } = renderPage();
+		await countsShown();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Job', id: 'LIST' }, 'Job']),
+			);
+		});
+
+		await waitFor(() => expect(searches).toHaveLength(2));
+		await settle();
+		expect(counts).toHaveLength(3);
+	});
+});
+
+describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
+	it('WHEN the page opens without filters THEN the first tab is selected and the list is asked for that reason alone (FAIL-01, FAIL-02)', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+
+		renderPage();
+
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		expect(tab('TERMINAL_FAILURE')).toHaveAttribute('aria-selected', 'true');
+		expect(searches).toStrictEqual(['?errorCode=TERMINAL_FAILURE']);
+		expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
+			'Any type',
+		);
+		expect(screen.getByLabelText('Failed from')).toHaveValue('');
+		expect(screen.getByLabelText('Failed before')).toHaveValue('');
+	});
+
+	it('WHEN a tab is picked THEN the URL holds its errorCode and the list is asked for that reason (FAIL-02)', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { user, onUrlUpdate } = renderPage();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		await user.click(tab('DELIVERY_ABANDONED'));
+
+		await waitFor(() =>
+			expect(searches.at(-1)).toBe('?errorCode=DELIVERY_ABANDONED'),
+		);
+		expect(lastUrl(onUrlUpdate).get('errorCode')).toBe('DELIVERY_ABANDONED');
+		expect(tab('DELIVERY_ABANDONED')).toHaveAttribute('aria-selected', 'true');
+	});
+
+	it('WHEN the URL holds a reason, a type and a window THEN the list is asked with all four, the offsets sent as %2B, and the filters show them (FAIL-01, FAIL-04, X-URL-01)', async () => {
+		process.env.TZ = 'Europe/Kyiv';
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+
+		renderPage(
+			`?errorCode=ATTEMPTS_EXHAUSTED&type=image.process&from=${encodeURIComponent(FROM)}&to=${encodeURIComponent(TO)}`,
+		);
+
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		expect(searches).toStrictEqual([
+			'?errorCode=ATTEMPTS_EXHAUSTED&type=image.process' +
+				'&deadLetteredFrom=2026-12-01T00%3A00%3A00%2B02%3A00' +
+				'&deadLetteredTo=2026-12-02T00%3A00%3A00%2B02%3A00',
+		]);
+		expect(tab('ATTEMPTS_EXHAUSTED')).toHaveAttribute('aria-selected', 'true');
+		expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
+			'Images',
+		);
+		expect(screen.getByLabelText('Failed from')).toHaveValue(
+			'2026-12-01T00:00',
+		);
+		expect(screen.getByLabelText('Failed before')).toHaveValue(
+			'2026-12-02T00:00',
+		);
+	});
+
+	it.each([
+		'?errorCode=NOPE',
+		'?type=bogus',
+		'?from=yesterday',
+		'?from=2026-12-01T00:00:00',
+		'?to=2026-12-01T00:00:00 02:00',
+		'?errorCode=terminal_failure&type=csv&from=1&to=2',
+	])(
+		'WHEN the URL holds an unknown value (%s) THEN nothing is sent for it and the defaults show (X-URL-01)',
+		async (search) => {
+			answerBulkRetry();
+			const searches = answerDeadLetters();
+
+			renderPage(search);
+
+			await screen.findByRole('table', { name: 'Failed jobs' });
+			expect(searches).toStrictEqual(['?errorCode=TERMINAL_FAILURE']);
+			expect(tab('TERMINAL_FAILURE')).toHaveAttribute('aria-selected', 'true');
+			expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
+				'Any type',
+			);
+		},
+	);
+
+	it('WHEN the URL holds a window whose start is not before its end THEN neither date is sent, the error shows, and Retry all is disabled (FAIL-04)', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+
+		renderPage(
+			`?from=${encodeURIComponent(TO)}&to=${encodeURIComponent(FROM)}`,
+		);
+
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		expect(searches).toStrictEqual(['?errorCode=TERMINAL_FAILURE']);
+		expect(screen.getByRole('alert')).toHaveTextContent(
+			'“Failed from” must be before “Failed before”.',
+		);
+		expect(retryAll()).toBeDisabled();
+	});
+
+	it('WHEN dates are picked THEN the URL holds them as instants with the local offset, and the list is asked with them encoded (FAIL-04)', async () => {
+		process.env.TZ = 'Europe/Kyiv';
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { onUrlUpdate } = renderPage();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		setDate('Failed from', '2026-12-01T10:00');
+		await waitFor(() =>
+			expect(lastUrl(onUrlUpdate).get('from')).toBe(
+				'2026-12-01T10:00:00+02:00',
+			),
+		);
+		setDate('Failed before', '2026-12-01T18:30');
+
+		await waitFor(() =>
+			expect(searches.at(-1)).toBe(
+				'?errorCode=TERMINAL_FAILURE' +
+					'&deadLetteredFrom=2026-12-01T10%3A00%3A00%2B02%3A00' +
+					'&deadLetteredTo=2026-12-01T18%3A30%3A00%2B02%3A00',
+			),
+		);
+		expect(lastUrl(onUrlUpdate).get('to')).toBe('2026-12-01T18:30:00+02:00');
+		expect(onUrlUpdate.mock.lastCall?.[0].queryString).toContain('%2B02:00');
+	});
+
+	it('WHEN "Failed from" is set at or after "Failed before" THEN the error shows on both inputs and nothing is sent until it is fixed (FAIL-04)', async () => {
+		process.env.TZ = 'Europe/Kyiv';
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { onUrlUpdate } = renderPage(
+			`?from=${encodeURIComponent(FROM)}&to=${encodeURIComponent(TO)}`,
+		);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		const updates = onUrlUpdate.mock.calls.length;
+
+		setDate('Failed from', '2026-12-02T00:00');
+
+		const error = screen.getByRole('alert');
+		expect(error).toHaveTextContent(
+			'“Failed from” must be before “Failed before”.',
+		);
+		for (const label of ['Failed from', 'Failed before'] as const) {
+			const input = screen.getByLabelText(label);
+			expect(input).toHaveAttribute('aria-invalid', 'true');
+			expect(input).toHaveAccessibleDescription(
+				'“Failed from” must be before “Failed before”.',
+			);
+		}
+		expect(retryAll()).toBeDisabled();
+		await settle();
+		expect(searches).toHaveLength(1);
+		expect(onUrlUpdate.mock.calls).toHaveLength(updates);
+
+		setDate('Failed before', '2026-12-03T00:00');
+
+		await waitFor(() => expect(searches).toHaveLength(2));
+		expect(searches[1]).toBe(
+			'?errorCode=TERMINAL_FAILURE' +
+				'&deadLetteredFrom=2026-12-02T00%3A00%3A00%2B02%3A00' +
+				'&deadLetteredTo=2026-12-03T00%3A00%3A00%2B02%3A00',
+		);
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN Clear filters is pressed THEN the type and the dates leave the URL and the tab stays', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { user, onUrlUpdate } = renderPage(
+			`?errorCode=ATTEMPTS_EXHAUSTED&type=MOCK&from=${encodeURIComponent(FROM)}`,
+		);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+		await waitFor(() =>
+			expect(searches.at(-1)).toBe('?errorCode=ATTEMPTS_EXHAUSTED'),
+		);
+		expect(lastUrl(onUrlUpdate).toString()).toBe(
+			'errorCode=ATTEMPTS_EXHAUSTED',
+		);
+		expect(screen.getByLabelText('Failed from')).toHaveValue('');
+		expect(
+			screen.queryByRole('button', { name: 'Clear filters' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN an inverted range is typed with no dates in the URL and Clear filters is pressed THEN the inputs and the error clear', async () => {
+		answerBulkRetry();
+		answerDeadLetters();
+		const { user } = renderPage();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		setDate('Failed before', '2026-12-01T00:00');
+		setDate('Failed from', '2026-12-01T00:00');
+		await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.getByLabelText('Failed from')).toHaveValue('');
+		expect(screen.getByLabelText('Failed before')).toHaveValue('');
+	});
+});
+
+describe('FailedJobsPage: the list', () => {
+	it('WHEN the tab has no failed jobs and no filter is set THEN its empty state shows, and Retry all stays on screen, disabled (FAIL-14)', async () => {
+		answerBulkRetry();
+		answerDeadLetters(() => []);
+
+		renderPage();
+
+		expect(
+			await screen.findByText('No failed jobs for this reason'),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText('Jobs that fail for this reason show up here.'),
+		).toBeInTheDocument();
+		expect(retryAll()).toBeDisabled();
+	});
+
+	it('WHEN every count is 0 and the list is empty THEN the page says there are no failed jobs at all (FAIL-14)', async () => {
+		answerBulkRetry({ count: () => ({ redriven: 0, remaining: 0 }) });
+		answerDeadLetters(() => []);
+
+		renderPage();
+
+		expect(await screen.findByText('No failed jobs')).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'Jobs that fail for good show up here, grouped by why they failed.',
+			),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN a filter is set and nothing matches THEN the no-match state offers Clear filters (FAIL-14)', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters((params) =>
+			params.has('type') ? [] : [deadBatch()],
+		);
+		const { user } = renderPage('?type=CHARGE');
+
+		expect(
+			await screen.findByText('No failed jobs match these filters'),
+		).toBeInTheDocument();
+		const clear = screen.getAllByRole('button', { name: 'Clear filters' });
+		expect(clear).toHaveLength(2);
+
+		await user.click(clear[1]);
+
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		expect(searches.at(-1)).toBe('?errorCode=TERMINAL_FAILURE');
+	});
+
+	it('WHEN the list fails THEN the error shows with its reference and Retry, and Retry all is disabled', async () => {
+		answerBulkRetry();
+		let failing = true;
+		answerDeadLetters(() =>
+			failing
+				? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+				: [deadBatch()],
+		);
+		const { user } = renderPage();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent(/Reference: /);
+		expect(retryAll()).toBeDisabled();
+
+		failing = false;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(
+			await screen.findByRole('table', { name: 'Failed jobs' }),
+		).toBeInTheDocument();
+		expect(retryAll()).toBeEnabled();
+	});
+
+	it('WHEN more rows remain and Load more is pressed THEN the next page is asked with the same filters, oldest first kept (FAIL-01)', async () => {
+		answerBulkRetry();
+		const [older, newer] = [deadBatch(), deadBatch()];
+		const searches = answerDeadLetters((params) =>
+			params.has('cursor') ? [newer] : { items: [older], next: 'c1' },
+		);
+		const { user } = renderPage('?type=ai.enrich');
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(() => expect(searches).toHaveLength(2));
+		expect(searches[1]).toBe(
+			'?errorCode=TERMINAL_FAILURE&type=ai.enrich&cursor=c1',
+		);
+		await waitFor(() =>
+			expect(
+				within(screen.getByRole('table')).getAllByRole('row'),
+			).toHaveLength(3),
+		);
+		expect(rowOf(older).compareDocumentPosition(rowOf(newer))).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+	});
+});
+
+describe('FailedJobsPage: retrying', () => {
+	it('WHEN an import row belongs to a pipeline THEN its Retry and Start over warn first, with a link to a new import; an import alone and a batch retry at once (JOB-19, FAIL-05, FAIL-06)', async () => {
+		const piped = deadImport({ pipelineId: PIPELINE_ID });
+		const alone = deadImport();
+		const batch = deadBatch({ error: jobError('TERMINAL_FAILURE') });
+		const retried: string[] = [];
+		for (const subject of [piped, alone, batch]) {
+			server.use(
+				http.post(`${apiUrl}${API_ROUTES.JOBS.RETRY(subject.id)}`, () => {
+					retried.push(subject.id);
+					return ok(
+						{ ...subject, status: 'QUEUED', error: null },
+						{ status: 202 },
+					);
+				}),
+			);
+		}
+		answerBulkRetry();
+		answerDeadLetters(() => [piped, alone, batch]);
+		const { user } = renderPage();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		for (const action of ['Retry', 'Start over'] as const) {
+			await user.click(
+				within(rowOf(piped)).getByRole('button', { name: action }),
+			);
+			const dialog = await screen.findByRole('dialog');
+			expect(dialog).toHaveTextContent(
+				"If this import's pipeline failed, retrying saves the products but starts no batches. Start a new import instead.",
+			);
+			expect(
+				within(dialog).getByRole('link', { name: 'Start a new import' }),
+			).toHaveAttribute('href', ROUTING_PATH.IMPORTS.NEW);
+			await user.click(within(dialog).getByRole('button', { name: 'Back' }));
+			await waitFor(() =>
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+			);
+		}
+		expect(retried).toHaveLength(0);
+
+		await user.click(
+			within(rowOf(alone)).getByRole('button', { name: 'Retry' }),
+		);
+		await waitFor(() => expect(retried).toStrictEqual([alone.id]));
+		await user.click(
+			within(rowOf(batch)).getByRole('button', { name: 'Retry' }),
+		);
+		await waitFor(() => expect(retried).toStrictEqual([alone.id, batch.id]));
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it("WHEN Retry all is clicked with ?type=image.process&from=… on a tab THEN its dry run carries the tab's errorCode, the type and the from (FAIL-07)", async () => {
+		const { dryRuns } = answerBulkRetry({
+			dryRun: { redriven: 0, remaining: 2 },
+		});
+		answerDeadLetters();
+		const { user } = renderPage(
+			`?errorCode=DELIVERY_ABANDONED&type=image.process&from=${encodeURIComponent(FROM)}`,
+		);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		await user.click(retryAll());
+
+		expect(await screen.findByRole('dialog')).toHaveAccessibleName(
+			'Retry 2 failed jobs?',
+		);
+		expect(dryRuns).toStrictEqual([
+			{
+				type: 'image.process',
+				errorCode: 'DELIVERY_ABANDONED',
+				deadLetteredFrom: FROM,
+				deadLetteredTo: expect.any(String),
+				dryRun: true,
+			},
+		]);
+	});
+
+	it('WHILE a Retry all loop runs THEN the tabs, the filters and Refresh counts are disabled; WHEN it ends THEN they are enabled and only that tab is counted again', async () => {
+		const held = deferred();
+		const { counts, loops } = answerBulkRetry({
+			dryRun: { redriven: 0, remaining: 1200 },
+			loop: [
+				async () => {
+					await held.promise;
+					return ok({ redriven: 500, remaining: 700 }, { status: 202 });
+				},
+				{ redriven: 700, remaining: 0 },
+			],
+		});
+		answerDeadLetters();
+		const { user } = renderPage(
+			`?errorCode=ATTEMPTS_EXHAUSTED&type=ai.enrich&from=${encodeURIComponent(FROM)}`,
+		);
+		await countsShown();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		await user.click(retryAll());
+		await user.click(
+			within(await screen.findByRole('dialog')).getByRole('button', {
+				name: 'Start retrying',
+			}),
+		);
+
+		await screen.findByRole('button', { name: 'Retrying…' });
+		await waitFor(() => expect(refreshCounts()).toBeDisabled());
+		for (const code of Object.keys(TAB) as DeadLetterErrorCode[]) {
+			expect(tab(code)).toBeDisabled();
+		}
+		expect(screen.getByRole('combobox', { name: 'Type' })).toBeDisabled();
+		expect(screen.getByLabelText('Failed from')).toBeDisabled();
+		expect(screen.getByLabelText('Failed before')).toBeDisabled();
+		expect(
+			screen.getByRole('button', { name: 'Clear filters' }),
+		).toBeDisabled();
+		expect(refreshCounts()).toBeDisabled();
+
+		held.release();
+
+		expect(
+			await screen.findByText('Retried 1,200 failed jobs.'),
+		).toBeInTheDocument();
+		await waitFor(() => expect(tab('TERMINAL_FAILURE')).toBeEnabled());
+		expect(screen.getByRole('combobox', { name: 'Type' })).toBeEnabled();
+		expect(screen.getByLabelText('Failed from')).toBeEnabled();
+		await waitFor(() => expect(counts).toHaveLength(4));
+		await waitFor(() => expect(refreshCounts()).toBeEnabled());
+		await settle();
+		expect(counts).toHaveLength(4);
+		expect(counts[3]).toStrictEqual({
+			errorCode: 'ATTEMPTS_EXHAUSTED',
+			dryRun: true,
+		});
+		expect(loops).toHaveLength(2);
+	});
+
+	it('WHEN a Retry all loop empties the list THEN Retry all stays on screen, disabled, with its result', async () => {
+		let redriven = false;
+		answerBulkRetry({
+			dryRun: { redriven: 0, remaining: 1 },
+			loop: [
+				() => {
+					redriven = true;
+					return ok({ redriven: 1, remaining: 0 }, { status: 202 });
+				},
+			],
+		});
+		answerDeadLetters(() => (redriven ? [] : [deadBatch()]));
+		const { user } = renderPage();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		await user.click(retryAll());
+		await user.click(
+			within(await screen.findByRole('dialog')).getByRole('button', {
+				name: 'Start retrying',
+			}),
+		);
+
+		expect(
+			await screen.findByText('No failed jobs for this reason'),
+		).toBeInTheDocument();
+		expect(screen.getByText('Retried 1 failed job.')).toBeInTheDocument();
+		expect(retryAll()).toBeDisabled();
+	});
+});

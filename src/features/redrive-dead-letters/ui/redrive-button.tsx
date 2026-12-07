@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 
 import { rateLimitMessage } from '@/shared/config';
 import { cn } from '@/shared/lib';
@@ -25,6 +25,7 @@ type RedriveButtonProps = {
 	filter: RedriveFilter;
 	disabled?: boolean;
 	onFinished?: (outcome: RedriveOutcome) => void;
+	onRunningChange?: (running: boolean) => void;
 	className?: string;
 };
 
@@ -57,18 +58,32 @@ export function RedriveButton({
 	filter,
 	disabled = false,
 	onFinished,
+	onRunningChange,
 	className,
 }: RedriveButtonProps): JSX.Element {
 	const { view, waitSeconds, start, confirm, dismiss, resume } =
 		useRedriveDeadLetters({ filter, onFinished });
+	const onRunningChangeRef = useRef(onRunningChange);
+	const isRunning = view.phase === 'running';
 	// Kept after the dialog closes, so its title doesn't change while it fades out.
 	const [shownRemaining, setShownRemaining] = useState(0);
 	if (view.phase === 'confirming' && view.remaining !== shownRemaining) {
 		setShownRemaining(view.remaining);
 	}
 
+	useEffect(() => {
+		onRunningChangeRef.current = onRunningChange;
+	}, [onRunningChange]);
+
+	// The cleanup also runs on unmount, so a page never stays locked by a loop that is gone.
+	useEffect(() => {
+		if (!isRunning) return;
+		onRunningChangeRef.current?.(true);
+		return () => onRunningChangeRef.current?.(false);
+	}, [isRunning]);
+
 	const isWaiting = waitSeconds > 0;
-	const isSending = view.phase === 'counting' || view.phase === 'running';
+	const isSending = view.phase === 'counting' || isRunning;
 
 	return (
 		<div className={cn('flex flex-col items-start gap-2', className)}>

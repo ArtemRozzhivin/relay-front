@@ -1640,7 +1640,7 @@ Gate **G4**.
     its status and summary don't: PIPE-14), **Never:** (offer a pipeline cancel, Cancel on the import
     stage included; derive status from the summary).
 
-- [ ] **F4.7 · Dead-letters table widget** · lane P · deps F3.1, F3.2, F3.7 · W4 · parallel-safe
+- [x] **F4.7 · Dead-letters table widget** · lane P · deps F3.1, F3.2, F3.7 · W4 · parallel-safe
   - **Files:** `src/widgets/dead-letters-table/**`.
   - **Build:** rows: type, reason in plain words + message, attempts, failed (relative), pipeline and
     details links, `RetryJobButton` (Start over for imports); `items` + Load-more props; empty state.
@@ -1730,7 +1730,7 @@ the caps and the 10-a-minute bulk limit.
   - **Docs:** `dead-letter-redrive.md` (SPEC-05) with **Never:** (no automatic resume; no request
     without a filter).
 
-- [ ] **F5.2 · Failed-jobs page** · lane F · deps F5.1, F4.7 · W5 · parallel-safe
+- [x] **F5.2 · Failed-jobs page** · lane F · deps F5.1, F4.7 · W5 · parallel-safe
   - **Files:** `src/_pages/failed-jobs/**`, `app/(dashboard)/failed/page.tsx`, `docs/pages/failed-jobs.md`.
   - **Build:** nuqs filters type, reason tab (`errorCode`), from, to; native `datetime-local` → ISO
     with the local offset, `from < to` checked (L15); three reason tabs with counts from F3.1's

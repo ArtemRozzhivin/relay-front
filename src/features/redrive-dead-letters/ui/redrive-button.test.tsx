@@ -551,3 +551,103 @@ describe('RedriveButton: rate limits', () => {
 		expect(dryRuns).toHaveLength(1);
 	});
 });
+
+describe('RedriveButton: onRunningChange', () => {
+	it('WHEN the loop starts THEN onRunningChange(true), not before (the dry run and the dialog are no loop), and WHEN it ends THEN (false)', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		const held = deferred();
+		answerRedrive({ redriven: 0, remaining: 600 }, [
+			async () => {
+				await held.promise;
+				return ok({ redriven: 500, remaining: 100 }, { status: 202 });
+			},
+			{ redriven: 100, remaining: 0 },
+		]);
+		renderWithProviders(
+			<RedriveButton filter={TAB} onRunningChange={onRunningChange} />,
+		);
+
+		await openConfirm(user);
+		expect(onRunningChange).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Start retrying' }));
+		await waitFor(() =>
+			expect(onRunningChange).toHaveBeenCalledExactlyOnceWith(true),
+		);
+
+		held.release();
+		await screen.findByText('Retried 600 failed jobs.');
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+	});
+
+	it('WHEN the loop stops on a failure and Resume carries it on THEN false at the stop, true again on Resume, false at the end', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() => HttpResponse.error(),
+			{ redriven: 400, remaining: 0 },
+		]);
+		renderWithProviders(
+			<RedriveButton filter={TAB} onRunningChange={onRunningChange} />,
+		);
+
+		await confirmAll(user);
+		await screen.findByText('Stopped. Retried 500 so far.');
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+
+		await user.click(screen.getByRole('button', { name: 'Resume' }));
+		await screen.findByText('Retried 900 failed jobs.');
+
+		expect(onRunningChange.mock.calls).toStrictEqual([
+			[true],
+			[false],
+			[true],
+			[false],
+		]);
+	});
+
+	it('WHEN the button unmounts mid-loop THEN onRunningChange(false)', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		const held = deferred();
+		answerRedrive({ redriven: 0, remaining: 1500 }, [
+			async () => {
+				await held.promise;
+				return ok({ redriven: 500, remaining: 1000 }, { status: 202 });
+			},
+		]);
+		const { unmount } = renderWithProviders(
+			<RedriveButton filter={TAB} onRunningChange={onRunningChange} />,
+		);
+		await confirmAll(user);
+		await waitFor(() =>
+			expect(onRunningChange).toHaveBeenCalledExactlyOnceWith(true),
+		);
+
+		unmount();
+		held.release();
+		await settle();
+
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+	});
+
+	it('WHEN rendered in Strict Mode THEN the loop reports true once and false once', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		answerRedrive({ redriven: 0, remaining: 2 }, [
+			{ redriven: 2, remaining: 0 },
+		]);
+		renderWithProviders(
+			<StrictMode>
+				<RedriveButton filter={TAB} onRunningChange={onRunningChange} />
+			</StrictMode>,
+		);
+
+		await confirmAll(user);
+		await screen.findByText('Retried 2 failed jobs.');
+
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+	});
+});

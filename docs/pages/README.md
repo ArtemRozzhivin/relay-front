@@ -12,10 +12,9 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 
 ## Index
 
-| Page | Routes | Status |
-| ---- | ------ | ------ |
-
-_No pages documented yet — add a row whenever a page doc is added, renamed, or removed._
+| Page                          | Routes    | Status |
+| ----------------------------- | --------- | ------ |
+| [Failed jobs](failed-jobs.md) | `/failed` | real   |
 
 ## Writing a page doc
 

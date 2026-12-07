@@ -175,7 +175,8 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
 
 - **Pages:** failed jobs (`/failed`), [`docs/pages/failed-jobs.md`](../pages/failed-jobs.md).
 - **Code:**
-  - `src/features/redrive-dead-letters` — `RedriveButton` (`filter`, `disabled`, `onFinished`);
+  - `src/features/redrive-dead-letters` — `RedriveButton` (`filter`, `disabled`, `onFinished`,
+    `onRunningChange`, true when a loop starts and false when it stops, ends or unmounts);
     `useRedriveDeadLetters` (the run: dry run, dialog, loop, stop, Resume; the one-run guard and
     the unmount flag; the `Retry-After` wait through `useRetryAfterCountdown`); `fixRedriveWindow`
     (the fixed end and the empty window).
@@ -189,10 +190,11 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
   the counts, the dry run and the loop; no `Idempotency-Key`; never retried automatically.
   [`GET /jobs/dead-letters`](../relay/api.md#get-jobsdead-letters--the-failed-jobs) for the list.
 
-## Open questions
+## Decisions
 
 - `deadLetteredTo` is fixed when Retry all is clicked, before the dry run, so the dialog's number
-  is the set retried. Fixing it at the dialog's confirm instead would let jobs that fail while the
-  dialog is open join, beyond the number the user confirmed.
-- While a loop runs, the page's own filters and tabs stay usable; changing them doesn't stop the
-  loop. Should the page disable them while it runs?
+  is the set retried; fixing it at the confirm would let jobs that fail while the dialog is open
+  join, beyond the number the user confirmed (lead, 2026-12-07).
+- While a loop runs, `/failed` disables its reason tabs, the type and date filters, Clear filters and
+  Refresh counts. Retry all stays mounted, disabled when the tab's list is empty or failed or the
+  date range is inverted, so a loop never unmounts. `onFinished` refetches that tab's count only.
