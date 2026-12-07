@@ -491,7 +491,7 @@ Every PR also passes the gate recipe before it is offered.
 | PR21  | `feat(products): add the product data layer and product ui pieces`              | `feat/product-entity`     | F6.1, F6.2        | PR20   | `getProducts`, the SUCCEEDED reaction, the loaded-pages selector, thumbnails that survive re-signed URLs                                                | Reaction and thumbnail `onExpired` tests                                                                    |
 | PR22  | `feat(realtime): add the realtime provider`                                     | `feat/realtime-provider`  | F3.4              | PR21   | The one join of lanes J, P, C and A: the socket follows the session; every reaction batched under L26                                                   | Burst tests; signed in, the badge shows Live; API restarted → Reconnecting… → Live                          |
 | PR23  | `feat(jobs): add cancel, retry and error-report actions`                        | `feat/job-actions`        | F3.7, F3.8        | PR22   | Cancel, Retry, Start over and the report download, with `job-actions.md` and its **Never:** lines                                                       | 409 → refetch, warning-confirm and fresh-link tests                                                         |
-| PR24  | `feat(jobs): add the jobs list and job details pages`                           | `feat/jobs-pages`         | F3.5, F3.6, F3.9  | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                         | **G3**                                                                                                      |
+| PR24  | `feat(jobs): add the jobs list and job details pages`                           | `feat/jobs-pages`         | F3.5, F3.6        | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                         | **G3**                                                                                                      |
 | PR25  | `feat(imports): add csv checks, the s3 uploader and the start-import flow`      | `feat/start-import`       | F4.3, F4.4        | PR24   | The import feature without its page: CSV checks in the browser, XHR upload to the slip, the submit state machine; `csv-import.md`, ADR 0005             | Order, same-key retry and `AccessDenied` tests                                                              |
 | PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.2, F4.5        | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
 | PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.8        | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                     | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
@@ -509,6 +509,8 @@ Every PR also passes the gate recipe before it is offered.
 | PR39  | `docs: sweep the docs and hand over`                                            | `docs/handover`           | F10.3             | PR38   | Page docs equal to the pages, Task 0 all ticked, README and SCRIPTS current, the CCR log closed                                                         | **G10** while F10.4 is parked                                                                               |
 | PR40  | `chore(deploy): prepare the production build` — **blocked on U3, U4**           | `chore/deploy`            | F10.4             | PR39   | The production `NEXT_PUBLIC_API_URL`, hosting, the CI env, a hosting ADR                                                                                | `npm run build` with the production env; **G10** once F10.4 is done                                         |
 
+F3.9 left PR24 (2026-12-07): the job details page needs PR20 (pipeline data) and PR23 (job actions),
+so it gets its own PR once both have merged; PR24 ships the jobs list alone.
 F4.7 moved from PR27 to PR29 (2026-12-07): the failed-jobs page needs the dead-letters table, which needs
 F3.7 alone, so PR29 stacks on PR23 (job actions) and PR27 builds on it once PR22 and PR29 have merged.
 
@@ -1478,7 +1480,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     `idle`.
   - **Docs:** realtime.md Implementation.
 
-- [ ] **F3.5 · Jobs table widget** · lane J · deps F3.1, F3.2 · W3 · parallel-safe
+- [x] **F3.5 · Jobs table widget** · lane J · deps F3.1, F3.2 · W3 · parallel-safe
   - **Files:** `src/widgets/jobs-table/**` (`npx plop widget jobs-table`).
   - **Build:** props `filters`, `limit`, `showLoadMore`, `emptyState`; columns per
     `docs/relay/screens.md:46-47` (relative time, absolute in a tooltip); row → `ROUTING_PATH.JOB_DETAILS(id)`;
@@ -1487,13 +1489,13 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
   - **Tests:** a page renders and Load more appends; empty → `emptyState`; 500 → the reference;
     `pipelineId` → a link.
 
-- [ ] **F3.6 · Jobs page** · lane J · deps F3.5 · W4 · parallel-safe
+- [x] **F3.6 · Jobs page** · lane J · deps F3.5 · W4 · parallel-safe
   - **Files:** `src/_pages/jobs/**`, `app/(dashboard)/jobs/page.tsx`, `docs/pages/jobs.md`.
   - **Build:** `model/use-jobs-filters.ts` (nuqs `parseAsStringLiteral`, unknown values dropped);
     `Select` filter bar with UI names; empty states (none at all → start an import; no match → clear
     filters).
   - **Accept:** JOBS-01, 04 (via F3.4), 05, 06, 07; X-URL-01.
-  - **Tests:** `?status=FAILED` sends it; `?status=bogus` sends nothing; changing type updates the URL;
+  - **Tests:** `?status=DEAD_LETTERED` sends it (the URL holds API values; `FAILED` is dropped); `?status=bogus` sends nothing; changing type updates the URL;
     both empty states.
   - **Docs:** `docs/pages/jobs.md` (PDOC-04, `real`).
 
