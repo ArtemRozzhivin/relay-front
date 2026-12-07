@@ -22,7 +22,7 @@ import {
 	signedInState,
 } from '@/__tests__/test-utils';
 
-import { useEndSession } from './use-end-session';
+import { type EndSessionResult, useEndSession } from './use-end-session';
 
 const LOGOUT_URL = `${sessionUrl}${SESSION_ROUTES.LOGOUT}`;
 const REFRESH_URL = `${sessionUrl}${SESSION_ROUTES.REFRESH}`;
@@ -71,6 +71,12 @@ function countLogouts(
 	return authorizations;
 }
 
+function failLocks(): void {
+	installFakeLocks({
+		request: () => Promise.reject(new DOMException('denied', 'SecurityError')),
+	} as unknown as LockManager);
+}
+
 async function renderSignedIn() {
 	const rendered = renderHookWithProviders(() => useEndSession(), {
 		preloadedState: signedInState(),
@@ -86,10 +92,12 @@ async function renderSignedIn() {
 
 async function endSessionIn(
 	result: Awaited<ReturnType<typeof renderSignedIn>>['result'],
-) {
+): Promise<EndSessionResult> {
+	let ended: EndSessionResult | undefined;
 	await act(async () => {
-		await result.current.endSession();
+		ended = await result.current.endSession();
 	});
+	return ended!;
 }
 
 afterEach(() => {
@@ -127,7 +135,7 @@ describe('useEndSession', () => {
 		);
 		const heard = listenAsAnotherTab();
 
-		await endSessionIn(result);
+		const ended = await endSessionIn(result);
 		unsubscribeToken();
 		unsubscribeStore();
 
@@ -138,6 +146,7 @@ describe('useEndSession', () => {
 			'api reset',
 			'broadcast',
 		]);
+		expect(ended).toStrictEqual({ cookieCleared: true });
 		await vi.waitFor(() =>
 			expect(heard).toStrictEqual([{ type: 'signed-out' }]),
 		);
@@ -175,15 +184,16 @@ describe('useEndSession', () => {
 		['is refused with 403', () => fail(403, 'FORBIDDEN', 'Foreign origin')],
 		['fails with 500', () => fail(500, 'INTERNAL_ERROR', 'Boom')],
 	])(
-		'WHEN the logout call %s THEN this browser is signed out all the same',
+		'WHEN the logout call %s THEN this browser is signed out all the same and the cookie is reported not cleared',
 		async (_, answer) => {
 			setAccessToken(fakeAccessToken());
 			countLogouts(answer);
 			const { result, store } = await renderSignedIn();
 			const heard = listenAsAnotherTab();
 
-			await endSessionIn(result);
+			const ended = await endSessionIn(result);
 
+			expect(ended).toStrictEqual({ cookieCleared: false });
 			expect(getAccessToken()).toBeNull();
 			expect(store.getState().session.status).toBe('signed-out');
 			expect(store.getState().api.queries).toStrictEqual({});
@@ -193,7 +203,7 @@ describe('useEndSession', () => {
 		},
 	);
 
-	it('WHEN the logout never answers THEN the client deadline ends it, the browser is signed out and the lock is free', async () => {
+	it('WHEN the logout never answers THEN the client deadline ends it, the browser is signed out, the cookie is reported not cleared and the lock is free', async () => {
 		const deadline = new AbortController();
 		vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
 		setAccessToken(fakeAccessToken());
@@ -203,7 +213,7 @@ describe('useEndSession', () => {
 		});
 		const { result, store } = await renderSignedIn();
 
-		let ending: Promise<void> = Promise.resolve();
+		let ending: Promise<EndSessionResult> | undefined;
 		act(() => {
 			ending = result.current.endSession();
 		});
@@ -211,7 +221,7 @@ describe('useEndSession', () => {
 		expect(store.getState().session.status).toBe('signed-in');
 		deadline.abort(new DOMException('timed out', 'TimeoutError'));
 		await act(async () => {
-			await ending;
+			await expect(ending).resolves.toStrictEqual({ cookieCleared: false });
 		});
 
 		expect(store.getState().session.status).toBe('signed-out');
@@ -227,7 +237,7 @@ describe('useEndSession', () => {
 		const held = deferred();
 		const otherHolder = withSessionLock(() => held.promise);
 
-		let ending: Promise<void> = Promise.resolve();
+		let ending: Promise<EndSessionResult> | undefined;
 		act(() => {
 			ending = result.current.endSession();
 		});
@@ -266,13 +276,14 @@ describe('useEndSession', () => {
 		expect(getAccessToken()).toBeNull();
 	});
 
-	it('WHEN no token is held THEN the logout goes without Authorization and the browser is signed out', async () => {
+	it('WHEN no token is held THEN the logout goes without Authorization, the browser is signed out and the cookie is reported cleared', async () => {
 		const authorizations = countLogouts();
 		const { result, store } = await renderSignedIn();
 
-		await endSessionIn(result);
+		const ended = await endSessionIn(result);
 
 		expect(authorizations).toStrictEqual([null]);
+		expect(ended).toStrictEqual({ cookieCleared: true });
 		expect(store.getState().session.status).toBe('signed-out');
 	});
 
@@ -290,25 +301,38 @@ describe('useEndSession', () => {
 		expect(getAccessToken()).toBeNull();
 	});
 
-	it('WHEN the lock manager itself fails THEN the browser is signed out without the call', async () => {
-		installFakeLocks({
-			request: () =>
-				Promise.reject(new DOMException('denied', 'SecurityError')),
-		} as unknown as LockManager);
-		setAccessToken(fakeAccessToken());
+	it('WHEN the lock manager itself fails THEN the logout is still sent, without the lock, the browser is signed out and the cookie is reported cleared', async () => {
+		failLocks();
+		const token = fakeAccessToken();
+		setAccessToken(token);
 		const authorizations = countLogouts();
 		const { result, store } = await renderSignedIn();
 		const heard = listenAsAnotherTab();
 
-		await endSessionIn(result);
+		const ended = await endSessionIn(result);
 
-		expect(authorizations).toHaveLength(0);
+		expect(authorizations).toStrictEqual([`Bearer ${token}`]);
+		expect(ended).toStrictEqual({ cookieCleared: true });
 		expect(getAccessToken()).toBeNull();
 		expect(store.getState().session.status).toBe('signed-out');
 		expect(store.getState().api.queries).toStrictEqual({});
 		await vi.waitFor(() =>
 			expect(heard).toStrictEqual([{ type: 'signed-out' }]),
 		);
+	});
+
+	it('WHEN the lock manager fails and the logout gets no answer THEN the browser is signed out and the cookie is reported not cleared', async () => {
+		failLocks();
+		setAccessToken(fakeAccessToken());
+		const authorizations = countLogouts(() => HttpResponse.error());
+		const { result, store } = await renderSignedIn();
+
+		const ended = await endSessionIn(result);
+
+		expect(authorizations).toHaveLength(1);
+		expect(ended).toStrictEqual({ cookieCleared: false });
+		expect(getAccessToken()).toBeNull();
+		expect(store.getState().session.status).toBe('signed-out');
 	});
 
 	it('WHEN a sign-out is under way THEN isLoading is true until it completes', async () => {
@@ -320,7 +344,7 @@ describe('useEndSession', () => {
 		const { result } = await renderSignedIn();
 
 		expect(result.current.isLoading).toBe(false);
-		let ending: Promise<void> = Promise.resolve();
+		let ending: Promise<EndSessionResult> | undefined;
 		act(() => {
 			ending = result.current.endSession();
 		});

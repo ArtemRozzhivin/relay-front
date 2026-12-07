@@ -1,16 +1,20 @@
-import type { ReactNode } from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { type ReactNode, useEffect } from 'react';
+import { useStore } from 'react-redux';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAppSelector } from '@/app/store';
+import { type AppStore, useAppSelector } from '@/app/store';
 
-import { selectSessionStatus } from '@/entities/session';
+import { selectSessionStatus, signedIn } from '@/entities/session';
 
-import { selectSocketStatus } from '@/shared/api';
+import { selectSocketStatus, sessionEnded } from '@/shared/api';
 import { toast, useModal } from '@/shared/ui';
 
+import { viewer } from '@/__tests__/fixtures';
+
 import { AppProvider } from './Provider';
+import { RequireSession } from './require-session';
 
 const gate = vi.hoisted(() => ({ open: true }));
 
@@ -25,6 +29,11 @@ vi.mock('./session-gate', async () => {
 			),
 	};
 });
+
+vi.mock('next/navigation', async (importOriginal) => ({
+	...(await importOriginal<typeof import('next/navigation')>()),
+	useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
 
 vi.mock('./realtime-provider', async () => {
 	const { createElement } = await import('react');
@@ -56,6 +65,12 @@ function OpensModal({ content }: { content: ReactNode }) {
 			Cancel job
 		</button>
 	);
+}
+
+function CapturesStore({ onStore }: { onStore: (store: AppStore) => void }) {
+	const store = useStore() as AppStore;
+	useEffect(() => onStore(store), [store, onStore]);
+	return null;
 }
 
 function Throws(): never {
@@ -149,6 +164,38 @@ describe('AppProvider', () => {
 			screen.queryByRole('button', { name: 'Cancel job', hidden: true }),
 		).not.toBeInTheDocument();
 		expect(screen.getByRole('dialog', { name: 'Cancel job?' })).toBeVisible();
+	});
+
+	it('WHEN the session ends while a page under RequireSession has a modal open THEN the modal closes', async () => {
+		const user = userEvent.setup();
+		let store!: AppStore;
+		render(
+			<AppProvider>
+				<CapturesStore
+					onStore={(appStore) => {
+						store = appStore;
+					}}
+				/>
+				<RequireSession>
+					<OpensModal content="This stops the job." />
+				</RequireSession>
+			</AppProvider>,
+		);
+		act(() => {
+			store.dispatch(signedIn(viewer()));
+		});
+		await user.click(screen.getByRole('button', { name: 'Cancel job' }));
+		expect(
+			await screen.findByRole('dialog', { name: 'Cancel job?' }),
+		).toBeVisible();
+
+		act(() => {
+			store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' }));
+		});
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
 	});
 
 	it('WHEN the gate hides the page THEN a toast still shows', async () => {

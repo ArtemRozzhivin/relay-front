@@ -73,13 +73,12 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 		if (token === null) return;
 
 		const viewer = viewerFromToken(token);
-		if (viewer) {
-			const current = selectViewer(store.getState());
-			if (current !== null && current.id !== viewer.id) {
-				store.dispatch(api.util.resetApiState());
-			}
-			store.dispatch(signedIn(viewer));
+		const current = selectViewer(store.getState());
+		// A token we can't attribute may be another account's: its cache must not stay beside it.
+		if (current !== null && viewer?.id !== current.id) {
+			store.dispatch(api.util.resetApiState());
 		}
+		if (viewer) store.dispatch(signedIn(viewer));
 
 		const lifetimeMs = getAccessTokenLifetimeMs();
 		if (lifetimeMs === null) return;
@@ -92,6 +91,12 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 	function onVisibilityChange(): void {
 		if (document.visibilityState !== 'visible') return;
 		if (timer !== null && Date.now() >= dueAt) void refreshNow();
+	}
+
+	// A page restored from the back/forward cache may hold a token from before a sign-out elsewhere.
+	function onPageShow(event: PageTransitionEvent): void {
+		const signedInNow = selectSessionStatus(store.getState()) === 'signed-in';
+		if (event.persisted && signedInNow) void refreshNow();
 	}
 
 	let status = selectSessionStatus(store.getState());
@@ -113,6 +118,10 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 	});
 
 	document.addEventListener('visibilitychange', onVisibilityChange);
+	window.addEventListener('pageshow', onPageShow);
+
+	// A gate mounted after the token arrived never heard it from the holder.
+	adopt(getAccessToken());
 
 	return {
 		adoptHeldToken: () => adopt(getAccessToken()),
@@ -123,6 +132,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 			stopToken();
 			stopBroadcast();
 			document.removeEventListener('visibilitychange', onVisibilityChange);
+			window.removeEventListener('pageshow', onPageShow);
 		},
 	};
 }

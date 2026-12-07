@@ -15,8 +15,10 @@ import {
 import { requestSignOut } from '../api/session-route-client';
 import { signedOut } from './session.slice';
 
+export type EndSessionResult = { cookieCleared: boolean };
+
 export interface UseEndSessionReturn {
-	endSession: () => Promise<void>;
+	endSession: () => Promise<EndSessionResult>;
 	isLoading: boolean;
 }
 
@@ -27,21 +29,24 @@ function endHere(dispatch: Dispatch): void {
 	broadcastSignedOut();
 }
 
+async function signOutHere(dispatch: Dispatch): Promise<EndSessionResult> {
+	// Read at the call: under the lock, a refresh that held it may have just replaced the token.
+	const answer = await requestSignOut(getAccessToken());
+	endHere(dispatch);
+	return { cookieCleared: answer.ok };
+}
+
 export function useEndSession(): UseEndSessionReturn {
 	const dispatch = useDispatch();
 	const [isLoading, setIsLoading] = useState(false);
 
-	const endSession = useCallback(async (): Promise<void> => {
+	const endSession = useCallback(async (): Promise<EndSessionResult> => {
 		setIsLoading(true);
 		try {
-			await withSessionLock(async () => {
-				// Read inside the lock: a refresh that held it may have just replaced the token.
-				await requestSignOut(getAccessToken());
-				endHere(dispatch);
-			});
+			return await withSessionLock(() => signOutHere(dispatch));
 		} catch {
-			// The lock itself failed; this browser signs out all the same.
-			endHere(dispatch);
+			// The lock itself failed: revoking without it is a smaller risk than leaving the cookie live.
+			return await signOutHere(dispatch);
 		} finally {
 			setIsLoading(false);
 		}

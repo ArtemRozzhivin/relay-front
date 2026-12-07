@@ -12,10 +12,14 @@ import {
 	startupUnavailable,
 } from '@/entities/session';
 
-import { getAccessToken, type RefreshResult } from '@/shared/api';
+import { getAccessToken } from '@/shared/api';
 
 import { type SessionRuntime, startSessionRuntime } from './session-runtime';
-import { refreshOnStartup, retryStartupRefresh } from './startup-refresh';
+import {
+	refreshOnStartup,
+	retryStartupRefresh,
+	type StartupAnswer,
+} from './startup-refresh';
 
 const useAppStore = useStore.withTypes<AppStore>();
 
@@ -29,8 +33,10 @@ export type UseSessionRuntimeReturn = {
 function settleStartup(
 	store: AppStore,
 	runtime: SessionRuntime,
-	outcome: RefreshResult,
+	outcome: StartupAnswer,
 ): void {
+	// The held token may be newer than the answer: a later gate reuses the tab's first answer.
+	runtime.adoptHeldToken();
 	const status = selectSessionStatus(store.getState());
 
 	if (outcome === 'unavailable') {
@@ -39,12 +45,9 @@ function settleStartup(
 		if (status === 'unknown' || status === 'unavailable') {
 			store.dispatch(signedOut());
 		}
-	} else if (getAccessToken() === outcome.accessToken) {
-		// The holder's subscriber has signed in already, unless it was mounted after the token arrived.
-		runtime.adoptHeldToken();
-		if (selectSessionStatus(store.getState()) !== 'signed-in') {
-			store.dispatch(signedIn(outcome.user));
-		}
+	} else if (getAccessToken() !== null && status !== 'signed-in') {
+		// Only a token whose claims the runtime couldn't read gets here; the handler's user stands in.
+		store.dispatch(signedIn(outcome.user));
 	}
 }
 
@@ -54,7 +57,7 @@ export function useSessionRuntime(): UseSessionRuntimeReturn {
 	const runtimeRef = useRef<SessionRuntime | null>(null);
 
 	const settle = useCallback(
-		(runtime: SessionRuntime, started: Promise<RefreshResult>) => {
+		(runtime: SessionRuntime, started: Promise<StartupAnswer>) => {
 			void started.then((outcome) => {
 				// A runtime stopped by Strict Mode's unmount leaves the answer to its successor.
 				if (runtimeRef.current !== runtime) return;

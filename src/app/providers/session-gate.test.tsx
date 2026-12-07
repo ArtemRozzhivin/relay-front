@@ -386,6 +386,92 @@ describe('SessionGate while signed in', () => {
 		expect(store.getState().session.viewer).toStrictEqual(other);
 		expect(store.getState().api.queries).toStrictEqual({});
 	});
+
+	it("WHEN a token arrives whose user can't be read THEN the API cache is reset all the same", async () => {
+		answerRefreshes(session());
+		const { store } = renderGate();
+		await screen.findByText('Overview');
+		await seedApiCache(store);
+
+		act(() => {
+			setAccessToken('not-a-jwt');
+		});
+
+		expect(store.getState().api.queries).toStrictEqual({});
+	});
+});
+
+describe('SessionGate on a page restored from the back/forward cache', () => {
+	function restorePage(persisted = true): void {
+		act(() => {
+			window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+		});
+	}
+
+	it('WHEN a signed-in page is restored THEN it refreshes at once, and a live cookie keeps the session', async () => {
+		const requests = answerRefreshes(session());
+		const { store } = renderGate();
+		await screen.findByText('Overview');
+
+		restorePage();
+
+		await waitFor(() => expect(requests).toHaveLength(2));
+		await quietPeriod();
+		expect(store.getState().session.status).toBe('signed-in');
+		expect(getAccessToken()).not.toBeNull();
+	});
+
+	it("WHEN the restored page's refresh answers 401 THEN the session ends as expired, the token is dropped and the API cache is reset", async () => {
+		answerRefreshes(session(), signedOutAnswer);
+		const { store } = renderGate();
+		await screen.findByText('Overview');
+		await seedApiCache(store);
+
+		restorePage();
+
+		await waitFor(() =>
+			expect(store.getState().session.status).toBe('signed-out'),
+		);
+		expect(store.getState().session.endReason).toBe('expired');
+		expect(getAccessToken()).toBeNull();
+		expect(store.getState().api.queries).toStrictEqual({});
+	});
+
+	it('WHEN a page shows without coming from the back/forward cache THEN nothing is sent', async () => {
+		const requests = answerRefreshes(session());
+		renderGate();
+		await screen.findByText('Overview');
+
+		restorePage(false);
+		await quietPeriod();
+
+		expect(requests).toHaveLength(1);
+	});
+
+	it('WHEN a signed-out page is restored THEN nothing is sent', async () => {
+		const requests = answerRefreshes(signedOutAnswer);
+		const { store } = renderGate();
+		await screen.findByText('Overview');
+		expect(store.getState().session.status).toBe('signed-out');
+
+		restorePage();
+		await quietPeriod();
+
+		expect(requests).toHaveLength(1);
+	});
+
+	it('WHEN the gate has unmounted THEN a restored page sends nothing', async () => {
+		const requests = answerRefreshes(session());
+		const { store, unmount } = renderGate();
+		await screen.findByText('Overview');
+		unmount();
+
+		restorePage();
+		await quietPeriod();
+
+		expect(store.getState().session.status).toBe('signed-in');
+		expect(requests).toHaveLength(1);
+	});
 });
 
 describe('SessionGate proactive refresh', () => {
@@ -524,6 +610,23 @@ describe('SessionGate proactive refresh', () => {
 		});
 
 		expect(requests).toHaveLength(1);
+	});
+
+	it('WHEN a gate mounts after the held token changed THEN it adopts that token and refreshes it in time', async () => {
+		const { store, requests, unmount } = await signIn(session());
+		act(() => {
+			setAccessToken(
+				fakeAccessToken({ iat: Math.floor(Date.now() / 1000) + 1 }),
+			);
+		});
+		unmount();
+
+		const remountedAt = Date.now();
+		renderGate({ store });
+		await advance(2 * LIFETIME_MS);
+
+		await waitUntil(() => expect(requests.length).toBeGreaterThan(1));
+		expect(requests[1] - remountedAt).toBe(PROACTIVE_DELAY_MS);
 	});
 
 	it('WHEN the session ends THEN no proactive refresh follows', async () => {

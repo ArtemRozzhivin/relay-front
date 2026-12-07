@@ -1360,7 +1360,9 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     badge reads `selectSocketStatus` (U9a: nothing while `idle` or first `connecting`;
     `role="status"`, visible label) — DC7: built now, live from F3.4; user menu (`DropdownMenu`) with
     email, role, Account link, "Sign out (all devices)"; `SignOutButton` → `useEndSession` →
-    `router.replace(LOGIN)`, disabled while running.
+    `router.replace(LOGIN)`, disabled while running; when `endSession()` resolves
+    `{ cookieCleared: false }`, `/login` shows the session.md copy "We couldn't finish signing you
+    out on this device. Reconnect and sign out again."
   - **Accept:** SHELL-01, 02 (UI), 03, 04 (filter); AUTH-12; SESSION-16 (redirect).
   - **Tests:** each status → its label, `idle` → none; the active link; WHEN the viewer is `USER`
     THEN an item with `roles: ['ADMIN']` isn't rendered; sign-out calls logout then redirects.
