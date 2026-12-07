@@ -10,7 +10,7 @@ very next request. An account holds at most one unrevoked key, so rotating means
 What the API does is in [`api.md` §7](../relay/api.md#7-api-keys-for-the-sellers-own-scripts) and
 [`domain.md` §6](../relay/domain.md#6-api-keys-and-roles); this spec says what the dashboard does
 about it. The screen itself (the list, "Using your key", rotation copy) is the API keys page,
-[`docs/pages/api-keys.md`](../pages/README.md).
+[`docs/pages/api-keys.md`](../pages/api-keys.md).
 
 Covers KEYS-02..05, KEYS-07..09 and M10 ([`docs/requirements.md`](../requirements.md)); the list
 and display pieces (KEYS-01) and the page (KEYS-06, 10, 11) are described in the page doc.
@@ -220,7 +220,7 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
 
 ## Implementation
 
-- **Pages:** [`docs/pages/api-keys.md`](../pages/README.md) (F7.3) renders `CreateApiKey` beside the
+- **Pages:** [`docs/pages/api-keys.md`](../pages/api-keys.md) (F7.3) renders `CreateApiKey` beside the
   list and `RevokeApiKey` in each row, and links this spec from "For developers".
 - **Code:**
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates

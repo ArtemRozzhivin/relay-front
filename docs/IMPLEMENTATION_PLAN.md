@@ -1846,7 +1846,7 @@ with "Sign out (all devices)".
   - **Docs:** `docs/specs/api-keys.md` (SPEC-06), **Never:** (store, log or re-show the secret;
     enable "New key" while a key is active).
 
-- [ ] **F7.3 · API keys page** · lane K · deps F7.2 · W4 · parallel-safe
+- [x] **F7.3 · API keys page** · lane K · deps F7.2 · W4 · parallel-safe
   - **Files:** `src/_pages/api-keys/**`, `app/(dashboard)/settings/api-keys/page.tsx`, `docs/pages/api-keys.md`.
   - **Build:** list, actions, empty state; "Using your key" (Bearer against `NEXT_PUBLIC_API_URL`,
     what `read` and `write` allow, a `curl` example, link to `/docs`); rotation = revoke then create.
