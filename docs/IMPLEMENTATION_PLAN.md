@@ -1484,7 +1484,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     both empty states.
   - **Docs:** `docs/pages/jobs.md` (PDOC-04, `real`).
 
-- [ ] **F3.7 · Cancel and retry actions** · lane J · deps F3.1 · W3 · parallel-safe
+- [x] **F3.7 · Cancel and retry actions** · lane J · deps F3.1 · W3 · parallel-safe
   - **Files:** `src/features/{cancel-job,retry-job}/**`, `docs/specs/job-actions.md`.
   - **Build:** `CancelJobButton` when `canCancel`, Stopping… while pending, post-202 copy from
     `effectCommitted`; `JOB_ALREADY_FINISHED` → copy + refetch, `JOB_NOT_CANCELLABLE` → copy.

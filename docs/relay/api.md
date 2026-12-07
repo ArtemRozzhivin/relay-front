@@ -437,6 +437,10 @@ No body. Answers **202** with the job as it now stands:
   (`relay-api/src/jobs/engine/job-transition.service.ts:332-346, 356-366`), so don't offer Cancel
   on one ([domain.md §2](domain.md#cancelling)).
 
+After a race the body is simply the job's current row: a worker that claimed the job between the
+API's two writes, or a job that finished meanwhile, can give `QUEUED` with `cancelRequested: true`
+and no committed effect, or even `SUCCEEDED`/`DEAD_LETTERED` (`relay-api/src/jobs/api/jobs.service.ts:424-430`).
+
 Errors: `404 JOB_NOT_FOUND` · `409 JOB_ALREADY_FINISHED` (succeeded or dead-lettered) ·
 `409 JOB_NOT_CANCELLABLE` (`pipeline.finalize`).
 
