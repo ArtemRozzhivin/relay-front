@@ -6,6 +6,11 @@ The Relay flows that need one are named in [`docs/relay/screens.md`](../relay/sc
 
 ## Index
 
+| Spec                         | Flow                                                                                                                                                 | Requirement |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [`session.md`](session.md)   | Sign-in, register, staying signed in across reloads and tabs, sign-out of every device; the session route handlers and `proxy.ts`                    | SPEC-01     |
+| [`realtime.md`](realtime.md) | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget | SPEC-07     |
+| [`api-keys.md`](api-keys.md) | Creating the one API key and seeing its secret once, revoking it, one key per account; the admin bulk revoke (F9.3)                                  | SPEC-06     |
 | Spec                               | Flow                                                                                                                                                        | Requirement |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | [`session.md`](session.md)         | Sign-in, register, staying signed in across reloads and tabs, sign-out of every device; the session route handlers and `proxy.ts`                           | SPEC-01     |

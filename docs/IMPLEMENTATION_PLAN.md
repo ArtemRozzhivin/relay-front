@@ -1830,27 +1830,29 @@ with "Sign out (all devices)".
 
 ### Tasks
 
-- [ ] **F7.1 · API key data and UI** · lane K · deps G1 · W2 · ⚠ `src/entities/api-key`
+- [x] **F7.1 · API key data and UI** · lane K · deps G1 · W2 · ⚠ `src/entities/api-key`
   - **Build:** `getApiKeys` (plain array; item tags + LIST); `createApiKey` (LIST; the secret only in
     the mutation result); `revokeApiKey(id)`; UI `ApiKeyPrefix`, `ApiKeyScopes`, `ApiKeyStatus`, last
     used ("never").
   - **Accept:** KEYS-01 (data, display), KEYS-05 (transport); X-LIST-02.
   - **Tests:** revoke refetches the list; no query cache entry holds a `key` field.
 
-- [ ] **F7.2 · Create and revoke** · lane K · deps F7.1 · W3 · parallel-safe
+- [x] **F7.2 · Create and revoke** · lane K · deps F7.1 · W3 · parallel-safe
   - **Files:** `src/features/{create-api-key,revoke-api-key}/**`, `docs/specs/api-keys.md`.
   - **Build:** name (trimmed, 1–100) + scopes (≥ 1); the secret once in a `Modal` with `CopyButton`,
-    closing calls the mutation's `reset()`; "New key" disabled while an active key exists;
+    held only in the dialog's own state and dropped on close (`useCreateApiKey` runs the mutation
+    untracked, so the store never holds it, and there is no `reset()`); never the raw
+    `apiKeyApi.useCreateApiKeyMutation`; "New key" disabled while an active key exists;
     `API_KEYS_DISABLED` keeps the list; `TOO_MANY_API_KEYS` and the hour-long 429 (minutes, no
     retry: AD1); validation under fields; revoke behind a confirm `Modal`; `API_KEY_NOT_FOUND` →
-    refetch.
+    the copy, then the caller refetches the list (a refused revoke invalidates nothing).
   - **Accept:** KEYS-02..05, 07..09; SPEC-06; M10.
   - **Tests:** the secret is gone after closing (store and DOM); disabled with an active key; 403
     keeps the list; revoke needs the confirm.
   - **Docs:** `docs/specs/api-keys.md` (SPEC-06), **Never:** (store, log or re-show the secret;
     enable "New key" while a key is active).
 
-- [ ] **F7.3 · API keys page** · lane K · deps F7.2 · W4 · parallel-safe
+- [x] **F7.3 · API keys page** · lane K · deps F7.2 · W4 · parallel-safe
   - **Files:** `src/_pages/api-keys/**`, `app/(dashboard)/settings/api-keys/page.tsx`, `docs/pages/api-keys.md`.
   - **Build:** list, actions, empty state; "Using your key" (Bearer against `NEXT_PUBLIC_API_URL`,
     what `read` and `write` allow, a `curl` example, link to `/docs`); rotation = revoke then create.
