@@ -15,6 +15,22 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 | Page            | Routes  | Status |
 | --------------- | ------- | ------ |
 | [Jobs](jobs.md) | `/jobs` | real   |
+| Page                          | Routes    | Status |
+| ----------------------------- | --------- | ------ |
+| [Failed jobs](failed-jobs.md) | `/failed` | real   |
+| Page                             | Routes      | Status  |
+| -------------------------------- | ----------- | ------- |
+| [Sign in](login.md)              | `/login`    | real    |
+| [Create an account](register.md) | `/register` | real    |
+| [Overview](overview.md)          | `/`         | partial |
+| [Account](account.md)            | `/settings` | partial |
+| Page                             | Routes      | Status |
+| -------------------------------- | ----------- | ------ |
+| [Sign in](login.md)              | `/login`    | real   |
+| [Create an account](register.md) | `/register` | real   |
+| Page                    | Routes               | Status |
+| ----------------------- | -------------------- | ------ |
+| [API keys](api-keys.md) | `/settings/api-keys` | real   |
 
 ## Writing a page doc
 

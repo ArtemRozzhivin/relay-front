@@ -1,0 +1,758 @@
+import { Activity, StrictMode } from 'react';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { apiUrl, fail, ok, server } from '@/shared/api/msw';
+import { API_ROUTES } from '@/shared/config';
+import { toast } from '@/shared/ui';
+
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import type { RedriveFilter } from '../model';
+import { RedriveButton } from './redrive-button';
+
+const NOW = '2026-12-07T10:00:00.000Z';
+
+const FIXED_END = '2026-12-07T09:59:50.000Z';
+
+const TAB: RedriveFilter = { errorCode: 'ATTEMPTS_EXHAUSTED' };
+
+type RedriveBody = Record<string, unknown>;
+
+type Answer =
+	| { redriven: number; remaining: number }
+	| (() => Response | Promise<Response>);
+
+function answerRedrive(dryRun: Answer, loop: Answer[] = []) {
+	const dryRuns: RedriveBody[] = [];
+	const loops: RedriveBody[] = [];
+	const searches: string[] = [];
+	const respond = (answer: Answer | undefined) => {
+		if (answer === undefined) {
+			return fail(500, 'INTERNAL_ERROR', 'No answer scripted for this call');
+		}
+		return typeof answer === 'function'
+			? answer()
+			: ok(answer, { status: 202 });
+	};
+
+	server.use(
+		http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, async ({ request }) => {
+			searches.push(new URL(request.url).search);
+			const body = (await request.json()) as RedriveBody;
+			if (body.dryRun === true) {
+				dryRuns.push(body);
+				return respond(dryRun);
+			}
+			loops.push(body);
+			return respond(loop[loops.length - 1]);
+		}),
+	);
+	return { dryRuns, loops, searches };
+}
+
+function deferred() {
+	let release!: () => void;
+	const promise = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return { promise, release };
+}
+
+const settle = () => new Promise((done) => setTimeout(done, 50));
+
+const rateLimited = (seconds: number) => () =>
+	fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests', {
+		headers: { 'Retry-After': String(seconds) },
+	});
+
+async function openConfirm(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(screen.getByRole('button', { name: 'Retry all' }));
+	return screen.findByRole('dialog');
+}
+
+async function confirmAll(user: ReturnType<typeof userEvent.setup>) {
+	await openConfirm(user);
+	await user.click(screen.getByRole('button', { name: 'Start retrying' }));
+}
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date(NOW));
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe('RedriveButton: the dry run and the confirm', () => {
+	it('WHEN Retry all is clicked THEN one dry run carries the filter with deadLetteredTo fixed 10 s before now, and the dialog asks "Retry 1,200 failed jobs?" (FAIL-07)', async () => {
+		const user = userEvent.setup();
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 1200 });
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		const dialog = await openConfirm(user);
+
+		expect(dialog).toHaveAccessibleName('Retry 1,200 failed jobs?');
+		expect(dialog).toHaveTextContent(
+			"Each job resumes where it stopped. Jobs that fail from now on aren't included, and retried pipeline batches count against your limits, so some may have to wait for running jobs to finish.",
+		);
+		expect(dryRuns).toStrictEqual([
+			{
+				errorCode: 'ATTEMPTS_EXHAUSTED',
+				deadLetteredTo: FIXED_END,
+				dryRun: true,
+			},
+		]);
+		expect(loops).toHaveLength(0);
+	});
+
+	it('WHEN exactly one job matches THEN the dialog asks "Retry 1 failed job?"', async () => {
+		const user = userEvent.setup();
+		answerRedrive({ redriven: 0, remaining: 1 });
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		expect(await openConfirm(user)).toHaveAccessibleName('Retry 1 failed job?');
+	});
+
+	it('WHEN the dry run finds nothing THEN no dialog opens, nothing more is sent, and it says so', async () => {
+		const user = userEvent.setup();
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 0 });
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'No failed jobs match these filters.',
+		);
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(dryRuns).toHaveLength(1);
+		expect(loops).toHaveLength(0);
+	});
+
+	it.each([
+		['after now', '2026-12-07T11:00:00.000Z'],
+		['within the 10 s before now', '2026-12-07T09:59:55.000Z'],
+	])(
+		'WHEN the filter starts %s THEN nothing is sent and it says nothing matches',
+		async (_case, deadLetteredFrom) => {
+			const user = userEvent.setup();
+			const { dryRuns } = answerRedrive({ redriven: 0, remaining: 5 });
+			renderWithProviders(
+				<RedriveButton filter={{ ...TAB, deadLetteredFrom }} />,
+			);
+
+			await user.click(screen.getByRole('button', { name: 'Retry all' }));
+			await settle();
+
+			expect(screen.getByRole('status')).toHaveTextContent(
+				'No failed jobs match these filters.',
+			);
+			expect(dryRuns).toHaveLength(0);
+		},
+	);
+
+	it('WHEN Back is clicked in the dialog THEN nothing is retried and Retry all is offered again', async () => {
+		const user = userEvent.setup();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 3 });
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await openConfirm(user);
+		await user.click(screen.getByRole('button', { name: 'Back' }));
+		await settle();
+
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
+		expect(loops).toHaveLength(0);
+	});
+
+	it('WHEN Retry all is double-clicked THEN one dry run is sent, and the button reads Checking… while it runs', async () => {
+		const user = userEvent.setup();
+		const held = deferred();
+		const { dryRuns } = answerRedrive(async () => {
+			await held.promise;
+			return ok({ redriven: 0, remaining: 3 }, { status: 202 });
+		});
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.dblClick(screen.getByRole('button', { name: 'Retry all' }));
+
+		const checking = screen.getByRole('button', { name: 'Checking…' });
+		expect(checking).toBeDisabled();
+		expect(checking).toHaveAttribute('aria-busy', 'true');
+		held.release();
+		await screen.findByRole('dialog');
+		expect(dryRuns).toHaveLength(1);
+	});
+
+	it('WHEN Retry all is double-clicked and the dry run answers at once THEN one dry run is sent and one dialog stays open', async () => {
+		const user = userEvent.setup();
+		const { dryRuns } = answerRedrive({ redriven: 0, remaining: 3 });
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.dblClick(screen.getByRole('button', { name: 'Retry all' }));
+		await settle();
+
+		expect(screen.getAllByRole('dialog')).toHaveLength(1);
+		expect(screen.getByRole('dialog')).toHaveAccessibleName(
+			'Retry 3 failed jobs?',
+		);
+		expect(dryRuns).toHaveLength(1);
+	});
+
+	it('WHEN the page passes disabled THEN Retry all is disabled', () => {
+		renderWithProviders(<RedriveButton filter={TAB} disabled />);
+
+		expect(screen.getByRole('button', { name: 'Retry all' })).toBeDisabled();
+	});
+
+	it('WHEN the filter changes while the dialog is open THEN the dialog closes and nothing is retried', async () => {
+		const user = userEvent.setup();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 3 });
+		const { rerender } = renderWithProviders(<RedriveButton filter={TAB} />);
+		await openConfirm(user);
+
+		rerender(<RedriveButton filter={{ errorCode: 'TERMINAL_FAILURE' }} />);
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
+		expect(loops).toHaveLength(0);
+	});
+});
+
+describe('RedriveButton: the loop', () => {
+	it('WHEN confirmed THEN it loops to remaining 0 in three calls of limit 500 and dryRun false, each with the dry run filter, and says how many were retried (FAIL-07, FAIL-10, FAIL-15, FAIL-17)', async () => {
+		const user = userEvent.setup();
+		const onFinished = vi.fn();
+		const { dryRuns, loops, searches } = answerRedrive(
+			{ redriven: 0, remaining: 1200 },
+			[
+				{ redriven: 500, remaining: 700 },
+				{ redriven: 500, remaining: 200 },
+				{ redriven: 200, remaining: 0 },
+			],
+		);
+		renderWithProviders(<RedriveButton filter={TAB} onFinished={onFinished} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Retried 1,200 failed jobs.',
+		);
+		expect(loops).toStrictEqual(
+			Array.from({ length: 3 }, () => ({
+				errorCode: 'ATTEMPTS_EXHAUSTED',
+				deadLetteredTo: dryRuns[0].deadLetteredTo,
+				limit: 500,
+				dryRun: false,
+			})),
+		);
+		expect(searches).toStrictEqual(['', '', '', '']);
+		expect(onFinished).toHaveBeenCalledExactlyOnceWith({
+			errorCode: 'ATTEMPTS_EXHAUSTED',
+			redriven: 1200,
+			remaining: 0,
+		});
+		expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
+	});
+
+	it('WHEN a call re-drives nothing while jobs remain THEN the loop stops there with the caps-full copy (FAIL-08)', async () => {
+		const user = userEvent.setup();
+		const onFinished = vi.fn();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 800 }, [
+			{ redriven: 500, remaining: 300 },
+			{ redriven: 0, remaining: 300 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} onFinished={onFinished} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Retried 500 failed jobs. 300 more can be retried once running jobs finish.',
+		);
+		await settle();
+		expect(loops).toHaveLength(2);
+		expect(onFinished).toHaveBeenCalledExactlyOnceWith({
+			errorCode: 'ATTEMPTS_EXHAUSTED',
+			redriven: 500,
+			remaining: 300,
+		});
+	});
+
+	it('WHEN the first call re-drives nothing THEN only the caps-full copy shows (FAIL-08)', async () => {
+		const user = userEvent.setup();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 40 }, [
+			{ redriven: 0, remaining: 40 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			/^40 more can be retried once running jobs finish\.$/,
+		);
+		expect(loops).toHaveLength(1);
+	});
+
+	it('WHILE the loop runs THEN the button reads Retrying…, is disabled, and the progress says "Retried 500 so far" (FAIL-15)', async () => {
+		const user = userEvent.setup();
+		const held = deferred();
+		answerRedrive({ redriven: 0, remaining: 600 }, [
+			{ redriven: 500, remaining: 100 },
+			async () => {
+				await held.promise;
+				return ok({ redriven: 100, remaining: 0 }, { status: 202 });
+			},
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByText('Retried 500 so far')).toHaveAttribute(
+			'role',
+			'status',
+		);
+		const running = screen.getByRole('button', { name: 'Retrying…' });
+		expect(running).toBeDisabled();
+		expect(running).toHaveAttribute('aria-busy', 'true');
+		held.release();
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Retried 600 failed jobs.',
+		);
+	});
+
+	it('WHEN the confirm is double-clicked THEN one loop runs', async () => {
+		const user = userEvent.setup();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 2 }, [
+			{ redriven: 2, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await openConfirm(user);
+		await user.dblClick(screen.getByRole('button', { name: 'Start retrying' }));
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Retried 2 failed jobs.',
+		);
+		await settle();
+		expect(loops).toHaveLength(1);
+	});
+
+	it("WHEN the filter has type 'image.process' and a deadLetteredFrom THEN the dry-run body and every loop body carry both (FAIL-07, DC14)", async () => {
+		const user = userEvent.setup();
+		const filter: RedriveFilter = {
+			type: 'image.process',
+			errorCode: 'DELIVERY_ABANDONED',
+			deadLetteredFrom: '2026-12-01T00:00:00.000+02:00',
+		};
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 700 }, [
+			{ redriven: 500, remaining: 200 },
+			{ redriven: 200, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={filter} />);
+
+		await confirmAll(user);
+		await screen.findByText('Retried 700 failed jobs.');
+
+		const fixed = { ...filter, deadLetteredTo: FIXED_END };
+		expect(dryRuns).toStrictEqual([{ ...fixed, dryRun: true }]);
+		expect(loops).toStrictEqual([
+			{ ...fixed, limit: 500, dryRun: false },
+			{ ...fixed, limit: 500, dryRun: false },
+		]);
+	});
+
+	it("WHEN the user's end is earlier than now THEN every body carries the user's end unchanged (FAIL-16)", async () => {
+		const user = userEvent.setup();
+		const deadLetteredTo = '2026-12-06T18:30:00.000+02:00';
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 3 }, [
+			{ redriven: 3, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={{ ...TAB, deadLetteredTo }} />);
+
+		await confirmAll(user);
+		await screen.findByText('Retried 3 failed jobs.');
+
+		expect(
+			[...dryRuns, ...loops].map((body) => body.deadLetteredTo),
+		).toStrictEqual([deadLetteredTo, deadLetteredTo]);
+	});
+
+	it('WHEN any request is sent THEN its body carries the errorCode and a deadLetteredTo, so it always has a filter (FAIL-09)', async () => {
+		const user = userEvent.setup();
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 1000 }, [
+			{ redriven: 500, remaining: 500 },
+			{ redriven: 500, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+		await screen.findByText('Retried 1,000 failed jobs.');
+
+		for (const body of [...dryRuns, ...loops]) {
+			expect(body).toMatchObject({
+				errorCode: 'ATTEMPTS_EXHAUSTED',
+				deadLetteredTo: expect.any(String),
+			});
+		}
+		expect(dryRuns.length + loops.length).toBe(3);
+	});
+
+	it('WHEN a call gets no answer THEN the loop stops with the count, sends nothing more, and Resume carries on', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { loops } = answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() => HttpResponse.error(),
+			{ redriven: 400, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Stopped. Retried 500 so far.',
+		);
+		await settle();
+		expect(loops).toHaveLength(2);
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			"Can't reach Relay. Check your connection.",
+			expect.anything(),
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Resume' }));
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Retried 900 failed jobs.',
+		);
+		expect(loops).toHaveLength(3);
+		expect(loops[2]).toStrictEqual(loops[0]);
+	});
+
+	it('WHEN a call fails on the server THEN the loop stops with the count and the failure is toasted with its reference', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { loops } = answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() => fail(500, 'INTERNAL_ERROR', 'Internal server error'),
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Stopped. Retried 500 so far.',
+		);
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/^Something went wrong\. Reference: /),
+		);
+		await settle();
+		expect(loops).toHaveLength(2);
+	});
+
+	it('WHEN the button unmounts mid-loop THEN no further call is sent', async () => {
+		const user = userEvent.setup();
+		const held = deferred();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 1500 }, [
+			async () => {
+				await held.promise;
+				return ok({ redriven: 500, remaining: 1000 }, { status: 202 });
+			},
+			{ redriven: 500, remaining: 500 },
+		]);
+		const { unmount } = renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+		await waitFor(() => expect(loops).toHaveLength(1));
+		unmount();
+		held.release();
+		await settle();
+
+		expect(loops).toHaveLength(1);
+	});
+
+	it('WHEN Resume is double-clicked and its call fails at once THEN one call is sent, and Resume is a new button each time', async () => {
+		const user = userEvent.setup();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() => HttpResponse.error(),
+			() => HttpResponse.error(),
+			() => HttpResponse.error(),
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+		await confirmAll(user);
+		await screen.findByText('Stopped. Retried 500 so far.');
+		const resume = screen.getByRole('button', { name: 'Resume' });
+
+		await user.dblClick(resume);
+		await settle();
+
+		expect(loops).toHaveLength(3);
+		expect(screen.getByRole('button', { name: 'Resume' })).not.toBe(resume);
+	});
+
+	it('WHEN the button is hidden mid-loop and shown again THEN the run is stopped with Resume, and the page is not locked', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		const held = deferred();
+		const { loops } = answerRedrive({ redriven: 0, remaining: 1500 }, [
+			async () => {
+				await held.promise;
+				return ok({ redriven: 500, remaining: 1000 }, { status: 202 });
+			},
+			{ redriven: 1000, remaining: 0 },
+		]);
+		const host = (mode: 'visible' | 'hidden') => (
+			<Activity mode={mode}>
+				<RedriveButton filter={TAB} onRunningChange={onRunningChange} />
+			</Activity>
+		);
+		const { rerender } = renderWithProviders(host('visible'));
+		await confirmAll(user);
+		await waitFor(() => expect(loops).toHaveLength(1));
+
+		rerender(host('hidden'));
+		held.release();
+		await settle();
+		rerender(host('visible'));
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Stopped. Retried 500 so far.',
+		);
+		expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+		expect(loops).toHaveLength(1);
+	});
+
+	it('WHEN the button is hidden during the dry run and shown again THEN Retry all is offered again', async () => {
+		const user = userEvent.setup();
+		const held = deferred();
+		answerRedrive(async () => {
+			await held.promise;
+			return ok({ redriven: 0, remaining: 3 }, { status: 202 });
+		});
+		const host = (mode: 'visible' | 'hidden') => (
+			<Activity mode={mode}>
+				<RedriveButton filter={TAB} />
+			</Activity>
+		);
+		const { rerender } = renderWithProviders(host('visible'));
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+		await screen.findByRole('button', { name: 'Checking…' });
+
+		rerender(host('hidden'));
+		held.release();
+		await settle();
+		rerender(host('visible'));
+
+		expect(
+			await screen.findByRole('button', { name: 'Retry all' }),
+		).toBeEnabled();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('WHEN rendered in Strict Mode THEN one dry run and the loop still runs to the end', async () => {
+		const user = userEvent.setup();
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 1000 }, [
+			{ redriven: 500, remaining: 500 },
+			{ redriven: 500, remaining: 0 },
+		]);
+		renderWithProviders(
+			<StrictMode>
+				<RedriveButton filter={TAB} />
+			</StrictMode>,
+		);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('status')).toHaveTextContent(
+			'Retried 1,000 failed jobs.',
+		);
+		expect(dryRuns).toHaveLength(1);
+		expect(loops).toHaveLength(2);
+	});
+});
+
+describe('RedriveButton: rate limits', () => {
+	beforeEach(() => {
+		// A second useFakeTimers is ignored while time is already faked.
+		vi.useRealTimers();
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(new Date(NOW));
+	});
+
+	it('WHEN a loop call is rate limited THEN it stops, waits Retry-After without sending, and only Resume continues with the same deadLetteredTo (U12, FAIL-11)', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 1500 }, [
+			{ redriven: 500, remaining: 1000 },
+			rateLimited(30),
+			{ redriven: 500, remaining: 500 },
+			{ redriven: 500, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+
+		expect(await screen.findByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 30 s.',
+		);
+		expect(screen.getByRole('status')).toHaveTextContent(
+			'Stopped. Retried 500 so far.',
+		);
+		expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
+		expect(error).not.toHaveBeenCalled();
+
+		act(() => vi.advanceTimersByTime(29_000));
+		expect(screen.getByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 1 s.',
+		);
+		expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
+
+		act(() => vi.advanceTimersByTime(1_000));
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		await settle();
+		expect(loops).toHaveLength(2);
+
+		await user.click(screen.getByRole('button', { name: 'Resume' }));
+
+		expect(
+			await screen.findByText('Retried 1,500 failed jobs.'),
+		).toHaveAttribute('role', 'status');
+		expect(loops).toHaveLength(4);
+		expect(loops.map((body) => body.deadLetteredTo)).toStrictEqual([
+			dryRuns[0].deadLetteredTo,
+			dryRuns[0].deadLetteredTo,
+			dryRuns[0].deadLetteredTo,
+			dryRuns[0].deadLetteredTo,
+		]);
+		expect(dryRuns).toHaveLength(1);
+	});
+
+	it('WHEN the dry run is rate limited THEN Retry all is disabled with the wait copy until Retry-After passes, and nothing is toasted (FAIL-11)', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { dryRuns } = answerRedrive(rateLimited(20));
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		expect(await screen.findByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 20 s.',
+		);
+		expect(screen.getByRole('button', { name: 'Retry all' })).toBeDisabled();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(error).not.toHaveBeenCalled();
+
+		act(() => vi.advanceTimersByTime(20_000));
+
+		expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(dryRuns).toHaveLength(1);
+	});
+});
+
+describe('RedriveButton: onRunningChange', () => {
+	it('WHEN the loop starts THEN onRunningChange(true), not before (the dry run and the dialog are no loop), and WHEN it ends THEN (false)', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		const held = deferred();
+		answerRedrive({ redriven: 0, remaining: 600 }, [
+			async () => {
+				await held.promise;
+				return ok({ redriven: 500, remaining: 100 }, { status: 202 });
+			},
+			{ redriven: 100, remaining: 0 },
+		]);
+		renderWithProviders(
+			<RedriveButton filter={TAB} onRunningChange={onRunningChange} />,
+		);
+
+		await openConfirm(user);
+		expect(onRunningChange).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Start retrying' }));
+		await waitFor(() =>
+			expect(onRunningChange).toHaveBeenCalledExactlyOnceWith(true),
+		);
+
+		held.release();
+		await screen.findByText('Retried 600 failed jobs.');
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+	});
+
+	it('WHEN the loop stops on a failure and Resume carries it on THEN false at the stop, true again on Resume, false at the end', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() => HttpResponse.error(),
+			{ redriven: 400, remaining: 0 },
+		]);
+		renderWithProviders(
+			<RedriveButton filter={TAB} onRunningChange={onRunningChange} />,
+		);
+
+		await confirmAll(user);
+		await screen.findByText('Stopped. Retried 500 so far.');
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+
+		await user.click(screen.getByRole('button', { name: 'Resume' }));
+		await screen.findByText('Retried 900 failed jobs.');
+
+		expect(onRunningChange.mock.calls).toStrictEqual([
+			[true],
+			[false],
+			[true],
+			[false],
+		]);
+	});
+
+	it('WHEN the button unmounts mid-loop THEN onRunningChange(false)', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		const held = deferred();
+		answerRedrive({ redriven: 0, remaining: 1500 }, [
+			async () => {
+				await held.promise;
+				return ok({ redriven: 500, remaining: 1000 }, { status: 202 });
+			},
+		]);
+		const { unmount } = renderWithProviders(
+			<RedriveButton filter={TAB} onRunningChange={onRunningChange} />,
+		);
+		await confirmAll(user);
+		await waitFor(() =>
+			expect(onRunningChange).toHaveBeenCalledExactlyOnceWith(true),
+		);
+
+		unmount();
+		held.release();
+		await settle();
+
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+	});
+
+	it('WHEN rendered in Strict Mode THEN the loop reports true once and false once', async () => {
+		const user = userEvent.setup();
+		const onRunningChange = vi.fn();
+		answerRedrive({ redriven: 0, remaining: 2 }, [
+			{ redriven: 2, remaining: 0 },
+		]);
+		renderWithProviders(
+			<StrictMode>
+				<RedriveButton filter={TAB} onRunningChange={onRunningChange} />
+			</StrictMode>,
+		);
+
+		await confirmAll(user);
+		await screen.findByText('Retried 2 failed jobs.');
+
+		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
+	});
+});

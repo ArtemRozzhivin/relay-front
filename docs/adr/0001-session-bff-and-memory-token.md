@@ -31,9 +31,10 @@ dependency is a user decision (the hotspot table freezes `package.json`).
 
 1. **Three Next route handlers** under `/app/api/session/` — `login`, `refresh`, `logout` — are the
    only code that sees the refresh token. They call the API server-to-server and keep the token in
-   an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie, `relay_rt` (`Secure` in production). They answer
-   success as a bare `{ accessToken, user }` and every error as a Relay envelope, so one error
-   parser serves both (L6, DC11). They refuse any request whose `Origin` isn't the app's own.
+   an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie, `relay_rt` (`__Host-relay_rt` and `Secure` in
+   production). They answer success as a bare `{ accessToken, user }` and every error as a Relay
+   envelope, so one error parser serves both (L6, DC11). They refuse any request whose `Origin`
+   isn't the app's own.
 2. **The access token lives in memory**, in a token holder in `@/shared/api`: never in storage, the
    Redux store, a URL or a log. Every other call goes from the browser straight to the API with
    `Authorization: Bearer`; the handlers proxy nothing else.

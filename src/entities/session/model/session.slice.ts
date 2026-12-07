@@ -62,6 +62,8 @@ export const sessionSlice = createSlice({
 		},
 		emailRemembered(state, action: PayloadAction<string>) {
 			state.rememberedEmail = action.payload;
+			// /login would show "Your session has ended" beside "Your account is ready".
+			state.endReason = null;
 		},
 	},
 	extraReducers: (builder) => {

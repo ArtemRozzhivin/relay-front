@@ -76,6 +76,30 @@ describe('useRetryAfterCountdown', () => {
 		},
 	);
 
+	it('WHEN reset mid-countdown THEN it is no longer blocked and its timer is cleared', () => {
+		const { result } = renderHook(() => useRetryAfterCountdown());
+		act(() => result.current.start(30));
+
+		act(() => result.current.reset());
+
+		expect(result.current).toMatchObject({ remaining: 0, isBlocked: false });
+		expect(vi.getTimerCount()).toBe(0);
+		act(() => vi.advanceTimersByTime(1000));
+		expect(result.current.remaining).toBe(0);
+	});
+
+	it('WHEN reset and started again THEN the new wait counts down', () => {
+		const { result } = renderHook(() => useRetryAfterCountdown());
+		act(() => result.current.start(30));
+		act(() => result.current.reset());
+
+		act(() => result.current.start(2));
+		expect(result.current.remaining).toBe(2);
+		act(() => vi.advanceTimersByTime(2000));
+
+		expect(result.current.isBlocked).toBe(false);
+	});
+
 	it('WHEN unmounted mid-countdown THEN its timer is cleared', () => {
 		const { result, unmount } = renderHook(() => useRetryAfterCountdown());
 		act(() => result.current.start(30));

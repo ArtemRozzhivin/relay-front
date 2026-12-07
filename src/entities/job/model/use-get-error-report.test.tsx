@@ -1,5 +1,5 @@
 import { act, waitFor } from '@testing-library/react';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
@@ -33,14 +33,14 @@ describe('useGetErrorReport', () => {
 		);
 		const { result } = renderHookWithProviders(() => useGetErrorReport());
 
-		const links: Result<ErrorReportLink>[] = [];
+		const links: (Result<ErrorReportLink> | null)[] = [];
 		await act(async () => {
 			links.push(await result.current.getErrorReport(JOB_ID));
 			links.push(await result.current.getErrorReport(JOB_ID));
 		});
 
 		expect(served).toBe(2);
-		expect(links.map((link) => link.ok && link.data.url)).toStrictEqual([
+		expect(links.map((link) => link?.ok && link.data.url)).toStrictEqual([
 			'https://bucket.example.com/report-1.csv',
 			'https://bucket.example.com/report-2.csv',
 		]);
@@ -81,7 +81,7 @@ describe('useGetErrorReport', () => {
 			useGetErrorReport({ handledCodes: ['ERROR_REPORT_NOT_FOUND'] }),
 		);
 
-		let outcome: Result<ErrorReportLink> | undefined;
+		let outcome: Result<ErrorReportLink> | null | undefined;
 		await act(async () => {
 			outcome = await result.current.getErrorReport(JOB_ID);
 		});
@@ -108,6 +108,22 @@ describe('useGetErrorReport', () => {
 
 		expect(error).toHaveBeenCalledExactlyOnceWith(
 			"The error report has expired (they're kept 7 days).",
+		);
+	});
+
+	it('WHEN Relay gives no answer THEN the network copy is toasted once, since no middleware sees queries', async () => {
+		const error = vi.spyOn(toast, 'error');
+		server.use(http.get(`${apiUrl}${REPORT_PATH}`, () => HttpResponse.error()));
+		const { result } = renderHookWithProviders(() => useGetErrorReport());
+
+		let outcome: Result<ErrorReportLink> | null | undefined;
+		await act(async () => {
+			outcome = await result.current.getErrorReport(JOB_ID);
+		});
+
+		expect(outcome?.ok).toBe(false);
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			"Can't reach Relay. Check your connection.",
 		);
 	});
 });

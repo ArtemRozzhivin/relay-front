@@ -144,7 +144,9 @@ toast, unless the caller handles that error code itself.
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
   on every remount and refetch, and it can't hold the Reference or a Retry
-  button. A lazy query a user action fires counts as a mutation here (below).
+  button. A lazy query a user action fires counts as a mutation here (below),
+  except that it toasts a `kind: 'network'` failure itself: the middleware
+  sees only mutations.
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
   success, the `RelayError` on failure. They toast a failure unless its `code`
   is in `handledCodes`, and never toast a `kind: 'network'` failure:
@@ -1124,6 +1126,9 @@ After each test the setup resets the handlers, the token holder, the in-flight r
 mock and every `vi.stubGlobal`, so stub globals per test. A request no handler answers fails the
 test even when the code catches the error.
 
+- Strict Mode: pass `{ reactStrictMode: true }` to `renderWithProviders`. A `<StrictMode>` nested
+  inside the wrapper doesn't run effects twice here, so such a test passes even when the code
+  double-fires.
 - Server code (the session route handlers, `proxy.ts`) runs under the
   `// @vitest-environment node` docblock, with a real `NextRequest`.
   `npx plop test <path> <Export> node` scaffolds that variant (`.test.ts`, the
