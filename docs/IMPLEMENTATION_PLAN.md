@@ -1328,7 +1328,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
   - **Docs:** session.md Implementation → "Gate and guards" states the no-children-on-the-server
     rule and why.
 
-- [ ] **F2.4 · Sign-in** · lane A · deps F2.2 · W3 · parallel-safe
+- [x] **F2.4 · Sign-in** · lane A · deps F2.2 · W3 · parallel-safe
   - **Files:** `src/features/sign-in/**` (`npx plop feature sign-in true`), `src/_pages/login/**`,
     `app/(auth)/login/page.tsx`, `docs/pages/login.md`.
   - **Build:** schemas from C9; `INVALID_CREDENTIALS`, validation under fields, 429 countdown with
@@ -1340,7 +1340,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     for 7 s; `next=//evil.com` → `/`; the session-ended message.
   - **Docs:** `docs/pages/login.md` (PDOC-01, `real`) with the limitations from the catalogue.
 
-- [ ] **F2.5 · Register** · lane A · deps F2.2 · W3 · parallel-safe
+- [x] **F2.5 · Register** · lane A · deps F2.2 · W3 · parallel-safe
   - **Files:** `src/features/register/**` (`npx plop feature register true`), `src/_pages/register/**`,
     `app/(auth)/register/page.tsx`, `docs/pages/register.md`.
   - **Build:** through `useRegister`; `EMAIL_ALREADY_REGISTERED` copy with a link; 429 shown in

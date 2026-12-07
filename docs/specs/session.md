@@ -614,7 +614,7 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
 
 ## Implementation
 
-- **Pages:** [`docs/pages/login.md`](../pages/README.md) (F2.4), `register.md` (F2.5), `overview.md`
+- **Pages:** [`docs/pages/login.md`](../pages/login.md) (F2.4), [`docs/pages/register.md`](../pages/register.md) (F2.5), `overview.md`
   → App shell (F2.7: loader, "Can't reach Relay", the user menu), `account.md` (F7.4). Each links
   this spec from "For developers".
 - **Code:**
