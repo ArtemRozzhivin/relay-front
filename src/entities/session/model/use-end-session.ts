@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useDispatch } from 'react-redux';
-import type { Dispatch } from '@reduxjs/toolkit';
+import { useStore } from 'react-redux';
+import type { Dispatch, Store } from '@reduxjs/toolkit';
 
 import {
 	api,
@@ -14,7 +14,11 @@ import {
 import { HTTP_STATUS_CODES } from '@/shared/config';
 
 import { requestSignOut } from '../api/session-route-client';
-import { signedOut } from './session.slice';
+import {
+	selectSession,
+	signedOut,
+	type WithSessionState,
+} from './session.slice';
 
 export type EndSessionResult = { cookieCleared: boolean; revoked: boolean };
 
@@ -23,6 +27,8 @@ export interface UseEndSessionReturn {
 	isLoading: boolean;
 }
 
+type SessionStore = Store<WithSessionState>;
+
 function endHere(dispatch: Dispatch): void {
 	clearAccessToken();
 	dispatch(signedOut());
@@ -30,10 +36,23 @@ function endHere(dispatch: Dispatch): void {
 	broadcastSignedOut();
 }
 
-async function signOutHere(dispatch: Dispatch): Promise<EndSessionResult> {
+function endedByAnotherTab(store: SessionStore): boolean {
+	const { status, endReason } = selectSession(store.getState());
+	return (
+		getAccessToken() === null &&
+		status === 'signed-out' &&
+		endReason === 'signed-out-elsewhere'
+	);
+}
+
+async function signOutHere(store: SessionStore): Promise<EndSessionResult> {
+	// That tab reports its own outcome. A token-less logout from here would find the cookie gone and
+	// get { revoked: false }, a false warning. 'expired' still sends: there nothing was revoked.
+	if (endedByAnotherTab(store)) return { cookieCleared: true, revoked: true };
+
 	// Read at the call: under the lock, a refresh that held it may have just replaced the token.
 	const answer = await requestSignOut(getAccessToken());
-	endHere(dispatch);
+	endHere(store.dispatch);
 	return {
 		cookieCleared: answer.ok,
 		// The handler's 200 { revoked: false } still clears the cookie, but the API revoked nothing.
@@ -42,20 +61,20 @@ async function signOutHere(dispatch: Dispatch): Promise<EndSessionResult> {
 }
 
 export function useEndSession(): UseEndSessionReturn {
-	const dispatch = useDispatch();
+	const store = useStore<WithSessionState>();
 	const [isLoading, setIsLoading] = useState(false);
 
 	const endSession = useCallback(async (): Promise<EndSessionResult> => {
 		setIsLoading(true);
 		try {
-			return await withSessionLock(() => signOutHere(dispatch));
+			return await withSessionLock(() => signOutHere(store));
 		} catch {
 			// The lock itself failed: revoking without it is a smaller risk than leaving the cookie live.
-			return await signOutHere(dispatch);
+			return await signOutHere(store);
 		} finally {
 			setIsLoading(false);
 		}
-	}, [dispatch]);
+	}, [store]);
 
 	return { endSession, isLoading };
 }

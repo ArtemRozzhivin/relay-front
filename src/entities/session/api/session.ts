@@ -1,5 +1,9 @@
 import { api } from '@/shared/api';
-import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
+import {
+	API_ROUTES,
+	HTTP_METHODS,
+	REFRESH_CLIENT_TIMEOUT_MS,
+} from '@/shared/config';
 
 import type {
 	RegisteredUser,
@@ -15,6 +19,8 @@ export const sessionApi = api.injectEndpoints({
 				url: API_ROUTES.AUTH.REGISTER,
 				method: HTTP_METHODS.POST,
 				body: { email, password },
+				// fetchBaseQuery has no deadline: a hung API would keep the form disabled for good.
+				timeout: REFRESH_CLIENT_TIMEOUT_MS,
 			}),
 			transformResponse: (response: RegisterResponse) => response.data,
 		}),

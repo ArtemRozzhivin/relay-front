@@ -203,6 +203,21 @@ describe('session slice — docs/specs/session.md → States & transitions', () 
 		);
 	});
 
+	it.each(['expired', 'signed-out-elsewhere'] as const)(
+		"WHEN register's sign-in fails after the session ended (%s) THEN the email is remembered and the endReason cleared, so /login shows only the account-ready notice",
+		(reason) => {
+			expect(
+				run(
+					signedIn(FROM_TOKEN),
+					sessionEnded({ reason }),
+					emailRemembered('new@example.com'),
+				),
+			).toStrictEqual(
+				state({ status: 'signed-out', rememberedEmail: 'new@example.com' }),
+			);
+		},
+	);
+
 	it('WHEN the start-up Retry fails again after a sign-out elsewhere THEN the tab stays signed out', () => {
 		const from = state({
 			status: 'signed-out',

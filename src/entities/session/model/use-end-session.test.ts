@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	api,
+	clearAccessToken,
 	getAccessToken,
 	refreshSession,
+	sessionEnded,
+	type SessionEndReason,
 	setAccessToken,
 	subscribeAccessToken,
 	withSessionLock,
@@ -98,6 +101,33 @@ async function endSessionIn(
 		ended = await result.current.endSession();
 	});
 	return ended!;
+}
+
+// The click waits on the lock; the session runtime's reaction to the end lands before the grant.
+async function endSessionAfterItEnded(reason: SessionEndReason) {
+	installFakeLocks<FakeLockManager>();
+	setAccessToken(fakeAccessToken());
+	const { result, store } = await renderSignedIn();
+	const held = deferred();
+	const otherTab = withSessionLock(() => held.promise);
+
+	let ending: Promise<EndSessionResult> | undefined;
+	act(() => {
+		ending = result.current.endSession();
+	});
+	await settle();
+	act(() => {
+		clearAccessToken();
+		store.dispatch(sessionEnded({ reason }));
+	});
+	held.resolve();
+	await otherTab;
+
+	let ended: EndSessionResult | undefined;
+	await act(async () => {
+		ended = await ending;
+	});
+	return { ended: ended!, store };
 }
 
 afterEach(() => {
@@ -298,6 +328,40 @@ describe('useEndSession', () => {
 		await expect(refreshing).resolves.toStrictEqual(refreshed);
 		expect(authorizations).toStrictEqual([`Bearer ${refreshed.accessToken}`]);
 		expect(getAccessToken()).toBeNull();
+	});
+
+	it("WHEN another tab's sign-out ended this one while the click waited for the lock THEN nothing is sent, no broadcast, and the sign-out reports done", async () => {
+		const authorizations = countLogouts(() =>
+			HttpResponse.json({ revoked: false }),
+		);
+		const broadcast = vi.spyOn(BroadcastChannel.prototype, 'postMessage');
+
+		const { ended, store } = await endSessionAfterItEnded(
+			'signed-out-elsewhere',
+		);
+
+		expect(authorizations).toHaveLength(0);
+		expect(broadcast).not.toHaveBeenCalled();
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		expect(store.getState().session).toMatchObject({
+			status: 'signed-out',
+			endReason: 'signed-out-elsewhere',
+		});
+	});
+
+	it('WHEN the session expired while the click waited for the lock THEN the logout goes without Authorization and its { revoked: false } is reported', async () => {
+		const authorizations = countLogouts(() =>
+			HttpResponse.json({ revoked: false }),
+		);
+
+		const { ended, store } = await endSessionAfterItEnded('expired');
+
+		expect(authorizations).toStrictEqual([null]);
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: false });
+		expect(store.getState().session).toMatchObject({
+			status: 'signed-out',
+			endReason: null,
+		});
 	});
 
 	it('WHEN no token is held THEN the logout goes without Authorization, the browser is signed out and the cookie is reported cleared', async () => {

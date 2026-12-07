@@ -1,10 +1,16 @@
 import { act, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getAccessToken } from '@/shared/api';
 import { apiUrl, fail, ok, server, sessionUrl } from '@/shared/api/msw';
-import { API_ROUTES, SESSION_ROUTES } from '@/shared/config';
+import {
+	API_ROUTES,
+	NETWORK_ERROR_MESSAGE,
+	REFRESH_CLIENT_TIMEOUT_MS,
+	SESSION_ROUTES,
+} from '@/shared/config';
+import { toast } from '@/shared/ui';
 
 import { fakeAccessToken, relayUser } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
@@ -60,6 +66,11 @@ async function runRegister() {
 	});
 	return { ...rendered, outcome: outcome as RegisterResult | null };
 }
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
 
 describe('useRegister', () => {
 	it('WHEN register answers 201 and the sign-in succeeds THEN signed in with the full User and the token held', async () => {
@@ -163,6 +174,48 @@ describe('useRegister', () => {
 			error: { code: 'TOO_MANY_REQUESTS', retryAfterSeconds: 3600 },
 		});
 		expect(signIns).toHaveLength(0);
+	});
+
+	it("WHEN register never answers THEN the sign-in deadline ends it: { step: 'register' } with a network error, the one network toast, the form free again", async () => {
+		const toastError = vi.spyOn(toast, 'error').mockReturnValue('toast-id');
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		server.use(
+			http.post(REGISTER_URL, async () => {
+				await delay('infinite');
+				return ok(user, { status: 201 });
+			}),
+		);
+		const signIns = countSignIns(() => HttpResponse.json({}));
+		const { result, store } = renderHookWithProviders(() => useRegister(), {
+			preloadedState: SIGNED_OUT,
+		});
+
+		let outcome: RegisterResult | undefined;
+		act(() => {
+			void result.current.register(CREDENTIALS).then((settled) => {
+				outcome = settled;
+			});
+		});
+		await act(() => vi.advanceTimersByTimeAsync(REFRESH_CLIENT_TIMEOUT_MS - 1));
+		expect(outcome).toBeUndefined();
+		expect(result.current.isLoading).toBe(true);
+
+		await act(() => vi.advanceTimersByTimeAsync(1));
+
+		expect(outcome).toMatchObject({
+			ok: false,
+			step: 'register',
+			error: { kind: 'network' },
+		});
+		expect(Object.values(store.getState().api.mutations)).toMatchObject([
+			{ status: 'rejected', error: { status: 'TIMEOUT_ERROR' } },
+		]);
+		expect(toastError).toHaveBeenCalledExactlyOnceWith(NETWORK_ERROR_MESSAGE, {
+			id: 'relay-network-error',
+		});
+		expect(result.current.isLoading).toBe(false);
+		expect(signIns).toHaveLength(0);
+		expect(store.getState().session.rememberedEmail).toBeNull();
 	});
 
 	it('WHEN register runs THEN isLoading stays true through both steps', async () => {
