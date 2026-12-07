@@ -1399,7 +1399,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 
 ### Tasks
 
-- [ ] **F3.1 · Job endpoints and hooks** · lane J · deps G1 · W2 · ⚠ `src/entities/job/{api,model}` (one owner)
+- [x] **F3.1 · Job endpoints and hooks** · lane J · deps G1 · W2 · ⚠ `src/entities/job/{api,model}` (one owner)
   - **Scaffold, one at a time:** `npx plop endpoint job get-jobs infinite`, `… get-job query`,
     `… submit-job mutation`, `… cancel-job mutation`, `… retry-job mutation`,
     `… get-dead-letters infinite`, `… retry-dead-letters mutation`, `… count-dead-letters query`,
@@ -1423,7 +1423,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     header; a dry run refetches no list; two `countDeadLetters` subscribers → one POST with
     `dryRun: true`; `pages` can be patched with `updateQueryData`.
 
-- [ ] **F3.2 · Job UI pieces** · lane J · deps G1 · W2 · parallel-safe (`src/entities/job/ui/**`)
+- [x] **F3.2 · Job UI pieces** · lane J · deps G1 · W2 · parallel-safe (`src/entities/job/ui/**`)
   - **Build:** `JobStatusBadge`, `JobProgress` ("{processed} rows read" for an import),
     `AttemptsLabel`, `JobTypeLabel`, `JobErrorMessage` (meaning + `error.message` for domain codes
     only, AD2; the `IMPORT_MOSTLY_INVALID` hint), `JobResultSummary` per type (`superseded`,
@@ -1432,7 +1432,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
   - **Tests:** one per component (CANCELLED with an old `ATTEMPT_FAILED` → Cancelled, no failure
     text; a RUNNING import shows no total; AI results show superseded).
 
-- [ ] **F3.3 · Job event merge** · lane J · deps F3.1 · W3 · ⚠ `src/entities/job/model`
+- [x] **F3.3 · Job event merge** · lane J · deps F3.1 · W3 · ⚠ `src/entities/job/model`
   - **Files:** `src/entities/job/model/{apply-job-event,select-cached-job-type,select-loaded-job-list-pages}.ts`, `model/index.ts`.
   - **Build:** `applyJobEvent(event)` — a thunk that patches caches per realtime.md R1–R7 and
     **returns** the tags to schedule; `selectCachedJobType(state, id)` (via

@@ -105,7 +105,9 @@ export const xApi = api.injectEndpoints({
 				body,
 			}),
 			transformResponse: (response: CreateXResponse) => response.data,
-			invalidatesTags: [{ type: 'X', id: 'LIST' }],
+			// A refused create must not refetch every loaded list page.
+			invalidatesTags: (created) =>
+				created ? [{ type: 'X', id: 'LIST' }] : [],
 			async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
 				try {
 					const { data } = await queryFulfilled;
@@ -142,7 +144,7 @@ toast, unless the caller handles that error code itself.
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
   on every remount and refetch, and it can't hold the Reference or a Retry
-  button.
+  button. A lazy query a user action fires counts as a mutation here (below).
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
   success, the `RelayError` on failure. They toast a failure unless its `code`
   is in `handledCodes`, and never toast a `kind: 'network'` failure:
@@ -201,13 +203,23 @@ src/entities/<entity>/model/index.ts           ← re-exports
   for what it is, e.g. `job`), `isLoading`, `error: RelayError | null` and
   `refetch` ([Cursor lists](#cursor-lists-infinite-queries) add `hasMore`,
   `loadMore`, `isLoadingMore`). No toast, no `useEffect` watching `isError`.
+  They read `currentData`, not `data`, with
+  `isLoading: currentData === undefined && isFetching`: after an argument
+  change RTK's `data` keeps the previous argument's result while its
+  `isLoading` stays false, so the old rows would show. Wrap `refetch` and
+  `loadMore` as `() => { void refetch(); }`: RTK's return a promise, which
+  floats when handed to `onClick` or `act()`.
 - **Mutation hooks** take `{ handledCodes }`, `.unwrap()` inside a `try/catch`,
   wrap the call in `useCallback`, and return `Promise<Result<T>>`. They toast
   failures outside `handledCodes`; success copy belongs to the caller (the
   envelope has no `message`).
+- A lazy query fired by a user action (such as the error-report link) is shaped
+  like a mutation hook: it returns `Promise<Result<T>>`, takes `handledCodes`,
+  and toasts what the caller doesn't handle.
 - Import `toast` from `@/shared/ui`; `getRelayError` and `getErrorMessage` from
   `@/shared/api`.
-- Name query hooks `useGet<Entity>` / `useGet<Entity>ById`.
+- Name query hooks `useGet<Entity>` / `useGet<Entity>ById`, or a plain domain
+  name when the plan gives one (`useJobs`, `useJob`, `useDeadLetters`).
 - Name mutation hooks after the action: `useCreate<Entity>`, `useUpdate<Entity>`,
   `useDelete<Entity>` (file `use-create-<entity>.ts`, etc.).
 
@@ -230,13 +242,16 @@ interface UseGetXReturn {
 }
 
 export function useGetX(id: string): UseGetXReturn {
-	const { data, isLoading, error, refetch } = useGetXQuery(id);
+	const { currentData, isFetching, error, refetch } = useGetXQuery(id);
 
 	return {
-		x: data, // transformResponse already unwrapped `.data`
-		isLoading,
+		// currentData, not data: when the id changes, the previous x must not show as this one.
+		x: currentData, // transformResponse already unwrapped `.data`
+		isLoading: currentData === undefined && isFetching,
 		error: error ? getRelayError(error) : null,
-		refetch,
+		refetch: () => {
+			void refetch();
+		},
 	};
 }
 ```
@@ -389,23 +404,33 @@ getXs: build.infiniteQuery<Page<X>, GetXsArgs, string | null>({
 // model/use-get-xs.ts
 export function useGetXs(args: GetXsArgs): UseGetXsReturn {
 	const {
-		data,
+		currentData,
 		hasNextPage,
 		fetchNextPage,
-		isLoading,
+		isFetching,
 		isFetchingNextPage,
 		error,
 		refetch,
 	} = useGetXsInfiniteQuery(args);
 
+	const items = useMemo(
+		() => currentData?.pages.flatMap((page) => page.items) ?? [],
+		[currentData],
+	);
+
 	return {
-		items: data?.pages.flatMap((page) => page.items) ?? [],
+		items,
 		hasMore: hasNextPage,
-		loadMore: fetchNextPage,
-		isLoading,
+		loadMore: () => {
+			void fetchNextPage();
+		},
+		// currentData, not data: after an argument change the old argument's rows must not pass for the new one's.
+		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
-		refetch,
+		refetch: () => {
+			void refetch();
+		},
 	};
 }
 ```

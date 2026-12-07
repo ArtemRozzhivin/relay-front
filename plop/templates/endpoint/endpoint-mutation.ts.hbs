@@ -1,4 +1,4 @@
-// TODO(generated): the data and argument types from ../model/{{kebabCase name}}, the path from API_ROUTES in place of the DOCS placeholder, and the body. An Idempotency-Key header goes only on POST /jobs and POST /pipelines. Upsert the answer into the cache or invalidate tags (docs/specs/realtime.md → Tag contract).
+// TODO(generated): the data and argument types from ../model/{{kebabCase name}}, the path from API_ROUTES in place of the DOCS placeholder, and the body. An Idempotency-Key header goes only on POST /jobs and POST /pipelines. Upsert the answer into the cache or invalidate tags, only on success: `invalidatesTags: (data) => (data ? [...] : [])` (docs/specs/realtime.md → Tag contract).
 {{camelCase name}}: build.mutation<unknown, Record<string, unknown>>({
 	query: (body) => ({
 		url: API_ROUTES.DOCS,

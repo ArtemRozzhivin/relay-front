@@ -1,0 +1,50 @@
+import type { JSX } from 'react';
+
+import { cn } from '@/shared/lib';
+import { Progress, Text } from '@/shared/ui';
+
+import { progressView } from '../lib';
+import type { Job } from '../model/job';
+
+const PROGRESS_LABEL = 'Progress';
+
+type JobProgressBarProps = {
+	job: Pick<Job, 'type' | 'status' | 'progress'>;
+	className?: string;
+};
+
+export function JobProgressBar({
+	job,
+	className,
+}: JobProgressBarProps): JSX.Element | null {
+	const view = progressView(job);
+	if (view.kind === 'none') return null;
+
+	return (
+		<div className={cn('flex min-w-0 flex-col gap-1', className)}>
+			{view.kind === 'determinate' ? (
+				<Progress
+					value={view.value}
+					aria-label={PROGRESS_LABEL}
+					aria-valuetext={view.label}
+				/>
+			) : null}
+			{view.kind === 'indeterminate' ? (
+				<Progress aria-label={PROGRESS_LABEL} aria-valuetext={view.label} />
+			) : null}
+			<Text as="span" size="xs" variant="secondary" className="tabular-nums">
+				{view.label}
+			</Text>
+			{view.message !== null ? (
+				<Text
+					as="span"
+					size="xs"
+					variant="secondary"
+					className="break-words whitespace-normal"
+				>
+					{view.message}
+				</Text>
+			) : null}
+		</div>
+	);
+}

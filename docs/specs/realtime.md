@@ -225,7 +225,9 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
   copy's wasn't → `{Job,id}`. Only a mounted `getJob` refetches, for the fields the event lacks
   (`finishedAt`, `modelUsage`): lists provide no per-item tags, and RTK drops an unmounted entry
   instead of refetching it (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2502-2509`;
-  L13, DC9, RT-09).
+  L13, DC9, RT-09). A final event that lands while that `getJob` is still loading, with no data yet,
+  also returns `{Job,id}`: its answer may predate the event, and a final job sends no more events.
+  RTK's delayed invalidation refetches once the first answer lands.
 - **R7 · An unknown job refetches the lists, never itself.** An event for a job with no cached copy
   (a new job, a pipeline's batch) → `{Job,'LIST'}`. Never `GET /jobs/:id` for it (RT-10, RT-14).
 
@@ -279,6 +281,9 @@ invalidate exactly these:
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab
 (`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`; `docs/relay/api.md:141-158`)._
+
+Mutation invalidations apply only on success: a refused submit, cancel or retry invalidates nothing,
+since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list page.
 
 ### The batcher and its windows
 
