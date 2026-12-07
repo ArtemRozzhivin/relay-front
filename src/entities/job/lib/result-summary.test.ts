@@ -166,7 +166,7 @@ describe('resultSummary — JOB-02, every field of docs/relay/api.md §3 (DC13)'
 
 		expect(facts(summary)).toStrictEqual([
 			['Charged', '1,500 cents'],
-			['Reference', 'inv_1029'],
+			['Charge reference', 'inv_1029'],
 		]);
 		expect(summary?.deduplicated).toBe(false);
 	});

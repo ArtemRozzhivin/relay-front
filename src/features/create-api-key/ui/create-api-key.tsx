@@ -1,0 +1,72 @@
+'use client';
+
+import { type JSX, useId, useState } from 'react';
+import { Plus } from 'lucide-react';
+
+import { hasActiveKey, useGetApiKeys } from '@/entities/api-key';
+
+import {
+	API_ERROR_CODES,
+	rateLimitMessage,
+	resolveErrorCopy,
+} from '@/shared/config';
+import { cn } from '@/shared/lib';
+import { useRetryAfterCountdown } from '@/shared/lib/hooks';
+import { Button, Text } from '@/shared/ui';
+
+import { CreateApiKeyDialog } from './create-api-key-dialog';
+
+const ACTIVE_KEY_HINT = resolveErrorCopy(API_ERROR_CODES.TOO_MANY_API_KEYS);
+
+interface CreateApiKeyProps {
+	className?: string;
+}
+
+export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
+	const hintId = useId();
+	const { apiKeys } = useGetApiKeys();
+	// Held here, not in the dialog, so a wait of up to an hour outlives closing it.
+	const rateLimit = useRetryAfterCountdown();
+	const [isOpen, setIsOpen] = useState(false);
+	const [createdKeyId, setCreatedKeyId] = useState<string | null>(null);
+
+	// Until the refetched list shows the new key, the list still says no key is active.
+	const awaitingCreatedKey =
+		createdKeyId !== null && !apiKeys?.some(({ id }) => id === createdKeyId);
+	const holdsActiveKey =
+		awaitingCreatedKey || (apiKeys !== undefined && hasActiveKey(apiKeys));
+	const hint = holdsActiveKey
+		? ACTIVE_KEY_HINT
+		: rateLimit.isBlocked
+			? rateLimitMessage(rateLimit.remaining)
+			: null;
+
+	return (
+		<div className={cn('flex flex-col items-end gap-2', className)}>
+			<Button
+				type="button"
+				onClick={() => setIsOpen(true)}
+				disabled={
+					apiKeys === undefined || holdsActiveKey || rateLimit.isBlocked
+				}
+				aria-describedby={hint ? hintId : undefined}
+			>
+				<Plus aria-hidden="true" />
+				New key
+			</Button>
+			{hint ? (
+				<Text id={hintId} size="sm" variant="secondary">
+					{hint}
+				</Text>
+			) : null}
+			{/* Mounted only while open: closing unmounts the dialog, and the secret in its state with it. */}
+			{isOpen ? (
+				<CreateApiKeyDialog
+					onClose={() => setIsOpen(false)}
+					onCreated={setCreatedKeyId}
+					rateLimit={rateLimit}
+				/>
+			) : null}
+		</div>
+	);
+}
