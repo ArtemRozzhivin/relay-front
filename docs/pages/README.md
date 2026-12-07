@@ -17,6 +17,7 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 | [Sign in](login.md)              | `/login`    | real    |
 | [Create an account](register.md) | `/register` | real    |
 | [Overview](overview.md)          | `/`         | partial |
+| [Account](account.md)            | `/settings` | partial |
 
 ## Writing a page doc
 

@@ -124,8 +124,8 @@ Every dashboard page sits in the same frame:
 - Relay has no statistics, so the overview never shows jobs in the last 24 hours, a success rate,
   average durations, AI spend, a throughput chart or queue depth.
 - The connection badge stays empty until the live updates are built: nothing connects yet.
-- Jobs, New import, Failed jobs, Products, API keys and Account open a "not found" page until each
-  of those screens is built.
+- Jobs, New import, Failed jobs, Products and API keys open a "not found" page until each of those
+  screens is built.
 - Signing out reaches other devices within 15 minutes, not at once: a device that already has a
   session keeps it until it would next renew it.
 - If Relay is down while signing out, this browser is still signed out, but other devices are not.
