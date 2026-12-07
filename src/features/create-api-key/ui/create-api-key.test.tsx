@@ -1,0 +1,597 @@
+import type { JSX } from 'react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { http } from 'msw';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { type ApiKey, useGetApiKeys } from '@/entities/api-key';
+
+import { apiUrl, fail, ok, server } from '@/shared/api/msw';
+import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
+import { toast } from '@/shared/ui';
+
+import { apiKey, createdApiKey } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { CreateApiKey } from './create-api-key';
+
+const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
+const CREATE_URL = `${apiUrl}${API_ROUTES.API_KEYS.CREATE}`;
+
+const REVOKED = apiKey({
+	name: 'Old sync',
+	revokedAt: '2026-11-30T08:00:00.000Z',
+});
+const ACTIVE = apiKey({ name: 'Warehouse' });
+const CREATED_AS_LISTED = apiKey({ name: 'Shop sync', scopes: ['read'] });
+const CREATED = createdApiKey(CREATED_AS_LISTED);
+const SECRET = CREATED.key;
+
+const ACTIVE_KEY_HINT = 'Revoke your current key to create a new one.';
+
+const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
+const TOAST_METHODS = [
+	'success',
+	'error',
+	'info',
+	'warning',
+	'message',
+] as const;
+
+function KeyNames(): JSX.Element {
+	const { apiKeys } = useGetApiKeys();
+	return (
+		<ul aria-label="Keys">
+			{apiKeys?.map((key) => (
+				<li key={key.id}>{key.name}</li>
+			))}
+		</ul>
+	);
+}
+
+function renderScreen() {
+	const user = userEvent.setup();
+	const rendered = renderWithProviders(
+		<>
+			<CreateApiKey />
+			<KeyNames />
+		</>,
+	);
+	return { user, ...rendered };
+}
+
+function answerList(answers: ApiKey[][]): { calls: () => number } {
+	let calls = 0;
+	server.use(
+		http.get(LIST_URL, () => {
+			const answer = answers[Math.min(calls, answers.length - 1)];
+			calls += 1;
+			return ok(answer);
+		}),
+	);
+	return { calls: () => calls };
+}
+
+function answerCreate(respond: () => Response | Promise<Response>): {
+	bodies: unknown[];
+} {
+	const bodies: unknown[] = [];
+	server.use(
+		http.post(CREATE_URL, async ({ request }) => {
+			bodies.push(await request.json());
+			return respond();
+		}),
+	);
+	return { bodies };
+}
+
+const newKeyButton = () => screen.getByRole('button', { name: 'New key' });
+
+async function openForm(user: UserEvent): Promise<HTMLElement> {
+	await waitFor(() => expect(newKeyButton()).toBeEnabled());
+	await user.click(newKeyButton());
+	return screen.getByRole('dialog', { name: 'New API key' });
+}
+
+async function fillAndSubmit(
+	user: UserEvent,
+	dialog: HTMLElement,
+	{ name, scopes }: { name: string; scopes: string[] },
+): Promise<void> {
+	await user.type(within(dialog).getByLabelText('Name'), name);
+	for (const scope of scopes) {
+		await user.click(within(dialog).getByRole('checkbox', { name: scope }));
+	}
+	await user.click(within(dialog).getByRole('button', { name: 'Create key' }));
+}
+
+async function createKey(user: UserEvent): Promise<HTMLElement> {
+	const form = await openForm(user);
+	await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+	return screen.findByRole('dialog', { name: 'Your new API key' });
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('CreateApiKey', () => {
+	it('WHEN the key list has not answered yet THEN "New key" is disabled', async () => {
+		let release!: () => void;
+		const answered = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.get(LIST_URL, async () => {
+				await answered;
+				return ok([]);
+			}),
+		);
+
+		renderScreen();
+
+		expect(newKeyButton()).toBeDisabled();
+		release();
+		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+	});
+
+	it('WHEN the account holds an active key THEN "New key" is disabled and says why', async () => {
+		answerList([[ACTIVE, REVOKED]]);
+
+		renderScreen();
+
+		const hint = await screen.findByText(ACTIVE_KEY_HINT);
+		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-describedby', hint.id);
+	});
+
+	it('WHEN every key is revoked THEN "New key" is enabled and opens the form', async () => {
+		answerList([[REVOKED]]);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+
+		expect(within(form).getByLabelText('Name')).toBeInTheDocument();
+		expect(
+			within(form).getByRole('checkbox', { name: 'Read' }),
+		).not.toBeChecked();
+		expect(
+			within(form).getByRole('checkbox', { name: 'Write' }),
+		).not.toBeChecked();
+		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+	});
+
+	it('WHEN the form is sent empty THEN each field says what is missing and nothing is sent', async () => {
+		answerList([[]]);
+		const create = answerCreate(() =>
+			ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await user.click(within(form).getByRole('button', { name: 'Create key' }));
+
+		expect(await within(form).findByText('Enter a name.')).toBeInTheDocument();
+		expect(within(form).getByText('Choose at least one scope.')).toBeVisible();
+		expect(within(form).getByLabelText('Name')).toHaveAttribute(
+			'aria-invalid',
+			'true',
+		);
+		expect(create.bodies).toStrictEqual([]);
+	});
+
+	it('WHEN a name and scopes are sent THEN POST /api-keys gets the trimmed name and the scopes, and the secret shows once with Copy and the warning', async () => {
+		answerList([[REVOKED], [CREATED_AS_LISTED, REVOKED]]);
+		const create = answerCreate(() =>
+			ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, {
+			name: '  Shop sync  ',
+			scopes: ['Write', 'Read'],
+		});
+		const secretDialog = await screen.findByRole('dialog', {
+			name: 'Your new API key',
+		});
+
+		expect(create.bodies).toStrictEqual([
+			{ name: 'Shop sync', scopes: ['read', 'write'] },
+		]);
+		expect(screen.getAllByText(SECRET)).toHaveLength(1);
+		expect(within(secretDialog).getByText(SECRET)).toBeVisible();
+		expect(secretDialog).toHaveAccessibleDescription(
+			"Copy it now. You won't see this key again.",
+		);
+		expect(
+			within(secretDialog).getByRole('button', { name: 'Copy key' }),
+		).toBeEnabled();
+	});
+
+	it('WHEN the user clicks outside the secret dialog THEN it stays open with the secret', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+		// Radix closes on a pointerdown outside; user-event refuses the body under its pointer-events: none.
+		fireEvent.pointerDown(document.body);
+
+		expect(secretDialog).toBeInTheDocument();
+		expect(within(secretDialog).getByText(SECRET)).toBeInTheDocument();
+	});
+
+	it('WHEN the user clicks outside the form dialog THEN it closes', async () => {
+		answerList([[]]);
+
+		const { user } = renderScreen();
+		await openForm(user);
+		fireEvent.pointerDown(document.body);
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('dialog', { name: 'New API key' }),
+			).not.toBeInTheDocument(),
+		);
+	});
+
+	it('WHEN Copy is pressed THEN the clipboard holds the secret', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+		await user.click(
+			within(secretDialog).getByRole('button', { name: 'Copy key' }),
+		);
+
+		await expect(navigator.clipboard.readText()).resolves.toBe(SECRET);
+	});
+
+	it.each([
+		[
+			'Done',
+			(user: UserEvent, dialog: HTMLElement) =>
+				user.click(within(dialog).getByRole('button', { name: 'Done' })),
+		],
+		[
+			'the close button',
+			(user: UserEvent, dialog: HTMLElement) =>
+				user.click(within(dialog).getByRole('button', { name: 'Close' })),
+		],
+		['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
+	])(
+		'WHEN the secret dialog is closed with %s THEN neither the DOM nor the store holds the secret, nothing logged, toasted or put in the URL, and "New key" is disabled',
+		async (_how, close) => {
+			const list = answerList([[REVOKED], [CREATED_AS_LISTED, REVOKED]]);
+			answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+			const spies = [
+				...CONSOLE_METHODS.map((method) => vi.spyOn(console, method)),
+				...TOAST_METHODS.map((method) => vi.spyOn(toast, method)),
+			];
+
+			const { user, store } = renderScreen();
+			const statesSeen: string[] = [];
+			const unsubscribe = store.subscribe(() => {
+				statesSeen.push(JSON.stringify(store.getState()));
+			});
+
+			const secretDialog = await createKey(user);
+			expect(document.body.textContent).toContain(SECRET);
+			await close(user, secretDialog);
+
+			await waitFor(() =>
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+			);
+			await waitFor(() => {
+				expect(newKeyButton()).toBeDisabled();
+				expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
+				expect(
+					within(screen.getByRole('list', { name: 'Keys' })).getByText(
+						'Shop sync',
+					),
+				).toBeVisible();
+			});
+			unsubscribe();
+
+			expect(document.documentElement.outerHTML).not.toContain(SECRET);
+			expect(statesSeen.length).toBeGreaterThan(0);
+			for (const state of statesSeen) expect(state).not.toContain(SECRET);
+			expect(JSON.stringify(store.getState())).not.toContain(SECRET);
+			expect(store.getState().api.mutations).toStrictEqual({});
+			expect(window.location.href).not.toContain(SECRET);
+			for (const spy of spies) {
+				for (const call of spy.mock.calls) {
+					expect(JSON.stringify(call)).not.toContain(SECRET);
+				}
+			}
+			for (const method of TOAST_METHODS) {
+				expect(toast[method]).not.toHaveBeenCalled();
+			}
+
+			expect(list.calls()).toBe(2);
+		},
+	);
+
+	it('WHEN the secret dialog is closed before the list has fetched the new key THEN "New key" is already disabled and stays so', async () => {
+		let release!: () => void;
+		const refetched = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let listCalls = 0;
+		server.use(
+			http.get(LIST_URL, async () => {
+				listCalls += 1;
+				if (listCalls === 1) return ok([REVOKED]);
+				await refetched;
+				return ok([CREATED_AS_LISTED, REVOKED]);
+			}),
+		);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+		await user.click(
+			within(secretDialog).getByRole('button', { name: 'Done' }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+
+		expect(
+			within(screen.getByRole('list', { name: 'Keys' })).queryByText(
+				'Shop sync',
+			),
+		).not.toBeInTheDocument();
+		expect(newKeyButton()).toBeDisabled();
+		expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
+
+		release();
+		await within(screen.getByRole('list', { name: 'Keys' })).findByText(
+			'Shop sync',
+		);
+		expect(newKeyButton()).toBeDisabled();
+	});
+
+	it('WHEN the refetched list shows the new key already revoked (in another tab) THEN "New key" is enabled again and opens an empty form, never the old secret', async () => {
+		answerList([
+			[REVOKED],
+			[
+				{ ...CREATED_AS_LISTED, revokedAt: '2026-12-07T10:00:00.000Z' },
+				REVOKED,
+			],
+		]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+		await user.click(
+			within(secretDialog).getByRole('button', { name: 'Done' }),
+		);
+
+		await within(screen.getByRole('list', { name: 'Keys' })).findByText(
+			'Shop sync',
+		);
+		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+
+		const form = await openForm(user);
+		expect(within(form).getByLabelText('Name')).toHaveValue('');
+		expect(
+			screen.queryByRole('dialog', { name: 'Your new API key' }),
+		).not.toBeInTheDocument();
+		expect(document.documentElement.outerHTML).not.toContain(SECRET);
+	});
+
+	it('WHEN keys are turned off on the server (403 API_KEYS_DISABLED) THEN the form says so, nothing is toasted and the list stays as it was', async () => {
+		const list = answerList([[REVOKED]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.FORBIDDEN,
+				'API_KEYS_DISABLED',
+				'API keys are turned off on this server',
+			),
+		);
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		expect(await within(form).findByRole('alert')).toHaveTextContent(
+			'API keys are turned off on this server.',
+		);
+		expect(toastError).not.toHaveBeenCalled();
+		expect(
+			within(
+				screen.getByRole('list', { name: 'Keys', hidden: true }),
+			).getByText('Old sync'),
+		).toBeInTheDocument();
+		expect(list.calls()).toBe(1);
+
+		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		expect(
+			within(screen.getByRole('list', { name: 'Keys' })).getByText('Old sync'),
+		).toBeVisible();
+		expect(list.calls()).toBe(1);
+		expect(newKeyButton()).toBeEnabled();
+	});
+
+	it('WHEN the account already holds a key the list did not show (429 TOO_MANY_API_KEYS) THEN the form says to revoke it, the list refetches and "New key" turns disabled', async () => {
+		const list = answerList([[], [ACTIVE]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_API_KEYS',
+				'At most 1 API keys can be unrevoked at once; revoke one to make another',
+			),
+		);
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		expect(await within(form).findByRole('alert')).toHaveTextContent(
+			ACTIVE_KEY_HINT,
+		);
+		expect(toastError).not.toHaveBeenCalled();
+		await waitFor(() => expect(list.calls()).toBe(2));
+
+		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		await waitFor(() => {
+			expect(newKeyButton()).toBeDisabled();
+			expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
+		});
+	});
+
+	it('WHEN the hourly limit answers 429 with Retry-After THEN the wait shows in minutes, the form cannot be sent again, nothing is retried, and "New key" stays disabled after closing', async () => {
+		answerList([[]]);
+		const create = answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_REQUESTS',
+				'Too Many Requests',
+				{ headers: { 'Retry-After': '3600' } },
+			),
+		);
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		expect(await within(form).findByRole('alert')).toHaveTextContent(
+			'Too many requests — try again in 60 min.',
+		);
+		expect(
+			within(form).getByRole('button', { name: 'Create key' }),
+		).toBeDisabled();
+		expect(toastError).not.toHaveBeenCalled();
+
+		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		expect(newKeyButton()).toBeDisabled();
+		expect(
+			screen.getByText('Too many requests — try again in 60 min.'),
+		).toBeVisible();
+		expect(create.bodies).toHaveLength(1);
+	});
+
+	it('WHEN the API refuses the fields (400 VALIDATION_FAILED) THEN each message goes under its field and one without a field shows above the buttons', async () => {
+		answerList([[]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.BAD_REQUEST,
+				'VALIDATION_FAILED',
+				'Validation failed',
+				{
+					details: [
+						'name: must not contain a NUL character',
+						'scopes.0: Invalid option: expected one of "read"|"write"',
+						'Unrecognized key: "extra"',
+					],
+				},
+			),
+		);
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		expect(
+			await within(form).findByText('must not contain a NUL character'),
+		).toBeVisible();
+		expect(
+			within(form).getByText('Invalid option: expected one of "read"|"write"'),
+		).toBeVisible();
+		expect(within(form).getByRole('alert')).toHaveTextContent(
+			'Unrecognized key: "extra"',
+		);
+		expect(within(form).getByLabelText('Name')).toHaveAttribute(
+			'aria-invalid',
+			'true',
+		);
+		expect(toastError).not.toHaveBeenCalled();
+	});
+
+	it('WHEN the API refuses the fields without details (400 VALIDATION_FAILED) THEN "Some fields aren\'t valid." shows above the buttons', async () => {
+		answerList([[]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.BAD_REQUEST,
+				'VALIDATION_FAILED',
+				'Validation failed',
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		expect(await within(form).findByRole('alert')).toHaveTextContent(
+			"Some fields aren't valid.",
+		);
+	});
+
+	it('WHEN the create is in flight THEN the send button is disabled, so a second press sends nothing', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		let release!: () => void;
+		const answered = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const create = answerCreate(async () => {
+			await answered;
+			return ok(CREATED, { status: HTTP_STATUS_CODES.CREATED });
+		});
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		const sending = await within(form).findByRole('button', {
+			name: 'Creating…',
+		});
+		expect(sending).toBeDisabled();
+		await user.click(sending);
+
+		release();
+		await screen.findByRole('dialog', { name: 'Your new API key' });
+		expect(create.bodies).toHaveLength(1);
+	});
+
+	it('WHEN the create fails unexpectedly (500) THEN the toast carries the reference and the form stays open', async () => {
+		answerList([[]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+				'INTERNAL_ERROR',
+				'Internal server error',
+				{ requestId: 'req-123' },
+			),
+		);
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		await waitFor(() =>
+			expect(toastError).toHaveBeenCalledExactlyOnceWith(
+				'Something went wrong. Reference: req-123',
+			),
+		);
+		expect(screen.getByRole('dialog', { name: 'New API key' })).toBeVisible();
+		expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+	});
+});

@@ -1,0 +1,113 @@
+'use client';
+
+import { useState } from 'react';
+import { type Control, type FieldErrors, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+
+import {
+	type CreatedApiKey,
+	useCreateApiKey,
+	useGetApiKeys,
+} from '@/entities/api-key';
+
+import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
+import { applyServerFieldErrors } from '@/shared/lib';
+import type { RetryAfterCountdown } from '@/shared/lib/hooks';
+
+import {
+	createApiKeyDefaultValues,
+	createApiKeySchema,
+	type CreateApiKeyValues,
+} from './create-api-key.schema';
+
+const HANDLED_CODES = [
+	API_ERROR_CODES.VALIDATION_FAILED,
+	API_ERROR_CODES.API_KEYS_DISABLED,
+	API_ERROR_CODES.TOO_MANY_API_KEYS,
+	API_ERROR_CODES.TOO_MANY_REQUESTS,
+];
+
+// Mapped, not passed through, so a path like `scopes.0` lands on the scopes group instead of a field the form lacks.
+const SERVER_FIELDS = { name: 'name', scopes: 'scopes' } as const;
+
+interface UseCreateApiKeyFormOptions {
+	onCreated: (created: CreatedApiKey) => void;
+	rateLimit: RetryAfterCountdown;
+}
+
+interface UseCreateApiKeyFormResult {
+	control: Control<CreateApiKeyValues>;
+	errors: FieldErrors<CreateApiKeyValues>;
+	formError: string | null;
+	onSubmit: () => void;
+	isLoading: boolean;
+	isBlocked: boolean;
+}
+
+export function useCreateApiKeyForm({
+	onCreated,
+	rateLimit,
+}: UseCreateApiKeyFormOptions): UseCreateApiKeyFormResult {
+	const {
+		control,
+		handleSubmit,
+		setError,
+		formState: { errors },
+	} = useForm<CreateApiKeyValues>({
+		resolver: zodResolver(createApiKeySchema),
+		defaultValues: createApiKeyDefaultValues,
+		mode: 'onTouched',
+	});
+	const [formError, setFormError] = useState<string | null>(null);
+	const { createApiKey, isLoading } = useCreateApiKey({
+		handledCodes: HANDLED_CODES,
+	});
+	const { refetch: refetchKeys } = useGetApiKeys();
+
+	const onSubmit = handleSubmit(async (values) => {
+		setFormError(null);
+		const result = await createApiKey(values);
+
+		if (result.ok) {
+			onCreated(result.data);
+			return;
+		}
+
+		const { error } = result;
+		switch (error.code) {
+			case API_ERROR_CODES.VALIDATION_FAILED: {
+				const unplaced = applyServerFieldErrors(
+					setError,
+					error.details,
+					SERVER_FIELDS,
+				);
+				if (unplaced.length > 0) setFormError(unplaced.join(' '));
+				else if (error.details.length === 0) setFormError(error.message);
+				return;
+			}
+			case API_ERROR_CODES.TOO_MANY_REQUESTS:
+				if (error.retryAfterSeconds === null) setFormError(error.message);
+				else rateLimit.start(error.retryAfterSeconds);
+				return;
+			case API_ERROR_CODES.TOO_MANY_API_KEYS:
+				setFormError(error.message);
+				// Our list said no key was active, so it is stale (a key made in another tab).
+				refetchKeys();
+				return;
+			case API_ERROR_CODES.API_KEYS_DISABLED:
+				setFormError(error.message);
+				return;
+		}
+	});
+
+	return {
+		control,
+		errors,
+		formError: rateLimit.isBlocked
+			? rateLimitMessage(rateLimit.remaining)
+			: formError,
+		onSubmit,
+		isLoading,
+		isBlocked: rateLimit.isBlocked,
+	};
+}

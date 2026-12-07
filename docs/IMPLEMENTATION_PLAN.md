@@ -1831,7 +1831,7 @@ with "Sign out (all devices)".
   - **Accept:** KEYS-01 (data, display), KEYS-05 (transport); X-LIST-02.
   - **Tests:** revoke refetches the list; no query cache entry holds a `key` field.
 
-- [ ] **F7.2 · Create and revoke** · lane K · deps F7.1 · W3 · parallel-safe
+- [x] **F7.2 · Create and revoke** · lane K · deps F7.1 · W3 · parallel-safe
   - **Files:** `src/features/{create-api-key,revoke-api-key}/**`, `docs/specs/api-keys.md`.
   - **Build:** name (trimmed, 1–100) + scopes (≥ 1); the secret once in a `Modal` with `CopyButton`,
     held only in the dialog's own state and dropped on close (`useCreateApiKey` runs the mutation
