@@ -708,8 +708,75 @@ each handler in `src/features/session-server/model/`:
 
 ### Gate and guards
 
-Written by F2.3 when it builds them: the files, the start-up guard, the timers, the channel
-listener and the tests.
+Built by F2.3, in `src/app/providers/`:
+
+| File                                 | What it does                                                                                                                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session-gate.tsx`                   | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. Private to `Provider.tsx`          |
+| `session/use-session-runtime.ts`     | Starts the runtime on mount, stops it on unmount; settles the start-up answer into the slice; `retry` for the Retry button                                                                    |
+| `session/startup-refresh.ts`         | The module-level start-up guard: `refreshOnStartup()` returns the one start-up promise of the tab; `retryStartupRefresh()` replaces it                                                        |
+| `session/session-runtime.ts`         | `startSessionRuntime(store)`: the holder subscriber, the proactive timer, `visibilitychange`, the channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
+| `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
+| `session/viewer-from-token.ts`       | `{ id: sub, email, role }` decoded from an access token, or `null` when a claim is missing or the role isn't `USER` or `ADMIN`                                                                |
+| `session/startup-unavailable.tsx`    | The full page: `ErrorState` with `NETWORK_ERROR_MESSAGE` and **Retry**                                                                                                                        |
+| `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace('/login?next=' + encodeURIComponent(pathname + search))`, read from `window.location` at that moment     |
+| `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |
+
+**No children on the server.** `SessionGate` renders `PageLoading` during SSR and static
+prerendering, and on the client until the start-up refresh has settled: its phase starts as
+`pending` and only the start-up answer moves it on, in an effect, which never runs on the server.
+_Why: the session exists only in this tab's memory (the access token) and an `HttpOnly` cookie
+that only the refresh handler may spend. The server can't refresh without spending the cookie the
+browser is about to use (SESSION-15), so whatever it rendered below the gate would be a guess: the
+dashboard flashed to a signed-out visitor, or the sign-in form to a signed-in one. Rendering
+nothing below the gate on the server also keeps every nuqs and `useSearchParams` reader under it out
+of static prerendering, which would otherwise fail `next build` without a `<Suspense>` boundary
+(`docs/STRUCTURE.md` → Next.js integration)._ The guards rely on it: they render below the gate, so
+they never run on the server either.
+
+**Start-up.** The gate's effect calls `refreshOnStartup()`. The promise lives at module scope, so
+Strict Mode's second mount, or any later gate in the tab, gets the same one and sends nothing; the
+first mount's runtime is stopped and its answer ignored (R4). The answer settles as §3 says:
+`unavailable` → `startupUnavailable`; `'signed-out'` → `signedOut` while the status is still
+`unknown` or `unavailable` (a broadcast that landed first keeps its reason); a session → the holder
+subscriber has already signed in (below), and if it never saw the token, the runtime adopts the held
+token then. **Retry** shows the loader and calls `retryStartupRefresh()`, which calls
+`refreshSession()` again.
+
+**The runtime** (`startSessionRuntime`), one per mounted gate:
+
+- **Every new token** in the holder (`subscribeAccessToken`, from any caller): decode the viewer; if
+  the slice holds a viewer with another `id`, `api.util.resetApiState()` first; then `signedIn`,
+  which keeps `createdAt` for the same `id`. Then `received = Date.now()`,
+  `validUntil = received + lifetime`, and the timer is set to `proactiveRefreshDelay(lifetime)`,
+  replacing any earlier one. A token without `iat` or `exp` gets no timer (the next `401`
+  refreshes). A cleared holder cancels the timer.
+- **The timer fires** → `refreshSession()`. A session → nothing more: its token reaches the
+  subscriber, which sets the next timer. `'signed-out'` → `clearAccessToken()`,
+  `sessionEnded({ reason: 'expired' })`. `'unavailable'` → another try after `REFRESH_RETRY_MS`
+  while `now + REFRESH_RETRY_MS < validUntil`; after that, the next request's `401` refreshes.
+- **`visibilitychange` to visible** with the timer's moment passed → the refresh runs at once.
+- **A `signed-out` broadcast** → `clearAccessToken()`,
+  `sessionEnded({ reason: 'signed-out-elsewhere' })`.
+- **Any move to `signed-out`**, whoever dispatched it (the base query, the socket, this runtime,
+  `useEndSession`): a store subscriber clears the holder and dispatches `api.util.resetApiState()`.
+  It runs right after the dispatch, before React re-renders, so no screen renders with the old cache.
+
+`useEndSession` neither navigates nor disconnects the socket: `RequireSession` sends the user to
+`/login` when the status changes (F2.6 also navigates), and the realtime provider follows the status.
+
+**Tests** (`src/app/providers/*.test.tsx`, `session/*.test.ts`): the loader while the refresh is
+pending; a session → the page, signed in as the token's user; `401` → signed out with no reason;
+`503` → "Can't reach Relay" with Retry, Retry → a second request, and a session, a `401` or another
+`503`; Strict Mode at the root → one request; a second gate after the first settled → no request;
+`renderToString` → the loader only and no request; a broadcast → token dropped,
+`signed-out-elsewhere`, cache reset; another message ignored; a role change keeps `createdAt` and the
+cache; another user id resets the cache; with fake timers: the refresh exactly `lifetime − 60 s`
+after receipt, three in a row with the browser clock 20 minutes ahead of the API (one per lifetime),
+the half-life floor, `401` → `expired` and the cache reset, `503` → retries at 15 s steps until the
+token's end, an overdue refresh on `visibilitychange`, none after the session ended;
+`RequireSession`'s encoded `next`, also after the start-up refresh answers `401`;
+`RedirectIfSignedIn` to a safe `next`, to `/` for unsafe ones, and after a sign-in on the page.
 
 ## Open questions
 

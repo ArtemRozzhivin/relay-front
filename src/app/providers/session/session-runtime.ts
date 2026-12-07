@@ -1,0 +1,128 @@
+import type { AppStore } from '@/app/store';
+
+import {
+	selectSessionStatus,
+	selectViewer,
+	signedIn,
+} from '@/entities/session';
+
+import {
+	api,
+	clearAccessToken,
+	getAccessToken,
+	getAccessTokenLifetimeMs,
+	refreshSession,
+	sessionEnded,
+	subscribeAccessToken,
+	subscribeSignedOutBroadcast,
+} from '@/shared/api';
+import { REFRESH_RETRY_MS } from '@/shared/config';
+
+import { proactiveRefreshDelay } from './proactive-refresh-delay';
+import { viewerFromToken } from './viewer-from-token';
+
+export type SessionRuntime = {
+	adoptHeldToken: () => void;
+	stop: () => void;
+};
+
+export function startSessionRuntime(store: AppStore): SessionRuntime {
+	let stopped = false;
+	let adopted: string | null = null;
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	// This browser's clock from the token's receipt, never exp: exp is on the API's clock.
+	let dueAt = Number.POSITIVE_INFINITY;
+	let validUntil = 0;
+
+	function cancelRefresh(): void {
+		if (timer !== null) clearTimeout(timer);
+		timer = null;
+		dueAt = Number.POSITIVE_INFINITY;
+	}
+
+	function scheduleRefresh(delayMs: number): void {
+		cancelRefresh();
+		dueAt = Date.now() + delayMs;
+		timer = setTimeout(() => void refreshNow(), delayMs);
+	}
+
+	async function refreshNow(): Promise<void> {
+		cancelRefresh();
+		const outcome = await refreshSession();
+		if (stopped) return;
+
+		if (outcome === 'signed-out') {
+			clearAccessToken();
+			store.dispatch(sessionEnded({ reason: 'expired' }));
+			return;
+		}
+		if (
+			outcome === 'unavailable' &&
+			timer === null &&
+			getAccessToken() !== null &&
+			Date.now() + REFRESH_RETRY_MS < validUntil
+		) {
+			scheduleRefresh(REFRESH_RETRY_MS);
+		}
+	}
+
+	function adopt(token: string | null): void {
+		if (stopped || token === adopted) return;
+		adopted = token;
+		cancelRefresh();
+		if (token === null) return;
+
+		const viewer = viewerFromToken(token);
+		if (viewer) {
+			const current = selectViewer(store.getState());
+			if (current !== null && current.id !== viewer.id) {
+				store.dispatch(api.util.resetApiState());
+			}
+			store.dispatch(signedIn(viewer));
+		}
+
+		const lifetimeMs = getAccessTokenLifetimeMs();
+		if (lifetimeMs === null) return;
+
+		validUntil = Date.now() + lifetimeMs;
+		scheduleRefresh(proactiveRefreshDelay(lifetimeMs));
+	}
+
+	// Hidden tabs throttle timers, so a refresh may be overdue when the tab comes back.
+	function onVisibilityChange(): void {
+		if (document.visibilityState !== 'visible') return;
+		if (timer !== null && Date.now() >= dueAt) void refreshNow();
+	}
+
+	let status = selectSessionStatus(store.getState());
+	const stopStatus = store.subscribe(() => {
+		const next = selectSessionStatus(store.getState());
+		if (next === status) return;
+
+		status = next;
+		if (next !== 'signed-out') return;
+		clearAccessToken();
+		store.dispatch(api.util.resetApiState());
+	});
+
+	const stopToken = subscribeAccessToken(adopt);
+
+	const stopBroadcast = subscribeSignedOutBroadcast(() => {
+		clearAccessToken();
+		store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' }));
+	});
+
+	document.addEventListener('visibilitychange', onVisibilityChange);
+
+	return {
+		adoptHeldToken: () => adopt(getAccessToken()),
+		stop: () => {
+			stopped = true;
+			cancelRefresh();
+			stopStatus();
+			stopToken();
+			stopBroadcast();
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+		},
+	};
+}

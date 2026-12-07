@@ -1303,7 +1303,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     register 201 then login 429 → `{ step: 'sign-in' }` and the email remembered; sign-out order,
     empty API cache, `signed-out` posted, a failed logout still signs out.
 
-- [ ] **F2.3 · Session gate and route guards** · lane A · deps F2.2 · W3 · ⚠ fills the F1.10 slots
+- [x] **F2.3 · Session gate and route guards** · lane A · deps F2.2 · W3 · ⚠ fills the F1.10 slots
   - **Files:** `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx`,
     `src/app/providers/session/**`, `app/(auth)/layout.tsx`, `docs/specs/session.md`
     (Implementation → "Gate and guards" only; serialises with F2.1 on that file).

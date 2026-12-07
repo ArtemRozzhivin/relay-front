@@ -116,8 +116,9 @@ itself under the lock.
   and if it returns a session, retry the request once. `'signed-out'`: clear the session and send
   the user to sign-in. `'unavailable'`: fail this request as a network error and keep the user
   signed in.
-- Also refresh **ahead of time**, at the token's `exp` minus 60 seconds, so most requests never
-  meet a 401.
+- Also refresh **ahead of time**, so most requests never meet a 401: 60 seconds before the token's
+  lifetime (`exp − iat`) runs out, counted from when the tab received it, and never earlier than
+  half the lifetime. Comparing `exp` with the browser's clock would misfire on a clock that's off.
 - On app start, call `refreshSession()` once: a session means signed in (and it carries the
   decoded `user`), `'signed-out'` means signed out, `'unavailable'` means "Can't reach Relay" with
   a retry button (not the sign-in page). Show a full-page loader until it answers.
