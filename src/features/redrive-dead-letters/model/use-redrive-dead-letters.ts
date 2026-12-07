@@ -108,23 +108,23 @@ export function useRedriveDeadLetters({
 			setRun({ phase: 'running', key: runKey, request, redriven });
 
 			try {
-				while (mounted.current) {
+				for (;;) {
 					const result = await retryDeadLetters({
 						...request,
 						limit: LOOP_LIMIT,
 						dryRun: false,
 					});
-					if (!mounted.current) return;
+					if (result.ok) redriven += result.data.redriven;
+					// A route React keeps hidden can be shown again, so the run must not stay 'running'.
+					if (!mounted.current) break;
 
 					if (!result.ok) {
 						if (result.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
 							waitOut(result.error.retryAfterSeconds);
 						}
-						setRun({ phase: 'stopped', key: runKey, request, redriven });
-						return;
+						break;
 					}
 
-					redriven += result.data.redriven;
 					const { remaining } = result.data;
 					if (remaining > 0 && result.data.redriven > 0) {
 						setRun({ phase: 'running', key: runKey, request, redriven });
@@ -143,6 +143,7 @@ export function useRedriveDeadLetters({
 					});
 					return;
 				}
+				setRun({ phase: 'stopped', key: runKey, request, redriven });
 			} finally {
 				busy.current = false;
 			}
@@ -163,7 +164,10 @@ export function useRedriveDeadLetters({
 		setRun({ phase: 'counting', key });
 		try {
 			const result = await retryDeadLetters({ ...request, dryRun: true });
-			if (!mounted.current) return;
+			if (!mounted.current) {
+				setRun(IDLE);
+				return;
+			}
 
 			if (!result.ok) {
 				if (result.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {

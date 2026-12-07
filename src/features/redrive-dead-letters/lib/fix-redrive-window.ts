@@ -1,19 +1,23 @@
+import { COMMIT_LAG_MARGIN_MS } from '../config';
 import type {
 	FixedRedriveFilter,
 	RedriveFilter,
 } from '../model/redrive-filter';
 
-function earlierEnd(userEnd: string | undefined, now: number): string {
-	const nowIso = new Date(now).toISOString();
-	if (userEnd === undefined) return nowIso;
-	return Date.parse(userEnd) > now ? nowIso : userEnd;
+function earlierEnd(userEnd: string | undefined, latest: number): string {
+	const latestIso = new Date(latest).toISOString();
+	if (userEnd === undefined) return latestIso;
+	return Date.parse(userEnd) > latest ? latestIso : userEnd;
 }
 
 export function fixRedriveWindow(
 	filter: RedriveFilter,
 	now: number,
 ): FixedRedriveFilter | null {
-	const deadLetteredTo = earlierEnd(filter.deadLetteredTo, now);
+	const deadLetteredTo = earlierEnd(
+		filter.deadLetteredTo,
+		now - COMMIT_LAG_MARGIN_MS,
+	);
 	const { deadLetteredFrom } = filter;
 
 	if (

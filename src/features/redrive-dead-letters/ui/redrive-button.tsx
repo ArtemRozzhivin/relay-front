@@ -85,22 +85,30 @@ export function RedriveButton({
 	const isWaiting = waitSeconds > 0;
 	const isSending = view.phase === 'counting' || isRunning;
 
+	// A fast answer can change the phase between the two clicks of a double click: the second
+	// click is ignored, and the keys keep a phase change from reusing the button under the pointer.
 	return (
 		<div className={cn('flex flex-col items-start gap-2', className)}>
 			{view.phase === 'stopped' ? (
 				<Button
+					key="resume"
 					type="button"
 					disabled={disabled || isWaiting}
-					onClick={() => void resume()}
+					onClick={(event) => {
+						if (event.detail <= 1) void resume();
+					}}
 				>
 					{REDRIVE_COPY.resume}
 				</Button>
 			) : (
 				<Button
+					key="retry-all"
 					type="button"
 					disabled={disabled || isWaiting || isSending}
 					aria-busy={isSending}
-					onClick={() => void start()}
+					onClick={(event) => {
+						if (event.detail <= 1) void start();
+					}}
 				>
 					{actionLabel(view)}
 				</Button>
