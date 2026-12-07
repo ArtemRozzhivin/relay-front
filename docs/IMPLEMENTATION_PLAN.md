@@ -1582,7 +1582,7 @@ Gate **G4**.
     on any event; the same with only SUCCEEDED and DEAD_LETTERED counts → nothing; the slip sends no
     body.
 
-- [ ] **F4.2 · Current-pipeline lookup** · lane P · deps F3.1, F4.1 · W3 · parallel-safe
+- [x] **F4.2 · Current-pipeline lookup** · lane P · deps F3.1, F4.1 · W3 · parallel-safe
   - **Files:** `src/features/find-current-pipeline/**`.
   - **Build:** `useCurrentPipeline()` — `useJobs({ type: 'import.csv' }, { limit: 5 })` → newest with
     a `pipelineId` → `getPipeline` (skipped when none) → `{ pipeline, isRunning, isLoading, error }`;
