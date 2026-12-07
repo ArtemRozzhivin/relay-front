@@ -1,0 +1,404 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Job } from '@/entities/job';
+
+import {
+	apiUrl,
+	fail,
+	ok,
+	page,
+	server,
+	TEST_REQUEST_ID,
+} from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+import { EmptyState } from '@/shared/ui';
+
+import { fakeUuid, job, jobError } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { formatDateTime } from '../lib';
+import { JobsTable, type JobsTableProps } from './jobs-table';
+
+const EMPTY = 'No jobs yet';
+
+const MINUTE = 60_000;
+
+const minutesAgo = (minutes: number): string =>
+	new Date(Date.now() - minutes * MINUTE).toISOString();
+
+function answerJobs(
+	pages: Record<string, { items: Job[]; next: string | null }>,
+): string[] {
+	const searches: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+			const url = new URL(request.url);
+			searches.push(url.search);
+			const answer = pages[url.searchParams.get('cursor') ?? 'first'];
+			return ok(page(answer.items, answer.next));
+		}),
+	);
+	return searches;
+}
+
+function renderTable(props: Partial<JobsTableProps> = {}) {
+	return renderWithProviders(
+		<JobsTable emptyState={<EmptyState title={EMPTY} />} {...props} />,
+	);
+}
+
+async function rowOf(text: string): Promise<HTMLElement> {
+	const cell = await screen.findByText(text);
+	const row = cell.closest('tr');
+	if (row === null) throw new Error(`"${text}" is not in a row`);
+	return row;
+}
+
+function cellsOf(row: HTMLElement): string[] {
+	return within(row)
+		.getAllByRole('cell')
+		.map((cell) => cell.textContent ?? '');
+}
+
+function clicksOn(link: HTMLElement) {
+	const clicked = vi.fn();
+	link.addEventListener('click', clicked);
+	return clicked;
+}
+
+// After React's root listener, so the row sees the click as the browser would; jsdom can't navigate.
+const stopNavigation = (event: Event): void => {
+	event.preventDefault();
+};
+
+describe('JobsTable', () => {
+	beforeEach(() => {
+		document.addEventListener('click', stopNavigation);
+	});
+
+	afterEach(() => {
+		document.removeEventListener('click', stopNavigation);
+	});
+
+	it('WHEN a page loads THEN each row shows type, status, progress, attempts "n of m" and the relative created time (JOBS-02, X-TIME-01)', async () => {
+		answerJobs({
+			first: {
+				items: [
+					job({ type: 'MOCK', status: 'RUNNING', createdAt: minutesAgo(3) }),
+				],
+				next: null,
+			},
+		});
+
+		renderTable();
+
+		const row = await rowOf('Mock job');
+		expect(
+			within(screen.getByRole('table', { name: 'Jobs' }))
+				.getAllByRole('columnheader')
+				.map((header) => header.textContent),
+		).toStrictEqual([
+			'Type',
+			'Status',
+			'Progress',
+			'Attempts',
+			'Created',
+			'Pipeline',
+		]);
+		expect(cellsOf(row)).toStrictEqual([
+			'Mock job',
+			'Running',
+			'1 of 3',
+			'1 of 5',
+			'3 minutes ago',
+			'',
+		]);
+		expect(within(row).getByRole('progressbar')).toHaveAttribute(
+			'aria-valuetext',
+			'1 of 3',
+		);
+	});
+
+	it('WHEN a job is retrying or being stopped THEN its badge reads Retrying with the failed attempt, or Stopping… (JOBS-02)', async () => {
+		answerJobs({
+			first: {
+				items: [
+					job({
+						type: 'CHARGE',
+						status: 'QUEUED',
+						attempts: 1,
+						error: jobError('ATTEMPT_FAILED', { attempt: 1 }),
+					}),
+					job({ type: 'MOCK', status: 'RUNNING', cancelRequested: true }),
+				],
+				next: null,
+			},
+		});
+
+		renderTable();
+
+		expect(cellsOf(await rowOf('Charge'))[1]).toBe(
+			'RetryingAttempt 1 failed: Timed out',
+		);
+		expect(cellsOf(await rowOf('Mock job'))[1]).toBe('Stopping…');
+	});
+
+	it('WHEN the created time is hovered THEN the absolute time shows in a tooltip (X-TIME-01)', async () => {
+		const user = userEvent.setup();
+		const createdAt = minutesAgo(3);
+		answerJobs({ first: { items: [job({ createdAt })], next: null } });
+		renderTable();
+
+		await user.hover(await screen.findByText('3 minutes ago'));
+
+		expect(
+			await screen.findByRole('tooltip', { name: formatDateTime(createdAt) }),
+		).toBeInTheDocument();
+		expect(screen.getByText('3 minutes ago')).toHaveAttribute(
+			'datetime',
+			createdAt,
+		);
+	});
+
+	it('WHEN a page loads THEN each row links to its job details (JOBS-03)', async () => {
+		const [first, second] = [job({ type: 'MOCK' }), job({ type: 'CHARGE' })];
+		answerJobs({ first: { items: [first, second], next: null } });
+
+		renderTable();
+
+		expect(
+			await screen.findByRole('link', { name: 'Mock job' }),
+		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(first.id));
+		expect(screen.getByRole('link', { name: 'Charge' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.JOB_DETAILS(second.id),
+		);
+	});
+
+	it('WHEN a cell outside the links is clicked THEN the row follows its job link', async () => {
+		const user = userEvent.setup();
+		answerJobs({ first: { items: [job({ status: 'RUNNING' })], next: null } });
+		renderTable();
+		const row = await rowOf('Mock job');
+		const followed = clicksOn(
+			within(row).getByRole('link', { name: 'Mock job' }),
+		);
+
+		await user.click(within(row).getByText('1 of 5'));
+
+		expect(followed).toHaveBeenCalledTimes(1);
+	});
+
+	it('WHEN the click ends a text selection in the row THEN the job is not opened', async () => {
+		answerJobs({ first: { items: [job({ status: 'RUNNING' })], next: null } });
+		renderTable();
+		const row = await rowOf('Mock job');
+		const followed = clicksOn(
+			within(row).getByRole('link', { name: 'Mock job' }),
+		);
+		const selection = vi
+			.spyOn(window, 'getSelection')
+			.mockReturnValue({ isCollapsed: false } as Selection);
+
+		fireEvent.click(within(row).getByText('1 of 5'));
+
+		selection.mockRestore();
+		expect(followed).not.toHaveBeenCalled();
+	});
+
+	it('WHEN a job has a pipelineId THEN its Pipeline cell links to the pipeline, and clicking it does not open the job (JOBS-02)', async () => {
+		const user = userEvent.setup();
+		const pipelineId = fakeUuid();
+		answerJobs({
+			first: {
+				items: [
+					job({ type: 'import.csv', pipelineId }),
+					job({ type: 'MOCK', pipelineId: null }),
+				],
+				next: null,
+			},
+		});
+		renderTable();
+
+		const pipelineRow = await rowOf('Import');
+		const pipelineLink = within(pipelineRow).getByRole('link', {
+			name: 'View pipeline',
+		});
+		expect(pipelineLink).toHaveAttribute(
+			'href',
+			ROUTING_PATH.PIPELINE_DETAILS(pipelineId),
+		);
+		expect(
+			within(await rowOf('Mock job')).queryByRole('link', {
+				name: 'View pipeline',
+			}),
+		).toBeNull();
+
+		const jobFollowed = clicksOn(
+			within(pipelineRow).getByRole('link', { name: 'Import' }),
+		);
+		const pipelineFollowed = clicksOn(pipelineLink);
+		await user.click(pipelineLink);
+
+		expect(pipelineFollowed).toHaveBeenCalledTimes(1);
+		expect(jobFollowed).not.toHaveBeenCalled();
+	});
+
+	it('WHEN Load more is clicked THEN the next page is asked with the cursor and its rows append in order (X-LIST-01)', async () => {
+		const user = userEvent.setup();
+		const searches = answerJobs({
+			first: {
+				items: [job({ type: 'MOCK' }), job({ type: 'CHARGE' })],
+				next: 'c1',
+			},
+			c1: { items: [job({ type: 'import.csv' })], next: null },
+		});
+		renderTable();
+		await screen.findByText('Mock job');
+
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await screen.findByText('Import');
+		expect(
+			screen
+				.getAllByRole('link', { name: /Mock job|Charge|Import/ })
+				.map((link) => link.textContent),
+		).toStrictEqual(['Mock job', 'Charge', 'Import']);
+		expect(searches).toStrictEqual(['', '?cursor=c1']);
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+	});
+
+	it('WHEN rows show THEN no total is written (JOBS-01)', async () => {
+		answerJobs({ first: { items: [job(), job()], next: 'c1' } });
+
+		const { container } = renderTable();
+
+		await screen.findAllByText('Mock job');
+		expect(container).not.toHaveTextContent(/\bof \d+ jobs\b|showing|total/i);
+	});
+
+	it('WHEN filters and a limit are given THEN exactly those are sent', async () => {
+		const searches = answerJobs({ first: { items: [job()], next: null } });
+
+		renderTable({ filters: { status: 'DEAD_LETTERED' }, limit: 20 });
+
+		await screen.findByText('Mock job');
+		expect(searches).toStrictEqual(['?status=DEAD_LETTERED&limit=20']);
+	});
+
+	it('WHEN showLoadMore is false THEN no Load more shows, even with a next page', async () => {
+		answerJobs({ first: { items: [job()], next: 'c1' } });
+
+		renderTable({ showLoadMore: false });
+
+		await screen.findByText('Mock job');
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+	});
+
+	it('WHEN the list is empty THEN the emptyState shows instead of the table (X-STATE-01)', async () => {
+		answerJobs({ first: { items: [], next: null } });
+
+		renderTable();
+
+		expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+		expect(screen.queryByRole('table')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+	});
+
+	it('WHEN the first page is loading THEN skeleton rows show and "Loading jobs…" is announced (X-STATE-01)', async () => {
+		let release!: () => void;
+		const held = new Promise<void>((done) => {
+			release = done;
+		});
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async () => {
+				await held;
+				return ok(page([job()]));
+			}),
+		);
+
+		const { container } = renderTable();
+
+		expect(screen.getByRole('status')).toHaveTextContent('Loading jobs…');
+		expect(
+			container.querySelectorAll('[data-slot="skeleton"]').length,
+		).toBeGreaterThan(0);
+		expect(screen.queryByText(EMPTY)).toBeNull();
+
+		release();
+		expect(await screen.findByText('Mock job')).toBeInTheDocument();
+		expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
+	});
+
+	it('WHEN the list answers 500 THEN the error shows with "Reference: {requestId}" and Retry loads it again (X-STATE-01)', async () => {
+		const user = userEvent.setup();
+		let calls = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () => {
+				calls += 1;
+				return calls === 1
+					? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+					: ok(page([job()]));
+			}),
+		);
+		renderTable();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+		expect(alert).toHaveTextContent(`Reference: ${TEST_REQUEST_ID}`);
+		expect(screen.queryByText(EMPTY)).toBeNull();
+
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(await screen.findByText('Mock job')).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it("WHEN Relay can't be reached THEN the network copy shows without a reference (X-STATE-01)", async () => {
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () => HttpResponse.error()),
+		);
+
+		renderTable();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent(
+			"Can't reach Relay. Check your connection.",
+		);
+		expect(alert).not.toHaveTextContent('Reference:');
+	});
+
+	it('WHEN Load more fails THEN the loaded rows stay, the error shows, and Load more tries the page again', async () => {
+		const user = userEvent.setup();
+		let nextPageCalls = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				if (!new URL(request.url).searchParams.has('cursor')) {
+					return ok(page([job({ type: 'MOCK' })], 'c1'));
+				}
+				nextPageCalls += 1;
+				return nextPageCalls === 1
+					? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+					: ok(page([job({ type: 'CHARGE' })]));
+			}),
+		);
+		renderTable();
+		await screen.findByText('Mock job');
+
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			`Reference: ${TEST_REQUEST_ID}`,
+		);
+		expect(screen.getByText('Mock job')).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		expect(await screen.findByText('Charge')).toBeInTheDocument();
+		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+		expect(screen.getByText('Mock job')).toBeInTheDocument();
+	});
+});

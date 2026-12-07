@@ -1465,7 +1465,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     `idle`.
   - **Docs:** realtime.md Implementation.
 
-- [ ] **F3.5 · Jobs table widget** · lane J · deps F3.1, F3.2 · W3 · parallel-safe
+- [x] **F3.5 · Jobs table widget** · lane J · deps F3.1, F3.2 · W3 · parallel-safe
   - **Files:** `src/widgets/jobs-table/**` (`npx plop widget jobs-table`).
   - **Build:** props `filters`, `limit`, `showLoadMore`, `emptyState`; columns per
     `docs/relay/screens.md:46-47` (relative time, absolute in a tooltip); row → `ROUTING_PATH.JOB_DETAILS(id)`;
