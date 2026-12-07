@@ -1290,7 +1290,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
   - **Verify:** scoped, plus the rules grep shows no `@/shared/api` or `@/shared/ui` in the slice's
     source files (`*.test.ts` excluded: they import `@/shared/api/msw`; CCR-W1a-8).
 
-- [ ] **F2.2 · Session entity runtime** · lane A · deps G1 · W2 · parallel-safe (takes over `src/entities/session/**`)
+- [x] **F2.2 · Session entity runtime** · lane A · deps G1 · W2 · parallel-safe (takes over `src/entities/session/**`)
   - **Build:** `api/session.ts` — `register` (`POST /auth/register` straight to the API, AUTH-05);
     `api/session-route-client.ts` — same-origin `fetch` to `SESSION_ROUTES.LOGIN`/`LOGOUT` parsed
     into `Result<SignedIn>`; `model/use-sign-in.ts` (handler → token → `signedIn` with the full
@@ -1303,7 +1303,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     register 201 then login 429 → `{ step: 'sign-in' }` and the email remembered; sign-out order,
     empty API cache, `signed-out` posted, a failed logout still signs out.
 
-- [ ] **F2.3 · Session gate and route guards** · lane A · deps F2.2 · W3 · ⚠ fills the F1.10 slots
+- [x] **F2.3 · Session gate and route guards** · lane A · deps F2.2 · W3 · ⚠ fills the F1.10 slots
   - **Files:** `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx`,
     `src/app/providers/session/**`, `app/(auth)/layout.tsx`, `docs/specs/session.md`
     (Implementation → "Gate and guards" only; serialises with F2.1 on that file).
@@ -1360,7 +1360,11 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     badge reads `selectSocketStatus` (U9a: nothing while `idle` or first `connecting`;
     `role="status"`, visible label) — DC7: built now, live from F3.4; user menu (`DropdownMenu`) with
     email, role, Account link, "Sign out (all devices)"; `SignOutButton` → `useEndSession` →
-    `router.replace(LOGIN)`, disabled while running.
+    `router.replace(LOGIN)`, disabled while running; when `endSession()` resolves
+    `{ cookieCleared: false }`, `/login` shows the session.md copy "We couldn't finish signing you
+    out on this device. Reconnect and sign out again." That one wins; otherwise, when it resolves
+    `{ revoked: false }`, `/login` shows "You're signed out here, but we couldn't sign out your
+    other devices. Sign in and sign out again to end them."
   - **Accept:** SHELL-01, 02 (UI), 03, 04 (filter); AUTH-12; SESSION-16 (redirect).
   - **Tests:** each status → its label, `idle` → none; the active link; WHEN the viewer is `USER`
     THEN an item with `roles: ['ADMIN']` isn't rendered; sign-out calls logout then redirects.

@@ -1126,6 +1126,9 @@ After each test the setup resets the handlers, the token holder, the in-flight r
 mock and every `vi.stubGlobal`, so stub globals per test. A request no handler answers fails the
 test even when the code catches the error.
 
+- Strict Mode: pass `{ reactStrictMode: true }` to `renderWithProviders`. A `<StrictMode>` nested
+  inside the wrapper doesn't run effects twice here, so such a test passes even when the code
+  double-fires.
 - Server code (the session route handlers, `proxy.ts`) runs under the
   `// @vitest-environment node` docblock, with a real `NextRequest`.
   `npx plop test <path> <Export> node` scaffolds that variant (`.test.ts`, the
