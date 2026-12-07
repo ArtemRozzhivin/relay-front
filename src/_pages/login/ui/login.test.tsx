@@ -1,11 +1,27 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import type { ComponentType } from 'react';
+import { act, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { useSignOut } from '@/features/sign-out';
+import { recordSignOutOutcome } from '@/features/sign-out/model/incomplete-sign-out';
 
 import { initialSessionState, type SessionEndReason } from '@/entities/session';
 
-import { ROUTING_PATH, SESSION_ENDED_MESSAGE } from '@/shared/config';
+import { setAccessToken } from '@/shared/api';
+import { server, sessionUrl } from '@/shared/api/msw';
+import {
+	ROUTING_PATH,
+	SESSION_ENDED_MESSAGE,
+	SESSION_ROUTES,
+} from '@/shared/config';
 
-import { renderWithProviders } from '@/__tests__/test-utils';
+import { fakeAccessToken } from '@/__tests__/fixtures';
+import {
+	renderHookWithProviders,
+	renderWithProviders,
+	signedInState,
+} from '@/__tests__/test-utils';
 
 import { LoginPage } from './login';
 
@@ -16,14 +32,38 @@ vi.mock('next/navigation', () => ({
 function renderPage({
 	endReason = null,
 	next,
-}: { endReason?: SessionEndReason | null; next?: string } = {}) {
-	return renderWithProviders(<LoginPage />, {
+	Page = LoginPage,
+}: {
+	endReason?: SessionEndReason | null;
+	next?: string;
+	Page?: ComponentType;
+} = {}) {
+	return renderWithProviders(<Page />, {
 		preloadedState: {
 			session: { ...initialSessionState, status: 'signed-out', endReason },
 		},
 		searchParams: next === undefined ? undefined : { next },
 	});
 }
+
+const INCOMPLETE_SIGN_OUT =
+	"We couldn't finish signing you out on this device. Reconnect and sign out again.";
+
+async function signOutWithLogoutAnswer(answer: () => Response) {
+	setAccessToken(fakeAccessToken());
+	server.use(http.post(`${sessionUrl}${SESSION_ROUTES.LOGOUT}`, answer));
+	const { result, unmount } = renderHookWithProviders(() => useSignOut(), {
+		preloadedState: signedInState(),
+	});
+	await act(() => result.current.signOut());
+	unmount();
+}
+
+afterEach(() => {
+	// A test that reloads leaves this page's copy of the warning behind.
+	recordSignOutOutcome({ cookieCleared: true, revoked: true });
+	window.sessionStorage.clear();
+});
 
 describe('LoginPage', () => {
 	it('WHEN a visitor opens it THEN the heading, the form and a link to register', () => {
@@ -76,5 +116,43 @@ describe('LoginPage', () => {
 			'href',
 			'/register',
 		);
+	});
+
+	it("WHEN the sign-out before it couldn't clear the cookie THEN a warning says to reconnect and sign out again, once", async () => {
+		await signOutWithLogoutAnswer(() => HttpResponse.error());
+
+		const first = renderPage();
+
+		expect(screen.getByRole('alert')).toHaveTextContent(INCOMPLETE_SIGN_OUT);
+		first.unmount();
+
+		renderPage();
+		expect(screen.queryByText(INCOMPLETE_SIGN_OUT)).not.toBeInTheDocument();
+	});
+
+	it("WHEN the tab reloaded after a sign-out that couldn't clear the cookie THEN /login shows the warning after the reload, once", async () => {
+		await signOutWithLogoutAnswer(() => HttpResponse.error());
+
+		vi.resetModules();
+		const { LoginPage: ReloadedLoginPage } = await import('./login');
+		const first = renderPage({ Page: ReloadedLoginPage });
+
+		expect(screen.getByRole('alert')).toHaveTextContent(INCOMPLETE_SIGN_OUT);
+		expect(window.sessionStorage.length).toBe(0);
+		first.unmount();
+
+		renderPage({ Page: ReloadedLoginPage });
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the sign-out before it cleared the cookie THEN no warning', async () => {
+		await signOutWithLogoutAnswer(
+			() => new HttpResponse(null, { status: 204 }),
+		);
+
+		renderPage();
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.queryByText(INCOMPLETE_SIGN_OUT)).not.toBeInTheDocument();
 	});
 });

@@ -3,11 +3,16 @@ import './src/shared/config/env';
 import type { NextConfig } from 'next';
 import bundleAnalyzer from '@next/bundle-analyzer';
 
+import { SECURITY_HEADERS } from './src/shared/config/security-headers';
+
 const withBundleAnalyzer = bundleAnalyzer({
 	enabled: process.env.ANALYZE === 'true',
 });
 
 const nextConfig: NextConfig = {
+	async headers() {
+		return [{ source: '/:path*', headers: [...SECURITY_HEADERS] }];
+	},
 	turbopack: {
 		rules: {
 			'*.svg': {
