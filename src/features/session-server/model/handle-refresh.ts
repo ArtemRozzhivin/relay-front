@@ -1,0 +1,58 @@
+import type { NextRequest, NextResponse } from 'next/server';
+
+import { API_ERROR_CODES, HTTP_STATUS_CODES } from '@/shared/config';
+
+import { relayRefresh } from '../api';
+import {
+	clearRefreshCookie,
+	forbiddenOriginResponse,
+	isSameOrigin,
+	passedThroughErrorResponse,
+	readRefreshCookie,
+	relayUnavailableResponse,
+	sessionErrorResponse,
+	setRefreshCookie,
+	signedInResponse,
+	userFromAccessToken,
+} from '../lib';
+
+export async function handleRefresh(
+	request: NextRequest,
+): Promise<NextResponse> {
+	if (!isSameOrigin(request)) return forbiddenOriginResponse();
+
+	const refreshToken = readRefreshCookie(request);
+	if (!refreshToken) {
+		return sessionErrorResponse(
+			HTTP_STATUS_CODES.UNAUTHORIZED,
+			API_ERROR_CODES.INVALID_REFRESH_TOKEN,
+			'No session cookie',
+		);
+	}
+
+	const result = await relayRefresh(refreshToken);
+
+	if (result.kind === 'failure') {
+		if (result.status === HTTP_STATUS_CODES.UNAUTHORIZED) {
+			const response = passedThroughErrorResponse(result);
+			clearRefreshCookie(response);
+			return response;
+		}
+		if (result.status === HTTP_STATUS_CODES.TOO_MANY_REQUESTS) {
+			return passedThroughErrorResponse(result);
+		}
+		return relayUnavailableResponse();
+	}
+	if (result.kind === 'unavailable') return relayUnavailableResponse();
+
+	const { accessToken } = result.data;
+	const user = accessToken ? userFromAccessToken(accessToken) : null;
+	const response =
+		accessToken && user
+			? signedInResponse({ accessToken, user })
+			: relayUnavailableResponse();
+
+	// The API has spent the old token: the new one is kept even when this answer is a 503.
+	setRefreshCookie(response, result.data.refreshToken);
+	return response;
+}

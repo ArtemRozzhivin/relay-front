@@ -1,0 +1,115 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import type { ProductEnrichment } from '../model/product';
+import { EnrichmentStatus } from './enrichment-status';
+
+const shownTags = () =>
+	within(screen.getByRole('list', { name: 'Tags' }))
+		.getAllByRole('listitem')
+		.map((item) => item.textContent);
+
+describe('EnrichmentStatus', () => {
+	it('WHEN the enrichment is PENDING THEN "Not enriched yet", with no category and no tags', () => {
+		renderWithProviders(
+			<EnrichmentStatus enrichment={{ status: 'PENDING' }} />,
+		);
+
+		expect(screen.getByText('Not enriched yet')).toHaveAttribute(
+			'data-tone',
+			'waiting',
+		);
+		expect(screen.queryByRole('list')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the enrichment is READY THEN the category’s label as a badge and the tags as chips, in the API’s order', () => {
+		renderWithProviders(
+			<EnrichmentStatus
+				enrichment={{
+					status: 'READY',
+					category: 'kitchen',
+					tags: ['stoneware', 'mug', 'handmade'],
+				}}
+			/>,
+		);
+
+		expect(screen.getByText('Kitchen')).toHaveAttribute('data-slot', 'badge');
+		expect(shownTags()).toStrictEqual(['stoneware', 'mug', 'handmade']);
+	});
+
+	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
+		renderWithProviders(
+			<EnrichmentStatus
+				enrichment={{ status: 'READY', category: 'other', tags: [] }}
+			/>,
+		);
+
+		expect(screen.getByText('Other')).toBeInTheDocument();
+		expect(screen.queryByRole('list')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the enrichment FAILED THEN "Couldn\'t categorise", and focusing it shows the API’s error as a tooltip', async () => {
+		const user = userEvent.setup();
+		renderWithProviders(
+			<EnrichmentStatus
+				enrichment={{
+					status: 'FAILED',
+					error: 'category: "gadgets" is not one of the categories',
+				}}
+			/>,
+		);
+
+		const badge = screen.getByRole('button', { name: "Couldn't categorise" });
+		expect(badge).toHaveAttribute('data-tone', 'failed');
+
+		await user.tab();
+
+		expect(badge).toHaveFocus();
+		expect(
+			await screen.findByRole('tooltip', {
+				name: 'category: "gadgets" is not one of the categories',
+			}),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN the enrichment FAILED and the reason is asked for as text THEN the error shows beside the badge', () => {
+		renderWithProviders(
+			<EnrichmentStatus
+				enrichment={{
+					status: 'FAILED',
+					error: 'The reply left this product out',
+				}}
+				reasonAs="text"
+			/>,
+		);
+
+		expect(screen.getByText("Couldn't categorise")).toBeInTheDocument();
+		expect(screen.getByText('The reply left this product out')).toBeVisible();
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the enrichment FAILED without an error THEN only the badge', () => {
+		renderWithProviders(
+			<EnrichmentStatus enrichment={{ status: 'FAILED', error: null }} />,
+		);
+
+		expect(screen.getByText("Couldn't categorise")).toHaveAttribute(
+			'data-tone',
+			'failed',
+		);
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the API sends an enrichment status this build doesn’t know THEN it is shown as it is', () => {
+		renderWithProviders(
+			<EnrichmentStatus
+				enrichment={{ status: 'STALE' } as unknown as ProductEnrichment}
+			/>,
+		);
+
+		expect(screen.getByText('STALE')).toHaveAttribute('data-tone', 'neutral');
+	});
+});
