@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useEndSession } from '@/entities/session';
@@ -14,23 +14,47 @@ export interface UseSignOutReturn {
 	isSigningOut: boolean;
 }
 
+// One per tab across every control: a second one would send a token-less logout after the first
+// and report its { revoked: false } as other devices still signed in.
+let signingOut = false;
+const listeners = new Set<() => void>();
+
+function setSigningOut(value: boolean): void {
+	signingOut = value;
+	for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
+
+const getSnapshot = (): boolean => signingOut;
+const getServerSnapshot = (): boolean => false;
+
 export function useSignOut(): UseSignOutReturn {
 	const router = useRouter();
-	const { endSession, isLoading } = useEndSession();
-	const running = useRef(false);
+	const { endSession } = useEndSession();
+	const isSigningOut = useSyncExternalStore(
+		subscribe,
+		getSnapshot,
+		getServerSnapshot,
+	);
 
 	const signOut = useCallback(async (): Promise<void> => {
-		// A second click can land before the control re-renders disabled.
-		if (running.current) return;
+		// The module's flag, not the render's: a second click can land before any control re-renders.
+		if (signingOut) return;
 
-		running.current = true;
+		setSigningOut(true);
 		try {
 			recordSignOutOutcome(await endSession());
 			router.replace(ROUTING_PATH.LOGIN);
 		} finally {
-			running.current = false;
+			setSigningOut(false);
 		}
 	}, [endSession, router]);
 
-	return { signOut, isSigningOut: isLoading };
+	return { signOut, isSigningOut };
 }

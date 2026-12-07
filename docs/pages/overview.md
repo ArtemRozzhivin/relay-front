@@ -87,6 +87,11 @@ Every dashboard page sits in the same frame:
 - **Theme toggle** — switches between the light and the dark look.
 - **User menu** — the account's email; when opened, the email again with the role (User or Admin),
   **Account**, and **Sign out (all devices)** with its explanation.
+- **Sign-out warning** — at the top of the page area, above the page, only when a sign-out in this
+  tab couldn't finish and the tab came back signed in (for example, reloaded once the dashboard's
+  server was reachable again): "We couldn't finish signing you out on this device. Reconnect and
+  sign out again.", or the warning about the other devices. It shows once: if Sign in already
+  showed it, it doesn't show here, and the next visit doesn't show it again.
 
 ## Fields, filters & statuses
 
@@ -101,15 +106,16 @@ Every dashboard page sits in the same frame:
 
 ## States & messages
 
-| State                 | When                                                                              | What the user sees                                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Loading               | any dashboard page opens or is reloaded, until the session is known               | "Loading..." with a spinner over the whole page                                                                            |
-| Error                 | the page opens and Relay, or the dashboard's own server, doesn't answer           | a full page "Can't reach Relay. Check your connection." with a **Retry** button, which tries again; never the Sign in page |
-| Signed out            | no session, or it has ended                                                       | "Loading..." briefly, then Sign in; after signing in, back to the page that was asked for                                  |
-| Signing out           | from choosing **Sign out (all devices)** until it is done (at most 45 s)          | the menu stays open and the entry reads "Signing out…", disabled; then Sign in                                             |
-| Sign-out not finished | this browser signed out, but the dashboard's own server didn't confirm it         | Sign in, with "We couldn't finish signing you out on this device. Reconnect and sign out again."                           |
-| Signed out elsewhere  | the user signed out in another tab of this browser                                | Sign in, with no message                                                                                                   |
-| Session ended         | the session could no longer be renewed (expired, or signed out on another device) | Sign in, with "Your session has ended. Please sign in again."                                                              |
+| State                        | When                                                                                                                                                       | What the user sees                                                                                                                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Loading                      | any dashboard page opens or is reloaded, until the session is known                                                                                        | "Loading..." with a spinner over the whole page                                                                                                                                                              |
+| Error                        | the page opens and Relay, or the dashboard's own server, doesn't answer                                                                                    | a full page "Can't reach Relay. Check your connection." with a **Retry** button, which tries again; never the Sign in page                                                                                   |
+| Signed out                   | no session, or it has ended                                                                                                                                | "Loading..." briefly, then Sign in; after signing in, back to the page that was asked for                                                                                                                    |
+| Signing out                  | from choosing **Sign out (all devices)** until it is done: at most 45 s, after any session renewal or sign-out already running in another tab has finished | the menu stays open and the entry reads "Signing out…", disabled, as does every other sign-out button in the tab; then Sign in                                                                               |
+| Sign-out not finished        | this browser signed out, but the dashboard's own server didn't confirm it                                                                                  | Sign in, with "We couldn't finish signing you out on this device. Reconnect and sign out again." If a reload signs the tab back in, the same warning shows above the dashboard page instead. Once either way |
+| Other devices not signed out | this browser signed out, but Relay didn't confirm that the other devices were                                                                              | Sign in, with "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Once                                                                            |
+| Signed out elsewhere         | the user signed out in another tab of this browser                                                                                                         | Sign in, with no message                                                                                                                                                                                     |
+| Session ended                | the session could no longer be renewed (expired, or signed out on another device)                                                                          | Sign in, with "Your session has ended. Please sign in again."                                                                                                                                                |
 
 ## Known limitations
 
@@ -122,10 +128,11 @@ Every dashboard page sits in the same frame:
   of those screens is built.
 - Signing out reaches other devices within 15 minutes, not at once: a device that already has a
   session keeps it until it would next renew it.
-- If Relay is down while signing out, this browser is still signed out, but other devices are not,
-  and no message says so.
+- If Relay is down while signing out, this browser is still signed out, but other devices are not.
+  Sign in says so; signing in and out again once Relay answers ends them.
 - If the dashboard's own server can't be reached, or fails, while signing out, a reload once it is
-  back signs the user in again. Sign in warns about it; signing out again fixes it.
+  back signs the user in again. A warning says so, on Sign in or at the top of the dashboard after
+  that reload; signing out again fixes it.
 - A role changed in Relay shows here, and in what the navigation offers, only after the next
   renewal (within 15 minutes).
 
@@ -139,12 +146,18 @@ Every dashboard page sits in the same frame:
   route, `true` below it; the longest matching `href` wins). `ConnectionBadge` reads
   `selectSocketStatus` inside a `role="status"` region that stays mounted while empty. `UserMenu`
   reads `selectViewer` and signs out with `useSignOut` from `src/features/sign-out`, the same hook
-  as `SignOutButton` (the account page).
+  as `SignOutButton` (the account page). The hook's in-flight flag is module-level, read through
+  `useSyncExternalStore`: one sign-out per tab, and every control shows "Signing out…" while it
+  runs. `AppShell` renders `IncompleteSignOutNotice` in a `Container` between the header and the
+  page; with nothing pending it renders nothing.
 - **Data:** no API call on the overview yet. The shell reads the session and socket-status slices.
   Sign-out: `useEndSession` (`src/entities/session`) → `POST /api/session/logout`, then
-  `router.replace('/login')`. When it resolves `{ cookieCleared: false }`, the outcome is kept in
-  the sign-out feature's module memory (never the URL or the store); `IncompleteSignOutNotice` on
-  `/login` takes it once and shows the warning.
+  `router.replace('/login')`. When it resolves `{ cookieCleared: false }` ("We couldn't finish
+  signing you out on this device…") or `{ cookieCleared: true, revoked: false }` ("…we couldn't
+  sign out your other devices…"), the kind alone is kept in `sessionStorage` (this tab only, never
+  the URL or the store), so it survives the full page load Next falls back to when its server is
+  down. `IncompleteSignOutNotice`, on `/login` and in the shell, shows it: the first to mount takes
+  it, once.
 - **Spec:** [`docs/specs/session.md`](../specs/session.md) — §3 Start-up, §7 Sign out, §9 Guarding
   routes, Copy. Live updates and the badge: [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Gotchas:**

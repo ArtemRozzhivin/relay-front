@@ -1,8 +1,10 @@
+import type { ComponentType } from 'react';
 import { act, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useSignOut } from '@/features/sign-out';
+import { recordSignOutOutcome } from '@/features/sign-out/model/incomplete-sign-out';
 
 import { initialSessionState, type SessionEndReason } from '@/entities/session';
 
@@ -30,8 +32,13 @@ vi.mock('next/navigation', () => ({
 function renderPage({
 	endReason = null,
 	next,
-}: { endReason?: SessionEndReason | null; next?: string } = {}) {
-	return renderWithProviders(<LoginPage />, {
+	Page = LoginPage,
+}: {
+	endReason?: SessionEndReason | null;
+	next?: string;
+	Page?: ComponentType;
+} = {}) {
+	return renderWithProviders(<Page />, {
 		preloadedState: {
 			session: { ...initialSessionState, status: 'signed-out', endReason },
 		},
@@ -51,6 +58,12 @@ async function signOutWithLogoutAnswer(answer: () => Response) {
 	await act(() => result.current.signOut());
 	unmount();
 }
+
+afterEach(() => {
+	// A test that reloads leaves this page's copy of the warning behind.
+	recordSignOutOutcome({ cookieCleared: true, revoked: true });
+	window.sessionStorage.clear();
+});
 
 describe('LoginPage', () => {
 	it('WHEN a visitor opens it THEN the heading, the form and a link to register', () => {
@@ -115,6 +128,21 @@ describe('LoginPage', () => {
 
 		renderPage();
 		expect(screen.queryByText(INCOMPLETE_SIGN_OUT)).not.toBeInTheDocument();
+	});
+
+	it("WHEN the tab reloaded after a sign-out that couldn't clear the cookie THEN /login shows the warning after the reload, once", async () => {
+		await signOutWithLogoutAnswer(() => HttpResponse.error());
+
+		vi.resetModules();
+		const { LoginPage: ReloadedLoginPage } = await import('./login');
+		const first = renderPage({ Page: ReloadedLoginPage });
+
+		expect(screen.getByRole('alert')).toHaveTextContent(INCOMPLETE_SIGN_OUT);
+		expect(window.sessionStorage.length).toBe(0);
+		first.unmount();
+
+		renderPage({ Page: ReloadedLoginPage });
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
 	it('WHEN the sign-out before it cleared the cookie THEN no warning', async () => {

@@ -4,11 +4,38 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 export type IncompleteSignOut = 'cookie' | 'revocation';
 
-// Tab memory, not the URL: a reload or a copied link must not replay the warning.
-let pending: IncompleteSignOut | null = null;
+// Outlives the full page load Next falls back to when its server is unreachable; no credential.
+export const INCOMPLETE_SIGN_OUT_KEY = 'relay.incomplete-sign-out';
+
+const isIncompleteSignOut = (value: unknown): value is IncompleteSignOut =>
+	value === 'cookie' || value === 'revocation';
+
+function readStored(): IncompleteSignOut | null {
+	try {
+		const stored = window.sessionStorage.getItem(INCOMPLETE_SIGN_OUT_KEY);
+		return isIncompleteSignOut(stored) ? stored : null;
+	} catch {
+		return null;
+	}
+}
+
+function writeStored(value: IncompleteSignOut | null): void {
+	try {
+		if (value === null) {
+			window.sessionStorage.removeItem(INCOMPLETE_SIGN_OUT_KEY);
+		} else {
+			window.sessionStorage.setItem(INCOMPLETE_SIGN_OUT_KEY, value);
+		}
+	} catch {
+		// Private mode or a full quota: the warning lives in this page's memory alone.
+	}
+}
+
+let pending: IncompleteSignOut | null = readStored();
 const listeners = new Set<() => void>();
 
 function setPending(value: IncompleteSignOut | null): void {
+	writeStored(value);
 	if (pending === value) return;
 
 	pending = value;
@@ -44,7 +71,7 @@ export function useIncompleteSignOut(): IncompleteSignOut | null {
 	);
 	const [shown, setShown] = useState<IncompleteSignOut | null>(null);
 
-	// Latched here: the effect below takes the value, so the next visit to the page starts clean.
+	// Latched here: the effect below takes the value, so whichever notice mounts first shows it, once.
 	if (current !== null && current !== shown) setShown(current);
 
 	useEffect(() => {

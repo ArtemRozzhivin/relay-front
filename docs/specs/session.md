@@ -208,7 +208,10 @@ sequenceDiagram
 ### 7. Sign out (all devices)
 
 Entry points: the user menu and the account page, both labelled "Sign out (all devices)" with the
-explanation in [Copy](#copy) (AUTH-12, DC15). The control is disabled while it runs.
+explanation in [Copy](#copy) (AUTH-12, DC15). One sign-out runs at a time per tab: while it runs,
+every sign-out control reads "Signing out…", is disabled and ignores clicks. _Why: a second one
+would wait on the lock, then send a token-less logout after the first had cleared the cookie, and
+its `200 { revoked: false }` would show a warning that isn't true._
 
 Inside `withSessionLock` — the same `relay-refresh` lock (L7), or without locks the per-tab queue
 of [§6](#6-one-refresh-at-a-time-in-every-tab):
@@ -237,10 +240,22 @@ logout handler answered `2xx`, which it does only after clearing the cookie. Ano
 answer or the deadline give `false`: the cookie may still hold a live refresh token, and a reload
 would sign the user in again. `revoked` is `true` only for the handler's `204`, the API's word that
 every refresh token of the account is revoked; its `200 { revoked: false }` and every answer that
-gives `cookieCleared: false` give `false`: other devices may still be signed in. The sign-out
-control shows `cookieCleared: false` first: "We couldn't finish signing you out on this device.
-Reconnect and sign out again." Otherwise `revoked: false` shows "You're signed out here, but we
-couldn't sign out your other devices. Sign in and sign out again to end them." ([Copy](#copy)).
+gives `cookieCleared: false` give `false`: other devices may still be signed in. The warning
+shows `cookieCleared: false` first: "We couldn't finish signing you out on this device. Reconnect
+and sign out again." Otherwise `revoked: false` shows "You're signed out here, but we couldn't sign
+out your other devices. Sign in and sign out again to end them." ([Copy](#copy)).
+
+**Where the warning waits.** The sign-out control records the outcome, and only its kind
+(`'cookie'` or `'revocation'`), in `sessionStorage` under `relay.incomplete-sign-out`: this tab
+only, never the URL or the store, and no credential. The sign-out feature reads it when its code
+loads and deletes it once shown. `IncompleteSignOutNotice` renders on `/login` and at the top of
+the app shell's content, above the page; whichever mounts first shows it, once. _Why not memory:
+when the Next server can't be reached, `router.replace('/login')` can't fetch the page's RSC payload
+and Next falls back to a full page load, which loses a module variable. Once the server is back, a
+reload signs the user straight in with the cookie that was never cleared, and lands in the shell:
+exactly when "Reconnect and sign out again" applies._ If `sessionStorage` throws (private mode, a
+full quota, blocked storage), the kind stays in the page's memory and shows unless the page reloads
+first.
 
 **Already signed out by another tab.** If, once the lock is granted, this tab holds no access
 token and its status is `signed-out` with `endReason` `signed-out-elsewhere`, nothing runs: no
@@ -486,8 +501,8 @@ the feature that shows it.
 | Any query or action, signed in            | refresh `'unavailable'`, or no answer                                    | "Can't reach Relay. Check your connection."                                                                                                                                                             |
 | User menu, account page                   | the sign-out control                                                     | "Sign out (all devices)"                                                                                                                                                                                |
 | User menu, account page                   | beside it (DC15)                                                         | "Ends your session here and on every other device. Other devices are signed out within 15 minutes."                                                                                                     |
-| `/login`, after this tab's sign-out       | `endSession()` resolved `{ cookieCleared: false }`                       | "We couldn't finish signing you out on this device. Reconnect and sign out again."                                                                                                                      |
-| `/login`, after this tab's sign-out       | `endSession()` resolved `{ cookieCleared: true, revoked: false }`        | "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Never when another tab's sign-out already ended this one ([§7](#7-sign-out-all-devices)) |
+| `/login` or the shell, after a sign-out   | `endSession()` resolved `{ cookieCleared: false }`                       | "We couldn't finish signing you out on this device. Reconnect and sign out again."                                                                                                                      |
+| `/login` or the shell, after a sign-out   | `endSession()` resolved `{ cookieCleared: true, revoked: false }`        | "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Never when another tab's sign-out already ended this one ([§7](#7-sign-out-all-devices)) |
 
 ## Failure & edge cases
 
@@ -501,6 +516,9 @@ the feature that shows it.
 | Sign-out with an expired access token                                                                                                | The logout handler gets `401`, refreshes with the cookie, logs out with the new token: every refresh token is revoked                                                                                                                                                                                         | `/login`                                                                                           |
 | Sign-out while the API is down                                                                                                       | The cookie is cleared and the handler answers `200 { revoked: false }`; this browser is signed out, other devices' refresh tokens are **not** revoked                                                                                                                                                         | `/login`, with a warning that other devices weren't signed out                                     |
 | The Next server can't be reached at sign-out                                                                                         | The tab signs out in memory, but the `relay_rt` cookie isn't cleared (JavaScript can't clear an HttpOnly cookie) and the API never revokes the token. `endSession()` resolves `{ cookieCleared: false }`; until the user signs out again, a reload once the server is back signs them in                      | `/login` and "We couldn't finish signing you out on this device. Reconnect and sign out again."    |
+| The Next server can't be reached at sign-out, and `router.replace('/login')` becomes a full page load                                | The outcome waits in `sessionStorage`, which the page load keeps. Once the server is back, a reload signs the tab straight in with the cookie that was never cleared and lands in the app shell; if the session is gone by then, on `/login`. The first notice to mount shows the warning and deletes it      | The warning above the dashboard page, or on `/login`, once                                         |
+| `sessionStorage` throws (private mode, a full quota, blocked storage)                                                                | The kind stays in the page's memory only; nothing is thrown                                                                                                                                                                                                                                                   | The warning, unless the page reloaded before it could show                                         |
+| Two sign-out controls clicked at once (the user menu and the account page's button)                                                  | One sign-out per tab: the second click is ignored while the first runs, so no token-less logout follows the first                                                                                                                                                                                             | Both read "Signing out…"; one outcome, one warning at most                                         |
 | The logout handler answers `200 { revoked: false }`: the API was down, refused or limited it, or the retry failed                    | This browser is signed out and its cookie cleared, but every other device keeps its refresh token. `endSession()` resolves `{ cookieCleared: true, revoked: false }`. Signing in and out again revokes them once the API answers                                                                              | `/login` and the `revoked: false` copy ([Copy](#copy))                                             |
 | The lock manager rejects at sign-out                                                                                                 | The logout call and steps 2–6 run without the lock; `cookieCleared` and `revoked` follow the logout's answer. A refresh in another tab may race it                                                                                                                                                            | `/login`; the `cookieCleared: false` or `revoked: false` copy, as the answer says                  |
 | Sign-out clicked in tab B while tab A runs one, and A's broadcast lands in B before B gets the lock                                  | B holds no token and is `signed-out-elsewhere`: nothing is sent and `endSession()` resolves `{ cookieCleared: true, revoked: true }`. A reports its own outcome. Had the grant landed first, B's logout carries its still-valid token and gets `204`                                                          | In B, `/login` with no warning                                                                     |
@@ -550,7 +568,8 @@ the feature that shows it.
 - **Token storage.** The refresh token is in an `HttpOnly` cookie, so a script injected into the
   page can't read it, and the access token, which a script could use, dies with the tab within 15
   minutes. Review grep: no `localStorage`, `sessionStorage` or `credentials: 'include'` in session
-  code.
+  code. The one `sessionStorage` key in the app is the sign-out warning's
+  ([§7](#7-sign-out-all-devices)): a kind string, never a token.
 - **Cross-site requests.** `SameSite=Lax` keeps the cookie off cross-site `POST`s, and every handler
   refuses an `Origin` that isn't the app's own, a missing one included.
 - **JWT decoding.** The handlers and the browser decode token payloads without verifying them: the
@@ -635,8 +654,8 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
   - `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx` and
     `src/app/providers/session/**` — start-up, timers, the channel listener, the guards (F2.3).
   - `src/features/{sign-in,register,sign-out}` — the forms, the sign-out controls (`SignOutButton`,
-    `useSignOut`) and `IncompleteSignOutNotice`, which `/login` renders once after this tab's sign-out
-    (F2.4–F2.6).
+    `useSignOut`, one sign-out per tab) and `IncompleteSignOutNotice`, which `/login` and the app
+    shell render; the first to mount shows this tab's pending warning, once (F2.4–F2.6).
 - **API:** `POST /auth/register` from the browser; `POST /auth/login`, `/auth/refresh`, `/auth/logout`
   from the handlers only ([`api.md` §2](../relay/api.md#2-sessions)). No `Idempotency-Key`. Retries:
   the re-auth resend only ([§5](#5-a-request-meets-a-401)).
@@ -830,9 +849,9 @@ the loader and calls `retryStartupRefresh()`, which calls `refreshSession()` aga
 
 `useEndSession` neither navigates nor disconnects the socket: `RequireSession` sends the user to
 `/login` when the status changes (F2.6 also navigates), and the realtime provider follows the status.
-It resolves `{ cookieCleared, revoked }` for the warning `/login` shows after this tab's sign-out
-([§7](#7-sign-out-all-devices)), and sends nothing when another tab's sign-out already ended this
-one.
+It resolves `{ cookieCleared, revoked }` for the warning shown on `/login` or in the app shell
+after this tab's sign-out ([§7](#7-sign-out-all-devices)), and sends nothing when another tab's
+sign-out already ended this one.
 
 **Modals.** `ModalRenderer` sits outside `SessionGate`, so a page that unmounts when the session ends
 or changes account would leave its modals open. `CloseModalsOnSessionChange`, inside `ModalProvider`,

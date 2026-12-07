@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react';
 
+import { cn } from '@/shared/lib';
 import { Text } from '@/shared/ui';
 
 import {
@@ -10,7 +11,13 @@ import {
 } from '../config';
 import { useIncompleteSignOut } from '../model';
 
-export function IncompleteSignOutNotice(): JSX.Element | null {
+export type IncompleteSignOutNoticeProps = {
+	className?: string;
+};
+
+export function IncompleteSignOutNotice({
+	className,
+}: IncompleteSignOutNoticeProps): JSX.Element | null {
 	const incomplete = useIncompleteSignOut();
 
 	if (incomplete === null) return null;
@@ -18,7 +25,10 @@ export function IncompleteSignOutNotice(): JSX.Element | null {
 	return (
 		<div
 			role="alert"
-			className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2"
+			className={cn(
+				'rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2',
+				className,
+			)}
 		>
 			<Text className="text-destructive-text">
 				{incomplete === 'cookie'

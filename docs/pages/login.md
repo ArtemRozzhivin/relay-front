@@ -72,8 +72,10 @@ they did it themselves.
 
 A card titled "Sign in". Above the form, a notice when the session has ended or a new account is
 ready, and a warning when the sign-out just before couldn't finish, here or on the other devices.
-Then the Email and Password fields, the message of the last failed attempt, and the **Sign in**
-button. Under the form, the "No account yet? Create one" link.
+The warning shows once, and only in the tab that signed out. It is still there if that tab had to
+be reloaded before the warning could show, for example because the dashboard's own server was
+unreachable at the time. Then the Email and Password fields, the message of the last failed
+attempt, and the **Sign in** button. Under the form, the "No account yet? Create one" link.
 
 ## Fields, filters & statuses
 
@@ -122,8 +124,9 @@ button. Under the form, the "No account yet? Create one" link.
 - **Code:** `src/_pages/login` composes `SignInForm` from `src/features/sign-in`. Route file
   `app/(auth)/login/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
   `SessionGate`, so nothing here renders on the server. It also renders `IncompleteSignOutNotice` from
-  `src/features/sign-out`, which takes this tab's last sign-out outcome once (tab memory, never the URL
-  or the store).
+  `src/features/sign-out`, which takes this tab's last sign-out outcome once. The outcome's kind
+  waits in `sessionStorage` (this tab only, never the URL or the store), so it survives a full page
+  load; the app shell renders the same notice, and the first to mount shows it.
 - **Data:** `useSignIn` (`src/entities/session`) posts to the app's own `/api/session/login`
   (`SESSION_ROUTES.LOGIN`), never to the API. The page reads `endReason`, the form
   `rememberedEmail`, from the session slice; `next` comes from the URL through nuqs. No RTK Query

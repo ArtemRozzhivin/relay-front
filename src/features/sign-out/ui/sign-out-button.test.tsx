@@ -137,6 +137,60 @@ describe('SignOutButton', () => {
 		expect(authorizations).toHaveLength(1);
 	});
 
+	it("WHEN two sign-out controls are clicked at once THEN both read 'Signing out…' disabled, one logout is sent, and no warning when it answers 204", async () => {
+		setAccessToken(fakeAccessToken());
+		let answer!: () => void;
+		const authorizations: (string | null)[] = [];
+		server.use(
+			// As the handler does: with no Bearer and the cookie already cleared it revokes nothing.
+			http.post(LOGOUT_URL, async ({ request }) => {
+				const authorization = request.headers.get('Authorization');
+				authorizations.push(authorization);
+				if (authorization === null) {
+					return HttpResponse.json({ revoked: false });
+				}
+
+				await new Promise<void>((resolve) => {
+					answer = resolve;
+				});
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		renderWithProviders(
+			<>
+				<SignOutButton />
+				<SignOutButton />
+				<IncompleteSignOutNotice />
+			</>,
+			{ preloadedState: signedInState() },
+		);
+		const [first, second] = screen.getAllByRole('button', {
+			name: SIGN_OUT_LABEL,
+		});
+
+		act(() => {
+			first!.click();
+			second!.click();
+		});
+		await waitFor(() => expect(authorizations).toHaveLength(1));
+
+		const pending = screen.getAllByRole('button', {
+			name: SIGN_OUT_PENDING_LABEL,
+		});
+		expect(pending).toHaveLength(2);
+		for (const button of pending) expect(button).toBeDisabled();
+		fireEvent.click(second!);
+
+		await act(async () => answer());
+		await waitFor(() => expect(router.replace).toHaveBeenCalledOnce());
+		await act(() => delay(20));
+
+		expect(authorizations).toHaveLength(1);
+		expect(authorizations[0]).toMatch(/^Bearer /);
+		expect(router.replace).toHaveBeenCalledExactlyOnceWith(ROUTING_PATH.LOGIN);
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
 	it.each<[string, () => Response]>([
 		['gets no answer', () => HttpResponse.error()],
 		['fails with 500', () => fail(500, 'INTERNAL_ERROR', 'Boom')],

@@ -1,8 +1,10 @@
 import type { JSX, ReactNode } from 'react';
 import Link from 'next/link';
 
+import { IncompleteSignOutNotice } from '@/features/sign-out';
+
 import { ROUTING_PATH } from '@/shared/config';
-import { Text, ThemeToggle } from '@/shared/ui';
+import { Container, Text, ThemeToggle } from '@/shared/ui';
 
 import { AppNav } from './app-nav';
 import { ConnectionBadge } from './connection-badge';
@@ -34,6 +36,9 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 					<ThemeToggle />
 					<UserMenu />
 				</header>
+				<Container>
+					<IncompleteSignOutNotice className="mt-6" />
+				</Container>
 				{children}
 			</div>
 		</div>
