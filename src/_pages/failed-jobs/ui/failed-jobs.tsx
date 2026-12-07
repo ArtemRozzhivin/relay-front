@@ -27,6 +27,7 @@ export function FailedJobsPage(): JSX.Element {
 	const range = useDateRangeDraft(filters.range, filters.setRange);
 	const counts = useReasonCounts();
 	const [isRedriving, setIsRedriving] = useState(false);
+	const hasDateError = range.isInverted || range.isIncomplete;
 
 	const clearFilters = (): void => {
 		filters.clearFilters();
@@ -52,13 +53,14 @@ export function FailedJobsPage(): JSX.Element {
 			<Container className="flex flex-col gap-6">
 				<H1>{FAILED_JOBS_COPY.title}</H1>
 				<FailedJobsFilterBar
+					key={range.inputsKey}
 					type={filters.filter.type}
-					range={range.draft}
+					dates={range.inputs}
 					isRangeInverted={range.isInverted}
-					canClear={filters.hasFilters || range.isInverted}
+					canClear={filters.hasFilters || hasDateError}
 					disabled={isRedriving}
 					onTypeChange={filters.setType}
-					onRangeChange={range.change}
+					onDateChange={range.change}
 					onClearFilters={clearFilters}
 				/>
 				<Tabs
@@ -86,7 +88,7 @@ export function FailedJobsPage(): JSX.Element {
 							<ReasonPanel
 								filter={filters.filter}
 								emptyState={emptyState}
-								canRetryAll={!range.isInverted}
+								canRetryAll={!hasDateError}
 								onRedriveFinished={(outcome) =>
 									counts.refresh(outcome.errorCode)
 								}

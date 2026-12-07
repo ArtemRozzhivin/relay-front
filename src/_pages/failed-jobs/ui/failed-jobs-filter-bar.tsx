@@ -17,44 +17,86 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import { FAILED_JOBS_COPY } from '../config';
-import { type InstantRange, instantToLocalInput } from '../lib';
+import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
+import type { InstantRange } from '../lib';
+import type { DateInputDraft } from '../model';
 
 // Radix Select refuses an empty item value, so "no filter" needs a value of its own.
 const ANY = 'any';
 
+type Edge = keyof InstantRange;
+
+const DATE_LABELS: Record<Edge, string> = {
+	from: FAILED_JOBS_COPY.failedFrom,
+	to: FAILED_JOBS_COPY.failedBefore,
+};
+
+const EDGES: readonly Edge[] = ['from', 'to'];
+
 type FailedJobsFilterBarProps = {
 	type: JobType | undefined;
-	range: InstantRange;
+	dates: Record<Edge, DateInputDraft>;
 	isRangeInverted: boolean;
 	canClear: boolean;
 	disabled: boolean;
 	onTypeChange: (type: JobType | null) => void;
-	onRangeChange: (edge: keyof InstantRange, localValue: string) => void;
+	onDateChange: (edge: Edge, localValue: string, isBadInput: boolean) => void;
 	onClearFilters: () => void;
 	className?: string;
 };
 
 export function FailedJobsFilterBar({
 	type,
-	range,
+	dates,
 	isRangeInverted,
 	canClear,
 	disabled,
 	onTypeChange,
-	onRangeChange,
+	onDateChange,
 	onClearFilters,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
 	const typeId = useId();
 	const fromId = useId();
 	const toId = useId();
+	const fromErrorId = useId();
+	const toErrorId = useId();
 	const rangeErrorId = useId();
-	const rangeInputProps = {
-		disabled,
-		'aria-invalid': isRangeInverted || undefined,
-		'aria-describedby': isRangeInverted ? rangeErrorId : undefined,
-		className: 'w-auto',
+	const ids: Record<Edge, { input: string; error: string }> = {
+		from: { input: fromId, error: fromErrorId },
+		to: { input: toId, error: toErrorId },
+	};
+
+	const dateInput = (edge: Edge): JSX.Element => {
+		const { isIncomplete } = dates[edge];
+		const describedBy = [
+			isIncomplete ? ids[edge].error : null,
+			isRangeInverted ? rangeErrorId : null,
+		].filter((id) => id !== null);
+
+		return (
+			<div className="flex flex-col gap-2">
+				<Label htmlFor={ids[edge].input}>{DATE_LABELS[edge]}</Label>
+				<Input
+					id={ids[edge].input}
+					type="datetime-local"
+					value={dates[edge].value}
+					onChange={(event) =>
+						onDateChange(
+							edge,
+							event.target.value,
+							event.target.validity.badInput,
+						)
+					}
+					disabled={disabled}
+					aria-invalid={isIncomplete || isRangeInverted || undefined}
+					aria-describedby={
+						describedBy.length > 0 ? describedBy.join(' ') : undefined
+					}
+					className="w-auto"
+				/>
+			</div>
+		);
 	};
 
 	return (
@@ -86,26 +128,8 @@ export function FailedJobsFilterBar({
 						</SelectContent>
 					</Select>
 				</div>
-				<div className="flex flex-col gap-2">
-					<Label htmlFor={fromId}>{FAILED_JOBS_COPY.failedFrom}</Label>
-					<Input
-						id={fromId}
-						type="datetime-local"
-						value={instantToLocalInput(range.from)}
-						onChange={(event) => onRangeChange('from', event.target.value)}
-						{...rangeInputProps}
-					/>
-				</div>
-				<div className="flex flex-col gap-2">
-					<Label htmlFor={toId}>{FAILED_JOBS_COPY.failedBefore}</Label>
-					<Input
-						id={toId}
-						type="datetime-local"
-						value={instantToLocalInput(range.to)}
-						onChange={(event) => onRangeChange('to', event.target.value)}
-						{...rangeInputProps}
-					/>
-				</div>
+				{dateInput('from')}
+				{dateInput('to')}
 				{canClear ? (
 					<Button
 						type="button"
@@ -117,6 +141,16 @@ export function FailedJobsFilterBar({
 					</Button>
 				) : null}
 			</div>
+			{EDGES.filter((edge) => dates[edge].isIncomplete).map((edge) => (
+				<Text
+					key={edge}
+					id={ids[edge].error}
+					role="alert"
+					className="text-destructive-text"
+				>
+					{dateIncomplete(DATE_LABELS[edge])}
+				</Text>
+			))}
 			{isRangeInverted ? (
 				<Text id={rangeErrorId} role="alert" className="text-destructive-text">
 					{FAILED_JOBS_COPY.rangeInverted}

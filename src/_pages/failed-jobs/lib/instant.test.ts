@@ -18,8 +18,11 @@ describe('isIsoInstant', () => {
 		'2026-12-01T00:00:00+02:00',
 		'2026-12-01T00:00:00.000+02:00',
 		'2026-12-01T00:00:00.000Z',
-		'2026-12-01T00:00Z',
+		'2026-12-01T00:00:00.123456789Z',
 		'2026-12-01T00:00:00-05:30',
+		'2026-12-01T00:00:00+23:59',
+		'2028-02-29T23:59:59Z',
+		'2000-02-29T00:00:00Z',
 	])('WHEN the value is %s THEN it is an instant', (value) => {
 		expect(isIsoInstant(value)).toBe(true);
 	});
@@ -27,8 +30,10 @@ describe('isIsoInstant', () => {
 	it.each([
 		'2026-12-01T00:00:00',
 		'2026-12-01T00:00:00+0200',
+		'2026-12-01T00:00:00+02',
 		'2026-12-01 00:00:00+02:00',
 		'2026-12-01T00:00:00 02:00',
+		'2026-12-01t00:00:00z',
 		'2026-12-01',
 		'2026-13-01T00:00:00Z',
 		'yesterday',
@@ -36,6 +41,26 @@ describe('isIsoInstant', () => {
 	])(
 		'WHEN the value is %j THEN it is not an instant (no offset, or not a date)',
 		(value) => {
+			expect(isIsoInstant(value)).toBe(false);
+		},
+	);
+
+	it.each([
+		['no seconds', '2026-12-01T00:00Z'],
+		['no seconds, with an offset', '2026-12-01T00:00+02:00'],
+		['30 February', '2026-02-30T10:00:00Z'],
+		['31 April', '2026-04-31T10:00:00Z'],
+		['29 February of a common year', '2026-02-29T10:00:00Z'],
+		['29 February 1900', '1900-02-29T10:00:00Z'],
+		['day 00', '2026-12-00T10:00:00Z'],
+		['hour 24', '2026-12-01T24:00:00Z'],
+		['minute 60', '2026-12-01T10:60:00Z'],
+		['second 60', '2026-12-01T23:59:60Z'],
+		['an offset of 24 hours', '2026-12-01T00:00:00+24:00'],
+		['an offset of 60 minutes', '2026-12-01T00:00:00+02:60'],
+	])(
+		'WHEN the value has %s (%s) THEN it is not an instant, as the API refuses it',
+		(_case, value) => {
 			expect(isIsoInstant(value)).toBe(false);
 		},
 	);
@@ -103,6 +128,23 @@ describe('localInputToInstant', () => {
 			expect(localInputToInstant(value)).toBeUndefined();
 		},
 	);
+
+	it.each(['0002-12-01T10:00', '0020-12-01T10:00', '0202-12-01T10:00'])(
+		'WHEN the year is still being typed (%s) THEN there is no instant, not a year of the 1900s',
+		(value) => {
+			process.env.TZ = 'Europe/Kyiv';
+
+			expect(localInputToInstant(value)).toBeUndefined();
+		},
+	);
+
+	it('WHEN the year has four digits from 1000 THEN it keeps its value', () => {
+		process.env.TZ = 'UTC';
+
+		expect(localInputToInstant('1000-01-01T00:00')).toBe(
+			'1000-01-01T00:00:00+00:00',
+		);
+	});
 });
 
 describe('instantToLocalInput', () => {

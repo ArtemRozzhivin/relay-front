@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { type DeadLetterErrorCode, useCountDeadLetters } from '@/entities/job';
 
@@ -24,30 +24,42 @@ interface UseReasonCountsReturn {
 const isRateLimited = (error: RelayError | null): boolean =>
 	error?.code === API_ERROR_CODES.TOO_MANY_REQUESTS;
 
-function useWaitOutRateLimit(
-	{ isFetching, error }: CountQuery,
-	waitOut: (seconds: number | null) => void,
-): void {
-	// Null while a request is on its way, so each 429 that settles starts the wait once.
-	const retryAfter =
-		!isFetching && isRateLimited(error)
-			? (error?.retryAfterSeconds ?? null)
+function useRateLimitWait({ isFetching, error }: CountQuery): number {
+	const { remaining, start, reset } = useRetryAfterCountdown();
+	// The cache keeps a 429 after the page closes, and RTK stamps no time on a failure. Each answer
+	// has its own requestId: only one unlike the answer cached at mount came while the page is open.
+	const [cachedRequestId] = useState(error?.requestId);
+	const limit =
+		!isFetching && isRateLimited(error) && error?.requestId !== cachedRequestId
+			? error
 			: null;
+	const limitedBy = limit?.requestId;
+	const retryAfter = limit?.retryAfterSeconds ?? null;
+	const hasSucceeded = remaining > 0 && error === null;
+
+	// Keyed on the answer too, so each 429 starts its wait once, even one that answers as fast as
+	// the render that would have shown it on its way.
+	useEffect(() => {
+		if (retryAfter !== null) start(retryAfter);
+	}, [limitedBy, retryAfter, start]);
 
 	useEffect(() => {
-		if (retryAfter !== null) waitOut(retryAfter);
-	}, [retryAfter, waitOut]);
+		if (hasSucceeded) reset();
+	}, [hasSucceeded, reset]);
+
+	return remaining;
 }
 
 export function useReasonCounts(): UseReasonCountsReturn {
 	const terminal = useCountDeadLetters({ errorCode: 'TERMINAL_FAILURE' });
 	const exhausted = useCountDeadLetters({ errorCode: 'ATTEMPTS_EXHAUSTED' });
 	const abandoned = useCountDeadLetters({ errorCode: 'DELIVERY_ABANDONED' });
-	const { remaining: waitSeconds, start: waitOut } = useRetryAfterCountdown();
 
-	useWaitOutRateLimit(terminal, waitOut);
-	useWaitOutRateLimit(exhausted, waitOut);
-	useWaitOutRateLimit(abandoned, waitOut);
+	const waitSeconds = Math.max(
+		useRateLimitWait(terminal),
+		useRateLimitWait(exhausted),
+		useRateLimitWait(abandoned),
+	);
 
 	const byReason: Record<DeadLetterErrorCode, CountQuery> = {
 		TERMINAL_FAILURE: terminal,

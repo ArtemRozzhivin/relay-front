@@ -3,6 +3,9 @@ const COUNT_FORMAT = new Intl.NumberFormat('en-US');
 export const formatCount = (value: number): string =>
 	COUNT_FORMAT.format(value);
 
+export const dateIncomplete = (label: string): string =>
+	`“${label}” needs a full date and time.`;
+
 export const FAILED_JOBS_COPY = {
 	title: 'Failed jobs',
 	filters: 'Filters',

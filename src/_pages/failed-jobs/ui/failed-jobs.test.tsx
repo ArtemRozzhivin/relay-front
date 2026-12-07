@@ -164,8 +164,18 @@ async function pickType(user: UserEvent, option: string): Promise<void> {
 	await user.click(await screen.findByRole('option', { name: option }));
 }
 
-function setDate(label: 'Failed from' | 'Failed before', value: string) {
-	fireEvent.change(screen.getByLabelText(label), { target: { value } });
+function setDate(
+	label: 'Failed from' | 'Failed before',
+	value: string,
+	{ badInput = false }: { badInput?: boolean } = {},
+) {
+	const input = screen.getByLabelText(label);
+	// jsdom has no partly filled datetime-local: a browser reports one as '' with badInput.
+	Object.defineProperty(input, 'validity', {
+		configurable: true,
+		value: { badInput },
+	});
+	fireEvent.change(input, { target: { value } });
 }
 
 function rowOf(subject: Job): HTMLElement {
@@ -327,6 +337,37 @@ describe('FailedJobsPage: counts per reason', () => {
 
 		await user.click(refreshCounts());
 		await waitFor(() => expect(counts).toHaveLength(6));
+	});
+
+	it('WHEN the page opens again after a 429 on the counts whose wait has passed THEN no wait shows, and the counts asked again show with Refresh counts enabled', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let limited = true;
+		const { counts } = answerBulkRetry({
+			count: (errorCode) =>
+				limited
+					? () =>
+							fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+								headers: { 'Retry-After': '10' },
+							})
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+		const first = renderPage();
+		expect(await screen.findByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 10 s.',
+		);
+		first.unmount();
+		act(() => vi.advanceTimersByTime(30_000));
+		limited = false;
+
+		renderPage('', { store: first.store });
+
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		await countsShown();
+		await settle();
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(refreshCounts()).toBeEnabled();
+		expect(counts).toHaveLength(6);
 	});
 
 	it('WHEN a count fails on the server THEN the counts say so with the reference, and that tab shows no number', async () => {
@@ -529,6 +570,85 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 				'&deadLetteredTo=2026-12-03T00%3A00%3A00%2B02%3A00',
 		);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it.each([
+		['one of its parts is cleared', '', true],
+		['its year is still being typed', '0202-12-01T10:00', false],
+		['its year is still being typed, as 0002', '0002-12-01T10:00', false],
+	])(
+		'WHEN "Failed from" is half typed, as when %s THEN its bound stays in the URL and the list, it says so, and Retry all is disabled until it is finished (FAIL-04)',
+		async (_case, value, badInput) => {
+			process.env.TZ = 'Europe/Kyiv';
+			answerBulkRetry();
+			const searches = answerDeadLetters();
+			const { onUrlUpdate } = renderPage(
+				`?from=${encodeURIComponent(FROM)}&to=${encodeURIComponent(TO)}`,
+			);
+			await screen.findByRole('table', { name: 'Failed jobs' });
+			await waitFor(() => expect(retryAll()).toBeEnabled());
+			const updates = onUrlUpdate.mock.calls.length;
+
+			setDate('Failed from', value, { badInput });
+
+			const message = '“Failed from” needs a full date and time.';
+			expect(screen.getByRole('alert')).toHaveTextContent(message);
+			const from = screen.getByLabelText('Failed from');
+			expect(from).toHaveAttribute('aria-invalid', 'true');
+			expect(from).toHaveAccessibleDescription(message);
+			expect(from).toHaveValue(value);
+			expect(screen.getByLabelText('Failed before')).not.toHaveAttribute(
+				'aria-invalid',
+			);
+			expect(retryAll()).toBeDisabled();
+			await settle();
+			expect(onUrlUpdate.mock.calls).toHaveLength(updates);
+			expect(searches).toHaveLength(1);
+
+			setDate('Failed from', '2026-12-01T06:00');
+
+			await waitFor(() =>
+				expect(lastUrl(onUrlUpdate).get('from')).toBe(
+					'2026-12-01T06:00:00+02:00',
+				),
+			);
+			expect(lastUrl(onUrlUpdate).get('to')).toBe(TO);
+			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+			expect(retryAll()).toBeEnabled();
+		},
+	);
+
+	it('WHEN a date is emptied whole THEN its bound leaves the URL and the list', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { onUrlUpdate } = renderPage(`?from=${encodeURIComponent(FROM)}`);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		setDate('Failed from', '');
+
+		await waitFor(() =>
+			expect(searches.at(-1)).toBe('?errorCode=TERMINAL_FAILURE'),
+		);
+		expect(lastUrl(onUrlUpdate).has('from')).toBe(false);
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN Clear filters is pressed while a date is half typed THEN the dates leave the URL, the error goes, and the date inputs are new ones', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { user } = renderPage(`?from=${encodeURIComponent(FROM)}`);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		setDate('Failed from', '', { badInput: true });
+		const halfTyped = screen.getByLabelText('Failed from');
+
+		await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+		await waitFor(() =>
+			expect(searches.at(-1)).toBe('?errorCode=TERMINAL_FAILURE'),
+		);
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.getByLabelText('Failed from')).not.toBe(halfTyped);
+		expect(screen.getByLabelText('Failed from')).toHaveValue('');
 	});
 
 	it('WHEN Clear filters is pressed THEN the type and the dates leave the URL and the tab stays', async () => {
