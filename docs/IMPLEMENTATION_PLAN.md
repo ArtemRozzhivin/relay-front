@@ -1351,7 +1351,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
     then login 429 → `/login` with the email.
   - **Docs:** `docs/pages/register.md` (PDOC-02, `real`).
 
-- [ ] **F2.6 · App shell and sign-out** · lane A · deps F2.2 · W3 · parallel-safe
+- [x] **F2.6 · App shell and sign-out** · lane A · deps F2.2 · W3 · parallel-safe
   - **Files:** `src/widgets/app-shell/**` (`npx plop widget app-shell`), `src/features/sign-out/**`
     (`npx plop feature sign-out false`).
   - **Build:** nav from `config/nav-items.ts` via `ROUTING_PATH` with `aria-current`; an item may
@@ -1369,7 +1369,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
   - **Tests:** each status → its label, `idle` → none; the active link; WHEN the viewer is `USER`
     THEN an item with `roles: ['ADMIN']` isn't rendered; sign-out calls logout then redirects.
 
-- [ ] **F2.7 · Dashboard layout and overview stub** · lane A · deps F2.3, F2.6 · W4 · ⚠ removes template routes
+- [x] **F2.7 · Dashboard layout and overview stub** · lane A · deps F2.3, F2.6 · W4 · ⚠ removes template routes
   - **Files:** `app/(dashboard)/{layout,page}.tsx`; delete `app/page.tsx` and `src/_pages/home/**`;
     `src/_pages/overview/**` (`npx plop page overview`, route file moved into the group);
     `docs/pages/overview.md`.
