@@ -1497,7 +1497,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     message.
   - **Docs:** `docs/specs/job-actions.md` (SPEC-02) with **Never:** lines.
 
-- [ ] **F3.8 · Download error report** · lane J · deps F3.1 · W3 · parallel-safe
+- [x] **F3.8 · Download error report** · lane J · deps F3.1 · W3 · parallel-safe
   - **Files:** `src/features/download-error-report/**`.
   - **Build:** shown when `canDownloadErrorReport`; each click fetches a fresh link →
     `window.location.assign(url)`; `ERROR_REPORT_NOT_FOUND` copy; busy while fetching.

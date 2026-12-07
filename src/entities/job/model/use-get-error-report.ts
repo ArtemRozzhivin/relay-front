@@ -20,7 +20,8 @@ interface UseGetErrorReportReturn {
 	isLoading: boolean;
 }
 
-// Fetched on a click, like a mutation: it returns a Result and toasts the failures its caller doesn't handle.
+// Fetched on a click, like a mutation: it returns a Result and toasts the failures its caller doesn't handle,
+// a network one too, since the error middleware sees only mutations.
 export function useGetErrorReport({
 	handledCodes = NO_HANDLED_CODES,
 }: UseGetErrorReportOptions = {}): UseGetErrorReportReturn {
@@ -32,7 +33,7 @@ export function useGetErrorReport({
 				return { ok: true, data: await trigger(id).unwrap() };
 			} catch (caught) {
 				const error = getRelayError(caught);
-				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
+				if (!handledCodes.includes(error.code)) {
 					toast.error(getErrorMessage(caught));
 				}
 				return { ok: false, error };
