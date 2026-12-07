@@ -1,3 +1,4 @@
+export * from './apply-job-event';
 export * from './cancel-job';
 export * from './dead-letter-filter';
 export * from './get-dead-letters';
@@ -11,5 +12,16 @@ export * from './job-type';
 export * from './job-updated-event';
 export * from './retry-dead-letters';
 export * from './retry-job';
+export * from './select-cached-job-type';
+export { selectLoadedJobListPages } from './select-loaded-job-list-pages';
 export * from './submit-job';
+export * from './use-jobs';
+export * from './use-job';
+export * from './use-submit-job';
+export * from './use-cancel-job';
+export * from './use-retry-job';
+export * from './use-dead-letters';
+export * from './use-retry-dead-letters';
+export * from './use-count-dead-letters';
+export * from './use-get-error-report';
 // plop:model

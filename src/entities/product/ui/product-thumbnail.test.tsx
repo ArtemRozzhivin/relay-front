@@ -1,0 +1,248 @@
+import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { product, productImage } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import type { ProductImage } from '../model/product';
+import { EnrichmentStatus } from './enrichment-status';
+import { ImageStatus } from './image-status';
+import { ProductThumbnail } from './product-thumbnail';
+
+const OBJECT =
+	'https://example-bucket.s3.eu-central-1.amazonaws.com/products/user-1/product-1';
+const OTHER_OBJECT =
+	'https://example-bucket.s3.eu-central-1.amazonaws.com/products/user-1/product-1-new-link';
+const SELLER_LINK = 'https://seller.example.com/images/mug.png';
+const ALT = 'Stoneware mug';
+
+const signed = (object: string, size: string, signature: string) =>
+	`${object}/${size}.webp?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-Signature=${signature}`;
+
+const ready = (signature: string, object = OBJECT): ProductImage => ({
+	status: 'READY',
+	thumb: signed(object, 'thumb', signature),
+	medium: signed(object, 'medium', signature),
+	large: signed(object, 'large', signature),
+});
+
+function renderThumbnail(image: ProductImage | null) {
+	const onExpired = vi.fn();
+	const rendered = renderWithProviders(
+		<ProductThumbnail image={image} alt={ALT} onExpired={onExpired} />,
+	);
+	const show = (next: ProductImage | null) =>
+		rendered.rerender(
+			<ProductThumbnail image={next} alt={ALT} onExpired={onExpired} />,
+		);
+	return { ...rendered, onExpired, show };
+}
+
+const thumbnail = () => screen.getByRole('img', { name: ALT });
+
+describe('ProductThumbnail', () => {
+	it('WHEN the image is READY THEN one <img> shows image.thumb, contained in a fixed square box', () => {
+		const image = ready('first');
+
+		renderThumbnail(image);
+
+		const img = thumbnail();
+		expect(img).toHaveAttribute('src', signed(OBJECT, 'thumb', 'first'));
+		expect(img).toHaveClass('size-full', 'object-contain');
+		expect(img.parentElement).toHaveClass('size-12', 'overflow-hidden');
+		expect(screen.getAllByRole('img')).toHaveLength(1);
+	});
+
+	it('WHEN a refetch re-signs the same image and nothing failed THEN the link already shown stays', () => {
+		const { show, onExpired } = renderThumbnail(ready('first'));
+
+		show(ready('second'));
+		show(ready('third'));
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OBJECT, 'thumb', 'first'),
+		);
+		expect(onExpired).not.toHaveBeenCalled();
+	});
+
+	it('WHEN the path changes THEN the new link shows at once', () => {
+		const { show } = renderThumbnail(ready('first'));
+
+		show(ready('second', OTHER_OBJECT));
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OTHER_OBJECT, 'thumb', 'second'),
+		);
+	});
+
+	it('WHEN the shown link fails to load THEN onExpired is called once and a placeholder replaces the broken image', () => {
+		const { onExpired } = renderThumbnail(ready('first'));
+		const img = thumbnail();
+
+		fireEvent.error(img);
+		fireEvent.error(img);
+
+		expect(onExpired).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole('img')).not.toBeInTheDocument();
+	});
+
+	it('WHEN two load errors land in one render batch THEN onExpired is still called once', () => {
+		const { onExpired } = renderThumbnail(ready('first'));
+		const img = thumbnail();
+
+		act(() => {
+			img.dispatchEvent(new Event('error'));
+			img.dispatchEvent(new Event('error'));
+		});
+
+		expect(onExpired).toHaveBeenCalledTimes(1);
+	});
+
+	it('WHEN a link failed and the same path comes back with a new signature THEN that link shows, and its own failure calls onExpired again', () => {
+		const { show, onExpired } = renderThumbnail(ready('first'));
+
+		fireEvent.error(thumbnail());
+		expect(onExpired).toHaveBeenCalledTimes(1);
+
+		show(ready('second'));
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OBJECT, 'thumb', 'second'),
+		);
+
+		fireEvent.error(thumbnail());
+		expect(onExpired).toHaveBeenCalledTimes(2);
+
+		show(ready('third'));
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OBJECT, 'thumb', 'third'),
+		);
+		expect(onExpired).toHaveBeenCalledTimes(2);
+	});
+
+	it('WHEN a link failed and the very same link comes back THEN it is not retried and onExpired is not called again', () => {
+		const { show, onExpired } = renderThumbnail(ready('first'));
+
+		fireEvent.error(thumbnail());
+		show(ready('first'));
+
+		expect(screen.queryByRole('img')).not.toBeInTheDocument();
+		expect(onExpired).toHaveBeenCalledTimes(1);
+	});
+
+	it('WHEN a link failed and the image is then re-signed and shown, re-signing again without a failure THEN that link stays', () => {
+		const { show } = renderThumbnail(ready('first'));
+
+		fireEvent.error(thumbnail());
+		show(ready('second'));
+		show(ready('third'));
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OBJECT, 'thumb', 'second'),
+		);
+	});
+
+	it('WHEN a READY image turns PENDING and back THEN the newest link shows', () => {
+		const { show } = renderThumbnail(ready('first'));
+
+		show({ status: 'PENDING' });
+		expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+		show(ready('second'));
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OBJECT, 'thumb', 'second'),
+		);
+	});
+
+	it('WHEN no onExpired is given and the link fails THEN the placeholder shows', () => {
+		renderWithProviders(<ProductThumbnail image={ready('first')} alt={ALT} />);
+
+		fireEvent.error(thumbnail());
+
+		expect(screen.queryByRole('img')).not.toBeInTheDocument();
+	});
+
+	it.each<[string, ProductImage | null]>([
+		['no image', null],
+		['PENDING', { status: 'PENDING' }],
+		['FAILED', { status: 'FAILED', error: 'The server answered 404' }],
+	])('WHEN the image is %s THEN a placeholder and no <img>', (_, image) => {
+		const { container } = renderThumbnail(image);
+
+		expect(container.querySelector('img')).toBeNull();
+		expect(container.querySelector('svg')).not.toBeNull();
+	});
+
+	it('WHEN the image FAILED THEN a broken-image placeholder whose tooltip is the API’s error', async () => {
+		const user = userEvent.setup();
+		const { container } = renderThumbnail({
+			status: 'FAILED',
+			error: 'Not a readable image: svg is not an accepted image format',
+		});
+
+		const trigger = container.querySelector('[data-slot="tooltip-trigger"]');
+		expect(trigger).not.toBeNull();
+		expect(trigger?.querySelector('.lucide-image-off')).not.toBeNull();
+		await user.hover(trigger as Element);
+
+		expect(
+			await screen.findByRole('tooltip', {
+				name: 'Not a readable image: svg is not an accepted image format',
+			}),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN the image FAILED without an error THEN the broken-image placeholder has no tooltip', () => {
+		const { container } = renderThumbnail({ status: 'FAILED', error: null });
+
+		expect(container.querySelector('.lucide-image-off')).not.toBeNull();
+		expect(container.querySelector('[data-slot="tooltip-trigger"]')).toBeNull();
+	});
+});
+
+describe('the seller’s image link', () => {
+	it.each<[string, ProductImage | null]>([
+		['READY', productImage('READY')],
+		['PENDING', productImage('PENDING')],
+		['FAILED', productImage('FAILED')],
+	])(
+		'WHEN a %s product with a seller link renders in every product piece THEN no <img> uses it and the page never mentions it',
+		(_, image) => {
+			const withLink = product({ imageUrl: SELLER_LINK, image });
+
+			const { container } = renderWithProviders(
+				<>
+					<ProductThumbnail image={withLink.image} alt={withLink.name} />
+					<ImageStatus image={withLink.image} pipelineRunning />
+					<EnrichmentStatus enrichment={withLink.enrichment} />
+				</>,
+			);
+
+			for (const img of container.querySelectorAll('img')) {
+				expect(img.getAttribute('src')).not.toBe(SELLER_LINK);
+			}
+			expect(document.body.innerHTML).not.toContain(SELLER_LINK);
+		},
+	);
+
+	it('WHEN a READY product with a seller link renders THEN its only <img> is the processed thumbnail', () => {
+		const withLink = product({ imageUrl: SELLER_LINK });
+
+		renderWithProviders(
+			<ProductThumbnail image={withLink.image} alt={withLink.name} />,
+		);
+
+		const images = screen.getAllByRole('img');
+		expect(images).toHaveLength(1);
+		expect(images[0]).toHaveAttribute(
+			'src',
+			withLink.image?.status === 'READY' ? withLink.image.thumb : 'no thumb',
+		);
+	});
+});
