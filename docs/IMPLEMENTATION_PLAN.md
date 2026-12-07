@@ -1328,7 +1328,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
   - **Docs:** session.md Implementation → "Gate and guards" states the no-children-on-the-server
     rule and why.
 
-- [ ] **F2.4 · Sign-in** · lane A · deps F2.2 · W3 · parallel-safe
+- [x] **F2.4 · Sign-in** · lane A · deps F2.2 · W3 · parallel-safe
   - **Files:** `src/features/sign-in/**` (`npx plop feature sign-in true`), `src/_pages/login/**`,
     `app/(auth)/login/page.tsx`, `docs/pages/login.md`.
   - **Build:** schemas from C9; `INVALID_CREDENTIALS`, validation under fields, 429 countdown with

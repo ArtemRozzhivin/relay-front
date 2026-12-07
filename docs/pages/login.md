@@ -1,0 +1,139 @@
+---
+routes:
+  - /login
+page: login
+status: real
+---
+
+# Sign in
+
+## Purpose
+
+Lets a person with a Relay account into the dashboard. It is also where the dashboard sends anyone
+whose session has ended, and where a new account lands when it couldn't be signed in automatically.
+
+## Access
+
+Anyone can open it. Someone already signed in never sees the form: they are sent on to the page
+named in the link they followed, or to the overview.
+
+A signed-out visitor who opens any dashboard page is sent here, and goes back to that page after
+signing in.
+
+## User flows
+
+### Sign in
+
+- **Starts from:** the dashboard sending a signed-out visitor here, the "Sign in" link on Create an
+  account, or the address typed in.
+- **Goal:** get into the dashboard.
+- **Steps:** type the email and the password, press **Sign in**.
+- **Result:** signed in. The email is used without surrounding spaces and in lower case, whatever
+  was typed.
+- **Next:** the page the visitor was sent away from, filters included, or the overview. A return
+  address that points outside the dashboard is ignored: they land on the overview.
+- **Blocked when:** too many attempts from one address (10 a minute). The button stays disabled for
+  the wait shown, which counts down.
+
+### Sign in again after the session ended
+
+- **Starts from:** the dashboard, when the session could no longer be renewed: it expired, the user
+  signed out on another device, or the account is gone.
+- **Goal:** carry on where they were.
+- **Steps:** as Sign in. "Your session has ended. Please sign in again." shows above the form.
+- **Result:** signed in.
+- **Next:** the page they were on.
+- **Blocked when:** as Sign in.
+
+When the user signed out in another tab of the same browser, they land here too, with no message:
+they did it themselves.
+
+### Finish signing in to a new account
+
+- **Starts from:** Create an account, when the account was made but the automatic sign-in failed
+  (too many attempts, or Relay not answering).
+- **Goal:** sign in to the new account.
+- **Steps:** the email is already filled in, and "Your account is ready. Sign in to continue." shows
+  above the fields. Type the password and press **Sign in**.
+- **Result:** signed in.
+- **Next:** the page the visitor wanted before creating the account, or the overview.
+- **Blocked when:** as Sign in.
+
+### Create an account instead
+
+- **Starts from:** the "No account yet? Create one" link under the form.
+- **Goal:** register.
+- **Steps:** follow the link.
+- **Result:** Create an account opens.
+- **Next:** after registering, the same page the visitor wanted from here.
+- **Blocked when:** —
+
+## What's on the page
+
+A card titled "Sign in". Above the form, a notice when the session has ended or a new account is
+ready. Then the Email and Password fields, the message of the last failed attempt, and the
+**Sign in** button. Under the form, the "No account yet? Create one" link.
+
+## Fields, filters & statuses
+
+| Name     | Type  | Required | Rules / meaning                                                                                               |
+| -------- | ----- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| Email    | Field | Always   | An email address. Spaces around it are removed and it is lower-cased before it is sent.                       |
+| Password | Field | Always   | At least 8 characters. Sent exactly as typed: spaces count.                                                   |
+| Return   | —     | Optional | The page to go to after signing in, carried in the address. Kept when switching to Create an account and back |
+
+## States & messages
+
+| State             | When                                                                           | What the user sees                                                                                |
+| ----------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Loading           | the page opens, until the dashboard knows whether a session exists             | "Loading..." with a spinner                                                                       |
+| Signing in        | from pressing the button until Relay answers (at most 15 seconds)              | the button reads "Signing in…" and is disabled                                                    |
+| Field error       | the email is empty                                                             | "Enter your email address." under Email                                                           |
+| Field error       | the email isn't an email address                                               | "Enter a valid email address." under Email                                                        |
+| Field error       | the password is empty                                                          | "Enter your password." under Password                                                             |
+| Field error       | the password is shorter than 8 characters                                      | "Passwords have at least 8 characters." under Password                                            |
+| Error             | the email or the password is wrong (one message for both: it never says which) | "Email or password is incorrect."                                                                 |
+| Error             | too many attempts, a wait under 2 minutes                                      | "Too many requests — try again in {N} s.", counting down; the button is disabled until it ends    |
+| Error             | too many attempts, a wait of 2 minutes or more                                 | "Too many requests — try again in {M} min.", counting down; the button is disabled until it ends  |
+| Error             | too many attempts, no wait given                                               | "Too many requests — try again shortly."                                                          |
+| Error             | Relay, or the dashboard's own server, doesn't answer                           | "Can't reach Relay. Check your connection."                                                       |
+| Error             | Relay refused a field                                                          | Relay's message under that field; when it names no field of the form, "Some fields aren't valid." |
+| Error             | anything unexpected                                                            | "Something went wrong. Reference: {reference}"                                                    |
+| Notice            | the session ended (expired, signed out on another device, account gone)        | "Your session has ended. Please sign in again."                                                   |
+| Notice            | a new account was made but its automatic sign-in failed                        | "Your account is ready. Sign in to continue." and the email filled in                             |
+| Success           | signed in                                                                      | "Loading..." briefly, then the return page or the overview                                        |
+| Already signed in | the page is opened with a live session                                         | "Loading...", then the return page or the overview                                                |
+
+## Known limitations
+
+- No password reset and no "forgot password".
+- Emails are lower-cased by the dashboard, because Relay treats `Bob@example.com` and
+  `bob@example.com` as two different accounts. An account created outside the dashboard with
+  capital letters in its email can't sign in here.
+- Attempts are limited to 10 sign-ins a minute from one address. Once deployed, every sign-in goes
+  through the dashboard's own server, so that limit is shared by all users of the dashboard.
+- The countdown isn't kept across a reload; Relay still refuses until the wait is over.
+
+## For developers
+
+- **Code:** `src/_pages/login` composes `SignInForm` from `src/features/sign-in`. Route file
+  `app/(auth)/login/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
+  `SessionGate`, so nothing here renders on the server.
+- **Data:** `useSignIn` (`src/entities/session`) posts to the app's own `/api/session/login`
+  (`SESSION_ROUTES.LOGIN`), never to the API. The page reads `endReason`, the form
+  `rememberedEmail`, from the session slice; `next` comes from the URL through nuqs. No RTK Query
+  cache is read or written.
+- **Spec:** [`docs/specs/session.md`](../specs/session.md) — §1 Sign in, Return paths, Copy.
+- **Gotchas:**
+  - On success the form calls `router.replace(safeReturnPath(next))`, and `RedirectIfSignedIn`
+    replaces to the same path when the status turns `signed-in`: two calls, one destination.
+  - Every failure is shown inline; nothing toasts (the request is a plain `fetch`, not an RTK
+    mutation). The form maps `INVALID_CREDENTIALS`, `TOO_MANY_REQUESTS` (with `Retry-After` → the
+    countdown), `SERVICE_UNAVAILABLE` and no answer to their copy, `VALIDATION_FAILED` to the
+    fields, and every other code, `FORBIDDEN` included, to the Reference copy.
+  - The register link carries `next` only when `safeReturnPath` accepts it.
+  - No link here points at a dashboard route. One that is added needs `prefetch={false}`: a
+    prefetch made while signed out caches the proxy's redirect to `/login`, which could outlive the
+    sign-in.
+  - The error line is a `role="alert"` announced once when it appears; the countdown inside it is
+    `aria-live="off"`, so a screen reader doesn't read every tick.
