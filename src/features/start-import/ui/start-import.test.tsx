@@ -1,0 +1,262 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { apiUrl, ok, server } from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+
+import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
+import {
+	installNodeFormData,
+	renderWithProviders,
+	signedInState,
+} from '@/__tests__/test-utils';
+
+import { StartImport } from './start-import';
+
+const router = vi.hoisted(() => ({
+	push: vi.fn<(href: string) => void>(),
+	replace: vi.fn<(href: string) => void>(),
+}));
+
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
+const BUCKET_URL = 'https://bucket.test/';
+
+const csvFile = () =>
+	new File(
+		['sku,name,price,currency,description\nA-1,<b>Mug</b>,9.50,EUR,Blue\n'],
+		'products.csv',
+		{ type: 'text/csv' },
+	);
+
+function answerFlow({
+	slip = () => ok(uploadSlip({ url: BUCKET_URL })),
+	pipelines = () => ok(startedPipeline(), { status: 202 }),
+}: {
+	slip?: () => Response | Promise<Response>;
+	pipelines?: () => Response | Promise<Response>;
+} = {}) {
+	const sent: string[] = [];
+	server.use(
+		http.post(`${apiUrl}${API_ROUTES.UPLOADS.CREATE}`, () => {
+			sent.push('slip');
+			return slip();
+		}),
+		http.post(BUCKET_URL, () => {
+			sent.push('bucket');
+			return new HttpResponse(null, { status: 204 });
+		}),
+		http.post(`${apiUrl}${API_ROUTES.PIPELINES.CREATE}`, () => {
+			sent.push('pipelines');
+			return pipelines();
+		}),
+		http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, () => {
+			sent.push('jobs');
+			return HttpResponse.error();
+		}),
+	);
+	return sent;
+}
+
+function renderStartImport(runningPipelineId: string | null = null) {
+	return renderWithProviders(
+		<StartImport runningPipelineId={runningPipelineId} />,
+		{ preloadedState: signedInState() },
+	);
+}
+
+const fileInput = () => screen.getByLabelText(/Drop a CSV file here/);
+const enrichButton = () =>
+	screen.getByRole('button', { name: 'Import and enrich' });
+const importOnlyButton = () =>
+	screen.getByRole('button', { name: 'Import only' });
+
+beforeEach(async () => {
+	// The check reads the file with arrayBuffer(), which jsdom's Blob lacks.
+	await installNodeFormData();
+	router.push.mockReset();
+});
+
+describe('StartImport', () => {
+	it('WHEN the drop zone is reached with the keyboard and a file is chosen THEN the preview shows its cells as text and both choices turn on', async () => {
+		const user = userEvent.setup();
+		renderStartImport();
+		expect(enrichButton()).toBeDisabled();
+		expect(importOnlyButton()).toBeDisabled();
+
+		await user.tab();
+		expect(fileInput()).toHaveFocus();
+		await user.upload(fileInput(), csvFile());
+
+		const table = await screen.findByRole('table');
+		expect(
+			screen.getByRole('columnheader', { name: 'description' }),
+		).toBeInTheDocument();
+		expect(screen.getByRole('cell', { name: '<b>Mug</b>' })).toBeVisible();
+		expect(table.querySelector('b')).toBeNull();
+		expect(screen.getByText('products.csv')).toBeInTheDocument();
+		expect(enrichButton()).toBeEnabled();
+		expect(importOnlyButton()).toBeEnabled();
+	});
+
+	it('WHEN the header has 65 000 empty columns after the required ones THEN at most 24 columns render, with a note for the rest', async () => {
+		const user = userEvent.setup();
+		renderStartImport();
+
+		await user.upload(
+			fileInput(),
+			new File(
+				[`sku,name,price,currency${','.repeat(65_000)}\nA-1,Mug,9.50,EUR\n`],
+				'wide.csv',
+			),
+		);
+
+		await screen.findByRole('table');
+		expect(screen.getAllByRole('columnheader').length).toBeLessThanOrEqual(24);
+		expect(screen.getAllByRole('cell').length).toBeLessThanOrEqual(24);
+		expect(screen.getByText('+ 64980 more columns')).toBeVisible();
+		expect(importOnlyButton()).toBeEnabled();
+	});
+
+	it('WHEN a file is dropped THEN it is checked like a chosen one', async () => {
+		renderStartImport();
+
+		const zone = fileInput().closest('label');
+		await act(async () => {
+			fireEvent.drop(zone as HTMLElement, {
+				dataTransfer: { files: [csvFile()] },
+			});
+		});
+
+		expect(await screen.findByRole('table')).toBeInTheDocument();
+	});
+
+	it('WHEN a file is refused THEN its problem is announced and tied to the drop zone', async () => {
+		const user = userEvent.setup({ applyAccept: false });
+		renderStartImport();
+
+		await user.upload(
+			fileInput(),
+			new File(['sku;name;price;currency\n'], 'products.csv'),
+		);
+
+		const problem = await screen.findByRole('alert');
+		expect(problem).toHaveTextContent(
+			'This file separates its columns with semicolons.',
+		);
+		expect(fileInput()).toHaveAttribute('aria-invalid', 'true');
+		expect(fileInput().getAttribute('aria-describedby')).toContain(problem.id);
+	});
+
+	it('WHEN a pipeline is running THEN Import and enrich is off with a link to it, and Import only stays on', async () => {
+		const user = userEvent.setup();
+		const runningId = fakeUuid();
+		renderStartImport(runningId);
+
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+
+		expect(enrichButton()).toBeDisabled();
+		expect(importOnlyButton()).toBeEnabled();
+		expect(
+			screen.getByRole('link', { name: 'Open the running pipeline' }),
+		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(runningId));
+		expect(enrichButton()).toHaveAccessibleDescription(
+			/A pipeline is already running/,
+		);
+	});
+
+	it('WHEN Start is clicked THEN both choices and the drop zone are off until the flow ends, and it opens the pipeline', async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const started = startedPipeline();
+		const sent = answerFlow({
+			slip: async () => {
+				await gate;
+				return ok(uploadSlip({ url: BUCKET_URL }));
+			},
+			pipelines: () => ok(started, { status: 202 }),
+		});
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+
+		await user.click(enrichButton());
+
+		expect(await screen.findByText('Getting an upload link…')).toBeVisible();
+		expect(enrichButton()).toBeDisabled();
+		expect(importOnlyButton()).toBeDisabled();
+		expect(fileInput()).toBeDisabled();
+		await user.click(importOnlyButton());
+		release();
+		await waitFor(() =>
+			expect(router.push).toHaveBeenCalledExactlyOnceWith(
+				ROUTING_PATH.PIPELINE_DETAILS(started.id),
+			),
+		);
+		expect(sent).toStrictEqual(['slip', 'bucket', 'pipelines']);
+	});
+
+	it('WHEN the submit gets no answer THEN it says so, offers only Try again, and Try again resends without uploading', async () => {
+		let attempts = 0;
+		const started = startedPipeline();
+		const sent = answerFlow({
+			pipelines: () =>
+				(attempts += 1) === 1
+					? HttpResponse.error()
+					: ok({ ...started, replayed: true }, { status: 202 }),
+		});
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+
+		await user.click(enrichButton());
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			"Can't reach Relay. Check your connection.",
+		);
+		expect(enrichButton()).toBeDisabled();
+		expect(importOnlyButton()).toBeDisabled();
+		await user.click(screen.getByRole('button', { name: 'Try again' }));
+		await waitFor(() =>
+			expect(router.push).toHaveBeenCalledExactlyOnceWith(
+				ROUTING_PATH.PIPELINE_DETAILS(started.id),
+			),
+		);
+		expect(sent).toStrictEqual(['slip', 'bucket', 'pipelines', 'pipelines']);
+	});
+
+	it('WHEN another file is chosen after the submit got no answer THEN a warning links to Jobs and Start comes back', async () => {
+		answerFlow({ pipelines: () => HttpResponse.error() });
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(enrichButton());
+		await screen.findByRole('button', { name: 'Try again' });
+
+		await user.upload(
+			fileInput(),
+			new File(['sku,name,price,currency\nB-2,Cup,4.00,EUR\n'], 'other.csv'),
+		);
+
+		const warning = await screen.findByRole('alert');
+		expect(warning).toHaveTextContent(
+			'Your last start may have gone through. Check Jobs before you start again.',
+		);
+		expect(screen.getByRole('link', { name: 'Jobs' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.JOBS,
+		);
+		await waitFor(() => expect(importOnlyButton()).toBeEnabled());
+		expect(
+			screen.queryByRole('button', { name: 'Try again' }),
+		).not.toBeInTheDocument();
+	});
+});

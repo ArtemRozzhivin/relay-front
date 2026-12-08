@@ -1594,7 +1594,7 @@ Gate **G4**.
   - **Accept:** IMPORT-14, OVER-01, PROD-15 (lookup); M1.
   - **Tests:** an import without a pipeline is skipped; none → `null`; RUNNING → `isRunning`.
 
-- [ ] **F4.3 · CSV checks and the S3 uploader** · lane P · deps G1 · W2 · parallel-safe (pure code)
+- [x] **F4.3 · CSV checks and the S3 uploader** · lane P · deps G1 · W2 · parallel-safe (pure code)
   - **Files:** `src/features/start-import/{lib,api,config}/**` (`npx plop feature start-import true`
     creates the slice), `src/features/start-import/{index.ts,ui/**,model/**}` as generator output
     left untouched for F4.4 (exempt from review grep 4 here; F4.4 clears its `TODO(generated)`),
@@ -1612,7 +1612,7 @@ Gate **G4**.
   - **Docs:** `csv-import.md` (SPEC-03): check → slip → S3 → submit, every failure at every step,
     **Never:** lines; ADR 0005 (XHR because only XHR reports upload progress).
 
-- [ ] **F4.4 · Start-import flow** · lane P · deps F4.1, F4.3, F3.1 · W3 · parallel-safe
+- [x] **F4.4 · Start-import flow** · lane P · deps F4.1, F4.3, F3.1 · W3 · parallel-safe
   - **Files:** `src/features/start-import/{model,ui,index.ts}`, `docs/specs/csv-import.md` (the state
     machine as built).
   - **Build:** `model/use-start-import.ts` state machine idle → checked → requesting-slip → uploading
