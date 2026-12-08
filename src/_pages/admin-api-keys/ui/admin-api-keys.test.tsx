@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -86,6 +86,8 @@ function renderPage(who: Viewer = adminViewer(), searchParams = '') {
 const table = () =>
 	screen.findByRole('table', { name: 'API keys of every account' });
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
 afterEach(() => {
 	vi.restoreAllMocks();
 });
@@ -96,7 +98,7 @@ describe('AdminApiKeysPage: access', () => {
 		const revoke = answerRevoke();
 
 		renderPage(viewer({ role: 'USER' }));
-		await new Promise((resolve) => setTimeout(resolve, 30));
+		await settle();
 
 		expect(screen.getByRole('alert')).toHaveTextContent(ACCESS_COPY);
 		expect(list.queries()).toHaveLength(0);
@@ -282,14 +284,24 @@ describe('AdminApiKeysPage: the email filter', () => {
 		).toBeInTheDocument();
 	});
 
-	it('WHEN the URL holds an address that isn’t valid THEN it isn’t sent, the field shows it with the error, and no revoke is offered', async () => {
+	it('WHEN the URL holds an address that isn’t valid THEN no list is asked for, the field and a state say why, and no revoke is offered', async () => {
 		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
 		const revoke = answerRevoke();
 
-		renderPage(adminViewer(), '?email=bob');
+		renderPage(adminViewer(), '?email=bob&status=active');
 
-		await table();
-		expect(list.queries()).toStrictEqual(['']);
+		expect(
+			await screen.findByText('The email filter needs a whole address'),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters.',
+			),
+		).toBeInTheDocument();
+		await settle();
+		expect(list.queries()).toHaveLength(0);
+		expect(screen.queryByRole('table')).not.toBeInTheDocument();
+		expect(screen.queryByText('Bob sync')).not.toBeInTheDocument();
 		expect(screen.getByLabelText('Owner email')).toHaveValue('bob');
 		expect(
 			screen.getByText('Enter a valid email address.'),
@@ -303,6 +315,44 @@ describe('AdminApiKeysPage: the email filter', () => {
 			screen.queryByRole('button', { name: /^Revoke/ }),
 		).not.toBeInTheDocument();
 		expect(revoke.bodies()).toHaveLength(0);
+	});
+
+	it('WHEN the invalid address is fixed THEN the list is asked for with it, and the revoke is for that account', async () => {
+		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const { user, lastUrl } = renderPage(adminViewer(), '?email=bob');
+		const field = await screen.findByLabelText('Owner email');
+
+		await user.clear(field);
+		await user.type(field, 'bob@example.com{Enter}');
+
+		await table();
+		expect(lastUrl()).toBe('email=bob%40example.com');
+		expect(list.queries()).toStrictEqual(['email=bob%40example.com']);
+		expect(
+			screen.queryByText('The email filter needs a whole address'),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole('button', {
+				name: 'Revoke the keys of bob@example.com…',
+			}),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN Clear filters is pressed in the invalid-address state THEN every account’s keys are asked for', async () => {
+		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const { user, lastUrl } = renderPage(adminViewer(), '?email=bob');
+		await screen.findByText('The email filter needs a whole address');
+
+		const clearButtons = screen.getAllByRole('button', {
+			name: 'Clear filters',
+		});
+		expect(clearButtons).toHaveLength(2);
+		await user.click(clearButtons[1]);
+
+		await table();
+		expect(lastUrl()).toBe('');
+		expect(list.queries()).toStrictEqual(['']);
+		expect(screen.getByLabelText('Owner email')).toHaveValue('');
 	});
 
 	it('WHEN an address is applied with Enter THEN the field keeps focus and shows it as sent', async () => {
@@ -361,6 +411,39 @@ describe('AdminApiKeysPage: bulk revoke', () => {
 			{ email: 'bob@example.com', dryRun: false },
 		]);
 		await waitFor(() => expect(list.queries()).toHaveLength(2));
+	});
+
+	it('WHEN the answer to the revoke is lost THEN the list refetches and the dialog says the outcome is unknown', async () => {
+		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const bodies: unknown[] = [];
+		server.use(
+			http.post(REVOKE_URL, async ({ request }) => {
+				const body = (await request.json()) as { dryRun: boolean };
+				bodies.push(body);
+				return body.dryRun
+					? ok({ matched: 1, revoked: 0 })
+					: HttpResponse.error();
+			}),
+		);
+		const { user } = renderPage(adminViewer(), '?email=bob@example.com');
+		await table();
+
+		await user.click(
+			screen.getByRole('button', {
+				name: 'Revoke the keys of bob@example.com…',
+			}),
+		);
+		const dialog = await screen.findByRole('dialog', { name: 'Revoke 1 key?' });
+		await user.click(
+			within(dialog).getByRole('button', { name: 'Revoke 1 key' }),
+		);
+
+		expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+			"It isn't known whether these keys were revoked: Relay's answer didn't come through.",
+		);
+		await waitFor(() => expect(list.queries()).toHaveLength(2));
+		expect(list.queries()[1]).toBe('email=bob%40example.com');
+		expect(bodies).toHaveLength(2);
 	});
 
 	it('WHEN no email filter is set THEN the bulk revoke is for every account and asks for the typed phrase', async () => {

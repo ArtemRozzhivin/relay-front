@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query/react';
 
 import { getRelayError } from '@/shared/api';
 import type { RelayError } from '@/shared/types';
@@ -22,7 +23,7 @@ interface UseGetAdminApiKeysReturn {
 }
 
 export function useGetAdminApiKeys(
-	args: GetAdminApiKeysArgs = {},
+	args: GetAdminApiKeysArgs | null = {},
 ): UseGetAdminApiKeysReturn {
 	const {
 		currentData,
@@ -32,7 +33,7 @@ export function useGetAdminApiKeys(
 		isFetchingNextPage,
 		error,
 		refetch,
-	} = useGetAdminApiKeysInfiniteQuery(args);
+	} = useGetAdminApiKeysInfiniteQuery(args ?? skipToken);
 
 	const apiKeys = useMemo(
 		() => currentData?.pages.flatMap((page) => page.items) ?? [],
@@ -43,14 +44,15 @@ export function useGetAdminApiKeys(
 		apiKeys,
 		hasMore: hasNextPage,
 		loadMore: () => {
-			void fetchNextPage();
+			if (args !== null) void fetchNextPage();
 		},
 		// currentData, not data: after a filter change the old filter's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
-			void refetch();
+			// RTK throws when a skipped query is refetched.
+			if (args !== null) void refetch();
 		},
 	};
 }

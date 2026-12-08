@@ -1,4 +1,4 @@
-import { api } from '@/shared/api';
+import { api, getRelayError, type RelayQueryError } from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
@@ -20,6 +20,7 @@ import type {
 	RevokeAdminApiKeysResponse,
 	RevokeAdminApiKeysResult,
 } from '../model/revoke-admin-api-keys';
+import { isRevokeOutcomeUnknown } from '../model/revoke-admin-api-keys-outcome';
 import type {
 	RevokeApiKeyArgs,
 	RevokeApiKeyResponse,
@@ -29,6 +30,14 @@ export type GetAdminApiKeysArgs = Omit<GetAdminApiKeysParams, 'cursor'>;
 
 const ADMIN_LIST_TAG = { type: 'ApiKey', id: 'ADMIN_LIST' } as const;
 const LIST_TAG = { type: 'ApiKey', id: 'LIST' } as const;
+
+// A revoke whose answer was lost may still have happened: its keys must not stay shown as active.
+const mayHaveRevoked = (
+	result: RevokeAdminApiKeysResult | undefined,
+	error: RelayQueryError | undefined,
+): boolean =>
+	result !== undefined ||
+	(error !== undefined && isRevokeOutcomeUnknown(getRelayError(error)));
 
 export const apiKeyApi = api.injectEndpoints({
 	endpoints: (build) => ({
@@ -94,8 +103,10 @@ export const apiKeyApi = api.injectEndpoints({
 			transformResponse: (response: RevokeAdminApiKeysResponse) =>
 				response.data,
 			// The viewer's own keys are among every account's, so their list refetches too.
-			invalidatesTags: (result, _error, { dryRun }) =>
-				result && !dryRun ? [ADMIN_LIST_TAG, LIST_TAG] : [],
+			invalidatesTags: (result, error, { dryRun }) =>
+				!dryRun && mayHaveRevoked(result, error)
+					? [ADMIN_LIST_TAG, LIST_TAG]
+					: [],
 		}),
 		// plop:endpoint
 	}),

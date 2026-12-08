@@ -19,6 +19,8 @@ export const ADMIN_REVOKE_COPY = {
 	recounted:
 		'Keys may have changed since the first count, so it was checked again. Check the number, then revoke.',
 	nothingEveryAccount: 'No account has an active key.',
+	outcomeUnknown:
+		"It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking.",
 } as const;
 
 export const revokeAccountLabel = (email: string): string =>

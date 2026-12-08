@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { KeyRound, SearchX } from 'lucide-react';
+import { KeyRound, MailWarning, SearchX } from 'lucide-react';
 
 import { Button, EmptyState } from '@/shared/ui';
 
@@ -25,6 +25,25 @@ export function NoMatchingApiKeys({
 			icon={SearchX}
 			title={ADMIN_API_KEYS_COPY.noMatchTitle}
 			description={ADMIN_API_KEYS_COPY.noMatchDescription}
+			action={
+				<Button type="button" variant="outline" onClick={onClearFilters}>
+					{ADMIN_API_KEYS_COPY.clearFilters}
+				</Button>
+			}
+		/>
+	);
+}
+
+export function EmailFilterNotValid({
+	onClearFilters,
+}: {
+	onClearFilters: () => void;
+}): JSX.Element {
+	return (
+		<EmptyState
+			icon={MailWarning}
+			title={ADMIN_API_KEYS_COPY.invalidEmailTitle}
+			description={ADMIN_API_KEYS_COPY.invalidEmailDescription}
 			action={
 				<Button type="button" variant="outline" onClick={onClearFilters}>
 					{ADMIN_API_KEYS_COPY.clearFilters}

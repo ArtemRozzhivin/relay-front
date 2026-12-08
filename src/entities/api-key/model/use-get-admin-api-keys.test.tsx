@@ -42,7 +42,7 @@ function answerAdminList(answers: Answer[]): {
 	return { queries: () => queries };
 }
 
-function renderList(args?: GetAdminApiKeysArgs) {
+function renderList(args?: GetAdminApiKeysArgs | null) {
 	return renderHookWithProviders(() => useGetAdminApiKeys(args));
 }
 
@@ -66,6 +66,24 @@ describe('useGetAdminApiKeys', () => {
 
 		await waitFor(() => expect(result.current.isLoading).toBe(false));
 		expect(list.queries()[0].toString()).toBe('');
+	});
+
+	it('WHEN the args are null THEN nothing is asked for, and Load more and Retry stay quiet', async () => {
+		const list = answerAdminList([{ items: [NEWEST], nextCursor: null }]);
+
+		const { result } = renderList(null);
+		act(() => {
+			result.current.loadMore();
+			result.current.refetch();
+		});
+		await new Promise((resolve) => setTimeout(resolve, 30));
+
+		expect(list.queries()).toHaveLength(0);
+		expect(result.current).toMatchObject({
+			apiKeys: [],
+			isLoading: false,
+			error: null,
+		});
 	});
 
 	it('WHEN Load more is pressed THEN the next page asks with the cursor and the same filters, and the rows add up', async () => {

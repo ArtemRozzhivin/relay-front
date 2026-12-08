@@ -34,4 +34,7 @@ export const ADMIN_API_KEYS_COPY = {
 	emptyDescription: 'No account has made an API key.',
 	noMatchTitle: 'No keys match these filters',
 	noMatchDescription: 'Check the email, or clear the filters.',
+	invalidEmailTitle: 'The email filter needs a whole address',
+	invalidEmailDescription:
+		'No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters.',
 } as const;

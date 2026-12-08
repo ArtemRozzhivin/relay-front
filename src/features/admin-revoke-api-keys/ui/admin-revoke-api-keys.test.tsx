@@ -85,6 +85,30 @@ const confirmButton = (dialog: HTMLElement) =>
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
+const OUTCOME_UNKNOWN =
+	"It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking.";
+
+const LOST_ANSWERS: [string, () => Response][] = [
+	['no answer at all', () => HttpResponse.error()],
+	[
+		'a proxy 502 with an HTML body',
+		() =>
+			new HttpResponse('<html><body>Bad gateway</body></html>', {
+				status: 502,
+				headers: { 'Content-Type': 'text/html' },
+			}),
+	],
+	[
+		'500 INTERNAL_ERROR',
+		() =>
+			fail(
+				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+				'INTERNAL_ERROR',
+				'Internal server error',
+			),
+	],
+];
+
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(NOW));
@@ -523,6 +547,56 @@ describe('AdminRevokeApiKeys: the count belongs to its filter', () => {
 		]);
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
 	});
+
+	it.each(LOST_ANSWERS)(
+		'WHEN the answer to the real revoke is lost (%s) THEN the dialog says the outcome is unknown, and the next press counts again',
+		async (_, lost) => {
+			const revoke = answerRevoke((body, index) => {
+				if (body.dryRun)
+					return ok({ matched: index === 0 ? 3 : 1, revoked: 0 });
+				return lost();
+			});
+			const { user } = renderRevoke(BOB);
+			const dialog = await openConfirm(user);
+
+			await user.click(confirmButton(dialog));
+
+			expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+				OUTCOME_UNKNOWN,
+			);
+			expect(screen.queryByText(/^Revoked /)).not.toBeInTheDocument();
+
+			await user.click(confirmButton(screen.getByRole('dialog')));
+
+			await waitFor(() =>
+				expect(screen.getByRole('dialog')).toHaveAccessibleName(
+					'Revoke 1 key?',
+				),
+			);
+			expect(screen.getByRole('dialog')).not.toHaveTextContent(OUTCOME_UNKNOWN);
+			expect(revoke.bodies()).toStrictEqual([
+				{ email: 'bob@example.com', dryRun: true },
+				{ email: 'bob@example.com', dryRun: false },
+				{ email: 'bob@example.com', dryRun: true },
+			]);
+		},
+	);
+
+	it('WHEN the answer to a stale recount is lost THEN the outcome-unknown copy does not show: nothing was revoked', async () => {
+		const revoke = answerRevoke((body, index) =>
+			index === 0 ? ok({ matched: 3, revoked: 0 }) : HttpResponse.error(),
+		);
+		const { user } = renderRevoke(BOB);
+		const dialog = await openConfirm(user);
+
+		vi.setSystemTime(new Date(NOW + 61_000));
+		await user.click(confirmButton(dialog));
+		await waitFor(() => expect(revoke.bodies()).toHaveLength(2));
+		await settle();
+
+		expect(revoke.revokes()).toHaveLength(0);
+		expect(screen.getByRole('dialog')).not.toHaveTextContent(OUTCOME_UNKNOWN);
+	});
 });
 
 describe('AdminRevokeApiKeys: refusals', () => {
@@ -556,6 +630,7 @@ describe('AdminRevokeApiKeys: refusals', () => {
 		expect(await within(dialog).findByRole('alert')).toHaveTextContent(
 			"You don't have access to this page.",
 		);
+		expect(dialog).not.toHaveTextContent(OUTCOME_UNKNOWN);
 		expect(revoke.revokes()).toHaveLength(1);
 	});
 
@@ -599,6 +674,7 @@ describe('AdminRevokeApiKeys: refusals', () => {
 			'Too many requests — try again in 3 min.',
 		);
 		expect(confirmButton(dialog)).toBeDisabled();
+		expect(dialog).not.toHaveTextContent(OUTCOME_UNKNOWN);
 	});
 
 	it('WHEN a 429 comes without Retry-After THEN the short-wait copy shows', async () => {

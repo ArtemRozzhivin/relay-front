@@ -1,5 +1,5 @@
 import { act, waitFor } from '@testing-library/react';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
@@ -68,6 +68,29 @@ async function send(
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+const REFUSAL_CODES = ['VALIDATION_FAILED', 'FORBIDDEN', 'TOO_MANY_REQUESTS'];
+
+const LOST_ANSWERS: [string, () => Response][] = [
+	['no answer at all', () => HttpResponse.error()],
+	[
+		'a proxy 502 with an HTML body',
+		() =>
+			new HttpResponse('<html><body>Bad gateway</body></html>', {
+				status: 502,
+				headers: { 'Content-Type': 'text/html' },
+			}),
+	],
+	[
+		'500 INTERNAL_ERROR',
+		() =>
+			fail(
+				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+				'INTERNAL_ERROR',
+				'Internal server error',
+			),
+	],
+];
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -150,20 +173,84 @@ describe('useRevokeAdminApiKeys', () => {
 		});
 	});
 
-	it('WHEN a real revoke is refused THEN no list refetches', async () => {
-		const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
-		const ownGets = countGets(OWN_LIST_URL, []);
-		answerRevoke(() =>
-			fail(HTTP_STATUS_CODES.FORBIDDEN, 'FORBIDDEN', 'Forbidden'),
-		);
+	it.each([
+		[
+			'400 VALIDATION_FAILED',
+			() =>
+				fail(
+					HTTP_STATUS_CODES.BAD_REQUEST,
+					'VALIDATION_FAILED',
+					'Request validation failed',
+				),
+		],
+		[
+			'403 FORBIDDEN',
+			() => fail(HTTP_STATUS_CODES.FORBIDDEN, 'FORBIDDEN', 'Forbidden'),
+		],
+		[
+			'429 TOO_MANY_REQUESTS',
+			() =>
+				fail(
+					HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+					'TOO_MANY_REQUESTS',
+					'Too many requests; retry after the seconds in Retry-After',
+					{ headers: { 'Retry-After': '42' } },
+				),
+		],
+	])(
+		'WHEN a real revoke is refused with %s THEN no list refetches',
+		async (_, respond) => {
+			const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
+			const ownGets = countGets(OWN_LIST_URL, []);
+			answerRevoke(respond);
 
-		const { result } = renderWithLists({ handledCodes: ['FORBIDDEN'] });
+			const { result } = renderWithLists({ handledCodes: REFUSAL_CODES });
+			await waitFor(() =>
+				expect(result.current.adminList.apiKeys).toHaveLength(1),
+			);
+			await waitFor(() => expect(result.current.ownList.apiKeys).toBeDefined());
+
+			await send(result.current.revoke, { dryRun: false });
+			await settle();
+
+			expect(adminGets()).toBe(1);
+			expect(ownGets()).toBe(1);
+		},
+	);
+
+	it.each(LOST_ANSWERS)(
+		'WHEN the answer to a real revoke is lost (%s) THEN both lists refetch, as the keys may be revoked',
+		async (_, respond) => {
+			const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
+			const ownGets = countGets(OWN_LIST_URL, [apiKey()]);
+			answerRevoke(respond);
+
+			const { result } = renderWithLists();
+			await waitFor(() =>
+				expect(result.current.adminList.apiKeys).toHaveLength(1),
+			);
+			await waitFor(() => expect(result.current.ownList.apiKeys).toBeDefined());
+
+			const outcome = await send(result.current.revoke, { dryRun: false });
+
+			expect(outcome?.ok).toBe(false);
+			await waitFor(() => expect(adminGets()).toBe(2));
+			await waitFor(() => expect(ownGets()).toBe(2));
+		},
+	);
+
+	it('WHEN the answer to a dry run is lost THEN no list refetches', async () => {
+		const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
+		const ownGets = countGets(OWN_LIST_URL, [apiKey()]);
+		answerRevoke(() => HttpResponse.error());
+
+		const { result } = renderWithLists();
 		await waitFor(() =>
 			expect(result.current.adminList.apiKeys).toHaveLength(1),
 		);
 		await waitFor(() => expect(result.current.ownList.apiKeys).toBeDefined());
 
-		await send(result.current.revoke, { dryRun: false });
+		await send(result.current.revoke, { dryRun: true });
 		await settle();
 
 		expect(adminGets()).toBe(1);

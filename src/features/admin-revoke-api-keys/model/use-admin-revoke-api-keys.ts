@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useRevokeAdminApiKeys } from '@/entities/api-key';
+import {
+	isRevokeOutcomeUnknown,
+	useRevokeAdminApiKeys,
+} from '@/entities/api-key';
 
 import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterCountdown } from '@/shared/lib/hooks';
 import type { RelayError } from '@/shared/types';
 
-import { COUNT_FRESH_MS } from '../config';
+import { ADMIN_REVOKE_COPY, COUNT_FRESH_MS } from '../config';
 import { isEveryAccountPhrase } from './admin-revoke-api-keys.schema';
 import {
 	type RevokeTarget,
@@ -194,7 +197,10 @@ export function useAdminRevokeApiKeys({
 						// Whether a failed revoke changed anything is unknown: count again before the next try.
 						checkedAt: isStale ? current.checkedAt : 0,
 						sending: null,
-						message: refusal(result.error),
+						message:
+							!isStale && isRevokeOutcomeUnknown(result.error)
+								? ADMIN_REVOKE_COPY.outcomeUnknown
+								: refusal(result.error),
 					});
 					return;
 				}

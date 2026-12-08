@@ -47,9 +47,13 @@ visitors are sent to Sign in, and come back here afterwards.
   page's address, so a filtered list survives a reload and can be bookmarked. The email filter
   also chooses what **Revoke in bulk** revokes (below).
 - **Next:** revoke that account's keys, or clear the filters.
-- **Blocked when:** the email isn't a whole, valid address: "Enter a valid email address." shows
-  under the field and the list keeps its last filter. The email is an exact match, not a search:
-  `bob@` or `example.com` find nothing; capitals and spaces at the ends don't matter.
+- **Blocked when:** the email isn't a whole, valid address. Typed in the field, **Filter** refuses
+  it: "Enter a valid email address." shows under the field and the list keeps its last filter. In
+  the page's address (a link, a bookmark, an edited address), no keys are listed at all: the field
+  shows the address with the same error, "The email filter needs a whole address" replaces the
+  list, and no revoke is offered until the address is fixed or the filters are cleared. The email
+  is an exact match, not a search: `bob@` or `example.com` find nothing; capitals and spaces at the
+  ends don't matter.
 
 ### Revoke one account's keys
 
@@ -87,8 +91,8 @@ visitors are sent to Sign in, and come back here afterwards.
 
 - **Starts from:** **Revoke {n} keys** in the dialog.
 - **Goal:** never revoke on a number that no longer holds.
-- **Steps:** if the dialog has been open for more than a minute, or the last try failed in a way
-  that may or may not have revoked keys, the press counts again first instead of revoking: the
+- **Steps:** if the dialog has been open for more than a minute, or the last try failed, the press
+  counts again first instead of revoking: the
   dialog shows the new number and "Keys may have changed since the first count, so it was checked
   again. Check the number, then revoke." Press again to revoke.
 - **Result:** the revoke goes out only after a count less than a minute old. If keys were made or
@@ -97,6 +101,19 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Next:** —
 - **Blocked when:** the new count is 0: the dialog closes with "… has no active keys." (or "No
   account has an active key.").
+
+### When Relay's answer to a revoke is lost
+
+- **Starts from:** **Revoke {n} keys**, when the connection drops or Relay (or something between)
+  fails before its answer arrives.
+- **Goal:** never take a lost answer for "nothing was revoked".
+- **Steps:** the dialog stays open and says "It isn't known whether these keys were revoked:
+  Relay's answer didn't come through. The list reloads to show where they stand, and the next press
+  counts again before revoking." The list and your own API keys page reload meanwhile.
+- **Result:** the list shows which keys are now Revoked. The next press counts the keys still
+  active; 0 closes the dialog with "… has no active keys."
+- **Next:** press again to revoke what is left, or **Cancel**.
+- **Blocked when:** —
 
 If the filters change while the dialog is open (for example with the browser's Back button), the
 dialog closes and nothing is revoked: a count is only ever used for the email it was made for.
@@ -130,29 +147,31 @@ characters only.
 
 ## States & messages
 
-| State                          | When                                                            | What the user sees                                                                                                                                                                                  |
-| ------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No access                      | The account isn't an Admin, or Relay refuses the list           | "You don't have access to this page." and nothing else                                                                                                                                              |
-| Loading                        | The list hasn't loaded yet                                      | Placeholder rows ("Loading API keys…" for screen readers)                                                                                                                                           |
-| Empty                          | No account has ever made a key                                  | "No API keys yet" — "No account has made an API key."                                                                                                                                               |
-| No match                       | The filters match no key                                        | "No keys match these filters" — "Check the email, or clear the filters." **Clear filters**                                                                                                          |
-| Error                          | The list can't load                                             | "Something went wrong. Please try again." (or "Can't reach Relay. Check your connection."), "Reference: …" with a copy button, **Retry**                                                            |
-| Error, list already shown      | Loading more fails                                              | The keys stay; the same error and **Retry** show under them                                                                                                                                         |
-| Email not valid                | **Filter** with a partial address, or one in the page's address | "Enter a valid email address." under the field; with a bad address in the page's address, "The email filter isn’t a valid address. Fix it or clear it to revoke keys." replaces the revoke button   |
-| Checking                       | Relay is counting the keys a revoke would take                  | The button reads **Checking…** and is disabled                                                                                                                                                      |
-| Confirm, one account           | The count found keys                                            | "Revoke {n} keys?" (or "Revoke 1 key?") — "Every active key of {email} stops working on its next request. You can't undo this." **Cancel** / **Revoke {n} keys**                                    |
-| Confirm, every account         | The count found keys and no email filter is set                 | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys** (disabled until the phrase matches)                                          |
-| Wrong phrase                   | `Enter` with a phrase that doesn't match                        | "Type “revoke every key” exactly as shown." under the field; nothing is revoked                                                                                                                     |
-| Checked again                  | The count was over a minute old, or the last try failed         | The new number in the title and "Keys may have changed since the first count, so it was checked again. Check the number, then revoke."                                                              |
-| Revoking                       | The revoke is running                                           | **Revoking…**, disabled; **Cancel** and `Escape` wait for the answer                                                                                                                                |
-| Nothing to revoke              | The count is 0                                                  | "{email} has no active keys." or "No account has an active key."                                                                                                                                    |
-| Revoked                        | The revoke worked                                               | "Revoked {n} keys of {email}." or "Revoked {n} keys across every account."; the list reloads                                                                                                        |
-| Revoked, count changed         | Relay revoked another number than it counted                    | "… The check counted {m}: keys changed in between."                                                                                                                                                 |
-| Too many requests, with a wait | More than 10 checks and revokes in a minute                     | "Too many requests — try again in {n} s." (in minutes from 2 minutes: "… in {n} min"), counting down; the buttons stay disabled until it ends                                                       |
-| Too many requests, no wait     | Relay refuses without saying how long to wait                   | "Too many requests — try again shortly."                                                                                                                                                            |
-| Not an Admin, on revoke        | Relay refuses the count or the revoke                           | "You don't have access to this page." under the button, or in the dialog                                                                                                                            |
-| Email refused by Relay         | Relay refuses the email                                         | "Some fields aren't valid."                                                                                                                                                                         |
-| Unexpected failure             | The count or the revoke fails for another reason                | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first |
+| State                           | When                                                                                       | What the user sees                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No access                       | The account isn't an Admin, or Relay refuses the list                                      | "You don't have access to this page." and nothing else                                                                                                                                                                                                                                                                                                                               |
+| Loading                         | The list hasn't loaded yet                                                                 | Placeholder rows ("Loading API keys…" for screen readers)                                                                                                                                                                                                                                                                                                                            |
+| Empty                           | No account has ever made a key                                                             | "No API keys yet" — "No account has made an API key."                                                                                                                                                                                                                                                                                                                                |
+| No match                        | The filters match no key                                                                   | "No keys match these filters" — "Check the email, or clear the filters." **Clear filters**                                                                                                                                                                                                                                                                                           |
+| Error                           | The list can't load                                                                        | "Something went wrong. Please try again." (or "Can't reach Relay. Check your connection."), "Reference: …" with a copy button, **Retry**                                                                                                                                                                                                                                             |
+| Error, list already shown       | Loading more fails                                                                         | The keys stay; the same error and **Retry** show under them                                                                                                                                                                                                                                                                                                                          |
+| Email not valid, typed          | **Filter** with a partial address                                                          | "Enter a valid email address." under the field; the list keeps its last filter                                                                                                                                                                                                                                                                                                       |
+| Email not valid, in the address | The page's address holds a partial address                                                 | The field shows it with "Enter a valid email address."; "The email filter needs a whole address" — "No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters." **Clear filters** replaces the list; "The email filter isn’t a valid address. Fix it or clear it to revoke keys." replaces the revoke button; nothing is asked of Relay |
+| Checking                        | Relay is counting the keys a revoke would take                                             | The button reads **Checking…** and is disabled                                                                                                                                                                                                                                                                                                                                       |
+| Confirm, one account            | The count found keys                                                                       | "Revoke {n} keys?" (or "Revoke 1 key?") — "Every active key of {email} stops working on its next request. You can't undo this." **Cancel** / **Revoke {n} keys**                                                                                                                                                                                                                     |
+| Confirm, every account          | The count found keys and no email filter is set                                            | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys** (disabled until the phrase matches)                                                                                                                                                                                                                           |
+| Wrong phrase                    | `Enter` with a phrase that doesn't match                                                   | "Type “revoke every key” exactly as shown." under the field; nothing is revoked                                                                                                                                                                                                                                                                                                      |
+| Checked again                   | The count was over a minute old, or the last try failed                                    | The new number in the title and "Keys may have changed since the first count, so it was checked again. Check the number, then revoke."                                                                                                                                                                                                                                               |
+| Revoking                        | The revoke is running                                                                      | **Revoking…**, disabled; **Cancel** and `Escape` wait for the answer                                                                                                                                                                                                                                                                                                                 |
+| Nothing to revoke               | The count is 0                                                                             | "{email} has no active keys." or "No account has an active key."                                                                                                                                                                                                                                                                                                                     |
+| Revoked                         | The revoke worked                                                                          | "Revoked {n} keys of {email}." or "Revoked {n} keys across every account."; the list reloads                                                                                                                                                                                                                                                                                         |
+| Revoked, count changed          | Relay revoked another number than it counted                                               | "… The check counted {m}: keys changed in between."                                                                                                                                                                                                                                                                                                                                  |
+| Too many requests, with a wait  | More than 10 checks and revokes in a minute                                                | "Too many requests — try again in {n} s." (in minutes from 2 minutes: "… in {n} min"), counting down; the buttons stay disabled until it ends                                                                                                                                                                                                                                        |
+| Too many requests, no wait      | Relay refuses without saying how long to wait                                              | "Too many requests — try again shortly."                                                                                                                                                                                                                                                                                                                                             |
+| Not an Admin, on revoke         | Relay refuses the count or the revoke                                                      | "You don't have access to this page." under the button, or in the dialog                                                                                                                                                                                                                                                                                                             |
+| Email refused by Relay          | Relay refuses the email                                                                    | "Some fields aren't valid."                                                                                                                                                                                                                                                                                                                                                          |
+| Outcome unknown                 | The answer to a revoke is lost: no answer, an answer that isn't Relay's, or a server error | In the dialog: "It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking."; also a notification ("Something went wrong. Reference: {reference}" or "Can't reach Relay. Check your connection."); the list reloads                                              |
+| Unexpected failure              | The count fails for another reason, or Relay refuses the revoke in another way             | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first                                                                                                                                                                                  |
 
 ## Known limitations
 
@@ -182,7 +201,10 @@ characters only.
 - **Data:** `GET /admin/api-keys` through `useGetAdminApiKeys` (an infinite query, one cache entry
   per filter set, providing `{ApiKey,'ADMIN_LIST'}`); `POST /admin/api-keys/revoke` through
   `useRevokeAdminApiKeys`, a dry run first, then the real revoke, which invalidates
-  `{ApiKey,'ADMIN_LIST'}` and `{ApiKey,'LIST'}` (the Admin's own keys are among them). The types
+  `{ApiKey,'ADMIN_LIST'}` and `{ApiKey,'LIST'}` (the Admin's own keys are among them) when it
+  succeeds and when its outcome is unknown (`isRevokeOutcomeUnknown`: no answer, an unreadable
+  answer or a 5xx), never after a refusal below 500. While the URL email is invalid,
+  `useGetAdminApiKeys(null)` skips the request. The types
   are hand-written in `entities/api-key/model` (the admin routes aren't in the OpenAPI document).
 - **Spec:** [`docs/specs/api-keys.md` → Admin bulk revoke](../specs/api-keys.md#admin-bulk-revoke)
   — the dry run, the typed phrase, the count's freshness and every refusal.
@@ -190,6 +212,7 @@ characters only.
   - The role check is for the screen only; the API's `403 FORBIDDEN` is what protects the data.
     A `403` on the list replaces the whole content with the access copy.
   - The URL email is read as raw text (`parseAsString`) and validated in the hook, not dropped by
-    a nuqs parser: a bad address must block the revoke, never turn into "every account".
+    a nuqs parser: a bad address must hold the list and block the revoke, never turn into "every
+    account".
   - The revoke body is never passed through `compactParams`: it would drop an empty `email` and
     widen the revoke to every account.

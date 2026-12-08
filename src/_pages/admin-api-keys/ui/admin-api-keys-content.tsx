@@ -11,7 +11,11 @@ import { H2, Text } from '@/shared/ui';
 
 import { ADMIN_API_KEYS_COPY } from '../config';
 import { useAdminApiKeysFilters } from '../model';
-import { NoApiKeysYet, NoMatchingApiKeys } from './admin-api-keys-empty-state';
+import {
+	EmailFilterNotValid,
+	NoApiKeysYet,
+	NoMatchingApiKeys,
+} from './admin-api-keys-empty-state';
 import { AdminApiKeysFilterBar } from './admin-api-keys-filter-bar';
 import { AdminApiKeysForbidden } from './admin-api-keys-forbidden';
 import { AdminApiKeysTable } from './admin-api-keys-table';
@@ -29,7 +33,8 @@ export function AdminApiKeysContent(): JSX.Element {
 		setStatus,
 		clearFilters,
 	} = useAdminApiKeysFilters();
-	const list = useGetAdminApiKeys(filters);
+	// A mistyped address must not list every account's keys as though it were no filter.
+	const list = useGetAdminApiKeys(isEmailInvalid ? null : filters);
 
 	// The role check above only picks what to render; the API's refusal is the one that counts.
 	if (list.error?.code === API_ERROR_CODES.FORBIDDEN) {
@@ -69,22 +74,26 @@ export function AdminApiKeysContent(): JSX.Element {
 					</>
 				)}
 			</section>
-			<AdminApiKeysTable
-				apiKeys={list.apiKeys}
-				hasMore={list.hasMore}
-				isLoading={list.isLoading}
-				isLoadingMore={list.isLoadingMore}
-				error={list.error}
-				emptyState={
-					hasFilters ? (
-						<NoMatchingApiKeys onClearFilters={clearFilters} />
-					) : (
-						<NoApiKeysYet />
-					)
-				}
-				onLoadMore={list.loadMore}
-				onRetry={list.refetch}
-			/>
+			{isEmailInvalid ? (
+				<EmailFilterNotValid onClearFilters={clearFilters} />
+			) : (
+				<AdminApiKeysTable
+					apiKeys={list.apiKeys}
+					hasMore={list.hasMore}
+					isLoading={list.isLoading}
+					isLoadingMore={list.isLoadingMore}
+					error={list.error}
+					emptyState={
+						hasFilters ? (
+							<NoMatchingApiKeys onClearFilters={clearFilters} />
+						) : (
+							<NoApiKeysYet />
+						)
+					}
+					onLoadMore={list.loadMore}
+					onRetry={list.refetch}
+				/>
+			)}
 		</>
 	);
 }
