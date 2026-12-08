@@ -1,0 +1,543 @@
+import { StrictMode } from 'react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import { applyJobEvent, type Job } from '@/entities/job';
+import type { Pipeline } from '@/entities/pipeline';
+
+import { api, type InvalidationTag } from '@/shared/api';
+import { apiUrl, fail, ok, server } from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+import { formatDateTime } from '@/shared/lib';
+
+import {
+	fakeUuid,
+	FIXTURE_TIMES,
+	job,
+	jobError,
+	jobUpdatedEvent,
+	pipeline,
+} from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { JobDetailsPage } from './job-details';
+
+const PIPELINE_ID = '3f1e2d4c-5b6a-4798-8a9b-0c1d2e3f4a5b';
+const REQUEST_ID = '0c8f2a6e-1b3d-4e5f-9a7b-6c5d4e3f2a1b';
+const LATER = '2026-12-01T09:00:06.000Z';
+
+const NOT_FOUND = "This job doesn't exist, or isn't yours.";
+const FAILED_PIPELINE_WARNING =
+	"This import's pipeline failed, so retrying saves the products but starts no batches. Start a new import instead.";
+const MAYBE_FAILED_PIPELINE_WARNING =
+	"If this import's pipeline failed, retrying saves the products but starts no batches. Start a new import instead.";
+
+type Answer = Job | (() => Response | Promise<Response>);
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+function deferred() {
+	let release!: () => void;
+	const promise = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return { promise, release };
+}
+
+function answerJob(id: string, answer: Answer): string[] {
+	const reads: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(id)}`, () => {
+			reads.push(id);
+			return typeof answer === 'function' ? answer() : ok(answer);
+		}),
+	);
+	return reads;
+}
+
+function answerPipeline(
+	answer: Pipeline | (() => Response | Promise<Response>),
+): string[] {
+	const reads: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(PIPELINE_ID)}`, () => {
+			reads.push(PIPELINE_ID);
+			return typeof answer === 'function' ? answer() : ok(answer);
+		}),
+	);
+	return reads;
+}
+
+function answerRetry(dead: Job): string[] {
+	const searches: string[] = [];
+	server.use(
+		http.post(`${apiUrl}${API_ROUTES.JOBS.RETRY(dead.id)}`, ({ request }) => {
+			searches.push(new URL(request.url).search);
+			return ok(
+				{
+					...dead,
+					status: 'QUEUED',
+					attempts: 0,
+					error: null,
+					progress: null,
+					startedAt: null,
+					finishedAt: null,
+					updatedAt: LATER,
+				},
+				{ status: 202 },
+			);
+		}),
+	);
+	return searches;
+}
+
+function renderPage(id: string) {
+	const user = userEvent.setup();
+	const view = renderWithProviders(
+		<StrictMode>
+			<JobDetailsPage id={id} />
+		</StrictMode>,
+	);
+	return { ...view, user };
+}
+
+const title = (name: string) =>
+	screen.findByRole('heading', { level: 1, name });
+
+function fact(label: string): HTMLElement | null {
+	return (
+		screen.queryByText(label, { selector: 'dt *' })?.closest('div') ?? null
+	);
+}
+
+function deadImport(): Job {
+	return job({
+		type: 'import.csv',
+		status: 'DEAD_LETTERED',
+		pipelineId: PIPELINE_ID,
+		error: jobError('TERMINAL_FAILURE'),
+	});
+}
+
+describe('JobDetailsPage: finding the job', () => {
+	it.each([
+		'not-a-uuid',
+		'123',
+		`${PIPELINE_ID}0`,
+		'3f1e2d4c-5b6a-4798-8a9b-0c1d2e3f4a5g',
+	])(
+		'WHEN the id is not a UUID (%s) THEN the not-found copy shows and nothing is asked (X-VAL-03, JOB-14)',
+		async (id) => {
+			const asked: string[] = [];
+			server.use(
+				http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}/*`, ({ request }) => {
+					asked.push(request.url);
+					return ok(job());
+				}),
+			);
+
+			renderPage(id);
+
+			expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
+			expect(screen.getByText('Job not found')).toBeInTheDocument();
+			await settle();
+			expect(asked).toStrictEqual([]);
+			expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+		},
+	);
+
+	it('WHEN the job answers 404 JOB_NOT_FOUND THEN the not-found copy shows, with no Retry and no alert (JOB-14, X-STATE-01)', async () => {
+		const id = fakeUuid();
+		answerJob(id, () => fail(404, 'JOB_NOT_FOUND', 'Job not found'));
+
+		renderPage(id);
+
+		expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('WHEN a shown job is read again and answers 404 THEN the not-found copy replaces it (JOB-14)', async () => {
+		const subject = job({ status: 'RUNNING' });
+		let gone = false;
+		answerJob(subject.id, () =>
+			gone ? fail(404, 'JOB_NOT_FOUND', 'Job not found') : ok(subject),
+		);
+		const { store } = renderPage(subject.id);
+		await title('Mock job');
+
+		gone = true;
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Job', id: subject.id }]),
+			);
+		});
+
+		expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', { level: 1, name: 'Mock job' }),
+		).toBeNull();
+	});
+
+	it('WHILE the job is on its way THEN "Loading job…" is announced (X-STATE-01)', async () => {
+		const subject = job({ status: 'SUCCEEDED' });
+		const held = deferred();
+		answerJob(subject.id, async () => {
+			await held.promise;
+			return ok(subject);
+		});
+
+		renderPage(subject.id);
+
+		expect(await screen.findByRole('status')).toHaveTextContent('Loading job…');
+		held.release();
+		expect(await title('Mock job')).toBeInTheDocument();
+		expect(screen.queryByText('Loading job…')).toBeNull();
+	});
+
+	it('WHEN the job fails with an unexpected error THEN the message, its reference and Retry show; Retry reads it again (X-STATE-01, X-STATE-02)', async () => {
+		const subject = job({ status: 'SUCCEEDED' });
+		let broken = true;
+		const reads = answerJob(subject.id, () =>
+			broken
+				? fail(500, 'INTERNAL_ERROR', 'Internal error', {
+						requestId: REQUEST_ID,
+					})
+				: ok(subject),
+		);
+		const { user } = renderPage(subject.id);
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+		expect(alert).toHaveTextContent(`Reference: ${REQUEST_ID}`);
+
+		broken = false;
+		const before = reads.length;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(await title('Mock job')).toBeInTheDocument();
+		expect(reads.length).toBe(before + 1);
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('WHEN Relay gives no answer at all THEN the network copy and Retry show, with no reference (X-STATE-01)', async () => {
+		const id = fakeUuid();
+		answerJob(id, () => HttpResponse.error());
+
+		renderPage(id);
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent(
+			"Can't reach Relay. Check your connection.",
+		);
+		expect(alert).not.toHaveTextContent('Reference:');
+		expect(
+			within(alert).getByRole('button', { name: 'Retry' }),
+		).toBeInTheDocument();
+	});
+});
+
+describe('JobDetailsPage: what it shows', () => {
+	it('WHEN a succeeded import of a pipeline opens THEN its status, attempts, times, Took, Reference, pipeline link, result, input and the error report show (JOB-01, JOB-04, JOB-13, JOB-17)', async () => {
+		const subject = job({
+			type: 'import.csv',
+			status: 'SUCCEEDED',
+			pipelineId: PIPELINE_ID,
+		});
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		expect(await title('Import')).toBeInTheDocument();
+		expect(screen.getByText('Done')).toBeInTheDocument();
+		expect(fact('Attempts')).toHaveTextContent('1 of 5');
+		expect(fact('Created')).toHaveTextContent(
+			formatDateTime(FIXTURE_TIMES.created),
+		);
+		expect(fact('Latest start')).toHaveTextContent(
+			formatDateTime(FIXTURE_TIMES.started),
+		);
+		expect(fact('Finished')).toHaveTextContent(
+			formatDateTime(FIXTURE_TIMES.finished),
+		);
+		expect(fact('Took')).toHaveTextContent('3.5 s');
+		expect(fact('Reference')).toHaveTextContent(subject.correlationId);
+		expect(
+			screen.getByRole('button', { name: 'Copy reference' }),
+		).toBeInTheDocument();
+		expect(
+			within(fact('Pipeline') as HTMLElement).getByRole('link', {
+				name: 'View pipeline',
+			}),
+		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(PIPELINE_ID));
+
+		expect(
+			screen.getByRole('heading', { level: 2, name: 'Result' }),
+		).toBeInTheDocument();
+		expect(fact('Rows read')).toHaveTextContent('120');
+		expect(fact('Invalid rows')).toHaveTextContent('2');
+		expect(
+			screen.getByRole('heading', { level: 2, name: 'Input' }),
+		).toBeInTheDocument();
+		expect(fact('File key')).toHaveTextContent(
+			(subject.payload as { key: string }).key,
+		);
+		expect(
+			screen.getByRole('button', { name: 'Download error report' }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+	});
+
+	it('WHEN the job is waiting and has not started THEN no start, finish or Took shows, and no Result section (JOB-04)', async () => {
+		const subject = job({ status: 'QUEUED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		expect(screen.getByText('Waiting')).toBeInTheDocument();
+		expect(fact('Latest start')).toBeNull();
+		expect(fact('Finished')).toBeNull();
+		expect(fact('Took')).toBeNull();
+		expect(fact('Pipeline')).toBeNull();
+		expect(
+			screen.queryByRole('heading', { level: 2, name: 'Result' }),
+		).toBeNull();
+	});
+
+	it('WHEN an attempt failed and a retry is coming THEN Retrying shows with "Attempt n failed: …" once (JOB-03)', async () => {
+		const subject = job({
+			status: 'QUEUED',
+			attempts: 1,
+			error: jobError('ATTEMPT_FAILED'),
+		});
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		expect(screen.getByText('Retrying')).toBeInTheDocument();
+		expect(screen.getAllByText('Attempt 1 failed: Timed out')).toHaveLength(1);
+	});
+
+	it('WHEN the job used no AI THEN no AI cost and no tokens show (JOB-05)', async () => {
+		const subject = job({ status: 'SUCCEEDED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		expect(fact('AI cost (estimate)')).toBeNull();
+		expect(fact('AI tokens')).toBeNull();
+	});
+
+	it('WHEN an AI batch reports a cost THEN it shows as an estimate with its tokens and no model name (JOB-05, M10)', async () => {
+		const subject = job({ type: 'ai.enrich', status: 'SUCCEEDED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('AI enrichment');
+		expect(fact('AI cost (estimate)')).toHaveTextContent('$0.0012');
+		expect(fact('AI tokens')).toHaveTextContent('1,840 in · 420 out');
+		expect(screen.queryByText(/claude|sonnet|haiku|opus/i)).toBeNull();
+	});
+});
+
+describe('JobDetailsPage: actions', () => {
+	it.each([
+		[
+			'a running import of a pipeline',
+			false,
+			'import.csv',
+			'RUNNING',
+			PIPELINE_ID,
+		],
+		[
+			'a waiting import of a pipeline',
+			false,
+			'import.csv',
+			'QUEUED',
+			PIPELINE_ID,
+		],
+		['a running import alone', true, 'import.csv', 'RUNNING', null],
+		[
+			'a running image batch of a pipeline',
+			true,
+			'image.process',
+			'RUNNING',
+			PIPELINE_ID,
+		],
+		['a running mock job', true, 'MOCK', 'RUNNING', null],
+	] as const)(
+		'WHEN the job is %s THEN Cancel shows: %s (U13, JOB-06)',
+		async (_name, offersCancel, type, status, pipelineId) => {
+			const subject = job({ type, status, pipelineId });
+			answerJob(subject.id, subject);
+
+			renderPage(subject.id);
+
+			await screen.findByRole('heading', { level: 1 });
+			expect(screen.queryByRole('button', { name: 'Cancel' }) !== null).toBe(
+				offersCancel,
+			);
+		},
+	);
+
+	it('WHEN a failed import belongs to a FAILED pipeline THEN Retry waits for the pipeline, then both actions warn and point to a new import (JOB-19)', async () => {
+		const subject = deadImport();
+		answerJob(subject.id, subject);
+		const held = deferred();
+		const pipelineReads = answerPipeline(async () => {
+			await held.promise;
+			return ok(pipeline({ id: PIPELINE_ID, status: 'FAILED' }));
+		});
+		const retried = answerRetry(subject);
+		const { user } = renderPage(subject.id);
+
+		await title('Import');
+		expect(screen.getByText("Can't be fixed by retrying")).toBeInTheDocument();
+		await waitFor(() => expect(pipelineReads.length).toBeGreaterThan(0));
+		expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
+
+		held.release();
+
+		for (const action of ['Retry', 'Start over'] as const) {
+			await user.click(await screen.findByRole('button', { name: action }));
+			const dialog = await screen.findByRole('dialog');
+			expect(dialog).toHaveTextContent(FAILED_PIPELINE_WARNING);
+			expect(
+				within(dialog).getByRole('link', { name: 'Start a new import' }),
+			).toHaveAttribute('href', ROUTING_PATH.IMPORTS.NEW);
+			await user.click(within(dialog).getByRole('button', { name: 'Back' }));
+			await waitFor(() =>
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+			);
+		}
+		expect(retried).toHaveLength(0);
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+		await user.click(
+			within(await screen.findByRole('dialog')).getByRole('button', {
+				name: 'Retry anyway',
+			}),
+		);
+
+		await waitFor(() => expect(retried).toStrictEqual(['']));
+		await waitFor(() =>
+			expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull(),
+		);
+		expect(await screen.findByText('Waiting')).toBeInTheDocument();
+	});
+
+	it('WHEN a failed import belongs to a pipeline that finished with errors THEN Retry sends at once, with no warning (JOB-19)', async () => {
+		const subject = deadImport();
+		answerJob(subject.id, subject);
+		answerPipeline(
+			pipeline({ id: PIPELINE_ID, status: 'COMPLETED_WITH_ERRORS' }),
+		);
+		const retried = answerRetry(subject);
+		const { user } = renderPage(subject.id);
+
+		await user.click(await screen.findByRole('button', { name: 'Retry' }));
+
+		await waitFor(() => expect(retried).toStrictEqual(['']));
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it.each([
+		[
+			'is still running',
+			() => ok(pipeline({ id: PIPELINE_ID, status: 'RUNNING' })),
+		],
+		["can't be read", () => fail(500, 'INTERNAL_ERROR', 'Internal error')],
+	])(
+		'WHEN the pipeline of a failed import %s THEN Retry warns that it may have failed (JOB-19)',
+		async (_name, answer) => {
+			const subject = deadImport();
+			answerJob(subject.id, subject);
+			answerPipeline(answer);
+			const retried = answerRetry(subject);
+			const { user } = renderPage(subject.id);
+
+			await user.click(await screen.findByRole('button', { name: 'Retry' }));
+
+			expect(await screen.findByRole('dialog')).toHaveTextContent(
+				MAYBE_FAILED_PIPELINE_WARNING,
+			);
+			expect(retried).toHaveLength(0);
+		},
+	);
+
+	it('WHEN a failed batch belongs to a pipeline THEN its pipeline is not asked and Retry shows at once (JOB-19)', async () => {
+		const subject = job({
+			type: 'ai.enrich',
+			status: 'DEAD_LETTERED',
+			pipelineId: PIPELINE_ID,
+		});
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		expect(
+			await screen.findByRole('button', { name: 'Retry' }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
+	});
+});
+
+describe('JobDetailsPage: live updates', () => {
+	it('WHEN a job.updated event patches the job THEN the page shows it without a request; WHEN it turns final THEN one read brings Took (JOB-15)', async () => {
+		const running = job({ status: 'RUNNING' });
+		let answer: Job = running;
+		const reads = answerJob(running.id, () => ok(answer));
+		const { store } = renderPage(running.id);
+		await title('Mock job');
+		expect(screen.getByText('1 of 3')).toBeInTheDocument();
+		const firstReads = reads.length;
+
+		await act(async () => {
+			store.dispatch(
+				applyJobEvent(
+					jobUpdatedEvent(running, {
+						progress: { processed: 2, total: 3, message: 'Step 2' },
+						updatedAt: '2026-12-01T09:00:03.000Z',
+					}),
+				),
+			);
+			await settle();
+		});
+
+		expect(screen.getByText('2 of 3')).toBeInTheDocument();
+		expect(screen.getByText('Step 2')).toBeInTheDocument();
+		expect(reads).toHaveLength(firstReads);
+
+		const done = {
+			...running,
+			status: 'SUCCEEDED',
+			progress: { processed: 3, total: 3 },
+			result: { sleptMs: 30 },
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: LATER,
+		} as Job;
+		answer = done;
+		let tags: InvalidationTag[] = [];
+		await act(async () => {
+			tags = store.dispatch(applyJobEvent(jobUpdatedEvent(done)));
+			await settle();
+		});
+		expect(screen.getByText('Done')).toBeInTheDocument();
+		expect(tags).toContainEqual({ type: 'Job', id: running.id });
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(tags));
+		});
+
+		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
+		expect(reads).toHaveLength(firstReads + 1);
+	});
+});

@@ -12,7 +12,7 @@ import {
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatRelativeTime } from '@/shared/lib';
+import { formatDateTime, formatRelativeTime } from '@/shared/lib';
 import {
 	TableCell,
 	TableRow,
@@ -21,8 +21,6 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@/shared/ui';
-
-import { formatDateTime } from '../lib';
 
 const VIEW_PIPELINE = 'View pipeline';
 

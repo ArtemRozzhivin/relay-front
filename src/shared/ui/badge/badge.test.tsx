@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -65,7 +66,7 @@ describe('Badge', () => {
 	it('WHEN a toned badge renders as its child link THEN the link keeps the label as its name and holds the icon', () => {
 		render(
 			<Badge tone="done" asChild>
-				<a href="/jobs/1">Done</a>
+				<Link href="/jobs/1">Done</Link>
 			</Badge>,
 		);
 
