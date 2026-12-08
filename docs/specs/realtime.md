@@ -433,5 +433,63 @@ jobs to make up for missed events (RT-14).
 
 ### Provider
 
-Written by F3.4 when it builds the provider: its files, how it wires the listeners, the timers and
-the batcher, and its tests. Everything above this section is the C8 contract, frozen at G1.
+Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
+
+**Files** (`src/app/providers/`):
+
+- `realtime-provider.tsx` — the client component `Provider.tsx` mounts inside `SessionGate`. One
+  effect, keyed on the store: `startRealtimeRuntime(store)`, whose return value is the cleanup.
+- `realtime/realtime-runtime.ts` — follows the session. A **store subscriber** (not a React effect)
+  computes the socket's owner: the viewer's id while `signed-in`, else `null`. When it changes it
+  closes the current connection and, for a new owner, opens another. So the socket goes inside the
+  very dispatch that ends the session (`signedOut`, `sessionEnded`), before React re-renders, and
+  a `signedIn` with another user id (a refresh that answers another account) re-creates it; a
+  `signedIn` for the same id (a proactive refresh) leaves it alone. The owner is updated before
+  closing or opening, since both dispatch status actions and re-enter the subscriber.
+- `realtime/realtime-connection.ts` — one socket and everything tied to it:
+  `openRealtimeConnection(store)` → `{ close }`.
+- `realtime/invalidation-window.ts` — `windowFor` (L26): `{Job,'LIST'}` from
+  `selectLoadedJobListPages`, `{Product,'LIST'}` from `selectLoadedProductPages`, read from the
+  store when the tag becomes pending; every other tag `INVALIDATION_BATCH_MS`.
+
+**Opening a connection:** `createRelaySocket()` (typed with `job.updated` only, so nothing can be
+emitted), one `createInvalidationBatcher({ dispatch: store.dispatch, windowFor })`, the listeners,
+then `socketCreated()`, one re-derive (an offline browser shows Offline at once), the 30 s mark,
+and `connect()`.
+
+| Listener on                                    | Does                                                                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| socket `connect`                               | clears the mark and any retry timer; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product'])`                                                |
+| socket `disconnect`                            | if it was live, starts a new 30 s mark from now; `socketDisconnected(conditions)`; if `!socket.active` (`io server disconnect`), `connect()` after 5 s |
+| socket `connect_error`                         | re-derive; `'unauthorized'` → `refreshSession()` → `connect()` / `clearAccessToken()` + `sessionEnded({ reason: 'expired' })` / `connect()` after 5 s  |
+| socket `job.updated`                           | `selectCachedJobType` first, then `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`; the union → `batcher.schedule`           |
+| Manager `reconnect_attempt`, `reconnect_error` | re-derive                                                                                                                                              |
+| Manager `reconnect_failed`                     | `socketReconnectFailed()`                                                                                                                              |
+| window `online`, `offline`                     | re-derive                                                                                                                                              |
+
+The conditions are `navigator.onLine`, whether this socket was ever live, and whether the 30 s mark
+has passed. The mark is a timer started when the socket is created and again when it leaves `live`
+(a `disconnect` before the first `connect` does not restart it); `connect` clears it. Reducer rules
+(`live` only from `connect`, nothing from `idle`) stay in the slice.
+
+**Closing** (`close()`, idempotent): mark the connection closed, `batcher.dispose()`, clear the
+mark and the retry timer, remove every listener it added (socket, Manager, window) by reference,
+`socket.disconnect()`, then `socketClosed()` → `idle`. The listeners go before the disconnect, so
+our own `io client disconnect` never reaches the handlers.
+
+**Races handled:** a refresh that resolves after its connection closed (sign-out, another account,
+unmount) does nothing: no `connect()` on the old socket, no `sessionEnded` for a newer session; a
+retry timer is cleared on close; a disposed socket's late events reach no listener; React Strict
+Mode's second effect run finds the first socket already disconnected.
+
+**Tests:** `realtime-provider.test.tsx`, with `vi.mock('socket.io-client')` (the F1.9 fake socket
+and its Manager), fake `setTimeout`, `Date` and `performance`, a real store, and MSW for the
+refresh and the refetches. Lifecycle (signed-in → one socket and `connect()`, signed-out →
+`disconnect()` and no listeners left, a new sign-in → a new socket, unmount, Strict Mode); the
+session changing mid-connect (same user: same socket, new token at the handshake; another user:
+new socket, the old one's late events ignored); every status rule, including `reconnect_attempt`
+on the Manager vs the socket and the 30 s mark counted from the drop; one invalidation per
+`connect` with the pending tags in it; a `429` refetch not retried; `connect_error 'unauthorized'`
+with each refresh answer and its races; the reactions and their windows; the two bursts (500 events
+in 5 s with 3 job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no `GET /jobs/:id`;
+100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`).

@@ -1453,7 +1453,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     status → row patched, no tag; changed status → `{Job,'LIST'}`, row not patched; final →
     `{Job,id}`; unknown id → `{Job,'LIST'}` and no request; 200 events → no requests.
 
-- [ ] **F3.4 · Realtime provider** · lane R · deps F3.3, F4.1, F6.1, F2.3 · W4 · ⚠ fills the F1.10 slot; joins lanes J, P, C
+- [x] **F3.4 · Realtime provider** · lane R · deps F3.3, F4.1, F6.1, F2.3 · W4 · ⚠ fills the F1.10 slot; joins lanes J, P, C
   - **Files:** `src/app/providers/realtime-provider.tsx`, `src/app/providers/realtime/**`,
     `docs/specs/realtime.md` (Implementation section only; the rest is C8).
   - **Build:** socket created on `signed-in`, disposed on signed-out, re-created after a new sign-in;
