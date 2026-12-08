@@ -1,0 +1,278 @@
+import { act, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { Job } from '@/entities/job';
+import type { Pipeline, PipelineJobCounts } from '@/entities/pipeline';
+
+import { IMPORT_QUIET_MS } from '@/shared/config';
+import { Button } from '@/shared/ui';
+
+import { job, jobError, type JobFixture, pipeline } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { PipelineStages } from './pipeline-stages';
+
+function importOf(subject: Pipeline, overrides: JobFixture<'import.csv'>): Job {
+	return job({
+		type: 'import.csv',
+		pipelineId: subject.id,
+		...overrides,
+		id: subject.importJobId,
+	});
+}
+
+function running(jobs: PipelineJobCounts = { 'import.csv': { RUNNING: 1 } }) {
+	return pipeline({ status: 'RUNNING', jobs });
+}
+
+function stageItem(title: string): HTMLElement {
+	const item = screen.getByRole('heading', { name: title }).closest('li');
+	if (item === null) throw new Error(`No stage named ${title}`);
+	return item;
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
+	it('WHEN a RUNNING import stage renders THEN it shows rows read and no Cancel button', () => {
+		const subject = running();
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, {
+					status: 'RUNNING',
+					progress: { processed: 1500 },
+				})}
+			/>,
+		);
+
+		const stage = stageItem('Import');
+		expect(within(stage).getByText('Running')).toBeInTheDocument();
+		expect(within(stage).getByText('1,500 rows read')).toBeInTheDocument();
+		expect(
+			within(stage).getByRole('progressbar', { name: 'Progress' }),
+		).not.toHaveAttribute('aria-valuenow');
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(screen.queryByText(/cancel|stop/i)).not.toBeInTheDocument();
+	});
+
+	it('WHEN a running import reports nothing for IMPORT_QUIET_MS THEN it reads "Finishing import…" (R14)', () => {
+		vi.useFakeTimers();
+		const subject = running();
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, {
+					status: 'RUNNING',
+					progress: { processed: 120 },
+				})}
+			/>,
+		);
+		expect(screen.queryByText('Finishing import…')).not.toBeInTheDocument();
+
+		act(() => {
+			vi.advanceTimersByTime(IMPORT_QUIET_MS);
+		});
+
+		expect(within(stageItem('Import')).getByRole('status')).toHaveTextContent(
+			'Finishing import…',
+		);
+		expect(screen.getByText('120 rows read')).toBeInTheDocument();
+	});
+
+	it('WHEN the import succeeded with bad rows THEN it shows the counts, the samples and the download only', () => {
+		const subject = running({
+			'import.csv': { SUCCEEDED: 1 },
+			'ai.enrich': { QUEUED: 6 },
+		});
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, { status: 'SUCCEEDED' })}
+			/>,
+		);
+
+		const stage = stageItem('Import');
+		expect(within(stage).getByText('Imported')).toBeInTheDocument();
+		expect(within(stage).getByText('118')).toBeInTheDocument();
+		expect(
+			within(stage).getByRole('table', { name: 'Sample bad rows' }),
+		).toBeInTheDocument();
+		expect(
+			within(stage)
+				.getAllByRole('button')
+				.map((button) => button.textContent),
+		).toStrictEqual(['Download error report']);
+	});
+
+	it('WHEN the import failed THEN it explains why, with no retry or cancel', () => {
+		const subject = pipeline({
+			status: 'FAILED',
+			jobs: {
+				'import.csv': { DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+		});
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, {
+					status: 'DEAD_LETTERED',
+					error: jobError('TERMINAL_FAILURE', {
+						message: 'The file has no sku, price column',
+					}),
+				})}
+			/>,
+		);
+
+		const stage = stageItem('Import');
+		expect(
+			within(stage).getByText("Can't be fixed by retrying"),
+		).toBeInTheDocument();
+		expect(
+			within(stage).getByText('The file has no sku, price column'),
+		).toBeInTheDocument();
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(
+			within(stageItem('Images')).getByText('Not started'),
+		).toBeInTheDocument();
+	});
+});
+
+describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIPE-05', () => {
+	it('WHEN batches are going THEN each stage shows its per-batch progress', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'ai.enrich': {
+						SUCCEEDED: 11,
+						DEAD_LETTERED: 1,
+						RUNNING: 2,
+						QUEUED: 36,
+					},
+				})}
+			/>,
+		);
+
+		const enrich = stageItem('AI enrichment');
+		expect(
+			within(enrich).getByRole('progressbar', {
+				name: 'AI enrichment progress',
+			}),
+		).toHaveAttribute('aria-valuetext', '12 of 50 batches done, 1 failed');
+		expect(
+			within(enrich).getByText('12 of 50 batches done, 1 failed'),
+		).toBeInTheDocument();
+		expect(
+			within(stageItem('Images')).getByText('No products needed images'),
+		).toBeInTheDocument();
+		expect(
+			screen
+				.getAllByRole('listitem')
+				.map((item) => within(item).getByRole('heading').textContent),
+		).toStrictEqual(['Import', 'AI enrichment', 'Images', 'Summary']);
+	});
+
+	it('WHEN a batch is retried after the pipeline finished THEN its stage says the status and summary stay (PIPE-14)', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={pipeline({
+					status: 'COMPLETED_WITH_ERRORS',
+					jobs: {
+						'import.csv': { SUCCEEDED: 1 },
+						'ai.enrich': { SUCCEEDED: 5, RUNNING: 1 },
+						'pipeline.finalize': { SUCCEEDED: 1 },
+					},
+				})}
+			/>,
+		);
+
+		expect(
+			within(stageItem('AI enrichment')).getByText(
+				'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
+			),
+		).toBeInTheDocument();
+		expect(
+			within(stageItem('Summary')).getByText('Completed with errors'),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN the summary step failed and the page passes an action THEN the summary stage holds it', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'pipeline.finalize': { DEAD_LETTERED: 1 },
+				})}
+				summaryAction={<Button type="button">Retry</Button>}
+			/>,
+		);
+
+		const summary = stageItem('Summary');
+		expect(
+			within(summary).getByText('Summary step failed'),
+		).toBeInTheDocument();
+		expect(
+			within(summary).getByRole('button', { name: 'Retry' }),
+		).toBeInTheDocument();
+	});
+});
+
+describe('PipelineStages: compact — OVER-01', () => {
+	it('WHEN compact THEN the four stages show as rows with their status and progress, without actions or samples', () => {
+		const subject = running({
+			'import.csv': { SUCCEEDED: 1 },
+			'ai.enrich': { SUCCEEDED: 3, RUNNING: 1, QUEUED: 2 },
+			'image.process': { SUCCEEDED: 2 },
+		});
+		renderWithProviders(
+			<PipelineStages
+				variant="compact"
+				pipeline={subject}
+				importJob={importOf(subject, { status: 'SUCCEEDED' })}
+			/>,
+		);
+
+		const rows = within(
+			screen.getByRole('list', { name: 'Pipeline stages' }),
+		).getAllByRole('listitem');
+		expect(rows.map((row) => row.textContent)).toStrictEqual([
+			'ImportDone118 imported, 2 invalid',
+			'AI enrichmentRunning3 of 6 batches done',
+			'ImagesDone2 of 2 batches done',
+			'SummaryWaiting',
+		]);
+		expect(
+			screen.getByRole('progressbar', { name: 'AI enrichment progress' }),
+		).toHaveAttribute('aria-valuenow', '50');
+		expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(screen.queryByRole('table')).not.toBeInTheDocument();
+	});
+
+	it('WHEN compact and the import goes quiet THEN the row reads "Finishing import…", with no Cancel', () => {
+		vi.useFakeTimers();
+		const subject = running();
+		renderWithProviders(
+			<PipelineStages
+				variant="compact"
+				pipeline={subject}
+				importJob={importOf(subject, {
+					status: 'RUNNING',
+					progress: { processed: 500 },
+				})}
+			/>,
+		);
+
+		act(() => {
+			vi.advanceTimersByTime(IMPORT_QUIET_MS);
+		});
+
+		expect(screen.getByRole('status')).toHaveTextContent('Finishing import…');
+		expect(screen.getByText('500 rows read')).toBeInTheDocument();
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+});

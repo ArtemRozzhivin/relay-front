@@ -1,0 +1,512 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Job } from '@/entities/job';
+import type {
+	Pipeline,
+	PipelineJobCounts,
+	PipelineStatus,
+} from '@/entities/pipeline';
+
+import {
+	job,
+	jobError,
+	type JobFixture,
+	pipeline,
+	pipelineSummary,
+} from '@/__tests__/fixtures';
+
+import { derivePipelineStages } from './derive-pipeline-stages';
+
+function importOf(subject: Pipeline, overrides: JobFixture<'import.csv'>): Job {
+	return job({
+		type: 'import.csv',
+		pipelineId: subject.id,
+		...overrides,
+		id: subject.importJobId,
+	});
+}
+
+function pipelineWith(
+	status: PipelineStatus,
+	jobs: PipelineJobCounts,
+	rest: Partial<Pipeline> = {},
+): Pipeline {
+	return pipeline({ status, jobs, ...rest });
+}
+
+describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/domain.md:241-259', () => {
+	it.each<{
+		name: string;
+		status: PipelineStatus;
+		jobs: PipelineJobCounts;
+		enrich: [state: string, label: string, detail: string];
+		images: [state: string, label: string, detail: string];
+	}>([
+		{
+			name: 'the import is queued, nothing fanned out',
+			status: 'RUNNING',
+			jobs: { 'import.csv': { QUEUED: 1 } },
+			enrich: ['waiting', 'Waiting', 'Waiting for the import'],
+			images: ['waiting', 'Waiting', 'Waiting for the import'],
+		},
+		{
+			name: 'the import is reading rows',
+			status: 'RUNNING',
+			jobs: { 'import.csv': { RUNNING: 1 } },
+			enrich: ['waiting', 'Waiting', 'Waiting for the import'],
+			images: ['waiting', 'Waiting', 'Waiting for the import'],
+		},
+		{
+			name: 'the import fanned out but is still running',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { RUNNING: 1 },
+				'ai.enrich': { QUEUED: 50 },
+			},
+			enrich: ['running', 'Running', '0 of 50 batches done'],
+			images: ['nothing-to-do', 'Nothing to do', 'No products needed images'],
+		},
+		{
+			name: 'batches are going, one failed',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': {
+					SUCCEEDED: 11,
+					DEAD_LETTERED: 1,
+					RUNNING: 2,
+					QUEUED: 36,
+				},
+				'image.process': { SUCCEEDED: 17, CANCELLED: 1, RUNNING: 2 },
+			},
+			enrich: ['running', 'Running', '12 of 50 batches done, 1 failed'],
+			images: ['running', 'Running', '18 of 20 batches done, 1 failed'],
+		},
+		{
+			name: 'the import succeeded and wrote no AI batch',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { SUCCEEDED: 1 },
+			},
+			enrich: [
+				'nothing-to-do',
+				'Nothing to do',
+				'No products needed enriching',
+			],
+			images: ['done', 'Done', '1 of 1 batch done'],
+		},
+		{
+			name: 'the import succeeded and wrote no batch at all',
+			status: 'RUNNING',
+			jobs: { 'import.csv': { SUCCEEDED: 1 } },
+			enrich: [
+				'nothing-to-do',
+				'Nothing to do',
+				'No products needed enriching',
+			],
+			images: ['nothing-to-do', 'Nothing to do', 'No products needed images'],
+		},
+		{
+			name: 'the import dead-lettered before it fanned out (summary pending)',
+			status: 'RUNNING',
+			jobs: { 'import.csv': { DEAD_LETTERED: 1 } },
+			enrich: [
+				'not-started',
+				'Not started',
+				'The import didn’t finish, so no batches were handed out.',
+			],
+			images: [
+				'not-started',
+				'Not started',
+				'The import didn’t finish, so no batches were handed out.',
+			],
+		},
+		{
+			name: 'FAILED: the import failed before fan-out',
+			status: 'FAILED',
+			jobs: {
+				'import.csv': { DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			enrich: [
+				'not-started',
+				'Not started',
+				'The import didn’t finish, so no batches were handed out.',
+			],
+			images: [
+				'not-started',
+				'Not started',
+				'The import didn’t finish, so no batches were handed out.',
+			],
+		},
+		{
+			name: 'FAILED, its import retried to success afterwards (no batches start)',
+			status: 'FAILED',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			enrich: [
+				'not-started',
+				'Not started',
+				'The import didn’t finish, so no batches were handed out.',
+			],
+			images: [
+				'not-started',
+				'Not started',
+				'The import didn’t finish, so no batches were handed out.',
+			],
+		},
+		{
+			name: 'COMPLETED',
+			status: 'COMPLETED',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			enrich: ['done', 'Done', '6 of 6 batches done'],
+			images: ['nothing-to-do', 'Nothing to do', 'No products needed images'],
+		},
+		{
+			name: 'COMPLETED_WITH_ERRORS, some batches failed',
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 5, DEAD_LETTERED: 1 },
+				'image.process': { DEAD_LETTERED: 2, CANCELLED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			enrich: [
+				'done-with-errors',
+				'Done with errors',
+				'6 of 6 batches done, 1 failed',
+			],
+			images: ['failed', 'Failed', '3 of 3 batches done, 3 failed'],
+		},
+	])(
+		'WHEN $name THEN the batch stages follow the counts',
+		({ status, jobs, enrich, images }) => {
+			const stages = derivePipelineStages(pipelineWith(status, jobs));
+
+			expect([
+				stages.enrich.state,
+				stages.enrich.label,
+				stages.enrich.detail,
+			]).toStrictEqual(enrich);
+			expect([
+				stages.images.state,
+				stages.images.label,
+				stages.images.detail,
+			]).toStrictEqual(images);
+		},
+	);
+
+	it('WHEN a stage has batches THEN its progress is per batch, from done over total', () => {
+		const stages = derivePipelineStages(
+			pipelineWith('RUNNING', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': {
+					SUCCEEDED: 11,
+					DEAD_LETTERED: 1,
+					RUNNING: 2,
+					QUEUED: 36,
+				},
+			}),
+		);
+
+		expect(stages.enrich.percent).toBe(24);
+		expect(stages.enrich.counts).toMatchObject({
+			total: 50,
+			done: 12,
+			failed: 1,
+		});
+		expect(stages.images.percent).toBeNull();
+	});
+
+	it('WHEN AI batches flap between RUNNING and QUEUED (R15) THEN the stage stays Running', () => {
+		const busy = derivePipelineStages(
+			pipelineWith('RUNNING', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 2, RUNNING: 1, QUEUED: 3 },
+			}),
+		);
+		const handedBack = derivePipelineStages(
+			pipelineWith('RUNNING', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 2, QUEUED: 4 },
+			}),
+		);
+
+		expect([
+			busy.enrich.state,
+			busy.enrich.label,
+			busy.enrich.tone,
+		]).toStrictEqual(['running', 'Running', 'running']);
+		expect([
+			handedBack.enrich.state,
+			handedBack.enrich.label,
+			handedBack.enrich.tone,
+		]).toStrictEqual(['running', 'Running', 'running']);
+	});
+
+	it('WHEN the import job already says SUCCEEDED but the pipeline snapshot predates the fan-out THEN the stages keep waiting', () => {
+		const subject = pipelineWith('RUNNING', { 'import.csv': { RUNNING: 1 } });
+
+		const stages = derivePipelineStages(
+			subject,
+			importOf(subject, { status: 'SUCCEEDED' }),
+		);
+
+		expect(stages.import.state).toBe('done');
+		expect(stages.enrich.state).toBe('waiting');
+		expect(stages.images.state).toBe('waiting');
+	});
+});
+
+describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE-14', () => {
+	it('WHEN COMPLETED_WITH_ERRORS has failedBatches: 0 everywhere THEN the stages are Done and the status still reads Completed with errors', () => {
+		// Status counts first outcomes, the summary batches not SUCCEEDED at finalize (relay-api pipeline-summary.ts:30-47, 89-98).
+		const subject = pipelineWith(
+			'COMPLETED_WITH_ERRORS',
+			{
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'image.process': { SUCCEEDED: 3 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			{
+				summary: {
+					import: { rows: 120, imported: 118, invalid: 2 },
+					enrich: { batches: 6, failedBatches: 0, enriched: 118, failed: 0 },
+					images: { batches: 3, failedBatches: 0, processed: 118, failed: 0 },
+				},
+			},
+		);
+
+		const stages = derivePipelineStages(subject);
+
+		expect(stages.enrich.state).toBe('done');
+		expect(stages.images.state).toBe('done');
+		expect(stages.summary).toMatchObject({
+			state: 'done-with-errors',
+			label: 'Completed with errors',
+			tone: 'completed-with-errors',
+		});
+	});
+
+	it('WHEN the summary says a batch failed but its retry has since succeeded THEN the stage follows the counts, not the summary', () => {
+		const subject = pipelineWith(
+			'COMPLETED_WITH_ERRORS',
+			{
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			{ summary: pipelineSummary('COMPLETED_WITH_ERRORS') },
+		);
+
+		const stages = derivePipelineStages(subject);
+
+		expect(stages.enrich).toMatchObject({
+			state: 'done',
+			detail: '6 of 6 batches done',
+		});
+		expect(stages.summary.label).toBe('Completed with errors');
+	});
+
+	it('WHEN a batch is retried after the pipeline finished THEN its stage runs again and the status stays (PIPE-14)', () => {
+		const stages = derivePipelineStages(
+			pipelineWith('COMPLETED_WITH_ERRORS', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 5, QUEUED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			}),
+		);
+
+		expect(stages.enrich).toMatchObject({
+			state: 'running',
+			retriedAfterFinish: true,
+			detail: '5 of 6 batches done',
+		});
+		expect(stages.summary.label).toBe('Completed with errors');
+	});
+
+	it('WHEN batches are still going in a RUNNING pipeline THEN no retried-after-finish note', () => {
+		const stages = derivePipelineStages(
+			pipelineWith('RUNNING', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 5, QUEUED: 1 },
+			}),
+		);
+
+		expect(stages.enrich.retriedAfterFinish).toBe(false);
+	});
+
+	it.each<[PipelineStatus, string, string, string]>([
+		['COMPLETED', 'done', 'Completed', 'done'],
+		[
+			'COMPLETED_WITH_ERRORS',
+			'done-with-errors',
+			'Completed with errors',
+			'completed-with-errors',
+		],
+		['FAILED', 'failed', 'Failed', 'failed'],
+	])(
+		'WHEN the pipeline is %s THEN the summary stage shows that final status',
+		(status, state, label, tone) => {
+			const { summary } = derivePipelineStages(
+				pipelineWith(status, {
+					'import.csv': { SUCCEEDED: 1 },
+					'pipeline.finalize': { SUCCEEDED: 1 },
+				}),
+			);
+
+			expect(summary).toMatchObject({ state, label, tone, detail: null });
+		},
+	);
+
+	it.each<[string, PipelineJobCounts, string, string, string | null]>([
+		[
+			'batches are still going',
+			{ 'ai.enrich': { RUNNING: 1 } },
+			'waiting',
+			'Waiting',
+			null,
+		],
+		[
+			'the summary job is queued',
+			{ 'pipeline.finalize': { QUEUED: 1 } },
+			'running',
+			'Running',
+			'Writing the summary',
+		],
+		[
+			'the summary job is running',
+			{ 'pipeline.finalize': { RUNNING: 1 } },
+			'running',
+			'Running',
+			'Writing the summary',
+		],
+		[
+			'the summary job dead-lettered (PIPE-11)',
+			{ 'pipeline.finalize': { DEAD_LETTERED: 1 } },
+			'failed',
+			'Summary step failed',
+			'The summary step failed. Until it is retried, the pipeline stays running and no new import can start.',
+		],
+	])(
+		'WHEN the pipeline is RUNNING and %s THEN the summary stage says so',
+		(_name, jobs, state, label, detail) => {
+			const { summary } = derivePipelineStages(
+				pipelineWith('RUNNING', { 'import.csv': { SUCCEEDED: 1 }, ...jobs }),
+			);
+
+			expect(summary).toMatchObject({ state, label, detail });
+		},
+	);
+});
+
+describe('derivePipelineStages: the import stage — PIPE-03', () => {
+	it('WHEN the import is reading rows THEN it is running with "{n} rows read"', () => {
+		const subject = pipelineWith('RUNNING', { 'import.csv': { RUNNING: 1 } });
+
+		const { import: stage } = derivePipelineStages(
+			subject,
+			importOf(subject, { status: 'RUNNING', progress: { processed: 1500 } }),
+		);
+
+		expect(stage).toMatchObject({
+			state: 'running',
+			label: 'Running',
+			detail: '1,500 rows read',
+		});
+	});
+
+	it('WHEN the import succeeded THEN it shows imported and invalid', () => {
+		const subject = pipelineWith('RUNNING', { 'import.csv': { SUCCEEDED: 1 } });
+
+		const { import: stage } = derivePipelineStages(
+			subject,
+			importOf(subject, { status: 'SUCCEEDED' }),
+		);
+
+		expect(stage).toMatchObject({
+			state: 'done',
+			label: 'Done',
+			detail: '118 imported, 2 invalid',
+		});
+	});
+
+	it('WHEN the import dead-lettered as mostly invalid THEN it shows the hint', () => {
+		const subject = pipelineWith('FAILED', {
+			'import.csv': { DEAD_LETTERED: 1 },
+		});
+
+		const { import: stage } = derivePipelineStages(
+			subject,
+			importOf(subject, {
+				status: 'DEAD_LETTERED',
+				error: jobError('TERMINAL_FAILURE', {
+					reason: 'IMPORT_MOSTLY_INVALID',
+				}),
+			}),
+		);
+
+		expect(stage).toMatchObject({
+			state: 'failed',
+			label: 'Failed',
+			detail:
+				'Most of the first rows are invalid: this is probably the wrong file.',
+		});
+	});
+
+	it('WHEN an attempt failed and the import waits to run again THEN it reads Retrying', () => {
+		const subject = pipelineWith('RUNNING', { 'import.csv': { QUEUED: 1 } });
+
+		const { import: stage } = derivePipelineStages(
+			subject,
+			importOf(subject, {
+				status: 'QUEUED',
+				attempts: 1,
+				error: jobError('ATTEMPT_FAILED'),
+			}),
+		);
+
+		expect(stage).toMatchObject({
+			state: 'waiting',
+			label: 'Retrying',
+			tone: 'retrying',
+			detail: 'Attempt 1 failed: Timed out',
+		});
+	});
+
+	it('WHEN no import job is given THEN its status comes from the pipeline’s counts, with no detail', () => {
+		const { import: stage } = derivePipelineStages(
+			pipelineWith('RUNNING', { 'import.csv': { RUNNING: 1 } }),
+		);
+
+		expect(stage).toMatchObject({
+			job: null,
+			state: 'running',
+			label: 'Running',
+			detail: null,
+		});
+	});
+
+	it('WHEN the given job isn’t this pipeline’s import THEN it is ignored', () => {
+		const subject = pipelineWith('RUNNING', { 'import.csv': { QUEUED: 1 } });
+
+		const { import: stage } = derivePipelineStages(
+			subject,
+			job({ type: 'import.csv', status: 'SUCCEEDED' }),
+		);
+
+		expect(stage).toMatchObject({
+			job: null,
+			state: 'waiting',
+			label: 'Waiting',
+		});
+	});
+});

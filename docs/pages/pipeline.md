@@ -1,0 +1,183 @@
+---
+routes:
+  - /pipelines/[id]
+page: pipeline
+status: partial
+---
+
+# Pipeline
+
+## Purpose
+
+Follows one catalog import from start to finish: the import itself, then the AI enrichment and
+the images of its products, then the summary. Its owner watches it move live, sees what it did once
+it ends, and sends failed batches back to work.
+
+## Access
+
+Signed-in users only, and only for their own pipelines: a pipeline of another account looks exactly
+like one that doesn't exist. A signed-out visitor is sent to Sign in and comes back to this page
+after signing in. The page is opened from a link (a job's **View pipeline**, a failed job's
+**View pipeline**, the overview); there is no list of pipelines.
+
+## User flows
+
+### Follow a running pipeline
+
+- **Starts from:** a link to the pipeline, usually right after starting an import.
+- **Goal:** see how far the run has got.
+- **Steps:** watch the four stages: **Import**, then **AI enrichment** and **Images** side by side,
+  then **Summary**. Nothing needs pressing: the page updates by itself while the pipeline runs.
+- **Result:** the import shows the rows read so far, then what it imported; the two batch stages
+  show "{done} of {total} batches done" (", {n} failed" when some failed) with a bar; the summary
+  stage shows "Writing the summary" once the last batch is done, then the final status.
+- **Next:** read the summary, or retry failed batches.
+- **Blocked when:** —
+
+### Read the outcome
+
+- **Starts from:** a finished pipeline (**Completed**, **Completed with errors** or **Failed**).
+- **Goal:** know what the run did.
+- **Steps:** read the status beside the title, the finish time, and the Summary below the stages.
+- **Result:** the Summary shows, for the import: rows read, imported, invalid rows; for AI
+  enrichment and Images: batches, failed batches, products enriched (or processed) and products
+  that failed, with "Products are counted only from batches that succeeded.". When the AI cost can
+  be added up, the AI enrichment card shows "AI cost (estimate)".
+- **Next:** retry failed batches, or start a new import.
+- **Blocked when:** —
+
+### Retry a failed batch
+
+- **Starts from:** **Retry** on a row under **Failed batches**. The section shows only when an AI
+  or image batch of this pipeline failed for good.
+- **Goal:** send that batch back to work.
+- **Steps:** press **Retry**.
+- **Result:** "Queued to run again." with "If its pipeline has already finished, the products
+  update but the pipeline's status and summary stay as they are."; the row's buttons go at once and
+  the row leaves the table as it reloads. The batch's stage moves again (Running) while it runs.
+- **Next:** watch the stage, or open the batch from its type.
+- **Blocked when:** the account already has 10 unfinished AI batches (or 50 image batches): Relay's
+  own message shows, e.g. "At most 10 ai.enrich jobs can be unfinished at once; …", and **Retry**
+  stays to try again later.
+
+### Retry the summary step
+
+- **Starts from:** the Summary stage reading **Summary step failed**: "The summary step failed.
+  Until it is retried, the pipeline stays running and no new import can start."
+- **Goal:** let the pipeline finish.
+- **Steps:** press **Retry** in the Summary stage.
+- **Result:** "Queued to run again."; the stage reads "Writing the summary", then the final status.
+- **Next:** read the outcome.
+- **Blocked when:** the failed summary step can't be found (see Known limitations): the stage says
+  "The failed summary step wasn't found among recent failures. Retry it from Failed jobs."
+
+### Start over after a failed pipeline
+
+- **Starts from:** a pipeline whose status is **Failed**: "This pipeline failed — Its import didn't
+  finish, so no products were enriched or imaged. Retrying the import would save the products but
+  start no batches."
+- **Goal:** get the catalog imported and enriched after all.
+- **Steps:** press **Start a new import**.
+- **Result:** New import opens.
+- **Next:** upload the file again (fixed if the import said why it failed).
+- **Blocked when:** —
+
+## What's on the page
+
+The title "Pipeline" with the pipeline's status, then when it was created, when it finished (once
+it has), a **View import job** link and its Reference with a copy button. A failed pipeline then
+shows "This pipeline failed" with **Start a new import**. Below come the four stages as cards:
+Import across the top, AI enrichment and Images side by side, Summary across the bottom. Once the
+pipeline has finished, its Summary follows. Whenever an AI or image batch of it has failed for
+good, **Failed batches** comes last: a table for AI enrichment and one for Images, each row with
+**Retry**, under two notes about what a retry changes and the limits it counts against.
+
+## Fields, filters & statuses
+
+| Name                | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status              | Status | Always      | **Running**, **Completed** (everything succeeded the first time), **Completed with errors** (some batch, or the import, failed or was cancelled; it stays so after they are retried), **Failed** (the import failed before handing out any batch). A status the dashboard doesn't know shows as Relay names it |
+| Created             | Field  | Always      | Date and time the pipeline started, in the computer's time zone                                                                                                                                                                                                                                                |
+| Finished            | Field  | Conditional | Date and time it finished; only once it is no longer running                                                                                                                                                                                                                                                   |
+| Import              | Field  | Always      | **View import job**: the import's own page                                                                                                                                                                                                                                                                     |
+| Reference           | Field  | Always      | The pipeline's reference, to quote when asking for help; the copy button copies it                                                                                                                                                                                                                             |
+| Import stage        | Status | Always      | Waiting, Retrying, Running (rows read, then "Finishing import…" when it goes quiet), Done (rows read, imported, invalid rows, sample bad rows and **Download error report** when some rows were bad), Failed (why), Cancelled                                                                                  |
+| AI enrichment stage | Status | Always      | Waiting, Running, Done, Done with errors, Failed, Nothing to do ("No products needed enriching"), Not started (on a failed pipeline). "{done} of {total} batches done", per batch, never per product                                                                                                           |
+| Images stage        | Status | Always      | As AI enrichment; "No products needed images" when there was nothing to do                                                                                                                                                                                                                                     |
+| Summary stage       | Status | Always      | Waiting, Running ("Writing the summary"), **Summary step failed** with **Retry**, then the final status                                                                                                                                                                                                        |
+| Summary             | Field  | Conditional | Once finished: the import's rows read, imported and invalid rows ("The import didn't succeed, so nothing was imported." when it didn't); for AI enrichment and Images, batches, failed batches, products enriched or processed, products failed                                                                |
+| AI cost (estimate)  | Field  | Conditional | Once finished, when it can be added up and is above zero: Relay's estimate for this pipeline's AI batches, to four decimals (e.g. $0.0024). No model is named                                                                                                                                                  |
+| Failed batches      | Table  | Conditional | Only when a batch of this pipeline failed for good. Per row: type (a link to the batch), why it failed, attempts, when it failed, **Retry**. No pipeline link: every row is this pipeline's                                                                                                                    |
+
+## States & messages
+
+| State                  | When                                                                                          | What the user sees                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading                | the page opens                                                                                | placeholder blocks; screen readers hear "Loading pipeline…"                                                                                                                                                                                                                                                                                                                                         |
+| Not found              | the address isn't a pipeline id, the pipeline doesn't exist, or it belongs to another account | "Pipeline not found" — "This pipeline doesn't exist, or isn't yours." Nothing is asked of Relay for an address that can't be an id                                                                                                                                                                                                                                                                  |
+| Error                  | the pipeline can't be loaded                                                                  | the error ("Something went wrong. Reference: {reference}", "Can't reach Relay. Check your connection." or "Too many requests — try again in {N} s.") with **Retry**; a pipeline already shown stays under it                                                                                                                                                                                        |
+| Failed                 | the pipeline's status is Failed                                                               | "This pipeline failed" — "Its import didn't finish, so no products were enriched or imaged. Retrying the import would save the products but start no batches." and **Start a new import**; no retry anywhere                                                                                                                                                                                        |
+| Loading failed batches | a batch failed for good and the page is looking for it                                        | placeholder rows; screen readers hear "Loading failed jobs…"                                                                                                                                                                                                                                                                                                                                        |
+| Failed batches         | the batches were found                                                                        | "Failed batches", "Found by scanning recent failures.", the two notes ("Once a pipeline has finished, retrying a batch updates its products, but not the pipeline's status or summary." and "A retried batch counts against your limits: at most 10 AI batches and 50 image batches can be unfinished at once. Over the limit, Retry shows the reason; try again when some finish.") and the tables |
+| Some batches not found | the page found fewer failed batches than the stage counts                                     | "Found {n} of {count} failed batches among the failures the page scanned. Find the rest in Failed jobs." with a link to Failed jobs                                                                                                                                                                                                                                                                 |
+| Error                  | the failed batches can't be loaded                                                            | "Couldn't load the failed batches." with the error, its reference and **Retry**                                                                                                                                                                                                                                                                                                                     |
+| Summary step           | the summary step is being looked up                                                           | a placeholder where its **Retry** will be; screen readers hear "Looking up the failed summary step…"                                                                                                                                                                                                                                                                                                |
+| Error                  | the summary step can't be looked up                                                           | "Couldn't look up the failed summary step." with the error and **Retry**                                                                                                                                                                                                                                                                                                                            |
+| AI cost left out       | too many AI batches ran after this pipeline to add its cost up                                | "The AI cost isn't shown: more AI batches have run since this pipeline started than the page can add up."                                                                                                                                                                                                                                                                                           |
+| AI cost left out       | the AI cost can't be loaded                                                                   | "The AI cost isn't shown: it couldn't be loaded."                                                                                                                                                                                                                                                                                                                                                   |
+| Success                | a batch or the summary step is queued again                                                   | "Queued to run again." (for a batch, also "If its pipeline has already finished, the products update but the pipeline's status and summary stay as they are.")                                                                                                                                                                                                                                      |
+| Error                  | the account has too many unfinished batches of that type                                      | Relay's own message, e.g. "At most 10 ai.enrich jobs can be unfinished at once; …"; **Retry** stays                                                                                                                                                                                                                                                                                                 |
+| Error                  | a batch was already retried elsewhere                                                         | "Only failed jobs can be retried."; its buttons go once the batch is read again                                                                                                                                                                                                                                                                                                                     |
+
+The stages are announced to screen readers as "Pipeline stages"; the tables as "Failed AI
+enrichment batches" and "Failed image batches".
+
+## Known limitations
+
+- Relay can't list a pipeline's jobs, so the page finds its failed batches by reading the
+  account's recent failures, up to 500 of each kind since the pipeline started. If many other jobs
+  failed in that time, some of this pipeline's failed batches may not be found; the page says how
+  many it found and points to Failed jobs, where every failed job can be retried.
+- The AI cost is added up from the account's most recent 300 AI batches. If more than that ran
+  after this pipeline started (later imports, scripts), the AI cost is left out rather than shown
+  too low. It is Relay's estimate, and it doesn't say which AI model answered.
+- There is no progress per product, only per batch, and no way to stop a running pipeline: Relay
+  has no pipeline cancel, and stopping its import would fail the whole pipeline, so the page offers
+  neither.
+- A batch retried after the pipeline finished changes its products and its stage, not the
+  pipeline's status or summary: they are a record of the first run.
+- A batch retried from another tab or a script while this page shows a finished pipeline doesn't
+  move the stage until the page reloads or reconnects.
+- Relay sends no news about pipelines, only about jobs: the page asks for the pipeline again after
+  job news while it runs, about once a second.
+
+## For developers
+
+- **Code:** `src/_pages/pipeline` composes `PipelineStages` (`src/widgets/pipeline-stages`, the
+  summary step's Retry passed as `summaryAction`), `DeadLettersTable` and
+  `DeadLettersTableSkeleton` (`src/widgets/dead-letters-table`, with `showPipelineLink={false}`,
+  which drops the Pipeline column) and `RetryJobButton` (`src/features/retry-job`). The header and
+  summary facts use `FactList` from `@/entities/job`. The scans are `usePipelineFailedBatches`
+  and `usePipelineAiCost` (`model/`), their stop rules `scanFailedBatches` and `scanAiCost`
+  (`lib/`), their limits in `config/scan-limits.ts`. Route file
+  `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.
+- **Data:** `useGetPipeline(id)` → `GET /pipelines/:id` (`{Pipeline,id}`; refetched by the realtime
+  provider's R8 while unfinished); `useJob(importJobId)` → `GET /jobs/:id` (patched by job events).
+  Failed batches and the summary step: `useDeadLetters` with `type`, `deadLetteredFrom` (the
+  pipeline's `createdAt`) and `limit: 100` → `GET /jobs/dead-letters`, up to 5 pages per type, only
+  for a type whose `DEAD_LETTERED` count is above 0. AI cost: `useJobs` with `type: 'ai.enrich'`
+  and `limit: 100` → `GET /jobs`, up to 3 pages, only once final and when the counts hold
+  `ai.enrich`. Both lists provide `{Job,'LIST'}`; `retryJob` invalidates it and `{Pipeline,id}`.
+- **Spec:** [`docs/specs/pipeline.md`](../specs/pipeline.md) (stages, live behaviour, the page
+  workarounds and their limits) and [`docs/specs/job-actions.md`](../specs/job-actions.md) (Retry).
+- **Gotchas:**
+  - The error decides before the data: a `404` on a refetch keeps the last pipeline in the cache.
+    A non-UUID id never reaches the API (it would answer `400`).
+  - The entity's list hooks can't be skipped, so a scan runs exactly while its component is
+    mounted: `FailedBatchGroup` per type with dead letters, `SummaryStepRetry` while the summary
+    step is dead-lettered, `EnrichFactsWithCost` once final with AI batches.
+  - The scans count loaded pages from the rows (every page but the last holds `limit` rows) and ask
+    for the next one only while nothing is being fetched; a failed page stops the scan until
+    **Retry**.
+  - `COMPLETED_WITH_ERRORS` may come with no failed batch to show (a batch retried to success
+    before the end, or a cancelled one): the section shows only for `DEAD_LETTERED` counts.

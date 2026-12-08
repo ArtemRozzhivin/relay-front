@@ -19,6 +19,7 @@ export type DeadLettersTableProps = {
 	isLoadingMore?: boolean;
 	onLoadMore?: () => void;
 	retryWarning?: (job: Job) => ReactNode | undefined;
+	showPipelineLink?: boolean;
 	label?: string;
 	className?: string;
 };
@@ -30,6 +31,7 @@ export function DeadLettersTable({
 	isLoadingMore = false,
 	onLoadMore,
 	retryWarning,
+	showPipelineLink = true,
 	label = TABLE_LABEL,
 	className,
 }: DeadLettersTableProps): JSX.Element {
@@ -38,13 +40,14 @@ export function DeadLettersTable({
 	return (
 		<div className={cn('flex flex-col gap-4', className)}>
 			<Table aria-label={label}>
-				<DeadLettersTableHeader />
+				<DeadLettersTableHeader showPipelineLink={showPipelineLink} />
 				<TableBody>
 					{items.map((job) => (
 						<DeadLetterRow
 							key={job.id}
 							job={job}
 							retryWarning={retryWarning?.(job)}
+							showPipelineLink={showPipelineLink}
 						/>
 					))}
 				</TableBody>

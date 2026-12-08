@@ -17,6 +17,7 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 | [Overview](overview.md)          | `/`                  | partial |
 | [Jobs](jobs.md)                  | `/jobs`              | real    |
 | [Job details](job-details.md)    | `/jobs/[id]`         | real    |
+| [Pipeline](pipeline.md)          | `/pipelines/[id]`    | partial |
 | [Failed jobs](failed-jobs.md)    | `/failed`            | real    |
 | [Products](products.md)          | `/products`          | partial |
 | [API keys](api-keys.md)          | `/settings/api-keys` | real    |

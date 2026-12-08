@@ -250,8 +250,12 @@ Import ──► AI enrichment ──┐
 - **AI enrichment / Images:** from `pipeline.jobs['ai.enrich']` / `['image.process']`, counts by
   status. Total batches = the sum; done = `SUCCEEDED + DEAD_LETTERED + CANCELLED`; failed =
   `DEAD_LETTERED + CANCELLED`; running = `RUNNING`. Progress is **per batch**, not per product.
-  Before the import fans out these keys are absent; if the import succeeded and a key is still
-  absent, that stage had nothing to do ("No products needed images").
+  The keys appear when the import hands out its batches, which happens while the import is still
+  `RUNNING`, all in one write. So once any batch key is present, or the import has succeeded, an
+  absent key means that stage had nothing to do ("No products needed images") — unless the
+  pipeline is `FAILED`: an import retried after its pipeline failed imports the rows but hands out
+  no batches (`relay-api/src/jobs/engine/job-transition.service.ts` `fanOut`), so its keys stay
+  absent and the stages never ran.
 - **Summary:** `pipeline.summary`, once the status is final.
 - If the summary job itself dead-letters (`pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED`), the
   pipeline stays `RUNNING` and blocks new ones until it is retried. Show "The summary step failed —
