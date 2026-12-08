@@ -75,9 +75,9 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 - **Starts from:** any dashboard page.
 - **Goal:** reach another screen.
-- **Steps:** pick an entry in the navigation: Overview, Jobs, New import, Failed jobs, Products,
-  API keys or Account, and Admin · API keys for an administrator. The entry for the screen being
-  shown is highlighted, also on a page below it (a single job highlights Jobs).
+- **Steps:** pick a screen's entry in the navigation; administrators also see Admin · API keys.
+  The entry for the screen being shown is highlighted, also on a page below it (a single job
+  highlights Jobs).
 - **Result:** that screen opens.
 - **Next:** —
 - **Blocked when:** —
@@ -117,7 +117,7 @@ live updates are connected. There are no charts or totals: Relay doesn't provide
 Every dashboard page sits in the same frame:
 
 - **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
-  the overview, then Overview, Jobs, New import, Failed jobs, Products, API keys and Account.
+  the overview, then one entry per screen, starting with Overview, Jobs and New import.
   Entries meant for administrators appear only for an account with the Admin role.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
