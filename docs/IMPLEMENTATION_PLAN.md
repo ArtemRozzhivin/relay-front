@@ -1628,7 +1628,7 @@ Gate **G4**.
     `AccessDenied` → a second slip; `TOO_MANY_UPLOADS` stops before upload; `IDEMPOTENCY_KEY_REUSED`
     → new key; enrich disabled while a pipeline runs; Start disabled while busy.
 
-- [ ] **F4.5 · New-import page and sample CSV** · lane P · deps F4.2, F4.4, U15 (the approved links in the lead's notes, from F0.1) · W4 · parallel-safe
+- [x] **F4.5 · New-import page and sample CSV** · lane P · deps F4.2, F4.4, U15 (the approved links in the lead's notes, from F0.1) · W4 · parallel-safe
   - **Files:** `src/_pages/new-import/**`, `app/(dashboard)/imports/new/page.tsx`,
     `public/samples/relay-sample-products.csv`, `docs/pages/new-import.md`.
   - **Build:** compose `StartImport` with `useCurrentPipeline()`; CSV rules in plain words; the
