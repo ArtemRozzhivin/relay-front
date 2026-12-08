@@ -7,7 +7,6 @@ import { useCurrentPipeline } from '@/features/find-current-pipeline';
 import {
 	type GetProductsArgs,
 	type Product,
-	useGetProductsInfiniteQuery,
 	useProducts,
 } from '@/entities/product';
 
@@ -25,10 +24,6 @@ import { StatusExplainer } from './status-explainer';
 
 const PRODUCTS_QUERY: GetProductsArgs = { limit: PRODUCTS_PAGE_SIZE };
 
-const NO_STATE = {};
-// useProducts' refetch returns nothing; this subscription's resolves once the refetch settles.
-const SETTLE_ONLY = { selectFromResult: () => NO_STATE };
-
 const isFailed = ({ image, enrichment }: Product): boolean =>
 	image?.status === 'FAILED' || enrichment.status === 'FAILED';
 
@@ -45,11 +40,7 @@ export function ProductsPage(): JSX.Element {
 		error,
 		refetch,
 	} = useProducts(PRODUCTS_QUERY);
-	const { refetch: refetchAndSettle } = useGetProductsInfiniteQuery(
-		PRODUCTS_QUERY,
-		SETTLE_ONLY,
-	);
-	const onExpired = useRefetchOnExpiry(refetchAndSettle);
+	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const [query, setQuery] = useState('');
 	const [openId, setOpenId] = useState<string | null>(null);

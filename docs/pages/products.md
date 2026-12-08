@@ -127,7 +127,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
 | Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                  |
 | Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                               |
 | Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them                                                                    |
-| Image expired | an image link runs out while the page is open   | the image turns into a placeholder for a moment, the list reloads once, and the image shows again                                                          |
+| Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                          |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
 
@@ -143,8 +143,9 @@ A reason shows when the status is hovered or focused in the list, and written ou
   last five imports: Relay has no list of pipelines. Until it is found, or if it can't be, a waiting
   image reads "Not processed". After a batch is retried with an API key, once the import had
   finished, a waiting image may read "Not processed" until the page is reloaded.
-- Image links last an hour. A link that runs out reloads the whole list once, each loaded page
-  counting as one request.
+- Image links last an hour. A link that runs out reloads the whole list, each loaded page counting
+  as one request, at most once a minute: an image that runs out within a minute of the last reload
+  stays a placeholder until that minute is up.
 - Relay sends the account's products at most 300 times a minute, every open tab together, and each
   page of the list counts once; past that, the "Too many requests" message shows until the wait
   ends.
@@ -168,11 +169,13 @@ A reason shows when the status is hovered or focused in the list, and written ou
   final moves the counts, never the status: PIPE-14). The lead's rule; it covers both batch types
   even though only images show "Processing".
 - **Expired image links (PROD-09, R17):** each `ProductThumbnail` keeps its signed link until it
-  fails to load, then calls `onExpired` once. `model/use-refetch-on-expiry.ts` turns those calls
-  into one list refetch per burst: it ignores calls until that refetch settles, then accepts the
-  next one. `useProducts().refetch` returns nothing, so the page also subscribes to
-  `useGetProductsInfiniteQuery` with an empty `selectFromResult` (same argument, same cache entry,
-  no extra request) for a `refetch` whose promise settles.
+  fails to load, then calls `onExpired` once. `model/use-refetch-on-expiry.ts` (over
+  `lib/expiry-refetch-throttle.ts`) turns those calls into list refetches at least
+  `IMAGE_EXPIRY_REFETCH_GAP_MS` (60 s, `config/products-copy.ts`) apart, counted from each
+  refetch's start: a call while a refetch is in flight or inside the gap is folded into one
+  trailing refetch when the gap ends, and none runs if no call came. It awaits
+  `useProducts().refetch`, whose promise settles once every loaded page is back or the refetch
+  failed, and never rejects. Unmounting cancels a pending trailing refetch.
 - **Live refresh (PROD-11) comes with F3.4.** This page has no socket code: the realtime provider
   runs `refreshProductsOnJobEvent` (R9), which schedules `{Product,'LIST'}` through the invalidation
   batcher (one window per loaded page). On a branch without F3.4 the list changes only on a reload,
@@ -180,7 +183,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
 - **Spec:** none; the page writes nothing.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each
-    refetch brings the next: the guard limits it to one in flight, not to a rate.
+    refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.
   - The dialog looks its product up by id in the loaded rows on every render, so it follows live
     refetches and stays open while the filter hides its row.
   - Never render `imageUrl`: the seller's raw link (PROD-07). Every `<img>` uses `image.*`.

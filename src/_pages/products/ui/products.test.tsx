@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Pipeline } from '@/entities/pipeline';
 import type { Product, ProductImage } from '@/entities/product';
@@ -17,6 +17,7 @@ import {
 } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
+import { IMAGE_EXPIRY_REFETCH_GAP_MS } from '../config';
 import { ProductsPage } from './products';
 
 const BUCKET = 'https://example-bucket.s3.eu-central-1.amazonaws.com';
@@ -323,37 +324,6 @@ describe('ProductsPage', () => {
 		).not.toBeInTheDocument();
 	});
 
-	it('WHEN 20 thumbnails fail to load at once THEN the list is fetched again once, and a failure after that refetch settles fetches it again (PROD-09, R17)', async () => {
-		const ids = Array.from({ length: 20 }, (_, index) => `product-${index}`);
-		const refetchAnswer = gate();
-		const searches = serveProducts(async (request) => {
-			if (request === 2) await refetchAnswer.wait;
-			return {
-				items: ids.map((id) =>
-					product({ id, image: signedImage(id, `sig-${request}`) }),
-				),
-			};
-		});
-		renderPage();
-		await table();
-		expect(thumbnails()).toHaveLength(20);
-
-		failToLoad(thumbnails());
-
-		await waitFor(() => expect(searches).toHaveLength(2));
-		expect(thumbnails()).toHaveLength(0);
-		refetchAnswer.open();
-		await waitFor(() => expect(thumbnails()).toHaveLength(20));
-		expect(thumbnails()[0].src).toContain('sig-2');
-		// Let the refetch's promise settle: it resolves after the store update the rows render from.
-		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-		expect(searches).toHaveLength(2);
-
-		failToLoad(thumbnails().slice(0, 1));
-
-		await waitFor(() => expect(searches).toHaveLength(3));
-	});
-
 	it('WHEN the first page fails THEN the error shows with Retry, which asks again', async () => {
 		let failed = false;
 		server.use(
@@ -368,5 +338,100 @@ describe('ProductsPage', () => {
 		await user.click(await screen.findByRole('button', { name: 'Retry' }));
 
 		expect(await table()).toBeInTheDocument();
+	});
+});
+
+describe('ProductsPage expired image links', () => {
+	const START = new Date('2026-12-08T10:00:00.000Z').getTime();
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		vi.setSystemTime(START);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	// Inside act, so the answers' re-renders are flushed; vi.waitFor also moves the fake clock.
+	const waitUntil = (check: () => void) =>
+		act(async () => {
+			await vi.waitFor(check);
+		});
+
+	const advance = (ms: number) =>
+		act(async () => {
+			await vi.advanceTimersByTimeAsync(ms);
+		});
+
+	// Every answer re-signs every link, as the API does on each GET.
+	function serveSignedProducts(
+		count: number,
+		hold: (request: number) => Promise<void> = async () => {},
+	): number[] {
+		const ids = Array.from({ length: count }, (_, index) => `product-${index}`);
+		const requestedAt: number[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async () => {
+				requestedAt.push(Date.now() - START);
+				const request = requestedAt.length;
+				await hold(request);
+				return ok(
+					page(
+						ids.map((id) =>
+							product({ id, image: signedImage(id, `sig-${request}`) }),
+						),
+					),
+				);
+			}),
+		);
+		return requestedAt;
+	}
+
+	it('WHEN 20 thumbnails fail to load at once THEN the list is fetched again once, and a failure after that refetch settles fetches it again once the 60 s gap ends (PROD-09, R17)', async () => {
+		const refetchAnswer = gate();
+		const requestedAt = serveSignedProducts(20, (request) =>
+			request === 2 ? refetchAnswer.wait : Promise.resolve(),
+		);
+		renderWithProviders(<ProductsPage />);
+		await waitUntil(() => expect(thumbnails()).toHaveLength(20));
+		const firstRefetchAt = Date.now() - START;
+
+		failToLoad(thumbnails());
+
+		await waitUntil(() => expect(requestedAt).toHaveLength(2));
+		expect(thumbnails()).toHaveLength(0);
+		refetchAnswer.open();
+		await waitUntil(() => expect(thumbnails()).toHaveLength(20));
+		expect(thumbnails()[0].src).toContain('sig-2');
+		expect(requestedAt).toHaveLength(2);
+
+		failToLoad(thumbnails().slice(0, 1));
+		const gapEnd = firstRefetchAt + IMAGE_EXPIRY_REFETCH_GAP_MS;
+		await advance(gapEnd - 1 - (Date.now() - START));
+		expect(requestedAt).toHaveLength(2);
+
+		await advance(1);
+		await waitUntil(() => expect(requestedAt).toHaveLength(3));
+		expect(requestedAt[2]).toBeGreaterThanOrEqual(gapEnd);
+		await waitUntil(() => expect(thumbnails()[0].src).toContain('sig-3'));
+	});
+
+	it('WHEN a READY image keeps failing after every refetch THEN the list is refetched at most once per 60 s', async () => {
+		const requestedAt = serveSignedProducts(1);
+		renderWithProviders(<ProductsPage />);
+		await waitUntil(() => expect(thumbnails()).toHaveLength(1));
+		const firstFailure = Date.now() - START;
+
+		for (let tick = 0; tick < 24; tick += 1) {
+			failToLoad(thumbnails());
+			await advance(10_000);
+		}
+
+		expect(requestedAt.slice(1)).toStrictEqual(
+			[0, 1, 2, 3, 4].map(
+				(gaps) => firstFailure + gaps * IMAGE_EXPIRY_REFETCH_GAP_MS,
+			),
+		);
 	});
 });

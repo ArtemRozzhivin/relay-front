@@ -1,20 +1,35 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+
+import { IMAGE_EXPIRY_REFETCH_GAP_MS } from '../config';
+import {
+	createExpiryRefetchThrottle,
+	type ExpiryRefetchThrottle,
+} from '../lib';
 
 // Signed links of one fetch expire together, so dozens of thumbnails report at once.
-export function useRefetchOnExpiry(
-	refetch: () => PromiseLike<unknown>,
-): () => void {
-	const refetching = useRef(false);
+export function useRefetchOnExpiry(refetch: () => Promise<void>): () => void {
+	const latestRefetch = useRef(refetch);
+	const throttle = useRef<ExpiryRefetchThrottle | null>(null);
+
+	useEffect(() => {
+		latestRefetch.current = refetch;
+	}, [refetch]);
+
+	useEffect(() => {
+		const created = createExpiryRefetchThrottle(
+			() => latestRefetch.current(),
+			IMAGE_EXPIRY_REFETCH_GAP_MS,
+		);
+		throttle.current = created;
+		return () => {
+			created.cancel();
+			throttle.current = null;
+		};
+	}, []);
 
 	return useCallback(() => {
-		if (refetching.current) return;
-		refetching.current = true;
-
-		const settled = (): void => {
-			refetching.current = false;
-		};
-		new Promise((resolve) => resolve(refetch())).then(settled, settled);
-	}, [refetch]);
+		throttle.current?.request();
+	}, []);
 }
