@@ -10,19 +10,21 @@ import { useCreateUploadSlip } from '@/entities/upload';
 import { CLIENT_ERROR_CODES } from '@/shared/api';
 import {
 	API_ERROR_CODES,
+	HTTP_STATUS_CODES,
 	rateLimitMessage,
 	ROUTING_PATH,
 } from '@/shared/config';
 import { useIdempotencyKey, useRetryAfterCountdown } from '@/shared/lib/hooks';
 import type { Result } from '@/shared/types';
 
-import { uploadToPresignedPost } from '../api';
-import { START_IMPORT_COPY } from '../config';
+import { type UploadFailure, uploadToPresignedPost } from '../api';
+import { SLIP_EXPIRY_PLAUSIBLE_MS, START_IMPORT_COPY } from '../config';
 import {
 	canResendSubmit,
 	checkCsvFile,
 	csvProblemMessage,
 	isAmbiguousSubmitFailure,
+	isSameFile,
 	startImportFailureMessage,
 } from '../lib';
 import type {
@@ -48,6 +50,8 @@ const IDLE: StartImportState = { status: 'idle', problem: null };
 
 type Startable = Extract<StartImportState, { status: 'checked' | 'failed' }>;
 
+type Failed = Extract<StartImportState, { status: 'failed' }>;
+
 type AttemptBase = Pick<
 	Extract<StartImportState, { status: 'submitting' }>,
 	'file' | 'csv' | 'choice' | 'slipRenewed'
@@ -55,12 +59,23 @@ type AttemptBase = Pick<
 
 type PendingSubmit = { base: AttemptBase; uploadKey: string };
 
-function canStartFrom(state: StartImportState): state is Startable {
-	if (state.status === 'checked') return true;
+const ACCESS_DENIED: UploadFailure = {
+	kind: 'refused',
+	status: HTTP_STATUS_CODES.FORBIDDEN,
+	code: 'AccessDenied',
+};
+
+function mayHaveStarted(state: StartImportState): state is Failed {
 	return (
 		state.status === 'failed' &&
-		!(state.step === 'submit' && isAmbiguousSubmitFailure(state.error))
+		state.step === 'submit' &&
+		isAmbiguousSubmitFailure(state.error)
 	);
+}
+
+function canStartFrom(state: StartImportState): state is Startable {
+	if (state.status === 'checked') return true;
+	return state.status === 'failed' && !mayHaveStarted(state);
 }
 
 function problemMessage(problem: ChooseProblem | null): string | null {
@@ -89,6 +104,7 @@ export interface UseStartImportReturn {
 	state: StartImportState;
 	fileProblem: string | null;
 	failure: string | null;
+	lastStartUnsure: boolean;
 	isBusy: boolean;
 	canStart: boolean;
 	canRetrySubmit: boolean;
@@ -100,6 +116,7 @@ export interface UseStartImportReturn {
 export function useStartImport(): UseStartImportReturn {
 	const router = useRouter();
 	const [state, setState] = useState<StartImportState>(IDLE);
+	const [lastStartUnsure, setLastStartUnsure] = useState(false);
 	const { createUploadSlip } = useCreateUploadSlip({
 		handledCodes: HANDLED_CODES,
 	});
@@ -144,8 +161,14 @@ export function useStartImport(): UseStartImportReturn {
 	const chooseFiles = useCallback(
 		async (files: readonly File[]): Promise<void> => {
 			if (busy.current || files.length === 0) return;
+			const unsure = mayHaveStarted(state) && pending.current !== null;
+			// The same file again would let a new click start what Try again may only resend.
+			if (unsure && files.length === 1 && isSameFile(files[0], state.file)) {
+				return;
+			}
 			const id = ++check.current;
 			pending.current = null;
+			if (unsure) setLastStartUnsure(true);
 
 			if (files.length > 1) {
 				setState({ status: 'idle', problem: { kind: 'several-files' } });
@@ -163,7 +186,7 @@ export function useStartImport(): UseStartImportReturn {
 					: { status: 'idle', problem: result.problem },
 			);
 		},
-		[],
+		[state],
 	);
 
 	const submit = useCallback(
@@ -235,6 +258,7 @@ export function useStartImport(): UseStartImportReturn {
 			try {
 				for (;;) {
 					setState({ status: 'requesting-slip', ...base });
+					const askedAt = performance.now();
 					const slip = await createUploadSlip();
 					if (!isCurrent()) return;
 
@@ -263,6 +287,7 @@ export function useStartImport(): UseStartImportReturn {
 					}
 
 					setState({ status: 'uploading', percent: 0, ...base });
+					const slipAge = performance.now() - askedAt;
 					const sent = await uploadToPresignedPost(slip.data, file, {
 						signal: controller.signal,
 						onProgress: (percent) => {
@@ -280,15 +305,20 @@ export function useStartImport(): UseStartImportReturn {
 						await submit(base, slip.data.key, isCurrent);
 						return;
 					}
-					// S3 refuses an expired slip as AccessDenied: one new slip per click covers a slow answer.
-					if (sent.failure.kind === 'expired' && !base.slipRenewed) {
+					// S3 says AccessDenied for any policy refusal, so a young slip's is a refusal, not expiry.
+					const failure =
+						sent.failure.kind === 'expired' &&
+						slipAge < SLIP_EXPIRY_PLAUSIBLE_MS
+							? ACCESS_DENIED
+							: sent.failure;
+					if (failure.kind === 'expired' && !base.slipRenewed) {
 						base = { ...base, slipRenewed: true };
 						continue;
 					}
 					setState({
 						status: 'failed',
 						step: 'upload',
-						error: sent.failure,
+						error: failure,
 						canRetrySubmit: false,
 						...base,
 					});
@@ -297,6 +327,7 @@ export function useStartImport(): UseStartImportReturn {
 			} finally {
 				busy.current = false;
 				if (upload.current === controller) upload.current = null;
+				if (isCurrent()) setLastStartUnsure(false);
 			}
 		},
 		[state, isBlocked, idempotencyKey, createUploadSlip, waitOut, submit],
@@ -328,6 +359,7 @@ export function useStartImport(): UseStartImportReturn {
 		state,
 		fileProblem: state.status === 'idle' ? problemMessage(state.problem) : null,
 		failure: failureMessage(state, waitSeconds),
+		lastStartUnsure,
 		isBusy,
 		canStart: !isBlocked && canStartFrom(state),
 		canRetrySubmit:

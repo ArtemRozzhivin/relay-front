@@ -120,6 +120,7 @@ describe('renameHeader', () => {
 			csv: {
 				header: {
 					cells: ['sku', 'name', 'price', 'currency'],
+					columns: 4,
 					bytes: 24,
 					lineEnding: '\n',
 				},

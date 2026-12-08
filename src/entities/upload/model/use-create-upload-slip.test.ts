@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,6 +64,43 @@ describe('useCreateUploadSlip', () => {
 		const outcome = await act(() => result.current.createUploadSlip());
 
 		expect(outcome).toStrictEqual({ ok: true, data: slip });
+	});
+
+	it('WHEN a slip is given THEN the store keeps no copy of it: the signed policy lives only in the caller', async () => {
+		const slip = uploadSlip();
+		answerSlip(slip);
+		const { result, store } = renderCreateSlip();
+
+		await act(() => result.current.createUploadSlip());
+
+		const stored = JSON.stringify(store.getState());
+		expect(store.getState().api.mutations).toStrictEqual({});
+		expect(stored).not.toContain(slip.fields.Policy);
+		expect(stored).not.toContain(slip.fields['X-Amz-Signature']);
+	});
+
+	it('WHEN a slip is on its way THEN isLoading is true until it answers', async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.UPLOADS.CREATE}`, async () => {
+				await gate;
+				return ok(uploadSlip());
+			}),
+		);
+		const { result } = renderCreateSlip();
+
+		let pending!: Promise<unknown>;
+		act(() => {
+			pending = result.current.createUploadSlip();
+		});
+		await waitFor(() => expect(result.current.isLoading).toBe(true));
+		release();
+		await act(() => pending);
+
+		expect(result.current.isLoading).toBe(false);
 	});
 
 	it('WHEN asked twice THEN each call spends its own POST: slips are never reused from a cache', async () => {

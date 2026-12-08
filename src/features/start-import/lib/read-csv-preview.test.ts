@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installNodeFormData } from '@/__tests__/test-utils';
 
-import { PREVIEW_BYTES } from '../config';
+import { MAX_PREVIEW_CELLS, PREVIEW_BYTES } from '../config';
 import { readCsvPreview } from './read-csv-preview';
 
 const HEADER = 'sku,name,price,currency\n';
@@ -174,6 +174,27 @@ describe('readCsvPreview', () => {
 		});
 	});
 
+	describe('WHEN a record has very many cells', () => {
+		it('WHEN the header is 65 000 empty columns after the four required ones THEN it keeps 256 cells and counts them all', async () => {
+			const wide = `sku,name,price,currency${','.repeat(65_000)}\n`;
+			const row = `A-1,Mug,9.50,EUR${','.repeat(300)}\n`;
+
+			const { header, rows } = await readCsvPreview(csvFile([wide, row]));
+
+			expect(header?.cells).toHaveLength(MAX_PREVIEW_CELLS);
+			expect(header?.cells.slice(0, 5)).toStrictEqual([
+				'sku',
+				'name',
+				'price',
+				'currency',
+				'',
+			]);
+			expect(header?.columns).toBe(65_004);
+			expect(header?.bytes).toBe(utf8Length(wide));
+			expect(rows[0]).toHaveLength(MAX_PREVIEW_CELLS);
+		});
+	});
+
 	describe('WHEN the header is measured in bytes', () => {
 		it('WHEN the header holds multi-byte characters and a BOM THEN its bytes count the BOM, the UTF-8 bytes and the line ending', async () => {
 			const header = 'sku,name,prix €,währung\r\n';
@@ -185,6 +206,7 @@ describe('readCsvPreview', () => {
 			expect(utf8Length(header)).toBe(28);
 			expect(preview.header).toStrictEqual({
 				cells: ['sku', 'name', 'prix €', 'währung'],
+				columns: 4,
 				bytes: 3 + 28,
 				lineEnding: '\r\n',
 			});
@@ -212,6 +234,7 @@ describe('readCsvPreview', () => {
 
 			expect(header).toStrictEqual({
 				cells: ['sku', 'name', 'price', 'currency'],
+				columns: 4,
 				bytes: 3 + 23,
 				lineEnding: '',
 			});

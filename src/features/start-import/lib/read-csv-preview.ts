@@ -1,9 +1,10 @@
-import { PREVIEW_BYTES, PREVIEW_ROWS } from '../config';
+import { MAX_PREVIEW_CELLS, PREVIEW_BYTES, PREVIEW_ROWS } from '../config';
 
 export type CsvLineEnding = '\r\n' | '\n' | '\r' | '';
 
 export type CsvHeader = {
 	cells: string[];
+	columns: number;
 	bytes: number;
 	lineEnding: CsvLineEnding;
 };
@@ -15,6 +16,7 @@ export type CsvPreview = {
 
 type CsvRecord = {
 	cells: string[];
+	columns: number;
 	end: number;
 	lineEnding: CsvLineEnding;
 	blank: boolean;
@@ -55,6 +57,7 @@ function parseCsvPreview(bytes: Uint8Array, isWholeFile: boolean): CsvPreview {
 		header: header
 			? {
 					cells: header.cells,
+					columns: header.columns,
 					bytes: header.end,
 					lineEnding: header.lineEnding,
 				}
@@ -71,6 +74,7 @@ function readRecord(
 	decoder: TextDecoder,
 ): CsvRecord | null {
 	const cells: string[] = [];
+	let columns = 0;
 	let quoted = false;
 	let index = start;
 
@@ -82,23 +86,30 @@ function readRecord(
 			if (closing === -1) return null;
 
 			const end = findFieldEnd(bytes, closing + 1);
-			const inside = decoder
-				.decode(bytes.subarray(opening + 1, closing))
-				.replaceAll('""', '"');
-			const after = decoder.decode(bytes.subarray(closing + 1, end)).trim();
-			cells.push(inside + after);
+			if (columns < MAX_PREVIEW_CELLS) {
+				const inside = decoder
+					.decode(bytes.subarray(opening + 1, closing))
+					.replaceAll('""', '"');
+				const after = decoder.decode(bytes.subarray(closing + 1, end)).trim();
+				cells.push(inside + after);
+			}
 			quoted = true;
 			index = end;
 		} else {
 			const end = findFieldEnd(bytes, index);
-			cells.push(decoder.decode(bytes.subarray(index, end)).trim());
+			if (columns < MAX_PREVIEW_CELLS) {
+				cells.push(decoder.decode(bytes.subarray(index, end)).trim());
+			}
 			index = end;
 		}
+		columns += 1;
 
-		const blank = !quoted && cells.length === 1 && cells[0] === '';
+		const blank = !quoted && columns === 1 && cells[0] === '';
 
 		if (index >= bytes.length) {
-			return isWholeFile ? { cells, end: index, lineEnding: '', blank } : null;
+			return isWholeFile
+				? { cells, columns, end: index, lineEnding: '', blank }
+				: null;
 		}
 		if (bytes[index] === COMMA) {
 			index += 1;
@@ -108,7 +119,13 @@ function readRecord(
 		const lineEnding: CsvLineEnding =
 			bytes[index] === LF ? '\n' : bytes[index + 1] === LF ? '\r\n' : '\r';
 
-		return { cells, end: index + lineEnding.length, lineEnding, blank };
+		return {
+			cells,
+			columns,
+			end: index + lineEnding.length,
+			lineEnding,
+			blank,
+		};
 	}
 }
 

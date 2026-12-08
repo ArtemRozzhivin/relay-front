@@ -29,6 +29,7 @@ describe('checkCsvFile', () => {
 				csv: {
 					header: {
 						cells: ['sku', 'name', 'price', 'currency'],
+						columns: 4,
 						bytes: 24,
 						lineEnding: '\n',
 					},
@@ -124,6 +125,16 @@ describe('checkCsvFile', () => {
 			expect(file.size).toBe(MAX_FILE_BYTES);
 			expect(check.ok).toBe(true);
 			expect(slice).toHaveBeenCalledExactlyOnceWith(0, PREVIEW_BYTES);
+		});
+		it('WHEN the required columns come first in a header of 65 000 empty columns THEN it still passes', async () => {
+			const check = await checkCsvFile(
+				csvFile([
+					`sku,name,price,currency${','.repeat(65_000)}\n`,
+					'A-1,Mug,9.50,EUR\n',
+				]),
+			);
+
+			expect(check.ok && check.csv.header.columns).toBe(65_004);
 		});
 	});
 

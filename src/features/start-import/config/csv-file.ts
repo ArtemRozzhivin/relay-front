@@ -18,3 +18,8 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const PREVIEW_BYTES = 64 * 1024;
 
 export const PREVIEW_ROWS = 10;
+
+// 64 KiB of commas is 65 000 cells: a record keeps its first 256 and only counts the rest.
+export const MAX_PREVIEW_CELLS = 256;
+
+export const PREVIEW_COLUMNS = 24;

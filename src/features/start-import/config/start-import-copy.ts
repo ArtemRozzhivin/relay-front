@@ -20,6 +20,9 @@ export const START_IMPORT_COPY = {
 	slipRenewed:
 		"The upload link expired before the upload started, so a new one was used: that's another of today's 20 uploads.",
 	tryAgain: 'Try again',
+	lastStartUnsure: 'Your last start may have gone through. Check',
+	jobs: 'Jobs',
+	lastStartUnsureEnd: 'before you start again.',
 } as const;
 
 export function previewCaption(rows: number): string {
@@ -27,4 +30,8 @@ export function previewCaption(rows: number): string {
 	return rows === 1
 		? 'The header and the first row of the file.'
 		: `The header and the first ${rows} rows of the file.`;
+}
+
+export function moreColumnsNote(hidden: number): string {
+	return hidden === 1 ? '+ 1 more column' : `+ ${hidden} more columns`;
 }

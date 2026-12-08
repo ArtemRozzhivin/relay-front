@@ -45,8 +45,8 @@ type Call = {
 
 type Script = Partial<Record<Call['to'], Answer[]>>;
 
-const csvFile = (text = CSV, name = 'products.csv') =>
-	new File([text], name, { type: 'text/csv' });
+const csvFile = (text = CSV, name = 'products.csv', lastModified?: number) =>
+	new File([text], name, { type: 'text/csv', lastModified });
 
 const noContent: Answer = () => new HttpResponse(null, { status: 204 });
 
@@ -72,7 +72,15 @@ function hold(answer: Answer): { answer: Answer; release: () => void } {
 	};
 }
 
-function answerFlow(script: Script = {}) {
+let clockMs = 0;
+
+// The flow times a slip with performance.now(); each test moves this clock by hand.
+function freezeClock() {
+	clockMs = 0;
+	vi.spyOn(performance, 'now').mockImplementation(() => clockMs);
+}
+
+function answerFlow(script: Script = {}, { slipTakesMs = 0 } = {}) {
 	const calls: Call[] = [];
 	const slips: UploadSlip[] = [];
 	const pipeline = startedPipeline();
@@ -85,6 +93,7 @@ function answerFlow(script: Script = {}) {
 			calls.push({ to: 'slip' });
 			const answer = scripted('slip');
 			if (answer) return answer();
+			clockMs += slipTakesMs;
 			const slip = uploadSlip({ url: BUCKET_URL });
 			slips.push(slip);
 			return ok(slip);
@@ -409,8 +418,12 @@ describe('useStartImport', () => {
 	});
 
 	describe('WHEN S3 answers the upload', () => {
-		it('WHEN the slip has expired (AccessDenied) THEN one new slip and upload follow, the submit uses the new key, and the user is told', async () => {
-			const flow = answerFlow({ bucket: [s3Error(403, 'AccessDenied')] });
+		it('WHEN a slip that took 55 s to arrive is refused (AccessDenied) THEN it has expired: one new slip and upload follow, the submit uses the new key, and the user is told', async () => {
+			freezeClock();
+			const flow = answerFlow(
+				{ bucket: [s3Error(403, 'AccessDenied')] },
+				{ slipTakesMs: 55_000 },
+			);
 			const { result } = renderFlow();
 			await pick(result);
 
@@ -431,9 +444,13 @@ describe('useStartImport', () => {
 		});
 
 		it('WHEN the second slip expires too THEN the flow ends without a third slip or a submit', async () => {
-			const flow = answerFlow({
-				bucket: [s3Error(403, 'AccessDenied'), s3Error(403, 'AccessDenied')],
-			});
+			freezeClock();
+			const flow = answerFlow(
+				{
+					bucket: [s3Error(403, 'AccessDenied'), s3Error(403, 'AccessDenied')],
+				},
+				{ slipTakesMs: 60_000 },
+			);
 			const { result } = renderFlow();
 			await pick(result);
 
@@ -446,6 +463,29 @@ describe('useStartImport', () => {
 				error: { kind: 'expired' },
 				slipRenewed: true,
 			});
+		});
+
+		it('WHEN S3 refuses a slip asked for under 55 s before (AccessDenied) THEN it is a refusal, not expiry: no second slip, and the refused copy', async () => {
+			freezeClock();
+			const flow = answerFlow(
+				{ bucket: [s3Error(403, 'AccessDenied')] },
+				{ slipTakesMs: 54_999 },
+			);
+			const { result } = renderFlow();
+			await pick(result);
+
+			await act(() => result.current.start('pipeline'));
+
+			expect(flow.steps()).toStrictEqual(['slip', 'bucket']);
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'upload',
+				error: { kind: 'refused', status: 403, code: 'AccessDenied' },
+				slipRenewed: false,
+			});
+			expect(result.current.failure).toBe(
+				"The file storage refused the upload (AccessDenied). Try again: it uses another of today's 20 uploads.",
+			);
 		});
 
 		it('WHEN the upload gets no answer THEN nothing is submitted', async () => {
@@ -497,6 +537,62 @@ describe('useStartImport', () => {
 			expect(router.push).toHaveBeenCalledExactlyOnceWith(
 				ROUTING_PATH.PIPELINE_DETAILS(flow.pipeline.id),
 			);
+		});
+
+		it('WHEN the same file is chosen again after the submit got no answer THEN the resend is kept and only Try again is offered', async () => {
+			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
+			const { result } = renderFlow();
+			await pick(result, csvFile(CSV, 'products.csv', 1_700_000_000_000));
+			await act(() => result.current.start('pipeline'));
+
+			await act(() =>
+				result.current.chooseFiles([
+					csvFile(CSV, 'products.csv', 1_700_000_000_000),
+				]),
+			);
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'submit',
+				canRetrySubmit: true,
+			});
+			expect(result.current.canStart).toBe(false);
+			expect(result.current.lastStartUnsure).toBe(false);
+			await act(() => result.current.retrySubmit());
+
+			expect(flow.steps()).toStrictEqual([
+				'slip',
+				'bucket',
+				'pipelines',
+				'pipelines',
+			]);
+			const [first, resent] = flow.submits();
+			expect(resent.idempotencyKey).toBe(first.idempotencyKey);
+		});
+
+		it('WHEN another file is chosen after the submit got no answer THEN Start comes back under a warning that stays until the next run ends', async () => {
+			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
+			const { result } = renderFlow();
+			await pick(result, csvFile(CSV, 'products.csv', 1_700_000_000_000));
+			await act(() => result.current.start('pipeline'));
+
+			await pick(result, csvFile(CSV, 'products.csv', 1_700_000_000_001));
+			expect(result.current.lastStartUnsure).toBe(true);
+			expect(result.current.canStart).toBe(true);
+			expect(result.current.canRetrySubmit).toBe(false);
+			await pick(result, csvFile(CSV, 'other.csv'));
+			expect(result.current.lastStartUnsure).toBe(true);
+			await act(() => result.current.start('import-only'));
+
+			expect(flow.steps()).toStrictEqual([
+				'slip',
+				'bucket',
+				'pipelines',
+				'slip',
+				'bucket',
+				'jobs',
+			]);
+			expect(result.current.state.status).toBe('done');
+			expect(result.current.lastStartUnsure).toBe(false);
 		});
 
 		it('WHEN Try again is clicked twice at once THEN one resend goes out', async () => {

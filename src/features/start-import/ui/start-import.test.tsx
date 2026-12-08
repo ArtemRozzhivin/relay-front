@@ -101,6 +101,25 @@ describe('StartImport', () => {
 		expect(importOnlyButton()).toBeEnabled();
 	});
 
+	it('WHEN the header has 65 000 empty columns after the required ones THEN at most 24 columns render, with a note for the rest', async () => {
+		const user = userEvent.setup();
+		renderStartImport();
+
+		await user.upload(
+			fileInput(),
+			new File(
+				[`sku,name,price,currency${','.repeat(65_000)}\nA-1,Mug,9.50,EUR\n`],
+				'wide.csv',
+			),
+		);
+
+		await screen.findByRole('table');
+		expect(screen.getAllByRole('columnheader').length).toBeLessThanOrEqual(24);
+		expect(screen.getAllByRole('cell').length).toBeLessThanOrEqual(24);
+		expect(screen.getByText('+ 64980 more columns')).toBeVisible();
+		expect(importOnlyButton()).toBeEnabled();
+	});
+
 	it('WHEN a file is dropped THEN it is checked like a chosen one', async () => {
 		renderStartImport();
 
@@ -211,5 +230,33 @@ describe('StartImport', () => {
 			),
 		);
 		expect(sent).toStrictEqual(['slip', 'bucket', 'pipelines', 'pipelines']);
+	});
+
+	it('WHEN another file is chosen after the submit got no answer THEN a warning links to Jobs and Start comes back', async () => {
+		answerFlow({ pipelines: () => HttpResponse.error() });
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(enrichButton());
+		await screen.findByRole('button', { name: 'Try again' });
+
+		await user.upload(
+			fileInput(),
+			new File(['sku,name,price,currency\nB-2,Cup,4.00,EUR\n'], 'other.csv'),
+		);
+
+		const warning = await screen.findByRole('alert');
+		expect(warning).toHaveTextContent(
+			'Your last start may have gone through. Check Jobs before you start again.',
+		);
+		expect(screen.getByRole('link', { name: 'Jobs' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.JOBS,
+		);
+		await waitFor(() => expect(importOnlyButton()).toBeEnabled());
+		expect(
+			screen.queryByRole('button', { name: 'Try again' }),
+		).not.toBeInTheDocument();
 	});
 });

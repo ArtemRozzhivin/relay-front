@@ -11,7 +11,12 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import { previewCaption, START_IMPORT_COPY } from '../config';
+import {
+	moreColumnsNote,
+	PREVIEW_COLUMNS,
+	previewCaption,
+	START_IMPORT_COPY,
+} from '../config';
 import type { CheckedCsv } from '../lib';
 
 type CsvPreviewProps = {
@@ -21,7 +26,8 @@ type CsvPreviewProps = {
 
 export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 	const titleId = useId();
-	const columns = csv.header.cells;
+	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
+	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
 
 	return (
@@ -41,7 +47,13 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 				<TableHeader>
 					<TableRow>
 						{columns.map((cell, column) => (
-							<TableHead key={column}>{cell}</TableHead>
+							<TableHead
+								key={column}
+								className="max-w-60 truncate"
+								title={cell}
+							>
+								{cell}
+							</TableHead>
 						))}
 					</TableRow>
 				</TableHeader>
@@ -62,6 +74,11 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 					))}
 				</TableBody>
 			</Table>
+			{hiddenColumns > 0 ? (
+				<Text size="sm" variant="secondary">
+					{moreColumnsNote(hiddenColumns)}
+				</Text>
+			) : null}
 			{rows.length === 0 ? (
 				<Text size="sm" variant="secondary">
 					{START_IMPORT_COPY.noRows}

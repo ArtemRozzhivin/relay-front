@@ -57,6 +57,7 @@ export function StartImport({
 		state,
 		fileProblem,
 		failure,
+		lastStartUnsure,
 		isBusy,
 		canStart,
 		canRetrySubmit,
@@ -92,6 +93,21 @@ export function StartImport({
 			) : null}
 
 			<div className="flex flex-col gap-2">
+				{lastStartUnsure ? (
+					<Text
+						role="alert"
+						className="rounded-md border border-border bg-muted px-3 py-2"
+					>
+						{START_IMPORT_COPY.lastStartUnsure}{' '}
+						<Link
+							href={ROUTING_PATH.JOBS}
+							className="font-medium text-primary-text underline-offset-4 hover:underline"
+						>
+							{START_IMPORT_COPY.jobs}
+						</Link>{' '}
+						{START_IMPORT_COPY.lastStartUnsureEnd}
+					</Text>
+				) : null}
 				<div className="flex flex-wrap gap-3">
 					<Button
 						type="button"
