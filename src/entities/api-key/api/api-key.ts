@@ -1,5 +1,7 @@
-import { api } from '@/shared/api';
+import { api, getRelayError, type RelayQueryError } from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
+import { compactParams } from '@/shared/lib';
+import type { Page } from '@/shared/types';
 
 import type { ApiKey } from '../model/api-key';
 import type {
@@ -7,11 +9,35 @@ import type {
 	CreateApiKeyResponse,
 	CreatedApiKey,
 } from '../model/create-api-key';
+import type {
+	AdminApiKey,
+	GetAdminApiKeysParams,
+	GetAdminApiKeysResponse,
+} from '../model/get-admin-api-keys';
 import type { GetApiKeysResponse } from '../model/get-api-keys';
+import type {
+	RevokeAdminApiKeysRequest,
+	RevokeAdminApiKeysResponse,
+	RevokeAdminApiKeysResult,
+} from '../model/revoke-admin-api-keys';
+import { isRevokeOutcomeUnknown } from '../model/revoke-admin-api-keys-outcome';
 import type {
 	RevokeApiKeyArgs,
 	RevokeApiKeyResponse,
 } from '../model/revoke-api-key';
+
+export type GetAdminApiKeysArgs = Omit<GetAdminApiKeysParams, 'cursor'>;
+
+const ADMIN_LIST_TAG = { type: 'ApiKey', id: 'ADMIN_LIST' } as const;
+const LIST_TAG = { type: 'ApiKey', id: 'LIST' } as const;
+
+// A revoke whose answer was lost may still have happened: its keys must not stay shown as active.
+const mayHaveRevoked = (
+	result: RevokeAdminApiKeysResult | undefined,
+	error: RelayQueryError | undefined,
+): boolean =>
+	result !== undefined ||
+	(error !== undefined && isRevokeOutcomeUnknown(getRelayError(error)));
 
 export const apiKeyApi = api.injectEndpoints({
 	endpoints: (build) => ({
@@ -46,10 +72,48 @@ export const apiKeyApi = api.injectEndpoints({
 			invalidatesTags: (result, _error, { id }) =>
 				result ? [{ type: 'ApiKey', id }] : [],
 		}),
+		getAdminApiKeys: build.infiniteQuery<
+			Page<AdminApiKey>,
+			GetAdminApiKeysArgs,
+			string | null
+		>({
+			infiniteQueryOptions: {
+				initialPageParam: null,
+				getNextPageParam: (lastPage) => lastPage.nextCursor,
+			},
+			query: ({ queryArg, pageParam }) => ({
+				url: API_ROUTES.ADMIN.API_KEYS.LIST,
+				method: HTTP_METHODS.GET,
+				// compactParams drops the first page's null cursor, which fetchBaseQuery would send as `cursor=null`.
+				params: compactParams({ ...queryArg, cursor: pageParam }),
+			}),
+			transformResponse: (response: GetAdminApiKeysResponse) => response.data,
+			providesTags: [ADMIN_LIST_TAG],
+		}),
+		revokeAdminApiKeys: build.mutation<
+			RevokeAdminApiKeysResult,
+			RevokeAdminApiKeysRequest
+		>({
+			query: (body) => ({
+				url: API_ROUTES.ADMIN.API_KEYS.REVOKE,
+				method: HTTP_METHODS.POST,
+				// Sent as given, never through compactParams: dropping an empty email would widen the revoke to every account.
+				body,
+			}),
+			transformResponse: (response: RevokeAdminApiKeysResponse) =>
+				response.data,
+			// The viewer's own keys are among every account's, so their list refetches too.
+			invalidatesTags: (result, error, { dryRun }) =>
+				!dryRun && mayHaveRevoked(result, error)
+					? [ADMIN_LIST_TAG, LIST_TAG]
+					: [],
+		}),
 		// plop:endpoint
 	}),
 });
 
 export const { useGetApiKeysQuery } = apiKeyApi;
 export const { useRevokeApiKeyMutation } = apiKeyApi;
+export const { useGetAdminApiKeysInfiniteQuery } = apiKeyApi;
+export const { useRevokeAdminApiKeysMutation } = apiKeyApi;
 // plop:hook

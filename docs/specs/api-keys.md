@@ -244,7 +244,199 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
 
 ## Admin bulk revoke
 
-Written by F9.3 when it builds the admin API keys page (SPEC-08, L24).
+SPEC-08 (L24). The operator's answer to a leak: an `ADMIN` account lists every account's keys and
+revokes, in one request, every active key of one account or of **every account**. It is sensitive
+three times over: it reaches across accounts, it is irreversible, and one request without an email
+revokes every key in the system, the admin's own included. What the API does is in
+[`api.md` §8](../relay/api.md#8-admin-role-admin-only--not-in-the-openapi-document); the screen is
+[`docs/pages/admin-api-keys.md`](../pages/admin-api-keys.md). Covers ADMIN-01..05 and SHELL-04
+(the nav entry).
+
+### Actors & permissions
+
+- **An `ADMIN` account** — lists every account's keys (`GET /admin/api-keys`) and revokes them in
+  bulk (`POST /admin/api-keys/revoke`). The API checks the role on every request
+  (`@Roles([Role.ADMIN])`, `relay-api/src/api-keys/admin-api-keys.controller.ts:20`). The guard
+  reads the role from the access token, not the database
+  (`relay-api/src/auth/guards/jwt-auth.guard.ts:43-48`), so a promotion or a demotion reaches the
+  API, and this tab, at the next sign-in or refresh: a demoted admin keeps both routes until the
+  access token expires (up to 15 minutes).
+- **Any other account** — the API answers `403 FORBIDDEN` to both routes and revokes nothing. The
+  dashboard hides the nav entry from them and, on the page, renders only "You don't have access to
+  this page." without mounting the list query. That check is convenience, not protection.
+- **A script holding an API key** — `403 API_KEY_NOT_ALLOWED`; the dashboard never sends one.
+
+### Preconditions
+
+- Signed in (the dashboard routes are guarded, [`session.md`](session.md)), with the role `ADMIN`
+  in this tab's session.
+- The revoke's target comes from the page's email filter, read from the URL: a whole, valid
+  address (trimmed, lower-cased) targets one account; **no** email targets every account; an email
+  in the URL that isn't valid targets nothing: the list isn't requested and the revoke isn't
+  offered until it is fixed or cleared.
+
+### Flow
+
+1. **Target.** The page turns its URL email into a `RevokeTarget`:
+   `{ kind: 'account', email }` or `{ kind: 'every-account' }`, or `null` for an invalid email. The
+   trigger names it: "Revoke the keys of {email}…" or "Revoke every account's keys…".
+2. **Dry run.** The trigger sends `POST /admin/api-keys/revoke` with `{ email, dryRun: true }` (one
+   account) or `{ dryRun: true }` (every account). It reads "Checking…" and is disabled until the
+   answer. The API answers `{ matched, revoked: 0 }`: `matched` is how many **unrevoked** keys the
+   real revoke would take now.
+3. **Nothing to revoke.** `matched === 0` → no dialog; "{email} has no active keys." or "No account
+   has an active key." under the trigger.
+4. **Confirm.** Otherwise the dialog "Revoke {matched} keys?" opens, holding a **snapshot**: the
+   target the count was made for, `matched`, and the time of the count. One account: "Every active
+   key of {email} stops working on its next request. You can't undo this." Every account: "Every
+   active key of every account, yours included, stops working on its next request: every script
+   that uses one fails until its owner makes a new key. You can't undo this." plus the field "Type
+   “revoke every key” to confirm". A click outside doesn't close the dialog; Cancel and `Escape` do,
+   sending nothing.
+5. **The typed phrase** (every account only). "Revoke {n} keys" stays disabled until the field,
+   trimmed, equals `revoke every key` (case-sensitive). Submitting anyway (`Enter`) runs the form's
+   Zod check, which fails with "Type “revoke every key” exactly as shown.", and the run's `confirm`
+   checks the phrase again before it sends anything.
+6. **Freshness.** On "Revoke {n} keys", a count older than 60 s (`COUNT_FRESH_MS`), or one followed
+   by a failed revoke, is **checked again first**: a dry run with the snapshot's target, never a
+   revoke. Its answer replaces `matched` and the time, the dialog shows "Keys may have changed since
+   the first count, so it was checked again. Check the number, then revoke.", and the user presses
+   again. A new count of 0 closes the dialog as in step 3.
+7. **Revoke.** Otherwise it sends `{ email, dryRun: false }` or `{ dryRun: false }` **from the
+   snapshot**, reading "Revoking…" (disabled; Cancel and `Escape` wait for the answer). The API
+   answers `{ matched, revoked }` (equal: the keys it revoked).
+8. **Done.** The dialog closes; "Revoked {revoked} keys of {email}." or "Revoked {revoked} keys
+   across every account." shows under the trigger, with "The check counted {matched}: keys changed
+   in between." when the real number differs from the dialog's. The answer invalidates
+   `{ApiKey,'ADMIN_LIST'}` and `{ApiKey,'LIST'}`, so the admin list and the admin's own key list
+   refetch.
+9. **Outcome unknown.** If the real revoke gets no answer, an answer that isn't the API's envelope
+   (a proxy's HTML 502/504) or a 5xx, the revoke may have committed before the answer was lost.
+   Both tags are invalidated as after a `200`, and the dialog stays open with "It isn't known
+   whether these keys were revoked: Relay's answer didn't come through. The list reloads to show
+   where they stand, and the next press counts again before revoking." The next press is a dry run
+   (step 6). A refusal below 500 (`400`, `401`, `403`, `429`) comes before the revoke runs, so it
+   invalidates nothing.
+
+### States & transitions
+
+| From       | Event                                                   | To                   | Side effects                                                                                        |
+| ---------- | ------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- |
+| Idle       | Trigger                                                 | Checking             | Dry run with the current target                                                                     |
+| Checking   | `matched > 0`                                           | Confirming           | Snapshot: target, `matched`, time                                                                   |
+| Checking   | `matched === 0`                                         | Nothing              | "… has no active keys." / "No account has an active key."                                           |
+| Checking   | `403` / `400` / `429` without `Retry-After`             | Refused              | The copy under the trigger                                                                          |
+| Checking   | `429` with `Retry-After`                                | Idle, waiting        | Countdown; trigger disabled until it ends                                                           |
+| Checking   | Other error / no answer                                 | Idle                 | Toast (entity hook or error middleware)                                                             |
+| Confirming | Cancel / `Escape` / close                               | Idle                 | Nothing sent                                                                                        |
+| Confirming | Target changes (URL, Back)                              | Idle                 | Dialog closes; nothing sent                                                                         |
+| Confirming | Confirm, phrase wrong (every account)                   | Confirming           | Nothing sent; the field's error                                                                     |
+| Confirming | Confirm, count older than 60 s or after a failed revoke | Rechecking           | Dry run with the snapshot's target                                                                  |
+| Rechecking | `matched > 0` / `0`                                     | Confirming / Nothing | New count and the "checked again" note / dialog closes                                              |
+| Confirming | Confirm, fresh count                                    | Revoking             | Real revoke with the snapshot's target                                                              |
+| Revoking   | `200`                                                   | Done                 | Outcome line; `ADMIN_LIST` and `LIST` invalidated                                                   |
+| Revoking   | Refusal below 500                                       | Confirming           | Copy in the dialog (or a toast); the next confirm checks again                                      |
+| Revoking   | No answer, unreadable answer, 5xx                       | Confirming           | "It isn't known…" in the dialog; `ADMIN_LIST` and `LIST` invalidated; the next confirm checks again |
+| Checking   | Target changes before the answer                        | Idle                 | The answer opens no dialog                                                                          |
+
+### Rules & invariants
+
+- A revoke is always preceded by a dry run of the same target, less than 60 s old and not followed
+  by a failed revoke; the dialog shows that dry run's number.
+- The real revoke sends the target of the count it confirms, never the page's current filter. A
+  count belongs to one target: when the target changes, any open confirmation closes.
+- One press, one request: a ref guards the dry run and the confirm against a second press before
+  the busy state renders, the buttons are disabled while their request runs, and the trigger
+  ignores the second click of a double click and does nothing while a confirmation is open.
+- Nothing is retried on its own: no timer, no loop.
+- No `Idempotency-Key`: the route takes none (X-IDEM-01). Repeating a revoke is harmless anyway:
+  it revokes only keys still active, and a key revoked earlier keeps its first `revokedAt`.
+- **Never:** send the real revoke without a dry run of the same target before it.
+- **Never:** send `POST /admin/api-keys/revoke` without `email` unless the target is every account
+  **and** the typed phrase matches; never build the body with `compactParams` (it would drop an
+  empty email and widen the revoke to every account).
+- **Never:** turn an invalid or partial email into "every account": an invalid URL email blocks
+  the revoke.
+- **Never:** revoke on a count older than 60 s, or on a count followed by a failed revoke, without
+  checking again first.
+- **Never:** keep a typed phrase across dialogs: the form unmounts on close.
+- **Never:** render the list, the filters or the revoke for a viewer who isn't `ADMIN`, or after the
+  API's `403` on the list; never treat the client's role check as the protection.
+- **Never:** request or show the list while the URL email isn't a whole, valid address: it would
+  show every account's keys under a filter that reads as one account's.
+- **Never:** treat a revoke whose answer was lost as refused: refetch both lists and say the
+  outcome is unknown.
+
+### Failure & edge cases
+
+| Case                                                                         | Expected behavior                                                                                                                                   | User sees                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `USER` opens `/admin/api-keys`                                             | The list query isn't mounted; no request is made                                                                                                    | "You don't have access to this page."                                                                                                                                                                             |
+| The token says `ADMIN`, the API answers `403` on the list                    | The whole content is replaced; no rows, filters or revoke                                                                                           | "You don't have access to this page."                                                                                                                                                                             |
+| `403 FORBIDDEN` on the dry run / the revoke                                  | Not toasted; under the trigger / in the dialog, which stays open                                                                                    | "You don't have access to this page."                                                                                                                                                                             |
+| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 a minute)                     | Countdown; trigger and confirm disabled until it ends; never retried                                                                                | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                                                                                                                                             |
+| `429` without `Retry-After`                                                  | Shown; nothing disabled                                                                                                                             | "Too many requests — try again shortly."                                                                                                                                                                          |
+| `400 VALIDATION_FAILED` (an email the API refuses)                           | Shown; nothing revoked                                                                                                                              | "Some fields aren't valid."                                                                                                                                                                                       |
+| Any other error on the dry run                                               | Toast from the entity hook; back to idle                                                                                                            | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
+| No answer, an unreadable answer (proxy HTML 502/504) or a 5xx, on the revoke | The revoke may have committed: `ADMIN_LIST` and `LIST` invalidated, so both lists refetch; the dialog stays open; the next press checks again first | "It isn't known whether these keys were revoked: Relay's answer didn't come through. …" and a toast ("Something went wrong. Reference: {requestId}" / "Can't reach Relay. Check your connection.")                |
+| Any other refusal below 500 on the revoke                                    | Toast; nothing invalidated; the dialog stays open; the next press checks again first                                                                | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
+| Double click on the trigger or the confirm                                   | One request                                                                                                                                         | "Checking…" / "Revoking…"                                                                                                                                                                                         |
+| Filter changed while the dialog is open (Back, a bookmark)                   | The dialog closes, nothing sent; the next trigger counts the new target                                                                             | The new trigger label                                                                                                                                                                                             |
+| Filter changed while the dry run is on its way                               | Its answer opens no dialog                                                                                                                          | The new trigger label                                                                                                                                                                                             |
+| Email filter cleared while one account is being confirmed                    | The dialog closes; it never becomes an every-account revoke                                                                                         | "Revoke every account's keys…"                                                                                                                                                                                    |
+| Invalid email in the URL (a link, a bookmark, an edited address)             | No list request (`useGetAdminApiKeys(null)`); no rows; no revoke offered                                                                            | The field with "Enter a valid email address."; "The email filter needs a whole address" with **Clear filters** in place of the list; "The email filter isn’t a valid address. Fix it or clear it to revoke keys." |
+| Dialog left open over a minute                                               | The press checks again first                                                                                                                        | The new count and "Keys may have changed since the first count, so it was checked again. …"                                                                                                                       |
+| Keys made or revoked between the count and the revoke                        | The API revokes what is active at that moment; the outcome reports its own number                                                                   | "Revoked {n} keys … The check counted {m}: keys changed in between."                                                                                                                                              |
+| Recheck finds 0                                                              | The dialog closes                                                                                                                                   | "… has no active keys." / "No account has an active key."                                                                                                                                                         |
+| Wrong phrase, submitted with `Enter`                                         | Nothing sent                                                                                                                                        | "Type “revoke every key” exactly as shown."                                                                                                                                                                       |
+| `Escape` or Cancel while the revoke runs                                     | Ignored until the answer, so a late answer can't reopen or contradict a closed dialog                                                               | "Revoking…"                                                                                                                                                                                                       |
+| The session ends mid-request (`401`)                                         | The base query refreshes and resends once ([`session.md` §5](session.md#5-a-request-meets-a-401))                                                   | —                                                                                                                                                                                                                 |
+| The admin's own key is among those revoked                                   | Expected: `{ApiKey,'LIST'}` is invalidated, so `/settings/api-keys` shows it revoked                                                                | —                                                                                                                                                                                                                 |
+
+### Security & privacy
+
+- **Authorization** is the API's: the role guard on both routes. The dashboard's role check only
+  decides what to render; whatever the tab believes, the page treats the API's `403` as final.
+- **Demotion lag.** The API reads the role from the access token, so taking the role away takes
+  effect only when the admin's access token is next refreshed (up to 15 minutes); the dashboard
+  can't shorten that.
+- **Blast radius.** Every-account revokes need three steps: a trigger that names "every account",
+  a dialog with the count, and the typed phrase, checked by the button, the form schema and the
+  run's `confirm`. A typo in the email filter never widens the target.
+- **Rate limit.** 10 a minute per account on `POST /admin/api-keys/revoke`, dry runs included;
+  `GET /admin/api-keys` shares the 300-a-minute budget of every `GET`.
+- **Personal data.** The list shows other accounts' emails to the admin, as the API returns them.
+  An email filter is kept in the URL, so it lands in the browser history and in this app's
+  server request logs; it is never logged by the dashboard, and never put in a toast.
+- **No secrets.** The admin routes return no key secret (the API keeps only a hash); the list
+  shows the 12-character prefix.
+- **Audit.** The API logs each real revoke with the admin's id and "one account" or "every
+  account" (`relay-api/src/api-keys/api-keys.service.ts:252-254`), not the email.
+
+### Implementation
+
+- **Pages:** [`docs/pages/admin-api-keys.md`](../pages/admin-api-keys.md) (F9.3).
+- **Code:**
+  - `src/entities/api-key` — `getAdminApiKeys` (infinite; `GET /admin/api-keys` with
+    `compactParams` of `email`, `status`, `cursor`; provides `{ApiKey,'ADMIN_LIST'}`),
+    `revokeAdminApiKeys` (the body as given; invalidates `ADMIN_LIST` and `LIST` after a real
+    revoke that succeeded or whose outcome is unknown, nothing after a dry run or a refusal below
+    500); `isRevokeOutcomeUnknown`; `useGetAdminApiKeys` (skips on `null`), `useRevokeAdminApiKeys`
+    (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
+    `model/revoke-admin-api-keys.ts`.
+  - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),
+    `useAdminRevokeApiKeys` (the run: snapshot, freshness, busy ref; handles `FORBIDDEN`,
+    `TOO_MANY_REQUESTS`, `VALIDATION_FAILED`), `useAdminRevokeApiKeysForm` (the phrase),
+    `toRevokeRequest`, `COUNT_FRESH_MS`, `EVERY_ACCOUNT_PHRASE`.
+  - `src/_pages/admin-api-keys` — the role gate, the URL filters (`useAdminApiKeysFilters`, which
+    reads the email as raw text and yields `revokeTarget`), the list.
+  - Tests: `src/features/admin-revoke-api-keys/**/*.test.ts(x)`,
+    `src/entities/api-key/model/use-*-admin-api-keys.test.tsx`,
+    `src/_pages/admin-api-keys/**/*.test.tsx`, `src/widgets/app-shell` (the nav entry).
+- **API:** `GET /admin/api-keys`, `POST /admin/api-keys/revoke`
+  ([`api.md` §8](../relay/api.md#8-admin-role-admin-only--not-in-the-openapi-document)), with the
+  session's Bearer token. No `Idempotency-Key`. Retries: only the base query's resend after a
+  refreshed `401`.
 
 ## Open questions
 

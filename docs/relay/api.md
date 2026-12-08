@@ -181,7 +181,7 @@ counter shared by every open tab**:
 | `POST /jobs/retry` (bulk)                                         | 10 a minute    |
 | `POST /uploads`                                                   | 10 a minute    |
 | `POST /api-keys`                                                  | **10 an hour** |
-| `POST /admin/api-keys/revoke`                                     | 10 a minute    |
+| `POST /admin/api-keys/revoke` (dry runs too)                      | 10 a minute    |
 
 300 a minute is 5 a second for, say, every `GET /jobs/:id` together. Don't poll individual jobs:
 use the socket ([integration.md §2](integration.md#2-realtime)), and refetch lists and pipelines
@@ -692,10 +692,12 @@ refresh.
 
 - `GET /admin/api-keys?email=&status=active|revoked&limit=&cursor=` → **200**
   `Page<ApiKey & { owner: { id: string; email: string } }>`, newest first. `email` must be a whole,
-  valid address (an exact match, not a search); leave out what you don't filter on.
+  valid address (an exact match in any case, not a search); leave out what you don't filter on.
 - `POST /admin/api-keys/revoke` with `{ email?: string; dryRun?: boolean }` → **200**
   `{ matched: number; revoked: number }` (`dryRun`: `revoked: 0`, `matched` is how many would be).
-  **Without `email` it revokes every account's keys.** Rate limit 10 a minute.
+  **Without `email` it revokes every account's keys.** Only unrevoked keys count, so on a real
+  revoke `matched` equals `revoked` (`relay-api/src/api-keys/api-keys.service.ts`). Rate limit 10
+  a minute, dry runs included: a count and its revoke spend two.
 
 These are optional for the dashboard; build them last, if at all.
 

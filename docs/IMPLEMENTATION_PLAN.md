@@ -132,6 +132,7 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`. Written down in `
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`. The secret lives only in the mutation result                |
 | `getAdminApiKeys` (F9.3)                                  | `{ApiKey,'ADMIN_LIST'}`                     | —                                                                                              |
+| `revokeAdminApiKeys` (F9.3)                               | —                                           | `{ApiKey,'ADMIN_LIST'}`, `{ApiKey,'LIST'}` after a revoke that worked or got no answer         |
 | Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product']`: only mounted queries refetch                                   |
 | `job.updated` (through the batcher)                       | —                                           | see `realtime.md` rules; never a GET per unknown job                                           |
 
@@ -1949,7 +1950,7 @@ below it ([Branch model](#branch-model)).
   - **Tests:** N+1 limited to the loaded page; nothing loads automatically.
   - **Docs:** `docs/pages/import-history.md` (PDOC-13, `partial`).
 
-- [ ] **F9.3 · Admin API keys** · lane X · deps G7 · W6 · ⚠ adds endpoints to `src/entities/api-key` (lane K idle)
+- [x] **F9.3 · Admin API keys** · lane X · deps G7 · W6 · ⚠ adds endpoints to `src/entities/api-key` (lane K idle)
   - **What it is:** an operator page for an `ADMIN` account that lists every account's API keys and
     revokes them in bulk (`docs/relay/api.md` §8). It is not the keys a seller pastes into their own
     server to drive Relay: that is the API keys screen, F7, already in scope.
