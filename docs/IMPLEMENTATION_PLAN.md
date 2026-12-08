@@ -1811,7 +1811,7 @@ paging through everything.
     changes; error → `onExpired` once → a rerender with the same path and a new query → `src` is the
     new URL; an error on it → `onExpired` again; no `<img>` uses `imageUrl`; JPY prices.
 
-- [ ] **F6.3 · Products page** · lane C · deps F6.2, F4.2 · W5 · parallel-safe
+- [x] **F6.3 · Products page** · lane C · deps F6.2, F4.2 · W5 · parallel-safe
   - **Files:** `src/_pages/products/**`, `app/(dashboard)/products/page.tsx`, `docs/pages/products.md`.
   - **Build:** table with Load more; "Processing" vs "Not processed" from `useCurrentPipeline().isRunning`;
     empty state linking to `/imports/new`; a text filter over loaded rows only, labelled with the

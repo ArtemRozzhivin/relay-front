@@ -1,6 +1,7 @@
 'use client';
 
 import { type JSX, useRef, useState } from 'react';
+import { cva } from 'class-variance-authority';
 import { ImageOff } from 'lucide-react';
 
 import { cn } from '@/shared/lib';
@@ -14,12 +15,25 @@ import {
 import { productImageView } from '../lib/product-image-view';
 import type { Product } from '../model/product';
 
+export type ProductImageSize = 'thumb' | 'medium' | 'large';
+
 interface ProductThumbnailProps {
 	image: Product['image'];
 	alt: string;
+	size?: ProductImageSize;
 	onExpired?: () => void;
 	className?: string;
 }
+
+const thumbnailBox = cva(
+	'flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted',
+	{
+		variants: {
+			size: { thumb: 'size-12', medium: 'size-72', large: 'size-96' },
+		},
+		defaultVariants: { size: 'thumb' },
+	},
+);
 
 type HeldLink = { src: string; failed: boolean };
 
@@ -44,13 +58,15 @@ function nextHeldLink(
 export function ProductThumbnail({
 	image,
 	alt,
+	size = 'thumb',
 	onExpired,
 	className,
 }: ProductThumbnailProps): JSX.Element {
-	const { state, src, reason } = productImageView(
+	const { state, reason } = productImageView(
 		{ image },
 		{ pipelineRunning: false },
 	);
+	const src = image?.status === 'READY' ? image[size] : null;
 	const [held, setHeld] = useState(() => nextHeldLink(null, src));
 	const reportedSrc = useRef<string | null>(null);
 
@@ -67,12 +83,7 @@ export function ProductThumbnail({
 	};
 
 	return (
-		<div
-			className={cn(
-				'flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted',
-				className,
-			)}
-		>
+		<div className={cn(thumbnailBox({ size }), className)}>
 			{shown !== null ? (
 				// eslint-disable-next-line @next/next/no-img-element -- signed links change on every fetch; the optimiser would only cache a copy per signature
 				<img
