@@ -257,9 +257,10 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
   image batches, which leaves room for other failures). A failed request stops it too; its
   **Retry** reloads the loaded pages and the scan goes on.
 - **Shown** under "Failed batches", with "Found by scanning recent failures.": one table per type
-  (AI enrichment, Images; `DeadLettersTable`), a **Retry** per row, no **Load more**. When the scan
-  stops short of the count: "Found {n} of {count} failed batches among the failures the page
-  scanned. Find the rest in Failed jobs." (the table's empty state when it found none).
+  (AI enrichment, Images; `DeadLettersTable` without its Pipeline column, since every row is this
+  pipeline's), a **Retry** per row, no **Load more**. When the scan stops short of the count:
+  "Found {n} of {count} failed batches among the failures the page scanned. Find the rest in
+  Failed jobs." (the table's empty state when it found none).
 - **Notes** beside them: PIPE-14 "Once a pipeline has finished, retrying a batch updates its
   products, but not the pipeline's status or summary."; PIPE-15 "A retried batch counts against
   your limits: at most 10 AI batches and 50 image batches can be unfinished at once. Over the

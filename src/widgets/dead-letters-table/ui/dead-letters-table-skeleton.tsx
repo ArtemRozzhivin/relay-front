@@ -10,7 +10,7 @@ import {
 } from '@/shared/ui';
 
 import {
-	DEAD_LETTERS_TABLE_COLUMNS,
+	deadLettersTableColumns,
 	DeadLettersTableHeader,
 } from './dead-letters-table-header';
 
@@ -19,10 +19,12 @@ const SKELETON_ROWS = 5;
 const LOADING_LABEL = 'Loading failed jobs…';
 
 type DeadLettersTableSkeletonProps = {
+	showPipelineLink?: boolean;
 	className?: string;
 };
 
 export function DeadLettersTableSkeleton({
+	showPipelineLink = true,
 	className,
 }: DeadLettersTableSkeletonProps): JSX.Element {
 	return (
@@ -31,11 +33,11 @@ export function DeadLettersTableSkeleton({
 				{LOADING_LABEL}
 			</Text>
 			<Table aria-hidden="true">
-				<DeadLettersTableHeader />
+				<DeadLettersTableHeader showPipelineLink={showPipelineLink} />
 				<TableBody>
 					{Array.from({ length: SKELETON_ROWS }, (_, row) => (
 						<TableRow key={row}>
-							{DEAD_LETTERS_TABLE_COLUMNS.map((column) => (
+							{deadLettersTableColumns(showPipelineLink).map((column) => (
 								<TableCell key={column}>
 									<Skeleton className="h-4 w-full min-w-16" />
 								</TableCell>

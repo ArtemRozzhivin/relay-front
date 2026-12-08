@@ -107,7 +107,7 @@ good, **Failed batches** comes last: a table for AI enrichment and one for Image
 | Summary stage       | Status | Always      | Waiting, Running ("Writing the summary"), **Summary step failed** with **Retry**, then the final status                                                                                                                                                                                                        |
 | Summary             | Field  | Conditional | Once finished: the import's rows read, imported and invalid rows ("The import didn't succeed, so nothing was imported." when it didn't); for AI enrichment and Images, batches, failed batches, products enriched or processed, products failed                                                                |
 | AI cost (estimate)  | Field  | Conditional | Once finished, when it can be added up and is above zero: Relay's estimate for this pipeline's AI batches, to four decimals (e.g. $0.0024). No model is named                                                                                                                                                  |
-| Failed batches      | Table  | Conditional | Only when a batch of this pipeline failed for good. Per row: type (a link to the batch), why it failed, attempts, when it failed, **View pipeline** (this page), **Retry**                                                                                                                                     |
+| Failed batches      | Table  | Conditional | Only when a batch of this pipeline failed for good. Per row: type (a link to the batch), why it failed, attempts, when it failed, **Retry**. No pipeline link: every row is this pipeline's                                                                                                                    |
 
 ## States & messages
 
@@ -155,10 +155,12 @@ enrichment batches" and "Failed image batches".
 
 - **Code:** `src/_pages/pipeline` composes `PipelineStages` (`src/widgets/pipeline-stages`, the
   summary step's Retry passed as `summaryAction`), `DeadLettersTable` and
-  `DeadLettersTableSkeleton` (`src/widgets/dead-letters-table`) and `RetryJobButton`
-  (`src/features/retry-job`). The scans are `usePipelineFailedBatches` and `usePipelineAiCost`
-  (`model/`), their stop rules `scanFailedBatches` and `scanAiCost` (`lib/`), their limits in
-  `config/scan-limits.ts`. Route file `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.
+  `DeadLettersTableSkeleton` (`src/widgets/dead-letters-table`, with `showPipelineLink={false}`,
+  which drops the Pipeline column) and `RetryJobButton` (`src/features/retry-job`). The header and
+  summary facts use `FactList` from `@/entities/job`. The scans are `usePipelineFailedBatches`
+  and `usePipelineAiCost` (`model/`), their stop rules `scanFailedBatches` and `scanAiCost`
+  (`lib/`), their limits in `config/scan-limits.ts`. Route file
+  `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.
 - **Data:** `useGetPipeline(id)` → `GET /pipelines/:id` (`{Pipeline,id}`; refetched by the realtime
   provider's R8 while unfinished); `useJob(importJobId)` → `GET /jobs/:id` (patched by job events).
   Failed batches and the summary step: `useDeadLetters` with `type`, `deadLetteredFrom` (the

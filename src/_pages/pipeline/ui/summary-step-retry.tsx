@@ -12,7 +12,7 @@ import { ErrorState, Skeleton, Text } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { usePipelineFailedBatches } from '../model';
-import { LINK_CLASS_NAME } from './fact';
+import { LINK_CLASS_NAME } from './link-class-name';
 
 type SummaryStepRetryProps = {
 	pipeline: Pipeline;

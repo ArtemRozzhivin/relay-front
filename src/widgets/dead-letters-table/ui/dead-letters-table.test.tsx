@@ -192,6 +192,26 @@ describe('DeadLettersTable: rows', () => {
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
 	});
 
+	it('WHEN showPipelineLink is false THEN no row links to its pipeline and the Pipeline column is gone', () => {
+		const batch = deadBatch();
+
+		renderWithProviders(
+			<DeadLettersTable
+				items={[batch]}
+				emptyState={NOTHING_FAILED}
+				showPipelineLink={false}
+			/>,
+		);
+
+		expect(
+			screen.getAllByRole('columnheader').map((header) => header.textContent),
+		).toStrictEqual(['Type', 'Reason', 'Attempts', 'Failed', 'Actions']);
+		expect(within(rowOf(batch)).getAllByRole('cell')).toHaveLength(5);
+		expect(
+			screen.queryByRole('link', { name: 'View pipeline' }),
+		).not.toBeInTheDocument();
+	});
+
 	it('WHEN a label is given THEN the table is announced by it', () => {
 		renderWithProviders(
 			<DeadLettersTable
@@ -362,5 +382,18 @@ describe('DeadLettersTable: more rows', () => {
 		expect(screen.getByRole('status')).toHaveTextContent(
 			'Loading failed jobs…',
 		);
+	});
+
+	it('WHEN the skeleton is told to hide the pipeline link THEN it has no Pipeline column either', () => {
+		renderWithProviders(<DeadLettersTableSkeleton showPipelineLink={false} />);
+
+		expect(
+			screen
+				.getAllByRole('columnheader', { hidden: true })
+				.map((header) => header.textContent),
+		).toStrictEqual(['Type', 'Reason', 'Attempts', 'Failed', 'Actions']);
+		expect(
+			screen.getAllByRole('row', { hidden: true })[1]?.children,
+		).toHaveLength(5);
 	});
 });

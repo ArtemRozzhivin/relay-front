@@ -2,10 +2,12 @@
 
 import { type JSX, type ReactNode, useId } from 'react';
 
-import { formatCount } from '@/entities/job';
+import { type Fact, FactList, formatCount } from '@/entities/job';
 import type {
 	Pipeline,
 	PipelineEnrichSummary,
+	PipelineImagesSummary,
+	PipelineImportSummary,
 	PipelineSummary as PipelineSummaryData,
 } from '@/entities/pipeline';
 
@@ -22,12 +24,12 @@ import {
 
 import { BATCH_GROUP_TITLES, PIPELINE_PAGE_COPY as COPY } from '../config';
 import { usePipelineAiCost } from '../model';
-import { Fact } from './fact';
 
 // The fake model's nominal costs are fractions of a cent.
 const COST_FRACTION_DIGITS = 4;
 
-const FACTS_CLASS_NAME = 'grid grid-cols-2 gap-x-6 gap-y-3';
+// A card is a third of the row, so its facts stay two abreast at every width.
+const CARD_FACTS_CLASS_NAME = 'sm:grid-cols-2 lg:grid-cols-2';
 
 type SummaryCardProps = {
 	title: string;
@@ -45,6 +47,87 @@ function SummaryCard({ title, children }: SummaryCardProps): JSX.Element {
 			<CardContent className="flex flex-col gap-3">{children}</CardContent>
 		</Card>
 	);
+}
+
+function importFacts(summary: PipelineImportSummary): Fact[] {
+	return [
+		{ key: 'rows', label: COPY.rows, value: formatCount(summary.rows) },
+		{
+			key: 'imported',
+			label: COPY.imported,
+			value: formatCount(summary.imported),
+		},
+		{
+			key: 'invalid',
+			label: COPY.invalid,
+			value: formatCount(summary.invalid),
+		},
+	];
+}
+
+function imagesFacts(summary: PipelineImagesSummary): Fact[] {
+	return [
+		{
+			key: 'batches',
+			label: COPY.batches,
+			value: formatCount(summary.batches),
+		},
+		{
+			key: 'failedBatches',
+			label: COPY.failedBatchCount,
+			value: formatCount(summary.failedBatches),
+		},
+		{
+			key: 'processed',
+			label: COPY.processed,
+			value: formatCount(summary.processed),
+		},
+		{
+			key: 'failed',
+			label: COPY.productsFailed,
+			value: formatCount(summary.failed),
+		},
+	];
+}
+
+function enrichFacts(
+	summary: PipelineEnrichSummary,
+	costUsd: number | null,
+): Fact[] {
+	const facts: Fact[] = [
+		{
+			key: 'batches',
+			label: COPY.batches,
+			value: formatCount(summary.batches),
+		},
+		{
+			key: 'failedBatches',
+			label: COPY.failedBatchCount,
+			value: formatCount(summary.failedBatches),
+		},
+		{
+			key: 'enriched',
+			label: COPY.enriched,
+			value: formatCount(summary.enriched),
+		},
+		{
+			key: 'failed',
+			label: COPY.productsFailed,
+			value: formatCount(summary.failed),
+		},
+	];
+
+	if (costUsd !== null && costUsd > 0) {
+		facts.push({
+			key: 'aiCost',
+			label: COPY.aiCost,
+			value: formatMoney(costUsd, 'USD', {
+				maximumFractionDigits: COST_FRACTION_DIGITS,
+			}),
+		});
+	}
+
+	return facts;
 }
 
 type AiCost = ReturnType<typeof usePipelineAiCost>;
@@ -65,21 +148,10 @@ function EnrichFacts({ enrich, cost }: EnrichFactsProps): JSX.Element {
 
 	return (
 		<>
-			<dl className={FACTS_CLASS_NAME}>
-				<Fact label={COPY.batches}>{formatCount(enrich.batches)}</Fact>
-				<Fact label={COPY.failedBatchCount}>
-					{formatCount(enrich.failedBatches)}
-				</Fact>
-				<Fact label={COPY.enriched}>{formatCount(enrich.enriched)}</Fact>
-				<Fact label={COPY.productsFailed}>{formatCount(enrich.failed)}</Fact>
-				{costUsd !== null && costUsd > 0 ? (
-					<Fact label={COPY.aiCost}>
-						{formatMoney(costUsd, 'USD', {
-							maximumFractionDigits: COST_FRACTION_DIGITS,
-						})}
-					</Fact>
-				) : null}
-			</dl>
+			<FactList
+				facts={enrichFacts(enrich, costUsd)}
+				className={CARD_FACTS_CLASS_NAME}
+			/>
 			{note === null ? null : <Text variant="secondary">{note}</Text>}
 		</>
 	);
@@ -123,15 +195,10 @@ export function PipelineSummary({
 					{summary.import === null ? (
 						<Text>{COPY.summaryImportMissing}</Text>
 					) : (
-						<dl className={FACTS_CLASS_NAME}>
-							<Fact label={COPY.rows}>{formatCount(summary.import.rows)}</Fact>
-							<Fact label={COPY.imported}>
-								{formatCount(summary.import.imported)}
-							</Fact>
-							<Fact label={COPY.invalid}>
-								{formatCount(summary.import.invalid)}
-							</Fact>
-						</dl>
+						<FactList
+							facts={importFacts(summary.import)}
+							className={CARD_FACTS_CLASS_NAME}
+						/>
 					)}
 				</SummaryCard>
 				<SummaryCard title={BATCH_GROUP_TITLES['ai.enrich']}>
@@ -142,20 +209,10 @@ export function PipelineSummary({
 					)}
 				</SummaryCard>
 				<SummaryCard title={BATCH_GROUP_TITLES['image.process']}>
-					<dl className={FACTS_CLASS_NAME}>
-						<Fact label={COPY.batches}>
-							{formatCount(summary.images.batches)}
-						</Fact>
-						<Fact label={COPY.failedBatchCount}>
-							{formatCount(summary.images.failedBatches)}
-						</Fact>
-						<Fact label={COPY.processed}>
-							{formatCount(summary.images.processed)}
-						</Fact>
-						<Fact label={COPY.productsFailed}>
-							{formatCount(summary.images.failed)}
-						</Fact>
-					</dl>
+					<FactList
+						facts={imagesFacts(summary.images)}
+						className={CARD_FACTS_CLASS_NAME}
+					/>
 				</SummaryCard>
 			</div>
 		</section>

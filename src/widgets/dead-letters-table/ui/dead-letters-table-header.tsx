@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 
 import { TableHead, TableHeader, TableRow, Text } from '@/shared/ui';
 
-export const DEAD_LETTERS_TABLE_COLUMNS = [
+const DEAD_LETTERS_TABLE_COLUMNS = [
 	'Type',
 	'Reason',
 	'Attempts',
@@ -11,11 +11,25 @@ export const DEAD_LETTERS_TABLE_COLUMNS = [
 	'Actions',
 ] as const;
 
-export function DeadLettersTableHeader(): JSX.Element {
+export function deadLettersTableColumns(
+	showPipelineLink: boolean,
+): readonly string[] {
+	return showPipelineLink
+		? DEAD_LETTERS_TABLE_COLUMNS
+		: DEAD_LETTERS_TABLE_COLUMNS.filter((column) => column !== 'Pipeline');
+}
+
+type DeadLettersTableHeaderProps = {
+	showPipelineLink?: boolean;
+};
+
+export function DeadLettersTableHeader({
+	showPipelineLink = true,
+}: DeadLettersTableHeaderProps): JSX.Element {
 	return (
 		<TableHeader>
 			<TableRow>
-				{DEAD_LETTERS_TABLE_COLUMNS.map((column) => (
+				{deadLettersTableColumns(showPipelineLink).map((column) => (
 					<TableHead key={column}>
 						<Text as="span" className="font-medium">
 							{column}

@@ -69,11 +69,13 @@ function FailedAt({ iso }: { iso: string | null }): JSX.Element | null {
 type DeadLetterRowProps = {
 	job: Job;
 	retryWarning?: ReactNode;
+	showPipelineLink?: boolean;
 };
 
 export function DeadLetterRow({
 	job,
 	retryWarning,
+	showPipelineLink = true,
 }: DeadLetterRowProps): JSX.Element {
 	return (
 		<TableRow>
@@ -94,18 +96,20 @@ export function DeadLetterRow({
 			<TableCell className="align-top">
 				<FailedAt iso={job.finishedAt} />
 			</TableCell>
-			<TableCell className="align-top">
-				{job.pipelineId === null ? null : (
-					<Text as="span">
-						<Link
-							href={ROUTING_PATH.PIPELINE_DETAILS(job.pipelineId)}
-							className={LINK_CLASS_NAME}
-						>
-							{VIEW_PIPELINE}
-						</Link>
-					</Text>
-				)}
-			</TableCell>
+			{showPipelineLink ? (
+				<TableCell className="align-top">
+					{job.pipelineId === null ? null : (
+						<Text as="span">
+							<Link
+								href={ROUTING_PATH.PIPELINE_DETAILS(job.pipelineId)}
+								className={LINK_CLASS_NAME}
+							>
+								{VIEW_PIPELINE}
+							</Link>
+						</Text>
+					)}
+				</TableCell>
+			) : null}
 			<TableCell className="align-top">
 				<RetryJobButton job={job} warning={retryWarning} />
 			</TableCell>

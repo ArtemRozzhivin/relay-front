@@ -21,7 +21,7 @@ import {
 	PIPELINE_PAGE_COPY as COPY,
 } from '../config';
 import { usePipelineFailedBatches } from '../model';
-import { LINK_CLASS_NAME } from './fact';
+import { LINK_CLASS_NAME } from './link-class-name';
 
 type BatchType = (typeof FAILED_BATCH_TYPES)[number];
 
@@ -71,7 +71,7 @@ function FailedBatchGroup({
 				{BATCH_GROUP_TITLES[type]}
 			</H3>
 			{isWaiting ? (
-				<DeadLettersTableSkeleton />
+				<DeadLettersTableSkeleton showPipelineLink={false} />
 			) : errorState !== null && batches.length === 0 ? (
 				errorState
 			) : (
@@ -79,6 +79,7 @@ function FailedBatchGroup({
 					<DeadLettersTable
 						items={batches}
 						label={BATCH_TABLE_LABELS[type]}
+						showPipelineLink={false}
 						emptyState={<NotAllFound found={0} expected={expected} />}
 					/>
 					{errorState}

@@ -12,7 +12,7 @@ import {
 
 import { api } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
-import { API_ROUTES } from '@/shared/config';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import {
 	FIXTURE_TIMES,
@@ -390,6 +390,15 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 			).toHaveLength(2),
 		);
 		await settle();
+
+		expect(
+			within(table)
+				.queryAllByRole('link')
+				.map((link) => link.getAttribute('href')),
+		).not.toContain(ROUTING_PATH.PIPELINE_DETAILS(subject.id));
+		expect(
+			within(table).queryByRole('link', { name: 'View pipeline' }),
+		).toBeNull();
 
 		expect(deadSearches).toHaveLength(2);
 		for (const params of deadSearches) {
