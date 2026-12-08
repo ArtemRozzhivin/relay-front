@@ -1,0 +1,30 @@
+export const START_IMPORT_COPY = {
+	dropTitle: 'Drop a CSV file here, or choose one',
+	dropHint: 'One .csv file with a header row, up to 50 MB.',
+	severalFiles: 'Drop one file at a time.',
+	checking: 'Checking the file…',
+	previewTitle: 'Preview',
+	noRows: 'The file has a header row but no products under it.',
+	importAndEnrich: 'Import and enrich',
+	importOnly: 'Import only',
+	choices:
+		'Import and enrich imports the products, then categorises and tags them with AI and stores their images. Import only imports them.',
+	pipelineRunning:
+		'A pipeline is already running: Import and enrich waits until it finishes. Import only still works.',
+	openRunningPipeline: 'Open the running pipeline',
+	requestingSlip: 'Getting an upload link…',
+	uploading: 'Uploading the file…',
+	uploadProgress: 'Upload progress',
+	submitting: 'Starting the import…',
+	done: 'Import started. Opening it…',
+	slipRenewed:
+		"The upload link expired before the upload started, so a new one was used: that's another of today's 20 uploads.",
+	tryAgain: 'Try again',
+} as const;
+
+export function previewCaption(rows: number): string {
+	if (rows === 0) return 'The header row of the file.';
+	return rows === 1
+		? 'The header and the first row of the file.'
+		: `The header and the first ${rows} rows of the file.`;
+}

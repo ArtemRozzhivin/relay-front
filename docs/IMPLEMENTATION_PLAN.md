@@ -1609,7 +1609,7 @@ Gate **G4**.
   - **Docs:** `csv-import.md` (SPEC-03): check → slip → S3 → submit, every failure at every step,
     **Never:** lines; ADR 0005 (XHR because only XHR reports upload progress).
 
-- [ ] **F4.4 · Start-import flow** · lane P · deps F4.1, F4.3, F3.1 · W3 · parallel-safe
+- [x] **F4.4 · Start-import flow** · lane P · deps F4.1, F4.3, F3.1 · W3 · parallel-safe
   - **Files:** `src/features/start-import/{model,ui,index.ts}`, `docs/specs/csv-import.md` (the state
     machine as built).
   - **Build:** `model/use-start-import.ts` state machine idle → checked → requesting-slip → uploading
