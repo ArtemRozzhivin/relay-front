@@ -1941,7 +1941,7 @@ below it ([Branch model](#branch-model)).
   - **Tests:** key header; a replay shows `deduplicated`; 429 wait copy.
   - **Docs:** `docs/pages/playground.md` (PDOC-12, `real`).
 
-- [ ] **F9.2 · Import history** · lane X · deps G4 · W6 · parallel-safe
+- [x] **F9.2 · Import history** · lane X · deps G4 · W6 · parallel-safe
   - **Files:** `src/_pages/import-history/**`, `app/(dashboard)/imports/page.tsx`,
     `docs/pages/import-history.md`.
   - **Build:** one page of 20 imports; `getPipeline` per import with a `pipelineId` (N+1, M1);

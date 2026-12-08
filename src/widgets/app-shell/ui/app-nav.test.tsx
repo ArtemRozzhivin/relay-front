@@ -44,6 +44,7 @@ describe('AppNav', () => {
 			'href',
 			ROUTING_PATH.IMPORTS.NEW,
 		);
+		expect(link('Imports')).toHaveAttribute('href', ROUTING_PATH.IMPORTS.ROOT);
 		expect(link('Failed jobs')).toHaveAttribute(
 			'href',
 			ROUTING_PATH.FAILED_JOBS,
@@ -76,6 +77,29 @@ describe('AppNav', () => {
 		expect(currentLinks()).toStrictEqual([link('API keys')]);
 	});
 
+	it('WHEN rendered THEN Imports sits right after New import', () => {
+		renderNav('/');
+
+		const labels = within(nav())
+			.getAllByRole('link')
+			.map((element) => element.textContent);
+		expect(labels.indexOf('Imports')).toBe(labels.indexOf('New import') + 1);
+	});
+
+	it('WHEN on the new-import page THEN New import is current, not Imports', () => {
+		renderNav(ROUTING_PATH.IMPORTS.NEW);
+
+		expect(link('New import')).toHaveAttribute('aria-current', 'page');
+		expect(currentLinks()).toStrictEqual([link('New import')]);
+	});
+
+	it('WHEN on the import history THEN Imports is current, not New import', () => {
+		renderNav(ROUTING_PATH.IMPORTS.ROOT);
+
+		expect(link('Imports')).toHaveAttribute('aria-current', 'page');
+		expect(currentLinks()).toStrictEqual([link('Imports')]);
+	});
+
 	it('WHEN on the overview THEN only Overview is current', () => {
 		renderNav(ROUTING_PATH.HOME);
 
@@ -99,7 +123,7 @@ describe('AppNav', () => {
 				.getAllByRole('link')
 				.map((element) => element.getAttribute('href')),
 		).not.toContain(ROUTING_PATH.ADMIN.API_KEYS);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(7);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(8);
 	});
 
 	it('WHEN the viewer is ADMIN THEN the admin API keys entry is rendered after the rest', () => {
@@ -109,7 +133,7 @@ describe('AppNav', () => {
 			'href',
 			ROUTING_PATH.ADMIN.API_KEYS,
 		);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(8);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(9);
 		expect(within(nav()).getAllByRole('link').at(-1)).toBe(link(ADMIN_KEYS));
 	});
 
