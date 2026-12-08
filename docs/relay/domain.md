@@ -190,6 +190,10 @@ There is **no cancel for a whole pipeline**.
 | `MOCK`              | The user (playground)                                                         | Steps as progress; `sleptMs`                                                                                                                                                                                        |
 | `CHARGE`            | The user (playground)                                                         | `charged`, `reference`; `deduplicated: true` means a crashed worker's retry found the payment already made — the exactly-once proof                                                                                 |
 
+`ai.enrich` runs on a queue of its own; every other type, `MOCK` and `CHARGE` included, waits in
+the same queue as imports, image batches and pipeline summaries
+(`relay-api/src/jobs/delivery/job-queue.ts`).
+
 Each type's `result` holds exactly the fields in [api.md §3](api.md#3-jobs); show them all for
 `ai.enrich` and `image.process` (`pipeline.finalize`'s result is the pipeline's summary, shown on
 the pipeline page)
