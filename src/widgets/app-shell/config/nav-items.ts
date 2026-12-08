@@ -4,6 +4,7 @@ import {
 	ListChecks,
 	type LucideIcon,
 	Package,
+	Shield,
 	TriangleAlert,
 	Upload,
 	UserRound,
@@ -28,4 +29,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
 	{ label: 'Products', href: ROUTING_PATH.PRODUCTS, icon: Package },
 	{ label: 'API keys', href: ROUTING_PATH.SETTINGS.API_KEYS, icon: KeyRound },
 	{ label: 'Account', href: ROUTING_PATH.SETTINGS.ROOT, icon: UserRound },
+	{
+		label: 'Admin · API keys',
+		href: ROUTING_PATH.ADMIN.API_KEYS,
+		icon: Shield,
+		roles: ['ADMIN'],
+	},
 ];

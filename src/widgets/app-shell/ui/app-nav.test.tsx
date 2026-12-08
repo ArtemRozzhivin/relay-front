@@ -14,31 +14,14 @@ vi.mock('next/navigation', () => ({
 	usePathname: () => navigation.pathname,
 }));
 
-vi.mock('../config', async (importOriginal) => {
-	const config = await importOriginal<typeof import('../config')>();
-	const { Shield } = await import('lucide-react');
-	const { ROUTING_PATH: routes } = await import('@/shared/config');
-
-	return {
-		...config,
-		NAV_ITEMS: [
-			...config.NAV_ITEMS,
-			{
-				label: 'Admin keys',
-				href: routes.ADMIN.API_KEYS,
-				icon: Shield,
-				roles: ['ADMIN'],
-			},
-		],
-	};
-});
-
 function renderNav(pathname: string, who = viewer()) {
 	navigation.pathname = pathname;
 	return renderWithProviders(<AppNav />, {
 		preloadedState: signedInState(who),
 	});
 }
+
+const ADMIN_KEYS = 'Admin · API keys';
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' });
 const link = (name: string) => within(nav()).getByRole('link', { name });
@@ -105,21 +88,35 @@ describe('AppNav', () => {
 		expect(currentLinks()).toStrictEqual([]);
 	});
 
-	it("WHEN the viewer is USER THEN an entry with roles: ['ADMIN'] isn't rendered", () => {
+	it("WHEN the viewer is USER THEN the admin API keys entry isn't rendered", () => {
 		renderNav('/', viewer({ role: 'USER' }));
 
 		expect(
-			within(nav()).queryByRole('link', { name: 'Admin keys' }),
+			within(nav()).queryByRole('link', { name: ADMIN_KEYS }),
 		).not.toBeInTheDocument();
+		expect(
+			within(nav())
+				.getAllByRole('link')
+				.map((element) => element.getAttribute('href')),
+		).not.toContain(ROUTING_PATH.ADMIN.API_KEYS);
 		expect(within(nav()).getAllByRole('link')).toHaveLength(7);
 	});
 
-	it("WHEN the viewer is ADMIN THEN the entry with roles: ['ADMIN'] is rendered", () => {
+	it('WHEN the viewer is ADMIN THEN the admin API keys entry is rendered after the rest', () => {
 		renderNav('/', adminViewer());
 
-		expect(link('Admin keys')).toHaveAttribute(
+		expect(link(ADMIN_KEYS)).toHaveAttribute(
 			'href',
 			ROUTING_PATH.ADMIN.API_KEYS,
 		);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(8);
+		expect(within(nav()).getAllByRole('link').at(-1)).toBe(link(ADMIN_KEYS));
+	});
+
+	it('WHEN an admin is on the admin API keys page THEN that link alone is current', () => {
+		renderNav(ROUTING_PATH.ADMIN.API_KEYS, adminViewer());
+
+		expect(link(ADMIN_KEYS)).toHaveAttribute('aria-current', 'page');
+		expect(currentLinks()).toStrictEqual([link(ADMIN_KEYS)]);
 	});
 });
