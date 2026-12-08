@@ -7,14 +7,11 @@ import { PipelineStages } from '@/widgets/pipeline-stages';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
-import type { Pipeline } from '@/entities/pipeline';
-
 import { ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
 import { Button, EmptyState, ErrorState, Skeleton, Text } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { useCurrentImportJob } from '../model';
 import { OverviewSection, SectionLink } from './overview-section';
 
 const HEADING_ID = 'overview-current-pipeline';
@@ -48,22 +45,6 @@ function NoPipelineYet(): JSX.Element {
 	);
 }
 
-function CurrentPipelineStages({
-	pipeline,
-}: {
-	pipeline: Pipeline;
-}): JSX.Element {
-	const importJob = useCurrentImportJob(pipeline);
-
-	return (
-		<PipelineStages
-			pipeline={pipeline}
-			importJob={importJob}
-			variant="compact"
-		/>
-	);
-}
-
 type CurrentPipelineCardProps = {
 	className?: string;
 };
@@ -71,7 +52,8 @@ type CurrentPipelineCardProps = {
 export function CurrentPipelineCard({
 	className,
 }: CurrentPipelineCardProps): JSX.Element {
-	const { pipeline, isLoading, error, refetch } = useCurrentPipeline();
+	const { pipeline, importJob, isLoading, error, refetch } =
+		useCurrentPipeline();
 
 	const errorState = error ? (
 		<ErrorState
@@ -106,7 +88,11 @@ export function CurrentPipelineCard({
 		>
 			{pipeline ? (
 				<>
-					<CurrentPipelineStages pipeline={pipeline} />
+					<PipelineStages
+						pipeline={pipeline}
+						importJob={importJob}
+						variant="compact"
+					/>
 					{errorState}
 				</>
 			) : isLoading ? (

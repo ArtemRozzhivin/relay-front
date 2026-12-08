@@ -188,7 +188,6 @@ titles; the stages as "Pipeline stages" and the activity table as "Jobs".
 - Recent activity shows the 20 newest jobs only; older ones are on the Jobs page.
 - After a reload, the cards load once and then once more when the live updates connect, since
   anything that changed in between would otherwise be missed.
-- New import opens a "not found" page until that screen is built.
 - Signing out reaches other devices within 15 minutes, not at once: a device that already has a
   session keeps it until it would next renew it.
 - If Relay is down while signing out, this browser is still signed out, but other devices are not.
@@ -212,9 +211,8 @@ titles; the stages as "Pipeline stages" and the activity table as "Jobs".
 - **Data:** a first load sends four GETs, all on the 300-a-minute GET budget every tab shares:
   `GET /jobs?type=import.csv&limit=5` (the lookup), then `GET /pipelines/:id` (skipped when no
   import has a pipeline), `GET /jobs?limit=20` and `GET /jobs/dead-letters?limit=100`. The import
-  job for the compact import stage comes from the lookup's cache entry through
-  `useCurrentImportJob` (`model`), which repeats the lookup's arguments so it sends nothing; the
-  test "sends each request once" fails if the two drift apart. No polling: the realtime provider
+  job for the compact import stage is the one the lookup followed (`useCurrentPipeline`'s
+  `importJob`), so it costs no request of its own. No polling: the realtime provider
   invalidates tags. Every `{Job,'LIST'}` invalidation refetches the three lists once each, R8
   refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
   too) refetches all four once ([`docs/specs/realtime.md`](../specs/realtime.md) §1).
@@ -240,8 +238,6 @@ titles; the stages as "Pipeline stages" and the activity table as "Jobs".
   [`docs/specs/session.md`](../specs/session.md) — §3 Start-up, §7 Sign out, §9 Guarding routes,
   Copy.
 - **Gotchas:**
-  - `useCurrentPipeline` returns no import job, hence `useCurrentImportJob`; change its arguments
-    only together with `find-current-pipeline`'s.
   - A card shows its data and its error together after a failed refresh; it shows the error alone
     only when it has nothing to show.
   - The navigation entry list is frozen: a new screen adds its entry through a one-line change
