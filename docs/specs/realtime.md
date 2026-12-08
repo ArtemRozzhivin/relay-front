@@ -275,6 +275,7 @@ invalidate exactly these:
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`. The secret lives only in the mutation result                |
 | `getAdminApiKeys` (F9.3)                                  | `{ApiKey,'ADMIN_LIST'}`                     | —                                                                                              |
+| `revokeAdminApiKeys` (F9.3)                               | —                                           | `{ApiKey,'ADMIN_LIST'}`, `{ApiKey,'LIST'}` after a revoke that worked or got no answer         |
 | Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product']`: only mounted queries refetch                                   |
 | `job.updated` (through the batcher)                       | —                                           | R5–R9 above; never a GET per unknown job                                                       |
 
