@@ -50,6 +50,7 @@ describe('AppNav', () => {
 			ROUTING_PATH.FAILED_JOBS,
 		);
 		expect(link('Products')).toHaveAttribute('href', ROUTING_PATH.PRODUCTS);
+		expect(link('Playground')).toHaveAttribute('href', ROUTING_PATH.PLAYGROUND);
 		expect(link('API keys')).toHaveAttribute(
 			'href',
 			ROUTING_PATH.SETTINGS.API_KEYS,
@@ -123,7 +124,26 @@ describe('AppNav', () => {
 				.getAllByRole('link')
 				.map((element) => element.getAttribute('href')),
 		).not.toContain(ROUTING_PATH.ADMIN.API_KEYS);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(8);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(9);
+	});
+
+	it('WHEN the viewer is USER THEN the Playground entry is rendered, right after Products', () => {
+		renderNav('/', viewer({ role: 'USER' }));
+
+		const hrefs = within(nav())
+			.getAllByRole('link')
+			.map((element) => element.getAttribute('href'));
+		expect(link('Playground')).toHaveAttribute('href', ROUTING_PATH.PLAYGROUND);
+		expect(hrefs.indexOf(ROUTING_PATH.PLAYGROUND)).toBe(
+			hrefs.indexOf(ROUTING_PATH.PRODUCTS) + 1,
+		);
+	});
+
+	it('WHEN on the playground THEN Playground alone is current', () => {
+		renderNav(ROUTING_PATH.PLAYGROUND);
+
+		expect(link('Playground')).toHaveAttribute('aria-current', 'page');
+		expect(currentLinks()).toStrictEqual([link('Playground')]);
 	});
 
 	it('WHEN the viewer is ADMIN THEN the admin API keys entry is rendered after the rest', () => {
@@ -133,7 +153,7 @@ describe('AppNav', () => {
 			'href',
 			ROUTING_PATH.ADMIN.API_KEYS,
 		);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(9);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(10);
 		expect(within(nav()).getAllByRole('link').at(-1)).toBe(link(ADMIN_KEYS));
 	});
 

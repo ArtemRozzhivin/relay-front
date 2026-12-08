@@ -48,4 +48,12 @@ describe('visibleNavItems', () => {
 		expect(hrefs(null)).not.toContain(ROUTING_PATH.ADMIN.API_KEYS);
 		expect(hrefs('USER')).toHaveLength(NAV_ITEMS.length - 1);
 	});
+
+	it('WHEN the real entries are filtered THEN the playground is listed for USER and ADMIN alike', () => {
+		const hrefs = (role: 'USER' | 'ADMIN') =>
+			visibleNavItems(NAV_ITEMS, role).map(({ href }) => href);
+
+		expect(hrefs('USER')).toContain(ROUTING_PATH.PLAYGROUND);
+		expect(hrefs('ADMIN')).toContain(ROUTING_PATH.PLAYGROUND);
+	});
 });

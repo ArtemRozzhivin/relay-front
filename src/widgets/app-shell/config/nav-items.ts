@@ -1,4 +1,5 @@
 import {
+	FlaskConical,
 	History,
 	KeyRound,
 	LayoutDashboard,
@@ -29,6 +30,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 	{ label: 'Imports', href: ROUTING_PATH.IMPORTS.ROOT, icon: History },
 	{ label: 'Failed jobs', href: ROUTING_PATH.FAILED_JOBS, icon: TriangleAlert },
 	{ label: 'Products', href: ROUTING_PATH.PRODUCTS, icon: Package },
+	{ label: 'Playground', href: ROUTING_PATH.PLAYGROUND, icon: FlaskConical },
 	{ label: 'API keys', href: ROUTING_PATH.SETTINGS.API_KEYS, icon: KeyRound },
 	{ label: 'Account', href: ROUTING_PATH.SETTINGS.ROOT, icon: UserRound },
 	{
