@@ -1,0 +1,555 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import type { Job } from '@/entities/job';
+import {
+	type Pipeline,
+	type PipelineJobCounts,
+	refreshUnfinishedPipelines,
+} from '@/entities/pipeline';
+
+import { api } from '@/shared/api';
+import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
+import { API_ROUTES } from '@/shared/config';
+
+import {
+	FIXTURE_TIMES,
+	job,
+	jobError,
+	type JobFixture,
+	jobUpdatedEvent,
+	pipeline,
+} from '@/__tests__/fixtures';
+import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
+
+import { PipelinePage } from './pipeline';
+
+const NEWER = '2026-12-02T09:00:00.000Z';
+const OLDER = '2026-11-30T09:00:00.000Z';
+const OTHER_PIPELINE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const NOT_FOUND = "This pipeline doesn't exist, or isn't yours.";
+
+const settle = () =>
+	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+const cursorFor = (pageNumber: number) => `page-${pageNumber}`;
+
+function pageIndex(params: URLSearchParams): number {
+	const cursor = params.get('cursor');
+	return cursor === null ? 0 : Number(cursor.replace('page-', '')) - 1;
+}
+
+function answerPipeline(answer: () => Pipeline | Response): string[] {
+	const gets: string[] = [];
+	server.use(
+		http.get(`${apiUrl}/pipelines/:id`, ({ params }) => {
+			gets.push(String(params.id));
+			const answered = answer();
+			return answered instanceof Response ? answered : ok(answered);
+		}),
+	);
+	return gets;
+}
+
+function importOf(
+	subject: Pipeline,
+	overrides: JobFixture<'import.csv'> = {},
+): Job {
+	return job({
+		type: 'import.csv',
+		status: 'SUCCEEDED',
+		pipelineId: subject.id,
+		...overrides,
+		id: subject.importJobId,
+	});
+}
+
+function answerImportJob(subject: Pipeline, importJob = importOf(subject)) {
+	const gets: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(subject.importJobId)}`, () => {
+			gets.push(subject.importJobId);
+			return ok(importJob);
+		}),
+	);
+	return gets;
+}
+
+type Pages = Partial<Record<string, Job[][]>>;
+
+// Each type's pages in order; every page but the last says another one follows.
+function answerDeadLetters(pagesByType: Pages = {}): URLSearchParams[] {
+	const searches: URLSearchParams[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, ({ request }) => {
+			const params = new URL(request.url).searchParams;
+			searches.push(params);
+			const pages = pagesByType[params.get('type') ?? ''] ?? [[]];
+			const index = pageIndex(params);
+			const next = index + 1 < pages.length ? cursorFor(index + 2) : null;
+			return ok(page(pages[index] ?? [], next));
+		}),
+	);
+	return searches;
+}
+
+function answerAiJobs(pages: Job[][], { endless = false } = {}) {
+	const searches: URLSearchParams[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+			const params = new URL(request.url).searchParams;
+			searches.push(params);
+			const index = pageIndex(params);
+			const next =
+				endless || index + 1 < pages.length ? cursorFor(index + 2) : null;
+			return ok(page(pages[index] ?? [], next));
+		}),
+	);
+	return searches;
+}
+
+function deadBatch(
+	type: 'ai.enrich' | 'image.process' | 'pipeline.finalize',
+	pipelineId: string | null,
+): Job {
+	return job({
+		type,
+		status: 'DEAD_LETTERED',
+		pipelineId,
+		error: jobError('ATTEMPTS_EXHAUSTED', {
+			message: 'A service the job calls is busy; retry after 60000 ms',
+		}),
+	});
+}
+
+function aiBatch(
+	pipelineId: string | null,
+	createdAt: string,
+	estimatedCostUsd = 0,
+): Job {
+	return job({
+		type: 'ai.enrich',
+		status: 'SUCCEEDED',
+		pipelineId,
+		createdAt,
+		modelUsage: { tokensIn: 100, tokensOut: 20, estimatedCostUsd },
+	});
+}
+
+const filled = (count: number, make: () => Job): Job[] =>
+	Array.from({ length: count }, make);
+
+function renderPage(id: string) {
+	return renderWithProviders(<PipelinePage id={id} />, {
+		preloadedState: signedInState(),
+	});
+}
+
+async function renderLoaded(subject: Pipeline, importJob?: Job) {
+	answerPipeline(() => subject);
+	answerImportJob(subject, importJob);
+	const view = renderPage(subject.id);
+	await screen.findByRole('heading', { level: 1, name: 'Pipeline' });
+	return view;
+}
+
+function stageItem(title: string): HTMLElement {
+	const list = screen.getByRole('list', { name: 'Pipeline stages' });
+	const item = within(list).getByRole('heading', { name: title }).closest('li');
+	if (item === null) throw new Error(`No stage named ${title}`);
+	return item;
+}
+
+describe('PipelinePage: not found — PIPE-12, X-VAL-03', () => {
+	it('WHEN the id isn’t a UUID THEN the not-found state shows and nothing is asked', async () => {
+		const gets = answerPipeline(() => pipeline());
+
+		renderPage('not-a-uuid');
+
+		expect(screen.getByText('Pipeline not found')).toBeInTheDocument();
+		expect(screen.getByText(NOT_FOUND)).toBeInTheDocument();
+		await settle();
+		expect(gets).toStrictEqual([]);
+	});
+
+	it('WHEN the API answers 404 PIPELINE_NOT_FOUND THEN the not-found state shows', async () => {
+		const missing = pipeline();
+		answerPipeline(() => fail(404, 'PIPELINE_NOT_FOUND', 'Pipeline not found'));
+
+		renderPage(missing.id);
+
+		expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
+		expect(screen.getByText('Pipeline not found')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+	});
+
+	it('WHEN a shown pipeline answers 404 on its next refetch THEN the not-found state replaces it', async () => {
+		const subject = pipeline({ status: 'RUNNING' });
+		let gone = false;
+		answerPipeline(() =>
+			gone ? fail(404, 'PIPELINE_NOT_FOUND', 'Pipeline not found') : subject,
+		);
+		answerImportJob(subject);
+		answerAiJobs([[]]);
+		const { store } = renderPage(subject.id);
+		await screen.findByRole('heading', { level: 1, name: 'Pipeline' });
+
+		gone = true;
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Pipeline', id: subject.id }]),
+			);
+		});
+
+		expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
+		expect(screen.queryByRole('list', { name: 'Pipeline stages' })).toBeNull();
+	});
+});
+
+describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16', () => {
+	it('WHEN a finished pipeline loads THEN the header, the import job’s stage and the summary show', async () => {
+		const subject = pipeline({ status: 'COMPLETED_WITH_ERRORS' });
+		const importGets = answerImportJob(subject);
+		answerPipeline(() => subject);
+		answerDeadLetters();
+		answerAiJobs([[aiBatch(null, OLDER)]]);
+
+		renderPage(subject.id);
+
+		const title = await screen.findByRole('heading', {
+			level: 1,
+			name: 'Pipeline',
+		});
+		const header = title.closest('header');
+		if (header === null) throw new Error('No page header');
+		expect(
+			within(header).getByText('Completed with errors'),
+		).toBeInTheDocument();
+		expect(screen.getByText('Created')).toBeInTheDocument();
+		expect(screen.getByText('Finished')).toBeInTheDocument();
+		expect(screen.getByText(subject.correlationId)).toBeInTheDocument();
+		expect(
+			screen.getByRole('link', { name: 'View import job' }),
+		).toHaveAttribute('href', `/jobs/${subject.importJobId}`);
+
+		await waitFor(() =>
+			expect(
+				within(stageItem('Import')).getByText('Imported'),
+			).toBeInTheDocument(),
+		);
+		expect(importGets).toStrictEqual([subject.importJobId]);
+
+		const summary = screen.getByRole('region', { name: 'Summary' });
+		expect(
+			within(summary).getByText(
+				'Products are counted only from batches that succeeded.',
+			),
+		).toBeInTheDocument();
+		expect(within(summary).getByText('98')).toBeInTheDocument();
+		expect(within(summary).getByText('79')).toBeInTheDocument();
+	});
+
+	it('WHEN the pipeline is running THEN there is no summary, no finish time and no AI cost scan', async () => {
+		const subject = pipeline({ status: 'RUNNING' });
+		const aiSearches = answerAiJobs([[]]);
+
+		await renderLoaded(subject);
+		await settle();
+
+		expect(screen.queryByRole('region', { name: 'Summary' })).toBeNull();
+		expect(screen.queryByText('Finished')).toBeNull();
+		expect(aiSearches).toStrictEqual([]);
+	});
+
+	it('WHEN a job event refreshes the running pipeline THEN the stages re-render with the new counts (PIPE-08)', async () => {
+		let jobs: PipelineJobCounts = {
+			'import.csv': { SUCCEEDED: 1 },
+			'ai.enrich': { SUCCEEDED: 2, RUNNING: 1, QUEUED: 3 },
+		};
+		const base = pipeline({ status: 'RUNNING' });
+		const gets = answerPipeline(() => ({ ...base, jobs }));
+		answerImportJob(base);
+		const { store } = renderPage(base.id);
+		expect(
+			await within(
+				await screen.findByRole('list', { name: 'Pipeline stages' }),
+			).findByText('2 of 6 batches done'),
+		).toBeInTheDocument();
+
+		jobs = {
+			'import.csv': { SUCCEEDED: 1 },
+			'ai.enrich': { SUCCEEDED: 5, RUNNING: 1 },
+		};
+		const tags = store.dispatch(
+			refreshUnfinishedPipelines(
+				jobUpdatedEvent(job({ type: 'ai.enrich', status: 'SUCCEEDED' })),
+			),
+		);
+		act(() => {
+			store.dispatch(api.util.invalidateTags(tags));
+		});
+
+		expect(
+			await within(stageItem('AI enrichment')).findByText(
+				'5 of 6 batches done',
+			),
+		).toBeInTheDocument();
+		expect(gets).toHaveLength(2);
+	});
+});
+
+describe('PipelinePage: a FAILED pipeline — PIPE-07, U13', () => {
+	it('WHEN the pipeline failed THEN it offers a new import and no retry', async () => {
+		const subject = pipeline({ status: 'FAILED' });
+		const deadSearches = answerDeadLetters();
+		answerAiJobs([[]]);
+
+		await renderLoaded(
+			subject,
+			importOf(subject, {
+				status: 'DEAD_LETTERED',
+				error: jobError('TERMINAL_FAILURE', {
+					message: 'The file has no sku, price column',
+				}),
+			}),
+		);
+
+		expect(screen.getByText('This pipeline failed')).toBeInTheDocument();
+		expect(
+			screen.getByRole('link', { name: 'Start a new import' }),
+		).toHaveAttribute('href', '/imports/new');
+		await waitFor(() =>
+			expect(
+				within(stageItem('Import')).getByText(
+					'The file has no sku, price column',
+				),
+			).toBeInTheDocument(),
+		);
+		expect(
+			screen.queryByRole('button', { name: /retry|start over|cancel/i }),
+		).toBeNull();
+		await settle();
+		expect(deadSearches).toStrictEqual([]);
+	});
+});
+
+describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', () => {
+	it('WHEN no stage has a dead letter THEN no scan is sent, even with a cancelled batch', async () => {
+		const subject = pipeline({
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 5 },
+				'image.process': { SUCCEEDED: 2, CANCELLED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+		});
+		const deadSearches = answerDeadLetters();
+		answerAiJobs([[aiBatch(null, OLDER)]]);
+
+		await renderLoaded(subject);
+		await settle();
+
+		expect(deadSearches).toStrictEqual([]);
+		expect(
+			screen.queryByRole('heading', { name: 'Failed batches' }),
+		).toBeNull();
+	});
+
+	it('WHEN AI batches dead-lettered THEN the scan sends deadLetteredFrom and limit=100, keeps this pipeline’s rows and stops at the count', async () => {
+		const subject = pipeline({
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 4, DEAD_LETTERED: 2 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+		});
+		const others = () => deadBatch('ai.enrich', OTHER_PIPELINE_ID);
+		const first = deadBatch('ai.enrich', subject.id);
+		const second = deadBatch('ai.enrich', subject.id);
+		const deadSearches = answerDeadLetters({
+			'ai.enrich': [
+				[...filled(99, others), first],
+				[second, ...filled(99, others)],
+				filled(100, () => deadBatch('ai.enrich', subject.id)),
+			],
+		});
+		answerAiJobs([[aiBatch(null, OLDER)]]);
+
+		await renderLoaded(subject);
+
+		const table = await screen.findByRole('table', {
+			name: 'Failed AI enrichment batches',
+		});
+		await waitFor(() =>
+			expect(
+				within(table).getAllByRole('button', { name: 'Retry' }),
+			).toHaveLength(2),
+		);
+		await settle();
+
+		expect(deadSearches).toHaveLength(2);
+		for (const params of deadSearches) {
+			expect(params.get('type')).toBe('ai.enrich');
+			expect(params.get('deadLetteredFrom')).toBe(subject.createdAt);
+			expect(params.get('limit')).toBe('100');
+		}
+		expect(deadSearches[1]?.get('cursor')).toBe(cursorFor(2));
+		expect(
+			screen.getByText('Found by scanning recent failures.'),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Once a pipeline has finished, retrying a batch updates its products, but not the pipeline's status or summary.",
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/A retried batch counts against your limits/),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN 5 pages hold none of the pipeline’s dead letters THEN the scan stops and points to Failed jobs', async () => {
+		const subject = pipeline({
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { SUCCEEDED: 2, DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+		});
+		const pageOfOthers = () =>
+			filled(100, () => deadBatch('image.process', OTHER_PIPELINE_ID));
+		const deadSearches = answerDeadLetters({
+			'image.process': Array.from({ length: 6 }, pageOfOthers),
+		});
+
+		await renderLoaded(subject);
+
+		expect(
+			await screen.findByText(
+				/Found 0 of 1 failed batch among the failures the page scanned/,
+			),
+		).toBeInTheDocument();
+		await settle();
+		expect(deadSearches).toHaveLength(5);
+		expect(screen.getByRole('link', { name: 'Failed jobs' })).toHaveAttribute(
+			'href',
+			'/failed',
+		);
+	});
+});
+
+describe('PipelinePage: the summary step — PIPE-11', () => {
+	it('WHEN the summary step dead-lettered THEN its Retry is the pipeline.finalize dead letter of this pipeline', async () => {
+		const user = userEvent.setup();
+		const subject = pipeline({
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'pipeline.finalize': { DEAD_LETTERED: 1 },
+			},
+		});
+		const step = deadBatch('pipeline.finalize', subject.id);
+		const deadSearches = answerDeadLetters({
+			'pipeline.finalize': [
+				[deadBatch('pipeline.finalize', OTHER_PIPELINE_ID), step],
+			],
+		});
+		const retried: string[] = [];
+		server.use(
+			http.post(`${apiUrl}/jobs/:id/retry`, ({ params }) => {
+				retried.push(String(params.id));
+				return ok(
+					{ ...step, status: 'QUEUED', attempts: 0, error: null },
+					{ status: 202 },
+				);
+			}),
+		);
+
+		await renderLoaded(subject);
+
+		const summary = stageItem('Summary');
+		expect(
+			within(summary).getByText('Summary step failed'),
+		).toBeInTheDocument();
+		await user.click(
+			await within(summary).findByRole('button', { name: 'Retry' }),
+		);
+
+		await waitFor(() => expect(retried).toStrictEqual([step.id]));
+		expect(deadSearches[0]?.get('type')).toBe('pipeline.finalize');
+		expect(deadSearches[0]?.get('deadLetteredFrom')).toBe(subject.createdAt);
+	});
+});
+
+describe('PipelinePage: AI cost — PIPE-10, M2', () => {
+	const finished = () =>
+		pipeline({
+			status: 'COMPLETED',
+			createdAt: FIXTURE_TIMES.created,
+		});
+
+	it('WHEN the scan reaches a job older than the pipeline THEN it stops there and shows the estimate', async () => {
+		const subject = finished();
+		const aiSearches = answerAiJobs(
+			[
+				filled(100, () => aiBatch(OTHER_PIPELINE_ID, NEWER, 0.5)),
+				[
+					aiBatch(subject.id, NEWER, 0.0012),
+					aiBatch(subject.id, NEWER, 0.0012),
+					aiBatch(null, OLDER, 0.25),
+				],
+			],
+			{ endless: true },
+		);
+
+		await renderLoaded(subject);
+
+		const summary = await screen.findByRole('region', { name: 'Summary' });
+		expect(await within(summary).findByText('$0.0024')).toBeInTheDocument();
+		expect(within(summary).getByText('AI cost (estimate)')).toBeInTheDocument();
+		await settle();
+		expect(aiSearches).toHaveLength(2);
+		for (const params of aiSearches) {
+			expect(params.get('type')).toBe('ai.enrich');
+			expect(params.get('limit')).toBe('100');
+		}
+	});
+
+	it('WHEN 3 full pages are all newer than the pipeline THEN it stops after 3 pages and no cost is rendered', async () => {
+		const subject = finished();
+		const aiSearches = answerAiJobs(
+			Array.from({ length: 4 }, () =>
+				filled(100, () => aiBatch(subject.id, NEWER, 0.0012)),
+			),
+			{ endless: true },
+		);
+
+		await renderLoaded(subject);
+
+		const summary = await screen.findByRole('region', { name: 'Summary' });
+		expect(
+			await within(summary).findByText(/The AI cost isn't shown/),
+		).toBeInTheDocument();
+		await settle();
+		expect(aiSearches).toHaveLength(3);
+		expect(within(summary).queryByText('AI cost (estimate)')).toBeNull();
+		expect(within(summary).queryByText(/\$/)).toBeNull();
+	});
+
+	it('WHEN the pipeline’s AI batches cost nothing THEN no cost shows', async () => {
+		const subject = finished();
+		answerAiJobs([[aiBatch(subject.id, NEWER, 0), aiBatch(null, OLDER, 0.3)]]);
+
+		await renderLoaded(subject);
+		await settle();
+
+		const summary = screen.getByRole('region', { name: 'Summary' });
+		expect(within(summary).queryByText('AI cost (estimate)')).toBeNull();
+		expect(within(summary).queryByText(/The AI cost isn't shown/)).toBeNull();
+	});
+});

@@ -112,7 +112,7 @@ that writes every batch and marks the pipeline fanned out, even when it writes n
 | Status                  | The dashboard shows                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `COMPLETED`             | **Completed**                                                                                                            |
-| `COMPLETED_WITH_ERRORS` | **Completed with errors**; the page lists the failed batches (F4.8)                                                      |
+| `COMPLETED_WITH_ERRORS` | **Completed with errors**; the page lists the dead-lettered batches it finds (F4.8)                                      |
 | `FAILED`                | **Failed**; batch stages "Not started"; the page offers "Start a new import", never a retry of its import (PIPE-07, U13) |
 
 The status and the summary count different things
@@ -202,6 +202,9 @@ counts; it never derives or "corrects" one from another.
   or failed (R14–R16).
 - **Never:** offer a retry of a `FAILED` pipeline's import as a way to finish it (U13); the page
   offers a new import.
+- **Never:** show an AI cost the scan didn't finish, or present a failed-batch table that found
+  fewer than the stage's count as complete (M2).
+- **Never:** scan for a type's dead letters while its count holds none.
 
 ## Failure & edge cases
 
@@ -229,18 +232,98 @@ counts; it never derives or "corrects" one from another.
 
 ## Page workarounds (F4.8)
 
-<!-- F4.8 writes this section as built: the failed-batch scan (U11, M2: dead letters from
-`createdAt`, `limit=100`, filtered by `pipelineId`, stopping at the stage's count, the last page
-or 5 pages), the summary-step retry lookup (PIPE-11), the AI cost scan (PIPE-10: final only,
-at most 3 pages, no figure when it can't reach the pipeline's start), and their limits. -->
+The API holds no ids of a pipeline's batch jobs and can't filter `GET /jobs` or
+`GET /jobs/dead-letters` by pipeline (M2). So the page finds a pipeline's failed batches, its
+failed summary step and its AI cost by **scanning** the account's lists and keeping the rows whose
+`pipelineId` is this pipeline's. Each scan is one of the job entity's infinite queries
+(`useDeadLetters`, `useJobs`) whose pages the page asks for itself, one after another, until a
+stop condition holds. Each is bounded, and none passes a partial result off as the whole.
+`TODO(M2)` marks both hooks: a `pipelineId` filter would replace each scan with one request.
 
-_To be written by F4.8 (pipeline page)._
+### Failed batches (PIPE-09, U11)
+
+`usePipelineFailedBatches(pipeline, type)` (`src/_pages/pipeline/model`).
+
+- **When:** only for a batch type whose `pipeline.jobs[type].DEAD_LETTERED` is above 0, read
+  directly: `countBatchStage().failed` also counts `CANCELLED` batches, which no dead-letter list
+  holds. A type without dead letters mounts no scan and sends nothing. Any pipeline status: a
+  `RUNNING` pipeline can hold dead letters too.
+- **What:** `GET /jobs/dead-letters?type=<type>&deadLetteredFrom=<pipeline.createdAt>&limit=100`,
+  then the same with each `cursor`. Dead letters come oldest dead first and a batch can't die before
+  its pipeline started, so the window starts at the pipeline's `createdAt` (the API's own instant,
+  `Z` included). Rows whose `pipelineId` matches are kept.
+- **Stops** at the first of: the stage's `DEAD_LETTERED` count found; the last page
+  (`nextCursor: null`); 5 pages (500 rows of that type: a pipeline has at most 250 AI or 100
+  image batches, which leaves room for other failures). A failed request stops it too; its
+  **Retry** reloads the loaded pages and the scan goes on.
+- **Shown** under "Failed batches", with "Found by scanning recent failures.": one table per type
+  (AI enrichment, Images; `DeadLettersTable`), a **Retry** per row, no **Load more**. When the scan
+  stops short of the count: "Found {n} of {count} failed batches among the failures the page
+  scanned. Find the rest in Failed jobs." (the table's empty state when it found none).
+- **Notes** beside them: PIPE-14 "Once a pipeline has finished, retrying a batch updates its
+  products, but not the pipeline's status or summary."; PIPE-15 "A retried batch counts against
+  your limits: at most 10 AI batches and 50 image batches can be unfinished at once. Over the
+  limit, Retry shows the reason; try again when some finish." (the row's toast is the server's
+  `error.message`, [`job-actions.md`](job-actions.md)).
+- **Live:** the list provides `{Job,'LIST'}`, so a retry, or any status change the socket reports,
+  refetches its loaded pages inside the batcher's window ([`realtime.md`](realtime.md)). A count
+  that grows resumes the scan from the last loaded page; a count that falls to 0 unmounts it. A
+  retried row loses its buttons at once (the answer) and leaves the table at the next refetch.
+
+### The summary step's Retry (PIPE-11)
+
+`SummaryStepRetry`, passed to `PipelineStages` as `summaryAction`.
+
+- **When:** the pipeline is `RUNNING` and `pipeline.jobs['pipeline.finalize'].DEAD_LETTERED` is
+  above 0. A final pipeline's summary step has succeeded (it is what set the status), so no Retry
+  shows on a final pipeline, a `FAILED` one included (PIPE-07).
+- **What:** the same scan with `type=pipeline.finalize`, stopping at 1 found.
+- **Shown:** `RetryJobButton` for that job, without a warning. While the scan runs, a placeholder
+  ("Looking up the failed summary step…" for screen readers); not found: "The failed summary step
+  wasn't found among recent failures. Retry it from Failed jobs."; a failed request: "Couldn't look
+  up the failed summary step." with the error and **Retry**.
+- **After the retry:** `retryJob` invalidates `{Pipeline,id}`; the refetched counts show the step
+  `QUEUED`, so the action unmounts and the stage reads "Writing the summary".
+
+### AI cost (PIPE-10, M10)
+
+`usePipelineAiCost(pipeline)` → `{ costUsd, complete, isScanning, error }`.
+
+- **When:** once the pipeline is final and its counts hold an `ai.enrich` key. Without one it had
+  no AI batches: nothing to add up, so no request.
+- **What:** `GET /jobs?type=ai.enrich&limit=100` (newest first), then each `cursor`, summing
+  `modelUsage.estimatedCostUsd` over the rows whose `pipelineId` matches.
+- **Complete** only when a loaded page holds a job created before the pipeline (its batches were
+  all created after it, so all are loaded) or the last page is loaded. At most 3 pages (300 rows;
+  a pipeline has at most 250 AI batches).
+- **Shown** in the summary's AI enrichment card as "AI cost (estimate)", to four decimals
+  (`$0.0024`), with no model name (M10); hidden when the sum is 0. Incomplete after 3 pages: **no
+  figure** (a partial sum would be a made-up number) and "The AI cost isn't shown: more AI batches
+  have run since this pipeline started than the page can add up."; a failed request: "The AI cost
+  isn't shown: it couldn't be loaded."
+- `costUsd` is `null` until `complete`, so no caller can show a partial sum.
+
+### Limits and cost
+
+- More than 500 dead letters of one type since the pipeline started (later pipelines, the user's
+  scripts) can hide some of its batches; the note then sends the user to Failed jobs.
+- The counts and the lists are read at different moments, so for about a second a table can hold
+  one batch more or fewer than its stage counts.
+- More than 300 AI jobs created since the pipeline started (later pipelines, scripts) leave the AI
+  cost out. It is the API's own estimate; a retried batch keeps its usage.
+- Each page is one GET on that route's 300-a-minute counter. Opening a pipeline costs at most 5
+  per batch type with dead letters, 5 for a failed summary step and 3 for the cost; while it is on
+  screen, each `{Job,'LIST'}` invalidation refetches every loaded page, in a window that grows
+  with the pages loaded ([`realtime.md` → `windowFor`](realtime.md)).
 
 ## Implementation
 
 - **Pages:** the pipeline page (`docs/pages/pipeline.md`, F4.8) and the overview
   (`docs/pages/overview.md`, F8.1).
 - **Code:**
+  - `src/_pages/pipeline` — the page: `usePipelineFailedBatches`, `usePipelineAiCost` (model);
+    `scanFailedBatches`, `scanAiCost` (lib, the stop rules); the scan limits (config). Route file
+    `app/(dashboard)/pipelines/[id]/page.tsx`.
   - `src/widgets/pipeline-stages` — `PipelineStages` (`variant: 'full' | 'compact'`,
     `summaryAction`); `derivePipelineStages` (lib); `useImportQuiet` (model).
   - From `@/entities/pipeline`: `countBatchStage`, `isPipelineFinal`, `pipelineStatusView`;
@@ -250,7 +333,11 @@ _To be written by F4.8 (pipeline page)._
   - From `@/features/download-error-report`: `DownloadErrorReportButton`.
   - `IMPORT_QUIET_MS` from `@/shared/config`.
 - **API:** [`GET /pipelines/:id`](../relay/api.md#get-pipelinesid),
-  [`GET /jobs/:id`](../relay/api.md#get-jobsid) for the import.
+  [`GET /jobs/:id`](../relay/api.md#get-jobsid) for the import;
+  [`GET /jobs/dead-letters`](../relay/api.md#get-jobsdead-letters--the-failed-jobs) and
+  [`GET /jobs`](../relay/api.md#get-jobs--the-accounts-jobs) for the scans;
+  [`POST /jobs/:id/retry`](../relay/api.md#post-jobsidretry--re-drive-one-dead-letter) through
+  `RetryJobButton`.
 
 ## Open questions
 

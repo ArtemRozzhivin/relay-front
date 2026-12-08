@@ -1660,7 +1660,7 @@ Gate **G4**.
   - **Accept:** FAIL-05, 06, 13, 14 (rows); PIPE-09 (rows).
   - **Tests:** rows; Retry wired; empty state.
 
-- [ ] **F4.8 · Pipeline page** · lane P · deps F4.6, F4.7 · W5 · parallel-safe
+- [x] **F4.8 · Pipeline page** · lane P · deps F4.6, F4.7 · W5 · parallel-safe
   - **Files:** `src/_pages/pipeline/**`, `app/(dashboard)/pipelines/[id]/page.tsx`,
     `docs/pages/pipeline.md`, `docs/specs/pipeline.md` (the workarounds as built).
   - **Build:** `getPipeline` + `getJob(importJobId)`; non-UUID or 404 → pipeline not-found copy;
