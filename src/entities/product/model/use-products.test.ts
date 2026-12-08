@@ -2,6 +2,8 @@ import { act, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import type { AppStore } from '@/app/store';
+
 import { api } from '@/shared/api';
 import {
 	apiUrl,
@@ -16,6 +18,7 @@ import { API_ROUTES } from '@/shared/config';
 import { product } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
+import { productApi } from '../api/product';
 import type { Product } from './product';
 import { useProducts } from './use-products';
 
@@ -57,6 +60,14 @@ function refuseCatalogue() {
 		),
 	);
 }
+
+type ProductsCacheEntry = ReturnType<
+	ReturnType<typeof productApi.endpoints.getProducts.select>
+>;
+
+// The store, not the hook: RTK batches its render notifications, so the hook can lag the promise.
+const productsEntry = (store: AppStore): ProductsCacheEntry =>
+	productApi.endpoints.getProducts.select({})(store.getState());
 
 const settle = () =>
 	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
@@ -183,18 +194,62 @@ describe('useProducts', () => {
 		});
 	});
 
-	it('WHEN a refetch fails THEN the loaded products stay, with the error beside them', async () => {
-		const { result } = await renderTwoLoadedPages();
+	it('WHEN a refetch fails THEN its promise still resolves, once the failure is in the store, and the loaded products stay with the error beside them', async () => {
+		const { result, store } = await renderTwoLoadedPages();
 		refuseCatalogue();
 
-		act(() => result.current.refetch());
+		const atSettle: ProductsCacheEntry[] = [];
+		act(() => {
+			void result.current.refetch().then(() => {
+				atSettle.push(productsEntry(store));
+			});
+		});
 
-		await waitFor(() => expect(result.current.error).not.toBeNull());
+		await waitFor(() => expect(atSettle).toHaveLength(1));
+		expect(atSettle[0]).toMatchObject({
+			isError: true,
+			error: { status: 429 },
+		});
+		await waitFor(() =>
+			expect(result.current.error).toMatchObject({ code: 'TOO_MANY_REQUESTS' }),
+		);
 		expect(result.current.products).toStrictEqual([
 			...FIRST_PAGE,
 			...SECOND_PAGE,
 		]);
 		expect(result.current.isLoading).toBe(false);
+	});
+
+	it('WHEN refetch is called THEN its promise resolves only once every loaded page is back, with the new pages in the store', async () => {
+		const { result, store } = await renderTwoLoadedPages();
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const renamed = [FIRST_PAGE, SECOND_PAGE].map((items) =>
+			items.map((item) => ({ ...item, name: `${item.name} (new)` })),
+		);
+		const searches = answerCatalogue(renamed, { holdLaterPages: held });
+
+		const atSettle: ProductsCacheEntry[] = [];
+		act(() => {
+			void result.current.refetch().then(() => {
+				atSettle.push(productsEntry(store));
+			});
+		});
+		await waitFor(() => expect(searches).toHaveLength(2));
+		await settle();
+		expect(atSettle).toHaveLength(0);
+
+		release();
+
+		await waitFor(() => expect(atSettle).toHaveLength(1));
+		expect(
+			atSettle[0].data?.pages.flatMap((loaded) => loaded.items),
+		).toStrictEqual(renamed.flat());
+		await waitFor(() =>
+			expect(result.current.products).toStrictEqual(renamed.flat()),
+		);
 	});
 
 	it('WHEN the limit changes THEN the previous limit’s products never show while the new list loads', async () => {
@@ -214,8 +269,8 @@ describe('useProducts', () => {
 		expect(searches).toStrictEqual(['?limit=20', '?limit=50']);
 	});
 
-	it('WHEN loadMore or refetch is called THEN it returns nothing, so no promise reaches a click handler', async () => {
-		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+	it('WHEN loadMore is called THEN it returns nothing, so no promise reaches a click handler', async () => {
+		answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
 		const { result } = renderProducts();
 		await waitFor(() => expect(result.current.hasMore).toBe(true));
 
@@ -224,21 +279,16 @@ describe('useProducts', () => {
 			fromLoadMore = result.current.loadMore();
 		});
 		await waitFor(() => expect(result.current.products).toHaveLength(3));
-		let fromRefetch: unknown = 'not called';
-		act(() => {
-			fromRefetch = result.current.refetch();
-		});
-		await waitFor(() => expect(searches).toHaveLength(4));
-		await settle();
 
 		expect(fromLoadMore).toBeUndefined();
-		expect(fromRefetch).toBeUndefined();
 	});
 
 	it('WHEN refetch is called THEN every loaded page is fetched again, from the first', async () => {
 		const { result, searches } = await renderTwoLoadedPages();
 
-		act(() => result.current.refetch());
+		act(() => {
+			void result.current.refetch();
+		});
 
 		await waitFor(() => expect(searches).toHaveLength(4));
 		await settle();
@@ -258,7 +308,7 @@ describe('useProducts', () => {
 		const { result, searches } = await renderTwoLoadedPages();
 
 		act(() => {
-			for (let i = 0; i < 20; i += 1) result.current.refetch();
+			for (let i = 0; i < 20; i += 1) void result.current.refetch();
 		});
 		await waitFor(() => expect(searches).toHaveLength(4));
 		await settle();

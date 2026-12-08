@@ -54,6 +54,51 @@ describe('ProductThumbnail', () => {
 		expect(screen.getAllByRole('img')).toHaveLength(1);
 	});
 
+	it.each([
+		['medium', 'size-72'],
+		['large', 'size-96'],
+	] as const)(
+		'WHEN the size is %s THEN the <img> shows that link in a larger square box (PROD-04, PROD-13)',
+		(size, box) => {
+			renderWithProviders(
+				<ProductThumbnail image={ready('first')} alt={ALT} size={size} />,
+			);
+
+			const img = thumbnail();
+			expect(img).toHaveAttribute('src', signed(OBJECT, size, 'first'));
+			expect(img.parentElement).toHaveClass(box);
+			expect(img.parentElement).not.toHaveClass('size-12');
+		},
+	);
+
+	it('WHEN a medium link fails and the image is re-signed THEN the new medium link shows and onExpired was called once', () => {
+		const onExpired = vi.fn();
+		const { rerender } = renderWithProviders(
+			<ProductThumbnail
+				image={ready('first')}
+				alt={ALT}
+				size="medium"
+				onExpired={onExpired}
+			/>,
+		);
+
+		fireEvent.error(thumbnail());
+		rerender(
+			<ProductThumbnail
+				image={ready('second')}
+				alt={ALT}
+				size="medium"
+				onExpired={onExpired}
+			/>,
+		);
+
+		expect(onExpired).toHaveBeenCalledTimes(1);
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(OBJECT, 'medium', 'second'),
+		);
+	});
+
 	it('WHEN a refetch re-signs the same image and nothing failed THEN the link already shown stays', () => {
 		const { show, onExpired } = renderThumbnail(ready('first'));
 

@@ -211,6 +211,9 @@ src/entities/<entity>/model/index.ts           ← re-exports
   `isLoading` stays false, so the old rows would show. Wrap `refetch` and
   `loadMore` as `() => { void refetch(); }`: RTK's return a promise, which
   floats when handed to `onClick` or `act()`.
+  The one exception: a caller that must know when a refetch has finished (the
+  products page spacing its image-expiry refetches) gets `refetch: () =>
+Promise<void>` that awaits RTK's refetch and never rejects (`useProducts`).
 - **Mutation hooks** take `{ handledCodes }`, `.unwrap()` inside a `try/catch`,
   wrap the call in `useCallback`, and return `Promise<Result<T>>`. They toast
   failures outside `handledCodes`; success copy belongs to the caller (the
