@@ -1,31 +1,353 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { ROUTING_PATH } from '@/shared/config';
+import type { Job } from '@/entities/job';
+import type { Pipeline } from '@/entities/pipeline';
+
+import { api } from '@/shared/api';
+import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+
+import { job, pipeline } from '@/__tests__/fixtures';
+import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { OverviewPage } from './overview';
 
-describe('OverviewPage', () => {
-	it('WHEN opened THEN the quick actions link to New import and Products', () => {
-		render(<OverviewPage />);
+type Answer = () => Response | Promise<Response>;
 
-		const quickActions = screen.getByRole('region', { name: 'Quick actions' });
+type Backend = {
+	imports?: Answer[];
+	activity?: Answer[];
+	failed?: Answer[];
+	run?: Pipeline;
+};
+
+const IMPORTS_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?type=import.csv&limit=5`;
+const ACTIVITY_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?limit=20`;
+const FAILED_REQUEST = `${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}?limit=100`;
+const LIST_REQUESTS = [IMPORTS_REQUEST, ACTIVITY_REQUEST, FAILED_REQUEST];
+
+const sorted = (requests: string[]): string[] => [...requests].sort();
+
+const empty: Answer = () => ok(page([]));
+
+const serverError: Answer = () =>
+	fail(500, 'INTERNAL_ERROR', 'Internal server error');
+
+function serve({
+	imports = [empty],
+	activity = [empty],
+	failed = [empty],
+	run,
+}: Backend = {}): string[] {
+	const requests: string[] = [];
+	const answer = (request: Request, answers: Answer[]) => {
+		requests.push(request.url);
+		const count = requests.filter((seen) => seen === request.url).length;
+		return answers[Math.min(count, answers.length) - 1]();
+	};
+
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) =>
+			new URL(request.url).searchParams.get('type') === 'import.csv'
+				? answer(request, imports)
+				: answer(request, activity),
+		),
+		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, ({ request }) =>
+			answer(request, failed),
+		),
+	);
+	if (run) {
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(run.id)}`,
+				({ request }) => answer(request, [() => ok(run)]),
+			),
+		);
+	}
+	return requests;
+}
+
+function importedRun(): { importJob: Job; run: Pipeline } {
+	const run = pipeline({ status: 'COMPLETED' });
+	const importJob = job({
+		id: run.importJobId,
+		type: 'import.csv',
+		status: 'SUCCEEDED',
+		pipelineId: run.id,
+	});
+	return { importJob, run };
+}
+
+function busyAccount(): { backend: Backend; run: Pipeline } {
+	const { importJob, run } = importedRun();
+	return {
+		run,
+		backend: {
+			imports: [() => ok(page([importJob]))],
+			run,
+			activity: [() => ok(page([job()]))],
+			failed: [() => ok(page(deadLetters(2)))],
+		},
+	};
+}
+
+const deadLetters = (count: number): Job[] =>
+	Array.from({ length: count }, () => job({ status: 'DEAD_LETTERED' }));
+
+const region = (name: string) => screen.getByRole('region', { name });
+
+function renderPage(options: { reactStrictMode?: boolean } = {}) {
+	const user = userEvent.setup();
+	const view = renderWithProviders(<OverviewPage />, {
+		preloadedState: signedInState(),
+		...options,
+	});
+	return { ...view, user };
+}
+
+async function findEveryCardLoaded(): Promise<void> {
+	expect(
+		await within(region('Current pipeline')).findByText(
+			'118 imported, 2 invalid',
+		),
+	).toBeVisible();
+	expect(await within(region('Failed jobs')).findByText('2')).toBeVisible();
+	expect(
+		await within(region('Recent activity')).findByRole('table', {
+			name: 'Jobs',
+		}),
+	).toBeVisible();
+}
+
+describe('OverviewPage', () => {
+	it('WHEN the newest import has a pipeline THEN the card shows its compact stages with the import counts and links to the pipeline (OVER-01)', async () => {
+		const { importJob, run } = importedRun();
+		serve({ imports: [() => ok(page([importJob]))], run });
+
+		renderPage();
+
+		const card = region('Current pipeline');
+		expect(
+			await within(card).findByText('118 imported, 2 invalid'),
+		).toBeVisible();
+		expect(
+			within(card).getByRole('list', { name: 'Pipeline stages' }),
+		).toBeVisible();
+		expect(
+			within(card).getByRole('link', { name: 'View pipeline' }),
+		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(run.id));
+	});
+
+	it('WHEN no recent import has a pipeline THEN the card prompts to start an import and no pipeline is asked for (OVER-07)', async () => {
+		const requests = serve({
+			imports: [
+				() => ok(page([job({ type: 'import.csv', status: 'SUCCEEDED' })])),
+			],
+		});
+
+		renderPage();
+
+		const card = region('Current pipeline');
+		expect(await within(card).findByText('No pipeline yet')).toBeVisible();
+		expect(
+			within(card).getByRole('link', { name: 'Start an import' }),
+		).toHaveAttribute('href', ROUTING_PATH.IMPORTS.NEW);
+		expect(
+			within(card).queryByRole('link', { name: 'View pipeline' }),
+		).not.toBeInTheDocument();
+		await waitFor(() =>
+			expect(sorted(requests)).toStrictEqual(sorted(LIST_REQUESTS)),
+		);
+	});
+
+	it('WHEN the page opens THEN recent activity asks for limit=20 and lists the jobs without Load more, linking to Jobs (OVER-02)', async () => {
+		const requests = serve({
+			activity: [() => ok(page([job(), job({ type: 'CHARGE' })], 'next-page'))],
+		});
+
+		renderPage();
+
+		const card = region('Recent activity');
+		const table = await within(card).findByRole('table', { name: 'Jobs' });
+		expect(within(table).getAllByRole('row')).toHaveLength(3);
+		await waitFor(() =>
+			expect(sorted(requests)).toStrictEqual(sorted(LIST_REQUESTS)),
+		);
+		expect(
+			within(card).queryByRole('button', { name: /load more/i }),
+		).not.toBeInTheDocument();
+		expect(
+			within(card).getByRole('link', { name: 'View all jobs' }),
+		).toHaveAttribute('href', ROUTING_PATH.JOBS);
+	});
+
+	it('WHEN the dead letters answer a next cursor THEN the failed count reads 100+ and links to Failed jobs (OVER-03)', async () => {
+		const requests = serve({
+			failed: [() => ok(page(deadLetters(100), 'next-page'))],
+		});
+
+		renderPage();
+
+		const card = region('Failed jobs');
+		expect(await within(card).findByText('100+')).toBeVisible();
+		expect(within(card).getByText('failed jobs')).toBeVisible();
+		expect(
+			within(card).getByRole('link', { name: 'View failed jobs' }),
+		).toHaveAttribute('href', ROUTING_PATH.FAILED_JOBS);
+		expect(requests).toContain(FAILED_REQUEST);
+	});
+
+	it('WHEN the dead letters fit in one page THEN the failed count is their number (OVER-03)', async () => {
+		serve({ failed: [() => ok(page(deadLetters(1)))] });
+
+		renderPage();
+
+		const card = region('Failed jobs');
+		expect(await within(card).findByText('1')).toBeVisible();
+		expect(within(card).getByText('failed job')).toBeVisible();
+	});
+
+	it('WHEN the account is brand new THEN every card shows its empty state and no figure at all (OVER-05, OVER-07)', async () => {
+		serve();
+
+		renderPage();
+
+		expect(
+			await within(region('Current pipeline')).findByText('No pipeline yet'),
+		).toBeVisible();
+		expect(
+			await within(region('Recent activity')).findByText('No jobs yet'),
+		).toBeVisible();
+		expect(
+			await within(region('Failed jobs')).findByText('No failed jobs'),
+		).toBeVisible();
+		expect(screen.getByRole('main').textContent).not.toMatch(/\d/);
+	});
+
+	it('WHEN the answers are pending THEN each card shows its own loading status', async () => {
+		let release!: () => void;
+		const pending = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const later: Answer = async () => {
+			await pending;
+			return ok(page([]));
+		};
+		serve({ imports: [later], activity: [later], failed: [later] });
+
+		renderPage();
+
+		expect(
+			within(region('Current pipeline')).getByRole('status'),
+		).toHaveTextContent('Loading the current pipeline…');
+		expect(within(region('Failed jobs')).getByRole('status')).toHaveTextContent(
+			'Loading failed jobs…',
+		);
+		expect(
+			within(region('Recent activity')).getByRole('status'),
+		).toHaveTextContent('Loading jobs…');
+
+		release();
+		expect(
+			await within(region('Failed jobs')).findByText('No failed jobs'),
+		).toBeVisible();
+	});
+
+	it('WHEN the failed count fails THEN only its card shows the error, and Retry brings the count back', async () => {
+		const { backend } = busyAccount();
+		serve({
+			...backend,
+			failed: [serverError, () => ok(page(deadLetters(3)))],
+		});
+		const { user } = renderPage();
+
+		const failedCard = region('Failed jobs');
+		expect(await within(failedCard).findByRole('alert')).toBeVisible();
+		expect(
+			await within(region('Current pipeline')).findByText(
+				'118 imported, 2 invalid',
+			),
+		).toBeVisible();
+		expect(
+			await within(region('Recent activity')).findByRole('table', {
+				name: 'Jobs',
+			}),
+		).toBeVisible();
+		expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+		await user.click(within(failedCard).getByRole('button', { name: 'Retry' }));
+
+		expect(await within(failedCard).findByText('3')).toBeVisible();
+		expect(within(failedCard).queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the current-pipeline lookup fails THEN its card shows the error with Retry while activity and the failed count still show', async () => {
+		const { backend } = busyAccount();
+		serve({ ...backend, imports: [serverError] });
+
+		renderPage();
+
+		const pipelineCard = region('Current pipeline');
+		expect(await within(pipelineCard).findByRole('alert')).toBeVisible();
+		expect(
+			within(pipelineCard).getByRole('button', { name: 'Retry' }),
+		).toBeVisible();
+		expect(
+			within(pipelineCard).queryByText('No pipeline yet'),
+		).not.toBeInTheDocument();
+		expect(await within(region('Failed jobs')).findByText('2')).toBeVisible();
+		expect(
+			await within(region('Recent activity')).findByRole('table', {
+				name: 'Jobs',
+			}),
+		).toBeVisible();
+		expect(screen.getAllByRole('alert')).toHaveLength(1);
+	});
+
+	it('WHEN the page mounts THEN it sends each request once, the import job read from the lookup it already made', async () => {
+		const { backend, run } = busyAccount();
+		const requests = serve(backend);
+
+		renderPage({ reactStrictMode: true });
+
+		await findEveryCardLoaded();
+		expect(sorted(requests)).toStrictEqual(
+			sorted([
+				...LIST_REQUESTS,
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(run.id)}`,
+			]),
+		);
+	});
+
+	it('WHEN the job and pipeline caches are invalidated, as a socket connect does THEN every card refetches once (OVER-06)', async () => {
+		const { backend } = busyAccount();
+		const requests = serve(backend);
+		const { store } = renderPage();
+		await findEveryCardLoaded();
+		expect(requests).toHaveLength(4);
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(['Job', 'Pipeline']));
+		});
+
+		await waitFor(() => expect(requests).toHaveLength(8));
+		expect(new Set(requests).size).toBe(4);
+	});
+
+	it('WHEN opened THEN the quick actions link to New import and Products (OVER-04)', () => {
+		serve();
+
+		renderPage();
+
+		const quickActions = region('Quick actions');
 		expect(
 			within(quickActions).getByRole('link', { name: 'New import' }),
 		).toHaveAttribute('href', ROUTING_PATH.IMPORTS.NEW);
 		expect(
 			within(quickActions).getByRole('link', { name: 'Products' }),
 		).toHaveAttribute('href', ROUTING_PATH.PRODUCTS);
-	});
-
-	it('WHEN opened THEN it shows the heading and the quick actions only: no made-up figures or empty cards', () => {
-		render(<OverviewPage />);
-
-		expect(
-			screen.getByRole('heading', { level: 1, name: 'Overview' }),
-		).toBeVisible();
-		expect(screen.getAllByRole('link')).toHaveLength(2);
-		expect(screen.getAllByRole('region')).toHaveLength(1);
-		expect(screen.queryByText(/\d/)).not.toBeInTheDocument();
 	});
 });

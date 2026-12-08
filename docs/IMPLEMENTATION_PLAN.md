@@ -1900,7 +1900,7 @@ quick actions.
 
 ### Tasks
 
-- [ ] **F8.1 · Complete the overview** · lane O · deps F2.7, F3.5, F4.2, F4.6 · W5 · parallel-safe
+- [x] **F8.1 · Complete the overview** · lane O · deps F2.7, F3.5, F4.2, F4.6 · W5 · parallel-safe
   - **Files:** `src/_pages/overview/**`, `docs/pages/overview.md`.
   - **Build:** current-pipeline card (`useCurrentPipeline` + compact `PipelineStages` + link); recent
     activity (`JobsTable`, `limit: 20`, no Load more); failed count (`useDeadLetters({}, { limit: 100 })`
