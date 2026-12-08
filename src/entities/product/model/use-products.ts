@@ -18,7 +18,7 @@ interface UseProductsReturn {
 	isLoading: boolean;
 	isLoadingMore: boolean;
 	error: RelayError | null;
-	refetch: () => void;
+	refetch: () => Promise<void>;
 }
 
 export function useProducts(args: GetProductsArgs = {}): UseProductsReturn {
@@ -42,8 +42,13 @@ export function useProducts(args: GetProductsArgs = {}): UseProductsReturn {
 		void fetchNextPage();
 	}, [fetchNextPage]);
 
-	const refetchAll = useCallback(() => {
-		void refetch();
+	// Settles once every loaded page is back, or the refetch failed; it never rejects.
+	const refetchAll = useCallback(async (): Promise<void> => {
+		try {
+			await refetch();
+		} catch {
+			// RTK throws only when the query never started: there is nothing to wait for.
+		}
 	}, [refetch]);
 
 	return {

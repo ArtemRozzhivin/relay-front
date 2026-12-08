@@ -11,3 +11,4 @@ order; an ADR is never rewritten to say something else — a later one supersede
 | [0002](0002-server-only-session-slice.md)         | The session handlers live in a server-only slice, kept there by a lint rule             | accepted | 2026-12-04 |
 | [0003](0003-socket-as-cache-hint.md)              | The socket is a cache hint: safe patches, batched invalidations, one batcher per tab    | accepted | 2026-12-04 |
 | [0004](0004-infinite-queries-for-cursor-lists.md) | Cursor lists are RTK Query infinite queries, keyed by their filters, without `maxPages` | accepted | 2026-12-04 |
+| [0005](0005-browser-upload-via-xhr.md)            | The CSV goes from the browser straight to S3, with XMLHttpRequest for upload progress   | accepted | 2026-12-06 |

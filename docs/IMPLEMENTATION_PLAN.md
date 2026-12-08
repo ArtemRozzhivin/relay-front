@@ -493,7 +493,7 @@ Every PR also passes the gate recipe before it is offered.
 | PR23  | `feat(jobs): add cancel, retry and error-report actions`                        | `feat/job-actions`        | F3.7, F3.8        | PR22   | Cancel, Retry, Start over and the report download, with `job-actions.md` and its **Never:** lines                                                       | 409 → refetch, warning-confirm and fresh-link tests                                                         |
 | PR24  | `feat(jobs): add the jobs list page`                                            | `feat/jobs-pages`         | F3.5, F3.6        | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                         | **G3**                                                                                                      |
 | PR25  | `feat(imports): add csv checks, the s3 uploader and the start-import flow`      | `feat/start-import`       | F4.3, F4.4        | PR24   | The import feature without its page: CSV checks in the browser, XHR upload to the slip, the submit state machine; `csv-import.md`, ADR 0005             | Order, same-key retry and `AccessDenied` tests                                                              |
-| PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.2, F4.5        | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
+| PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.5              | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
 | PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.8        | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                     | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
 | PR28  | `docs(demo): add the failed-ai-batch demo kit`                                  | `docs/demo-kit`           | F4.9              | PR27   | `docs/demo.md`, two CSVs and a README link: a failed AI batch, fixed and retried in three minutes                                                       | **G4**, the kit's story included, on the user's local worker with `FAKE_LLM_DIRECTIVES=true`                |
 | PR29  | `feat(failed): add the failed-jobs page with retry all`                         | `feat/failed-jobs`        | F4.7, F5.1, F5.2  | PR28   | `/failed`: reason tabs with counts, Retry one, the capped Retry-all loop with Resume; `dead-letter-redrive.md`                                          | **G5**                                                                                                      |
@@ -514,6 +514,9 @@ so it gets its own PR once both have merged; PR24 ships the jobs list alone.
 
 F4.7 moved from PR27 to PR29 (2026-12-07): the failed-jobs page needs the dead-letters table, which needs
 F3.7 alone, so PR29 stacks on PR23 (job actions) and PR27 builds on it once PR22 and PR29 have merged.
+
+F4.2 left PR26 (2026-12-07): the products page, the overview and the new-import page all need the
+current-pipeline lookup, so it ships alone first (PR26a) and none of them stacks on PR25's import flow.
 
 _Why the freeze is ten PRs (PR05–PR14):_ each holds one or two contracts a reviewer can read on its
 own; a single freeze PR would be the project's largest diff. _Why F3.4 is its own PR:_ it is the
@@ -1453,7 +1456,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     status → row patched, no tag; changed status → `{Job,'LIST'}`, row not patched; final →
     `{Job,id}`; unknown id → `{Job,'LIST'}` and no request; 200 events → no requests.
 
-- [ ] **F3.4 · Realtime provider** · lane R · deps F3.3, F4.1, F6.1, F2.3 · W4 · ⚠ fills the F1.10 slot; joins lanes J, P, C
+- [x] **F3.4 · Realtime provider** · lane R · deps F3.3, F4.1, F6.1, F2.3 · W4 · ⚠ fills the F1.10 slot; joins lanes J, P, C
   - **Files:** `src/app/providers/realtime-provider.tsx`, `src/app/providers/realtime/**`,
     `docs/specs/realtime.md` (Implementation section only; the rest is C8).
   - **Build:** socket created on `signed-in`, disposed on signed-out, re-created after a new sign-in;
@@ -1582,7 +1585,7 @@ Gate **G4**.
     on any event; the same with only SUCCEEDED and DEAD_LETTERED counts → nothing; the slip sends no
     body.
 
-- [ ] **F4.2 · Current-pipeline lookup** · lane P · deps F3.1, F4.1 · W3 · parallel-safe
+- [x] **F4.2 · Current-pipeline lookup** · lane P · deps F3.1, F4.1 · W3 · parallel-safe
   - **Files:** `src/features/find-current-pipeline/**`.
   - **Build:** `useCurrentPipeline()` — `useJobs({ type: 'import.csv' }, { limit: 5 })` → newest with
     a `pipelineId` → `getPipeline` (skipped when none) → `{ pipeline, isRunning, isLoading, error }`;
@@ -1591,7 +1594,7 @@ Gate **G4**.
   - **Accept:** IMPORT-14, OVER-01, PROD-15 (lookup); M1.
   - **Tests:** an import without a pipeline is skipped; none → `null`; RUNNING → `isRunning`.
 
-- [ ] **F4.3 · CSV checks and the S3 uploader** · lane P · deps G1 · W2 · parallel-safe (pure code)
+- [x] **F4.3 · CSV checks and the S3 uploader** · lane P · deps G1 · W2 · parallel-safe (pure code)
   - **Files:** `src/features/start-import/{lib,api,config}/**` (`npx plop feature start-import true`
     creates the slice), `src/features/start-import/{index.ts,ui/**,model/**}` as generator output
     left untouched for F4.4 (exempt from review grep 4 here; F4.4 clears its `TODO(generated)`),
@@ -1609,7 +1612,7 @@ Gate **G4**.
   - **Docs:** `csv-import.md` (SPEC-03): check → slip → S3 → submit, every failure at every step,
     **Never:** lines; ADR 0005 (XHR because only XHR reports upload progress).
 
-- [ ] **F4.4 · Start-import flow** · lane P · deps F4.1, F4.3, F3.1 · W3 · parallel-safe
+- [x] **F4.4 · Start-import flow** · lane P · deps F4.1, F4.3, F3.1 · W3 · parallel-safe
   - **Files:** `src/features/start-import/{model,ui,index.ts}`, `docs/specs/csv-import.md` (the state
     machine as built).
   - **Build:** `model/use-start-import.ts` state machine idle → checked → requesting-slip → uploading
@@ -1808,7 +1811,7 @@ paging through everything.
     changes; error → `onExpired` once → a rerender with the same path and a new query → `src` is the
     new URL; an error on it → `onExpired` again; no `<img>` uses `imageUrl`; JPY prices.
 
-- [ ] **F6.3 · Products page** · lane C · deps F6.2, F4.2 · W5 · parallel-safe
+- [x] **F6.3 · Products page** · lane C · deps F6.2, F4.2 · W5 · parallel-safe
   - **Files:** `src/_pages/products/**`, `app/(dashboard)/products/page.tsx`, `docs/pages/products.md`.
   - **Build:** table with Load more; "Processing" vs "Not processed" from `useCurrentPipeline().isRunning`;
     empty state linking to `/imports/new`; a text filter over loaded rows only, labelled with the

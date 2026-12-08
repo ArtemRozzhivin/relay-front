@@ -1,0 +1,49 @@
+// The API's maximum: a refetch costs one request per loaded page against the route's 300 a minute.
+export const PRODUCTS_PAGE_SIZE = 100;
+
+// Links last an hour, so one that fails again within a minute of a refetch is broken, not expired.
+export const IMAGE_EXPIRY_REFETCH_GAP_MS = 60_000;
+
+const COUNT_FORMAT = new Intl.NumberFormat('en-US');
+
+const loadedProducts = (count: number): string =>
+	`${COUNT_FORMAT.format(count)} loaded ${count === 1 ? 'product' : 'products'}`;
+
+export const filterLabel = (loaded: number): string =>
+	`Filter the ${loadedProducts(loaded)}`;
+
+export const filterMatches = (shown: number, loaded: number): string =>
+	`${COUNT_FORMAT.format(shown)} of the ${loadedProducts(loaded)} ${shown === 1 ? 'matches' : 'match'}.`;
+
+export const noMatchingProducts = (query: string): string =>
+	`No loaded product matches “${query}”`;
+
+export const PRODUCTS_COPY = {
+	title: 'Products',
+	tableLabel: 'Products',
+	loading: 'Loading products…',
+	filterPlaceholder: 'SKU, name, category or tag',
+	filterNote:
+		'Only the products loaded on this page are filtered. Load more to filter further.',
+	noMatchingProductsDescription:
+		'Only the loaded products are filtered. Load more, or clear the filter.',
+	clearFilter: 'Clear filter',
+	noProducts: 'No products yet',
+	noProductsDescription:
+		'Products show up here, by SKU, once an import saves them.',
+	importFirstCsv: 'Import your first CSV',
+	failedExplainer:
+		'A failed image or category is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
+	pendingExplainer:
+		'“Not processed” and “Not enriched yet” can also mean out of date: when an import changes a product’s name, description or image link, the product waits for the next import to process it again.',
+	details: {
+		sku: 'SKU',
+		price: 'Price',
+		category: 'Category and tags',
+		image: 'Image',
+		description: 'Description',
+		noDescription: 'No description.',
+		openLarge: 'Open the large image',
+		newTab: ' (opens in a new tab)',
+	},
+} as const;
