@@ -493,7 +493,7 @@ Every PR also passes the gate recipe before it is offered.
 | PR23  | `feat(jobs): add cancel, retry and error-report actions`                        | `feat/job-actions`        | F3.7, F3.8        | PR22   | Cancel, Retry, Start over and the report download, with `job-actions.md` and its **Never:** lines                                                       | 409 → refetch, warning-confirm and fresh-link tests                                                         |
 | PR24  | `feat(jobs): add the jobs list page`                                            | `feat/jobs-pages`         | F3.5, F3.6        | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                         | **G3**                                                                                                      |
 | PR25  | `feat(imports): add csv checks, the s3 uploader and the start-import flow`      | `feat/start-import`       | F4.3, F4.4        | PR24   | The import feature without its page: CSV checks in the browser, XHR upload to the slip, the submit state machine; `csv-import.md`, ADR 0005             | Order, same-key retry and `AccessDenied` tests                                                              |
-| PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.2, F4.5        | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
+| PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.5              | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
 | PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.8        | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                     | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
 | PR28  | `docs(demo): add the failed-ai-batch demo kit`                                  | `docs/demo-kit`           | F4.9              | PR27   | `docs/demo.md`, two CSVs and a README link: a failed AI batch, fixed and retried in three minutes                                                       | **G4**, the kit's story included, on the user's local worker with `FAKE_LLM_DIRECTIVES=true`                |
 | PR29  | `feat(failed): add the failed-jobs page with retry all`                         | `feat/failed-jobs`        | F4.7, F5.1, F5.2  | PR28   | `/failed`: reason tabs with counts, Retry one, the capped Retry-all loop with Resume; `dead-letter-redrive.md`                                          | **G5**                                                                                                      |
@@ -514,6 +514,9 @@ so it gets its own PR once both have merged; PR24 ships the jobs list alone.
 
 F4.7 moved from PR27 to PR29 (2026-12-07): the failed-jobs page needs the dead-letters table, which needs
 F3.7 alone, so PR29 stacks on PR23 (job actions) and PR27 builds on it once PR22 and PR29 have merged.
+
+F4.2 left PR26 (2026-12-07): the products page, the overview and the new-import page all need the
+current-pipeline lookup, so it ships alone first (PR26a) and none of them stacks on PR25's import flow.
 
 _Why the freeze is ten PRs (PR05–PR14):_ each holds one or two contracts a reviewer can read on its
 own; a single freeze PR would be the project's largest diff. _Why F3.4 is its own PR:_ it is the
@@ -1582,7 +1585,7 @@ Gate **G4**.
     on any event; the same with only SUCCEEDED and DEAD_LETTERED counts → nothing; the slip sends no
     body.
 
-- [ ] **F4.2 · Current-pipeline lookup** · lane P · deps F3.1, F4.1 · W3 · parallel-safe
+- [x] **F4.2 · Current-pipeline lookup** · lane P · deps F3.1, F4.1 · W3 · parallel-safe
   - **Files:** `src/features/find-current-pipeline/**`.
   - **Build:** `useCurrentPipeline()` — `useJobs({ type: 'import.csv' }, { limit: 5 })` → newest with
     a `pipelineId` → `getPipeline` (skipped when none) → `{ pipeline, isRunning, isLoading, error }`;
