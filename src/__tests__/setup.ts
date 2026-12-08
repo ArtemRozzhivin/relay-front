@@ -60,7 +60,15 @@ afterEach(() => {
 	assertNoUnhandledRequests();
 });
 
-afterAll(() => server.close());
+afterAll(async () => {
+	// RTK batches store notifications on an animation frame with a 100 ms fallback timer that calls
+	// cancelAnimationFrame: let the last one fire while jsdom is still here, not after its teardown.
+	if (isBrowser) {
+		vi.useRealTimers();
+		await new Promise((resolve) => setTimeout(resolve, 150));
+	}
+	server.close();
+});
 
 // jsdom replaces AbortSignal but not Node's Request, which refuses a foreign signal.
 function installSignalBridgingRequest(): void {
