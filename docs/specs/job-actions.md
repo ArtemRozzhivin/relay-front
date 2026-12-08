@@ -42,6 +42,13 @@ its effect isn't committed and it isn't a `pipeline.finalize` (`canCancel`). Whi
 requested and the job isn't final, it shows **Stopping…**, disabled, in Cancel's place
 (`isStopping`); a job whose effect is committed shows neither.
 
+**A pipeline's import has no Cancel** (U13). Cancelling it before it hands out its batches fails
+the whole pipeline ([`domain.md` §4](../relay/domain.md#4-pipelines)), and there is no pipeline
+cancel to offer instead. The button would allow it, so this is a page rule: job details doesn't
+render `CancelJobButton` for an `import.csv` with a `pipelineId`, and the pipeline page doesn't
+offer it on its import stage. The status badge still shows **Stopping…** if a cancel was asked
+elsewhere (another tab, a script).
+
 1. The user clicks **Cancel**. The button turns **Stopping…**, disabled and `aria-busy`, until the
    answer. A second click in the meantime sends nothing.
 2. `POST /jobs/:id/cancel`, no body, no `Idempotency-Key`.
@@ -89,8 +96,20 @@ can't do what the user expects. A retried import of a `FAILED` pipeline saves th
 starts no batches ([`domain.md` §4](../relay/domain.md#4-pipelines)), so the page warns and points
 to a new import. The warning applies to Retry and Start over alike: both are retries of the same
 import. A list row (the failed-jobs page) can't tell a `FAILED` pipeline from one that finished with
-errors, so it passes a conditional warning for every `import.csv` with a `pipelineId`; job details
-knows the pipeline's status and warns only when it is `FAILED`.
+errors, so it passes a conditional warning for every `import.csv` with a `pipelineId`.
+
+Job details reads the pipeline (`GET /pipelines/:id`) for a `DEAD_LETTERED` `import.csv` with a
+`pipelineId`, and for no other job. It doesn't mount `RetryJobButton` until that read has answered
+or failed, so a first click never goes out without the warning it should have carried. Then:
+
+| The pipeline                                                                                          | Warning                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `FAILED`                                                                                              | "This import's pipeline failed, so retrying saves the products but starts no batches. Start a new import instead."                      |
+| `RUNNING` (its summary step hasn't decided yet), a status this build doesn't know, or the read failed | The conditional one: "If this import's pipeline failed, retrying saves the products but starts no batches. Start a new import instead." |
+| `COMPLETED` or `COMPLETED_WITH_ERRORS`                                                                | None: the import fanned out                                                                                                             |
+
+"Start a new import" links to New import. A `RUNNING` pipeline is refetched on every job event
+([`realtime.md`](realtime.md) R8), so the warning firms up once the pipeline finishes.
 
 ### 3. Download the error report
 
@@ -158,6 +177,8 @@ the toast below.
   state has even rendered.
 - **Never:** offer Cancel on a `pipeline.finalize`, on a final job (`SUCCEEDED`, `DEAD_LETTERED`,
   `CANCELLED`) or on a job whose effect is committed.
+- **Never:** offer Cancel on an `import.csv` that belongs to a pipeline (a page rule, above).
+- **Never:** show job details' Retry for a pipeline's dead import before its pipeline has answered.
 - **Never:** offer Retry on a job that isn't `DEAD_LETTERED`, or Start over on anything but a
   dead-lettered `import.csv`.
 - **Never:** send a cancel or a retry twice from one double click.
@@ -201,7 +222,9 @@ the toast below.
 ## Implementation
 
 - **Pages:** job details (`/jobs/[id]`), the pipeline page (its failed batches and import stage)
-  and failed jobs (`/failed`) use these buttons; their page docs link here.
+  and failed jobs (`/failed`) use these buttons; their page docs link here. Job details applies the
+  two page rules in `src/_pages/job-details`: `JobActions` (no Cancel for `isPipelineImport`) and
+  `useImportRetryWarning` (the pipeline read and the warning).
 - **Code:**
   - `src/features/cancel-job` — `CancelJobButton`; `useCancelJobAction` (the one-request guard,
     the answer, the refetch after a stale refusal, the rate-limit wait); `cancelOutcome` and

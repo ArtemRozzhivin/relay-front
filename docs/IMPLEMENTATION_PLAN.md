@@ -1520,7 +1520,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
   - **Accept:** JOB-11, JOB-12.
   - **Tests:** each click fetches (no cache); 404 → copy; hidden when `invalid === 0`.
 
-- [ ] **F3.9 · Job details page** · lane J · deps F3.2, F3.7, F3.8, F4.1 · W4 · parallel-safe
+- [x] **F3.9 · Job details page** · lane J · deps F3.2, F3.7, F3.8, F4.1 · W4 · parallel-safe
   - **Inputs:** F4.1's pipeline query hook from `@/entities/pipeline`, skipped when `pipelineId` is
     null or the job isn't a dead-lettered import (the job alone can't tell FAILED from
     COMPLETED_WITH_ERRORS, `docs/relay/domain.md:234-236`).

@@ -1,0 +1,198 @@
+---
+routes:
+  - /jobs/[id]
+page: job-details
+status: real
+---
+
+# Job details
+
+## Purpose
+
+Shows one job in full, so its owner can see what it was asked to do, how far it got, what it
+produced or why it failed, and act on it: stop it, send it back to work, or download an import's
+bad rows.
+
+## Access
+
+Signed-in users only. A job opens only for the account that owns it, however it was started:
+imports and their pipeline steps, and jobs sent with the account's API keys. Another account's
+job shows exactly like a job that doesn't exist. A signed-out visitor is sent to Sign in and
+comes back to this job after signing in.
+
+## User flows
+
+### Look at a job
+
+- **Starts from:** a row of the Jobs or Failed jobs list, a link to the job, or its address.
+- **Goal:** see one job in full.
+- **Steps:** read the page; **All jobs** at the top goes back to the list.
+- **Result:** —
+- **Next:** act on the job, open its pipeline, or go back to the list.
+- **Blocked when:** the job doesn't exist, isn't the account's, or the address isn't a job's
+  (see States & messages).
+
+### Follow a job live
+
+- **Starts from:** the page, while the job waits or runs.
+- **Goal:** watch it move without reloading.
+- **Steps:** keep the page open.
+- **Result:** the status, attempts, progress, error and result change in place as Relay reports
+  them. When the job ends, the page reads it once more, and "Finished" and "Took" appear.
+- **Next:** —
+- **Blocked when:** —
+
+### Stop a job
+
+- **Starts from:** **Cancel**, shown while the job waits or runs.
+- **Goal:** stop work that is no longer wanted.
+- **Steps:** press **Cancel**. It is sent at once, without a question.
+- **Result:** "Job cancelled." when it hadn't started. A running job stops at its next safe point:
+  **Stopping…** shows (the button, and the status) with "Stopping at the next safe point.", then
+  **Cancelled**. A step that can't stop midway (AI enrichment, a charge, a one-step mock job) shows
+  "This step can't stop midway, so it will finish first." and ends **Done**. A charge that has
+  already gone through: "The charge has already gone through, so this job will finish instead of
+  stopping."
+- **Next:** —
+- **Blocked when:** the job has finished, a stop was already asked, a charge has gone through, the
+  job is a pipeline's Summary step, or the job is the import of a pipeline (stopping it before its
+  batches are handed out would fail the whole pipeline, and there is no way to stop a pipeline).
+
+### Send a failed job back to work
+
+- **Starts from:** **Retry** (and **Start over**, for an import), shown when the job failed.
+- **Goal:** run it again.
+- **Steps:** press **Retry** to carry on where the job stopped, or **Start over** to read an import
+  again from its first row. For an import of a pipeline, the page first checks that pipeline, so
+  the buttons show a moment later, and a dialog may ask first ("Retry this job?" or "Start this
+  import over?"):
+  - the pipeline failed: "This import's pipeline failed, so retrying saves the products but starts
+    no batches. Start a new import instead."
+  - the pipeline is still being finished, or couldn't be checked: "If this import's pipeline
+    failed, retrying saves the products but starts no batches. Start a new import instead."
+  - the pipeline finished, with or without errors: no dialog.
+
+  **Start a new import** opens New import; **Back** sends nothing; **Retry anyway** or **Start over
+  anyway** goes ahead.
+
+- **Result:** "Queued to run again." or "Queued to start over from the first row." (for an AI or
+  image batch of a pipeline, also "If its pipeline has already finished, the products update but
+  the pipeline's status and summary stay as they are."). The job shows **Waiting**, its attempts
+  start again from 0 and its error goes; the AI cost it had is kept.
+- **Next:** follow it live.
+- **Blocked when:** see the retry messages under States & messages.
+
+### Download an import's bad rows
+
+- **Starts from:** **Download error report**, shown for a finished import with invalid rows.
+- **Goal:** get the rows Relay refused, with why.
+- **Steps:** press **Download error report**. It reads **Preparing download…** until the file
+  starts downloading.
+- **Result:** the browser saves `import-errors.csv`; the page stays.
+- **Next:** fix the rows and import them again.
+- **Blocked when:** the report has expired (see States & messages).
+
+### Open the job's pipeline
+
+- **Starts from:** **View pipeline** under Details (and **View the pipeline** in the result of a
+  Summary step).
+- **Goal:** see the whole catalog run this job belongs to.
+- **Steps:** click the link.
+- **Result:** the pipeline's page opens.
+- **Next:** —
+- **Blocked when:** the job doesn't belong to a pipeline (no link shows).
+
+## What's on the page
+
+**All jobs**, then the job's type as the title with its status beside it. Under them: the progress
+bar while there is progress to show, what went wrong when an attempt or the job failed, and the
+actions the job allows (**Cancel**, **Retry**, **Start over**, **Download error report**).
+**Details** lists the attempts, the times, the AI cost when there is one, the pipeline link and the
+Reference. **Result** shows what a finished job produced, and **Input** what it was asked to do.
+
+## Fields, filters & statuses
+
+| Name               | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title              | Status | Always      | The job's type: Mock job, Charge, Import, Images, AI enrichment or Summary. A type this version of the dashboard doesn't know shows as Relay names it, with no Input section                                                                                                                                                                                                                                                                   |
+| Status             | Status | Always      | Waiting · Retrying · Running · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                                                                                                                                                                                                                                                                                                                     |
+| Progress           | Status | Conditional | "{done} of {total}" with a bar; "{n} rows read" for an import (a moving bar, as the file's length is unknown) or "{n} processed"; "Stopped at …" for a cancelled job; the job's own progress message under it. Absent before the first report                                                                                                                                                                                                  |
+| What went wrong    | Status | Conditional | Retrying: "Attempt {n} failed: {reason}". Failed: the reason in plain words (**Can't be fixed by retrying**, **Gave up after retries**, **Workers lost it**), what it means, "Most of the first rows are invalid: this is probably the wrong file." for an import that was mostly bad rows, then Relay's own message as it is. A reason this version doesn't know: "Something went wrong. Reference: {reference}". Nothing for a cancelled job |
+| Attempts           | Field  | Always      | "{n} of {max}". Never more than the maximum                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Created            | Field  | Always      | Date and time, in the computer's time zone                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Latest start       | Field  | Conditional | When the latest attempt started (not the first). Absent until the job has started                                                                                                                                                                                                                                                                                                                                                              |
+| Finished           | Field  | Conditional | When the job ended. Only once it is Done, Failed or Cancelled                                                                                                                                                                                                                                                                                                                                                                                  |
+| Took               | Field  | Conditional | Finished minus Latest start: the last attempt only ("3.5 s", "2 min 5 s"). Absent for a job that ended without starting                                                                                                                                                                                                                                                                                                                        |
+| AI cost (estimate) | Field  | Conditional | In US dollars, at list price, to four decimals. Only when it isn't zero. It may not be what anyone pays: when the server uses its built-in test model, the figure is nominal. Kept when the job is retried                                                                                                                                                                                                                                     |
+| AI tokens          | Field  | Conditional | "{in} in · {out} out". Only when not zero                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Pipeline           | Field  | Conditional | **View pipeline**, a link to the pipeline the job belongs to                                                                                                                                                                                                                                                                                                                                                                                   |
+| Reference          | Field  | Always      | The id of the request that made the job, with a copy button. Give it to support when something looks wrong                                                                                                                                                                                                                                                                                                                                     |
+| Result             | Field  | Conditional | Only once the job is Done. Import: rows read, imported, invalid rows, and up to 10 sample bad rows (line numbers count the header as line 1). AI enrichment: requested, enriched, failed, superseded, already done, skus not found. Images: the same plus without image. Mock job: slept. Charge: charged (in cents), charge reference, and "Deduplicated: …" when a retry found the payment already made. Summary: a link to the pipeline     |
+| Input              | Field  | Always      | Mock job: steps, duration, failure rate. Charge: amount (in cents), charge reference, delay. Import: the file key. Images and AI enrichment: the skus. Summary: the pipeline's id                                                                                                                                                                                                                                                              |
+
+## States & messages
+
+| State              | When                                                                                        | What the user sees                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading            | the page opens                                                                              | placeholders in the shape of the page; screen readers hear "Loading job…"                                                                                                           |
+| Not found          | the job doesn't exist or isn't the account's, or the address doesn't hold a job id          | "Job not found" — "This job doesn't exist, or isn't yours." No **Retry**. For an address that can't be a job's, Relay isn't even asked                                              |
+| Not found          | the job on screen is read again and Relay says it doesn't exist (another account signed in) | the same not-found message replaces the job                                                                                                                                         |
+| Error              | Relay answers with an unexpected error                                                      | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                          |
+| Error              | too many requests                                                                           | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more, "… try again shortly." with no wait given), the reference, and **Retry**                          |
+| Error              | Relay is unavailable, or doesn't answer at all                                              | "Can't reach Relay. Check your connection." and **Retry** (with the reference when Relay answered)                                                                                  |
+| Error over the job | the job is on screen and reading it again fails                                             | the error, its reference and **Retry** above the job, which stays as it was last read                                                                                               |
+| Busy               | an action's request runs                                                                    | **Stopping…**, **Retrying…**, **Starting over…** or **Preparing download…**; the buttons can't be pressed again                                                                     |
+| Success            | the job is stopped, or queued again                                                         | "Job cancelled.", "Stopping at the next safe point.", "This step can't stop midway, so it will finish first.", "Queued to run again." or "Queued to start over from the first row." |
+| Error              | the job finished before the stop arrived                                                    | "This job has already finished."; the buttons go once the job is read again                                                                                                         |
+| Error              | the job was already retried elsewhere                                                       | "Only failed jobs can be retried."; the buttons go once the job is read again                                                                                                       |
+| Error              | the account already has the most unfinished jobs of that type                               | Relay's own message, e.g. "At most 3 import.csv jobs can be unfinished at once; …"; the buttons stay                                                                                |
+| Error              | an action is used too often                                                                 | "Too many requests — try again in {N} s."; that action can't be pressed until then                                                                                                  |
+| Error              | an action gets no answer                                                                    | "Can't reach Relay. Check your connection."; the button is as before                                                                                                                |
+| Expired            | the error report is older than 7 days                                                       | "The error report has expired (they're kept 7 days)." in place of the button                                                                                                        |
+
+**Retry** in an error reads the job again. The page's sections are announced to screen readers as
+"Details", "Result" and "Input".
+
+## Known limitations
+
+- No attempts history and no log: Relay keeps only the number of attempts, the latest error, and
+  the latest start and finish. "Took" is the last attempt's time, not the whole job's.
+- Relay's live news about a job doesn't carry its times. A start that happens while the page is
+  open shows once the job ends (the page reads the job again then) or on reload; and a job retried
+  from another tab or a script keeps showing its previous start until then.
+- The AI cost is an estimate at list price, and the page can't say which AI model did the work.
+- A job can't be stopped while it is the import of a pipeline: there is no way to stop a pipeline,
+  and stopping its import early would fail the whole pipeline.
+- Neither **Cancel** nor **Start over** asks for confirmation, except the pipeline warning above.
+- The pipeline's own page isn't built yet, so **View pipeline** leads to a page that doesn't exist
+  until it is.
+
+## For developers
+
+- **Code:** `src/_pages/job-details` — `JobDetailsPage` (`ui/job-details.tsx`) checks the id with
+  `isUuid` and reads `useJob(id | null)`; `JobDetailsView` composes the job entity's
+  `JobStatusBadge` (`showDetail={false}`, as `JobErrorMessage` sits beside it), `JobProgressBar`,
+  `JobErrorMessage`, `FactList`, `JobResultSummary`, `JobPayloadView`; `JobActions` composes
+  `CancelJobButton`, `RetryJobButton` and `DownloadErrorReportButton`. Route file
+  `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
+- **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`. For a dead-lettered
+  `import.csv` with a `pipelineId` only, `useImportRetryWarning` (`model/`) reads `useGetPipeline`
+  → `GET /pipelines/:id` (`{Pipeline,id}`): `FAILED` → the warning, `RUNNING`, an unknown status or
+  a failed read → the conditional one, `COMPLETED`/`COMPLETED_WITH_ERRORS` → none. Writes come from
+  the features: `cancelJob`, `retryJob` (they upsert `getJob` with the answer) and
+  `getErrorReport`.
+- **Live:** no socket code here. The realtime provider runs `applyJobEvent`, which patches
+  `getJob` (status, attempts, result, error, progress, cancel request) and, when the job turns
+  final, returns `{Job,id}` so the mounted query reads it once more for `finishedAt` and
+  `modelUsage`. A reconnect refetches it too. Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+- **Spec:** [`docs/specs/job-actions.md`](../specs/job-actions.md) (Cancel, Retry, Start over, the
+  warning, the error report, and this page's two rules).
+- **Gotchas:**
+  - Check `error` before `job`: RTK keeps the last answer in `currentData` when a refetch fails,
+    so a `404` arriving for a shown job would otherwise leave it on screen.
+  - `RetryJobButton` isn't mounted until the pipeline has answered (or failed), so its warning is
+    never missing on a first click; nothing else on the page waits for the pipeline.
+  - "Finished" and "Took" show only for a final status: an event doesn't touch `finishedAt`, so a
+    job retried elsewhere still holds its old one until the final refetch.
+  - The id goes through `isUuid` (the API's own `z.uuid()` check), so a bad address sends no
+    request.
