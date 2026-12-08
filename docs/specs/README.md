@@ -9,19 +9,10 @@ The Relay flows that need one are named in [`docs/relay/screens.md`](../relay/sc
 | Spec                                               | Flow                                                                                                                                                        | Requirement |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | [`session.md`](session.md)                         | Sign-in, register, staying signed in across reloads and tabs, sign-out of every device; the session route handlers and `proxy.ts`                           | SPEC-01     |
-| [`realtime.md`](realtime.md)                       | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget        | SPEC-07     |
 | [`job-actions.md`](job-actions.md)                 | Cancel, retry and start over a job, and download an import's error report: which state allows which, what each 202 answer means, every refusal and its copy | SPEC-02     |
 | [`dead-letter-redrive.md`](dead-letter-redrive.md) | Failed jobs sent back to work: counts per reason, retry one, and the Retry-all loop with its fixed window, its caps-full stop and Resume after a rate limit | SPEC-05     |
-| Spec                         | Flow                                                                                                                                                 | Requirement |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [`session.md`](session.md)   | Sign-in, register, staying signed in across reloads and tabs, sign-out of every device; the session route handlers and `proxy.ts`                    | SPEC-01     |
-| [`realtime.md`](realtime.md) | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget | SPEC-07     |
-| [`api-keys.md`](api-keys.md) | Creating the one API key and seeing its secret once, revoking it, one key per account; the admin bulk revoke (F9.3)                                  | SPEC-06     |
-| Spec                               | Flow                                                                                                                                                        | Requirement |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [`session.md`](session.md)         | Sign-in, register, staying signed in across reloads and tabs, sign-out of every device; the session route handlers and `proxy.ts`                           | SPEC-01     |
-| [`realtime.md`](realtime.md)       | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget        | SPEC-07     |
-| [`job-actions.md`](job-actions.md) | Cancel, retry and start over a job, and download an import's error report: which state allows which, what each 202 answer means, every refusal and its copy | SPEC-02     |
+| [`api-keys.md`](api-keys.md)                       | Creating the one API key and seeing its secret once, revoking it, one key per account; the admin bulk revoke (F9.3)                                         | SPEC-06     |
+| [`realtime.md`](realtime.md)                       | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget        | SPEC-07     |
 
 _Add a row whenever a spec is added, renamed, or removed._
 
