@@ -13,6 +13,7 @@ import {
 	clearAccessToken,
 	createInvalidationBatcher,
 	createRelaySocket,
+	getAccessToken,
 	refreshSession,
 	sessionEnded,
 	socketClosed,
@@ -23,8 +24,13 @@ import {
 	socketReconnectFailed,
 	socketStatusRederived,
 } from '@/shared/api';
-import { OFFLINE_AFTER_MS, SOCKET_UNAVAILABLE_RETRY_MS } from '@/shared/config';
+import { OFFLINE_AFTER_MS, REFRESH_RETRY_MS } from '@/shared/config';
 
+import {
+	SOCKET_RETRY_FACTOR,
+	SOCKET_RETRY_FIRST_MS,
+	SOCKET_RETRY_MAX_MS,
+} from './config';
 import { invalidationWindowFor } from './invalidation-window';
 
 type RelayServerEvents = {
@@ -51,6 +57,9 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	let offlineMarkPassed = false;
 	let offlineMark: ReturnType<typeof setTimeout> | undefined;
 	let retry: ReturnType<typeof setTimeout> | undefined;
+	let retries = 0;
+	let lastRefreshAt = Number.NEGATIVE_INFINITY;
+	let sentWith: string | null = null;
 
 	const conditions = (): SocketConditions => ({
 		online: navigator.onLine !== false,
@@ -71,13 +80,29 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		}, OFFLINE_AFTER_MS);
 	}
 
+	// An open Manager makes connect() read the token at once; otherwise its 'open' does.
+	function connectNow(): void {
+		sentWith = getAccessToken();
+		socket.connect();
+	}
+
+	function onManagerOpen(): void {
+		sentWith = getAccessToken();
+	}
+
 	function connectLater(): void {
 		clearTimeout(retry);
-		retry = setTimeout(() => socket.connect(), SOCKET_UNAVAILABLE_RETRY_MS);
+		const delay = Math.min(
+			SOCKET_RETRY_FIRST_MS * SOCKET_RETRY_FACTOR ** retries,
+			SOCKET_RETRY_MAX_MS,
+		);
+		retries += 1;
+		retry = setTimeout(connectNow, delay);
 	}
 
 	async function reauthorize(): Promise<void> {
 		clearTimeout(retry);
+		lastRefreshAt = performance.now();
 		const outcome = await refreshSession();
 		// Closed meanwhile by a sign-out or another account's session: the answer is no longer ours.
 		if (closed) return;
@@ -88,8 +113,22 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		} else if (outcome === 'unavailable') {
 			connectLater();
 		} else {
-			socket.connect();
+			connectNow();
 		}
+	}
+
+	function onUnauthorized(): void {
+		// A refresh landed after this handshake read the token, so the next one carries the new token.
+		if (getAccessToken() !== sentWith) {
+			connectNow();
+			return;
+		}
+		// At most one refresh per REFRESH_RETRY_MS: a refusal that a new token doesn't fix would loop.
+		if (performance.now() - lastRefreshAt < REFRESH_RETRY_MS) {
+			connectLater();
+			return;
+		}
+		void reauthorize();
 	}
 
 	function onConnect(): void {
@@ -98,6 +137,8 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		clearTimeout(offlineMark);
 		offlineMarkPassed = false;
 		clearTimeout(retry);
+		retries = 0;
+		lastRefreshAt = Number.NEGATIVE_INFINITY;
 		store.dispatch(socketConnected());
 		batcher.flush(CONNECT_TAGS);
 	}
@@ -116,7 +157,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	function onConnectError(error: Error): void {
 		rederive();
 		// socket.io-client destroys a socket whose handshake was refused and never retries it.
-		if (error.message === UNAUTHORIZED) void reauthorize();
+		if (error.message === UNAUTHORIZED) onUnauthorized();
 	}
 
 	function onJobUpdated(event: JobUpdatedEvent): void {
@@ -138,6 +179,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	socket.on('disconnect', onDisconnect);
 	socket.on('connect_error', onConnectError);
 	socket.on(JOB_UPDATED_EVENT, onJobUpdated);
+	manager.on('open', onManagerOpen);
 	// socket.io-client 4.8 emits reconnect_* on the Manager only, never on the socket.
 	manager.on('reconnect_attempt', rederive);
 	manager.on('reconnect_error', rederive);
@@ -148,7 +190,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	store.dispatch(socketCreated());
 	rederive();
 	startOfflineMark();
-	socket.connect();
+	connectNow();
 
 	return {
 		close() {
@@ -162,6 +204,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 			socket.off('disconnect', onDisconnect);
 			socket.off('connect_error', onConnectError);
 			socket.off(JOB_UPDATED_EVENT, onJobUpdated);
+			manager.off('open', onManagerOpen);
 			manager.off('reconnect_attempt', rederive);
 			manager.off('reconnect_error', rederive);
 			manager.off('reconnect_failed', onReconnectFailed);

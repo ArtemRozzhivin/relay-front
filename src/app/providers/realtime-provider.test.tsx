@@ -40,6 +40,7 @@ import {
 	API_ROUTES,
 	INVALIDATION_BATCH_MS,
 	OFFLINE_AFTER_MS,
+	REFRESH_RETRY_MS,
 	SESSION_ROUTES,
 	SOCKET_UNAVAILABLE_RETRY_MS,
 } from '@/shared/config';
@@ -54,11 +55,13 @@ import {
 	viewer,
 } from '@/__tests__/fixtures';
 import {
+	type FakeSocket,
 	fakeSockets,
 	lastFakeSocket,
 } from '@/__tests__/mocks/socket-io-client';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
+import { SOCKET_RETRY_MAX_MS } from './realtime/config';
 import { RealtimeProvider } from './realtime-provider';
 
 vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'));
@@ -67,6 +70,7 @@ type DispatchSpy = MockInstance<AppStore['dispatch']>;
 
 const TOKEN = fakeAccessToken({ iat: 1_796_000_000 });
 const REFRESHED_TOKEN = fakeAccessToken({ iat: 1_796_000_600 });
+const THIRD_TOKEN = fakeAccessToken({ iat: 1_796_001_200 });
 const OTHER_VIEWER = viewer({
 	id: '3b9e7c51-0d2a-4f68-9c14-6a8e2f0b7d35',
 	email: 'other@example.com',
@@ -715,6 +719,162 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 		vi.advanceTimersByTime(SOCKET_UNAVAILABLE_RETRY_MS);
 
 		expect(socket.connect).toHaveBeenCalledTimes(1);
+	});
+});
+
+// Refuses each handshake the provider starts; returns when, after `start`, it called connect() again.
+async function refuseHandshakes(
+	socket: FakeSocket,
+	count: number,
+	start: number,
+): Promise<number[]> {
+	const connectedAt: number[] = [];
+	for (let refused = 0; refused < count; refused += 1) {
+		const calls = socket.connect.mock.calls.length;
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+		for (
+			let step = 0;
+			step < 5 && socket.connect.mock.calls.length === calls;
+			step += 1
+		) {
+			await vi.advanceTimersToNextTimerAsync();
+		}
+		connectedAt.push(Date.now() - start);
+	}
+	return connectedAt;
+}
+
+const waitsBetween = (times: number[]) =>
+	times.slice(1).map((at, index) => at - times[index]);
+
+describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then backoff', () => {
+	it('WHEN the handshake is refused again and again after a good refresh THEN one refresh per 15 s at most, and connect() waits 5, 10, 20, 40, 60, 60 s', async () => {
+		const refreshes = answerRefresh(refreshedSession);
+		renderRealtime();
+		const socket = lastFakeSocket();
+		const start = Date.now();
+
+		const connects = await refuseHandshakes(socket, 11, start);
+
+		expect(connects).toStrictEqual([
+			0, 5_000, 15_000, 15_000, 35_000, 35_000, 75_000, 75_000, 135_000,
+			135_000, 195_000,
+		]);
+		expect(waitsBetween(connects).filter((wait) => wait > 0)).toStrictEqual([
+			5_000, 10_000, 20_000, 40_000, 60_000, 60_000,
+		]);
+		expect(refreshes.map((at) => at - start)).toStrictEqual([
+			0, 15_000, 35_000, 75_000, 135_000,
+		]);
+		expect(
+			refreshes.filter((at) => at - start < REFRESH_RETRY_MS),
+		).toHaveLength(1);
+	});
+
+	it('WHEN a refusal comes just under 15 s after the refresh THEN no refresh; the next one, past 15 s, refreshes once more', async () => {
+		const refreshes = answerRefresh(refreshedSession);
+		renderRealtime();
+		const socket = lastFakeSocket();
+		const start = Date.now();
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+		expect(socket.connect).toHaveBeenCalledTimes(2);
+
+		vi.advanceTimersByTime(REFRESH_RETRY_MS - 1);
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+		expect(refreshes).toHaveLength(1);
+		expect(socket.connect).toHaveBeenCalledTimes(2);
+
+		vi.advanceTimersByTime(SOCKET_UNAVAILABLE_RETRY_MS);
+		expect(socket.connect).toHaveBeenCalledTimes(3);
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+
+		expect(refreshes.map((at) => at - start)).toStrictEqual([
+			0,
+			REFRESH_RETRY_MS - 1 + SOCKET_UNAVAILABLE_RETRY_MS,
+		]);
+		expect(socket.connect).toHaveBeenCalledTimes(4);
+	});
+
+	it('WHEN the socket connects THEN the refresh limit and the backoff start over', async () => {
+		const refreshes = answerRefresh(refreshedSession);
+		renderRealtime();
+		const socket = lastFakeSocket();
+		const start = Date.now();
+		expect(await refuseHandshakes(socket, 2, start)).toStrictEqual([0, 5_000]);
+		expect(refreshes).toHaveLength(1);
+
+		socket.simulateConnect();
+		socket.simulateDisconnect('transport close');
+		const connects = await refuseHandshakes(socket, 2, start);
+
+		expect(refreshes.map((at) => at - start)).toStrictEqual([0, 5_000]);
+		expect(connects).toStrictEqual([5_000, 10_000]);
+	});
+
+	it('WHEN the refused handshake carried a token that a refresh has since replaced THEN connect() again with no refresh; the token counts as sent when the Manager opens', async () => {
+		const refreshes = answerRefresh(refreshedSession);
+		renderRealtime();
+		const socket = lastFakeSocket();
+		socket.io.fire('open');
+		setAccessToken(REFRESHED_TOKEN);
+
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+
+		expect(refreshes).toHaveLength(0);
+		expect(socket.connect).toHaveBeenCalledTimes(2);
+		socket.simulateConnect();
+		expect(socket.handshakes).toStrictEqual([{ token: REFRESHED_TOKEN }]);
+
+		setAccessToken(THIRD_TOKEN);
+		socket.simulateDisconnect('transport close');
+		socket.io.fire('open');
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+
+		expect(refreshes).toHaveLength(1);
+		expect(socket.connect).toHaveBeenCalledTimes(3);
+	});
+
+	it('WHEN every refresh answers unavailable THEN connect() waits 5, 10, 20, 40, 60, 60 s and the refreshes stay one per 15 s at most', async () => {
+		const refreshes = answerRefresh(refreshUnavailable);
+		const { store } = renderRealtime();
+		const socket = lastFakeSocket();
+		const start = Date.now();
+
+		const connects = await refuseHandshakes(socket, 6, start);
+
+		expect(waitsBetween([0, ...connects])).toStrictEqual([
+			5_000, 10_000, 20_000, 40_000, 60_000, 60_000,
+		]);
+		expect(refreshes.map((at) => at - start)).toStrictEqual([
+			0, 15_000, 35_000, 75_000, 135_000,
+		]);
+		expect(selectSession(store.getState()).status).toBe('signed-in');
+	});
+
+	it('WHEN signed out during a backoff wait THEN neither connect() nor a refresh fires', async () => {
+		const refreshes = answerRefresh(refreshedSession);
+		const { store } = renderRealtime();
+		const socket = lastFakeSocket();
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+		socket.simulateHandshakeRefused('unauthorized');
+		await waitForRefresh();
+
+		vi.advanceTimersByTime(1_000);
+		act(() => {
+			store.dispatch(signedOut());
+		});
+		await vi.advanceTimersByTimeAsync(SOCKET_RETRY_MAX_MS * 2);
+
+		expect(refreshes).toHaveLength(1);
+		expect(socket.connect).toHaveBeenCalledTimes(2);
+		expect(statusOf(store)).toBe('idle');
 	});
 });
 
