@@ -1,5 +1,6 @@
 import {
 	deadLetterReason,
+	formatCount,
 	type Job,
 	JOB_STATUSES,
 	JOB_TYPE_LABELS,
@@ -20,7 +21,6 @@ import {
 import type { BadgeTone } from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config/pipeline-stages-copy';
-import { formatCount } from './format-count';
 
 export type PipelineStageState =
 	| 'waiting'
