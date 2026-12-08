@@ -49,7 +49,7 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 ### 1. Sign in (`/login`)
 
 1. The user types an email and a password. The form trims and lower-cases the email (the API
-   compares emails case-sensitively: M6) and requires at least 8 characters (AUTH-01).
+   lower-cases it too since M6 closed) and requires at least 8 characters (AUTH-01).
 2. The browser `POST`s `{ email, password }` to `/api/session/login` (`SESSION_ROUTES.LOGIN`), same
    origin. Never to the API directly. The request has a deadline, `REFRESH_CLIENT_TIMEOUT_MS`
    (15 s), above the handler's own 10 s on the API. No answer by then reads as no answer: "Can't
@@ -606,9 +606,8 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
   (`relay-api/prisma/schema.prisma:16-22`). Register answers the user and no tokens
   (`relay-api/src/auth/auth.service.ts:52-73`).
 - Login and register bodies are strict `{ email, password }`, the password 8 or more characters, the
-  email not lower-cased (`relay-api/src/auth/auth.schema.ts:3-14`), and looked up exactly as sent
-  (`relay-api/src/auth/auth.service.ts:23`): hence M6. Refresh takes a strict, non-empty
-  `{ refreshToken }` (`relay-api/src/auth/auth.schema.ts:18`).
+  email lower-cased by the schema (`relay-api/src/common/validation/email.ts`), so M6 is closed.
+  Refresh takes a strict, non-empty `{ refreshToken }` (`relay-api/src/auth/auth.schema.ts`).
 - Refresh spends the token atomically, so two refreshes with one token get one success and one
   `INVALID_REFRESH_TOKEN` (`relay-api/src/auth/token.service.ts:49-77`); it re-reads the account, so
   the new access token carries the current role, answers `INVALID_CREDENTIALS` when the account is

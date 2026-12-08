@@ -112,9 +112,7 @@ attempt, and the **Sign in** button. Under the form, the "No account yet? Create
 ## Known limitations
 
 - No password reset and no "forgot password".
-- Emails are lower-cased by the dashboard, because Relay treats `Bob@example.com` and
-  `bob@example.com` as two different accounts. An account created outside the dashboard with
-  capital letters in its email can't sign in here.
+- Emails are lower-cased, so `Bob@example.com` and `bob@example.com` are one account.
 - Attempts are limited to 10 sign-ins a minute from one address. Once deployed, every sign-in goes
   through the dashboard's own server, so that limit is shared by all users of the dashboard.
 - The countdown isn't kept across a reload; Relay still refuses until the wait is over.
