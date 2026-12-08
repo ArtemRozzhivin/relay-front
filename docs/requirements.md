@@ -490,7 +490,7 @@ Plain language, from `screens.md` gaps and the API contract. "Required" = named 
 | M3  | Statistics (`:184`)                                                  | Left out                                               | OVER-05 (and no chart library, `relay/README.md:176-177`)    |
 | M4  | Product search, filters, total (`:185`)                              | Filter loaded rows only, labelled                      | PROD-01, PROD-12                                             |
 | M5  | Per-attempt history (`:186`)                                         | Latest error + latest start/finish                     | JOB-04, JOB-17                                               |
-| M6  | Lower-cased emails (`:187`)                                          | Client trims + lowercases                              | AUTH-01, AUTH-05, ADMIN-02                                   |
+| M6  | Lower-cased emails (`:187`)                                          | Closed 2026-12-07: the API lower-cases                 | AUTH-01, AUTH-05, ADMIN-02                                   |
 | M7  | `GET /auth/me`, user in refresh answer (`:188`)                      | Decode the token payload in the refresh handler        | SESSION-03, SESSION-18, ACCT-01, ACCT-04, SHELL-03, SHELL-04 |
 | M8  | Password change/reset, account deletion (`:189`)                     | Left out                                               | ACCT-03                                                      |
 | M9  | Pipeline cancel, pipeline socket events (`:190`)                     | No cancel; refetch on every job event, debounced       | PIPE-08, PIPE-13, RT-11, OVER-06                             |

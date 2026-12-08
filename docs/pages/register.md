@@ -97,8 +97,7 @@ form, the "Already have an account? Sign in" link.
 ## Known limitations
 
 - No password reset, and no email confirmation: an account works as soon as it is made.
-- Emails are lower-cased by the dashboard, because Relay treats `Bob@example.com` and
-  `bob@example.com` as two different accounts.
+- Emails are lower-cased, so `Bob@example.com` and `bob@example.com` are one account.
 - Registering is limited to 5 accounts an hour from one address, and the attempt over the limit
   blocks for a full hour. The automatic sign-in that follows counts against the sign-in limit (10 a
   minute), which once deployed is shared by all users of the dashboard.

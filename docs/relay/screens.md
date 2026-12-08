@@ -33,7 +33,7 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 
 - Sign in through the app's own `/api/session/login` ([integration.md §1](integration.md#1-session));
   register straight against `POST /auth/register`, then sign in.
-- Lowercase and trim the email; require 8+ character passwords in the form.
+- Trim the email (the API lower-cases it); require 8+ character passwords in the form.
 - After sign-in, go to the page the user was sent away from, or `/`.
 - Limits to expect: 10 sign-in attempts a minute and 5 registrations an hour per address
   (`429 TOO_MANY_REQUESTS` with `Retry-After`): show the wait, and disable the button for it. The
@@ -189,7 +189,7 @@ For the user to decide on; the screens above work around each one.
 | Statistics: jobs over time, success rate, durations, AI spend        | The overview's KPI cards and charts                                                                           |
 | Product search, filters and a total                                  | A usable catalog over 100 products                                                                            |
 | Per-attempt history                                                  | An attempts timeline on job details                                                                           |
-| Lower-cased emails                                                   | `Bob@x.com` and `bob@x.com` being one account (the client lowercases meanwhile)                               |
+| Lower-cased emails — **done 2026-12-07**                             | `Bob@x.com` and `bob@x.com` are one account; the client still lower-cases, harmlessly                         |
 | `GET /auth/me`, and the user in the refresh answer                   | `createdAt` and a fresh role without decoding the token                                                       |
 | Password change and reset, account deletion                          | A complete account page                                                                                       |
 | A pipeline cancel, and pipeline events on the socket                 | Stopping a whole run; a pipeline page that doesn't refetch on every job event                                 |

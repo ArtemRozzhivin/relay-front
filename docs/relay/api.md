@@ -18,11 +18,8 @@ Don't generate them from the OpenAPI document: its only named schema is `ErrorEn
 `Product` or `Pipeline` types, only inline ones), it leaves job `payload` and `result` untyped,
 it marks `Product.image` nullable in a way generators usually drop (`nullable` beside a `oneOf`
 with no `type`), and it lists errors only as one generic `default` answer. Its route schemas are
-built from the routes themselves (`relay-api/src/docs/api-docs.ts:54-58, 85-87`), but its
-introduction simplifies four things this file gets right: `POST /auth/refresh` takes no Bearer
-header, there is no `GET` on uploads, a failure may carry `error.details` (§1 "The envelope"), and
-lists are not all newest first (§1 "Lists") (`relay-api/src/docs/api-docs.ts:21, 27, 40, 50`). Use
-it to check a type, not to make one.
+built from the routes themselves, and since the API's 2026-12-07 release its introduction agrees
+with this file. Use it to check a type, not to make one.
 
 ---
 
@@ -239,8 +236,9 @@ type Tokens = { accessToken: string; refreshToken: string }; // refresh answers 
 | `POST /auth/logout`   | access token | none                  | **204**, no body           | `401 UNAUTHORIZED`                                                                                               |
 
 - `email` must be a valid email; `password` at least 8 characters, no maximum (a shorter one is a
-  `400`, not a `401` — validate it in the form). **Emails are case-sensitive in the API today**:
-  trim and lowercase the email in the form before sending, on register and login alike.
+  `400`, not a `401` — validate it in the form). **The API lower-cases the email** (since
+  2026-12-07): `Bob@x.com` and `bob@x.com` are one account, on register, login and the admin
+  filter. Trim it in the form: the API doesn't, and a space makes it invalid.
 - Register signs nobody in: log in after it.
 - **A refresh token works once.** Each refresh spends the token sent and returns a new pair.
 - **Only login returns the `user`.** There is no `/auth/me`, and refresh returns tokens only: after
