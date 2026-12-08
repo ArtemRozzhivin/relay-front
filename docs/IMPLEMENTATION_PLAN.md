@@ -1634,7 +1634,7 @@ Gate **G4**.
   - **Tests:** a running pipeline → hint and link; the sample link points at `/samples/…`.
   - **Docs:** `docs/pages/new-import.md` (PDOC-06, `real`); re-import costs per AD7.
 
-- [ ] **F4.6 · Pipeline stages widget and spec** · lane P · deps F4.1, F3.2, F3.8 · W4 · parallel-safe
+- [x] **F4.6 · Pipeline stages widget and spec** · lane P · deps F4.1, F3.2, F3.8 · W4 · parallel-safe
   - **Files:** `src/widgets/pipeline-stages/**`, `docs/specs/pipeline.md`.
   - **Build:** `lib/derive-pipeline-stages.ts(pipeline, importJob)` (`docs/relay/domain.md:241-259`;
     absent key → "Waiting for the import" or, after import success, "Nothing to do");
