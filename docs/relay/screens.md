@@ -168,7 +168,10 @@ out of the first version rather than drawing empty cards.
 ## Optional
 
 - **Playground** · `/playground` — submit `MOCK` (duration, steps, failure rate) and `CHARGE`
-  (amount, reference) jobs to show retries, cancel and exactly-once. Useful in a demo.
+  (amount, reference) jobs to show retries, cancel and exactly-once. Useful in a demo. **Local
+  only:** the API takes `MOCK` and `CHARGE` only with `TEST_JOB_TYPES=true`, never on the live API,
+  so the page and its nav link sit behind the dashboard's own `NEXT_PUBLIC_TEST_JOB_TYPES`, off in
+  a production build, rather than finding out from a `400`.
 - **Import history** · `/imports` — no `GET /pipelines` exists. `GET /jobs?type=import.csv` gives
   the imports, and each with a `pipelineId` costs one `GET /pipelines/:id`. Fine for one page of 20;
   note the gap.

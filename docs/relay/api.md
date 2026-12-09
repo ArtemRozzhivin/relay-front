@@ -264,7 +264,7 @@ How the dashboard must hold and renew these is in
 
 ```ts
 type JobType =
-	| 'MOCK'
+	| 'MOCK' // MOCK and CHARGE: only from an API with TEST_JOB_TYPES=true, see POST /jobs
 	| 'CHARGE'
 	| 'import.csv'
 	| 'image.process'
