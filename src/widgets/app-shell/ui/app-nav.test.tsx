@@ -9,9 +9,17 @@ import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 import { AppNav } from './app-nav';
 
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
+const flags = vi.hoisted(() => ({ testJobTypes: true }));
 
 vi.mock('next/navigation', () => ({
 	usePathname: () => navigation.pathname,
+}));
+
+vi.mock('@/shared/config', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@/shared/config')>()),
+	get TEST_JOB_TYPES_ENABLED() {
+		return flags.testJobTypes;
+	},
 }));
 
 function renderNav(pathname: string, who = viewer()) {
@@ -32,6 +40,7 @@ const currentLinks = () =>
 
 afterEach(() => {
 	navigation.pathname = '/';
+	flags.testJobTypes = true;
 });
 
 describe('AppNav', () => {
@@ -137,6 +146,36 @@ describe('AppNav', () => {
 		expect(hrefs.indexOf(ROUTING_PATH.PLAYGROUND)).toBe(
 			hrefs.indexOf(ROUTING_PATH.PRODUCTS) + 1,
 		);
+	});
+
+	it.each([
+		['USER', viewer({ role: 'USER' }), 8],
+		['ADMIN', adminViewer(), 9],
+	])(
+		'WHEN test job types are off and the viewer is %s THEN the Playground entry is not rendered and the rest are',
+		(_role, who, count) => {
+			flags.testJobTypes = false;
+
+			renderNav('/', who);
+
+			expect(
+				within(nav()).queryByRole('link', { name: 'Playground' }),
+			).not.toBeInTheDocument();
+			expect(link('Products')).toHaveAttribute('href', ROUTING_PATH.PRODUCTS);
+			expect(link('API keys')).toHaveAttribute(
+				'href',
+				ROUTING_PATH.SETTINGS.API_KEYS,
+			);
+			expect(within(nav()).getAllByRole('link')).toHaveLength(count);
+		},
+	);
+
+	it('WHEN test job types are off and the address is the playground THEN no link is current', () => {
+		flags.testJobTypes = false;
+
+		renderNav(ROUTING_PATH.PLAYGROUND);
+
+		expect(currentLinks()).toStrictEqual([]);
 	});
 
 	it('WHEN on the playground THEN Playground alone is current', () => {

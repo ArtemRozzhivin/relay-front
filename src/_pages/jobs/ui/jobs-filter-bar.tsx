@@ -6,9 +6,9 @@ import {
 	JOB_STATUS_LABELS,
 	JOB_STATUSES,
 	JOB_TYPE_LABELS,
-	JOB_TYPES,
 	type JobStatus,
 	type JobType,
+	pickableJobTypes,
 } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
@@ -100,7 +100,7 @@ export function JobsFilterBar({
 			<FilterSelect
 				label="Type"
 				anyLabel="Any type"
-				values={JOB_TYPES}
+				values={pickableJobTypes()}
 				labels={JOB_TYPE_LABELS}
 				value={type}
 				onChange={onTypeChange}

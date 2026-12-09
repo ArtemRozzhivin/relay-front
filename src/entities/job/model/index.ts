@@ -24,4 +24,5 @@ export * from './use-dead-letters';
 export * from './use-retry-dead-letters';
 export * from './use-count-dead-letters';
 export * from './use-get-error-report';
+export * from './pickable-job-types';
 // plop:model

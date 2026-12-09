@@ -409,12 +409,22 @@ POST /uploads"`) · `422 IDEMPOTENCY_KEY_REUSED` · `422 UPLOAD_NOT_FOUND` (`imp
 yours, or the file isn't in S3 — not uploaded yet, or removed by the bucket after 7 days) ·
 `429 TOO_MANY_UNFINISHED_JOBS`.
 
+**`MOCK` and `CHARGE` need `TEST_JOB_TYPES=true` on the API**, which is off by default (`relay-api`
+branch `feature/hide-test-job-types`, not merged yet). Off, they are refused like an unknown type,
+`400 VALIDATION_FAILED` `"type: Invalid discriminator value…"`, and `/docs` leaves them out. The
+dashboard offers them only when built with `NEXT_PUBLIC_TEST_JOB_TYPES=true`; production builds
+leave it off.
+
 ### `GET /jobs` — the account's jobs
 
 Query: `status?: JobStatus`, `type?: JobType`, `limit?`, `cursor?`. One status and one type at
 most. Newest first. Answers `Page<Job>`.
 
 There is no filter by pipeline, by date or by several statuses, and no total.
+
+`type=MOCK` and `type=CHARGE` are a `400 VALIDATION_FAILED` unless the API runs with
+`TEST_JOB_TYPES=true` (see `POST /jobs`). Jobs of those types already stored still come back, with
+their type, in an unfiltered list and from `GET /jobs/:id`.
 
 ### `GET /jobs/:id`
 
@@ -461,6 +471,8 @@ Query: `type?`, `errorCode?: 'TERMINAL_FAILURE' | 'ATTEMPTS_EXHAUSTED' | 'DELIVE
 - The two instants are ISO strings **with an offset** (`Z` or `+02:00`), and `from` must be before
   `to`; the window is `[from, to)` on `finishedAt`.
 - Encode `+` as `%2B` (`URLSearchParams` does). A raw `+` reads as a space and is refused.
+- `type` takes `MOCK` and `CHARGE` only with `TEST_JOB_TYPES=true`, as on `GET /jobs`; the same
+  goes for the `type` of `POST /jobs/retry`.
 
 ### `POST /jobs/retry` — re-drive dead letters in bulk
 
