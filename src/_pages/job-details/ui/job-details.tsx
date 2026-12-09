@@ -34,6 +34,7 @@ function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 		return (
 			<ErrorState
 				variant="not-found"
+				titleAs="h1"
 				title={JOB_DETAILS_COPY.notFoundTitle}
 				message={NOT_FOUND_MESSAGE}
 			/>

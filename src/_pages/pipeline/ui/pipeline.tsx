@@ -66,6 +66,7 @@ function PipelineContent({ id }: PipelinePageProps): JSX.Element {
 		return (
 			<ErrorState
 				variant="not-found"
+				titleAs="h1"
 				title={COPY.notFoundTitle}
 				message={NOT_FOUND_MESSAGE}
 			/>

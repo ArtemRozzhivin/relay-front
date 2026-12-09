@@ -168,7 +168,9 @@ describe('PipelinePage: not found — PIPE-12, X-VAL-03', () => {
 
 		renderPage('not-a-uuid');
 
-		expect(screen.getByText('Pipeline not found')).toBeInTheDocument();
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Pipeline not found' }),
+		).toBeInTheDocument();
 		expect(screen.getByText(NOT_FOUND)).toBeInTheDocument();
 		await settle();
 		expect(gets).toStrictEqual([]);

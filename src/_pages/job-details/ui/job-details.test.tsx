@@ -141,7 +141,9 @@ describe('JobDetailsPage: finding the job', () => {
 			renderPage(id);
 
 			expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
-			expect(screen.getByText('Job not found')).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', { level: 1, name: 'Job not found' }),
+			).toBeInTheDocument();
 			await settle();
 			expect(asked).toStrictEqual([]);
 			expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
