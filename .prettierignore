@@ -39,9 +39,10 @@ next-env.d.ts
 .vscode/
 .idea/
 
-# Cypress
-cypress/screenshots/
-cypress/videos/
+# Playwright
+playwright-report/
+test-results/
+blob-report/
 
 # Package lock files
 package-lock.json

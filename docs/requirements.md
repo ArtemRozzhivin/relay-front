@@ -34,7 +34,7 @@ api.md's route list one for one.
 
 ## T0: Task 0, wire the template to Relay (build step 0)
 
-- **T0-01** · Must (blocking) · `relay/README.md:123-124`, `relay/README.md:46`. Port 3001: `dev`, `dev:https`, `start` scripts get `-p 3001`; `cypress.config.ts` `baseUrl`; `docker-compose.yml` ports; README.
+- **T0-01** · Must (blocking) · `relay/README.md:123-124`, `relay/README.md:46`. Port 3001: `dev`, `dev:https`, `start` scripts get `-p 3001`; the Playwright e2e base URL (`playwright.config.ts`); `docker-compose.yml` ports; README.
 - **T0-02** · Must (blocking) · `relay/README.md:125-126`, `relay/README.md:59`. `.env.example` has `NEXT_PUBLIC_API_URL=http://localhost:3000` with a comment naming the Relay API.
 - **T0-03** · Must (blocking) · `relay/README.md:127-130`, `api.md:63-77`, `api.md:137-139`. `src/shared/types/api-response.ts`: `ApiSuccessResponse<T> = { success: true; data: T; requestId: string }`, `ApiErrorResponse = { success: false; error: { code: string; message: string; details?: string[] }; requestId: string }`, `Page<T> = { items: T[]; nextCursor: string | null }`. No `message`/`meta`/`category`.
 - **T0-04** · Must (blocking) · `relay/README.md:131-133`. `src/shared/api/api-error.ts`: read `requestId` from the top level (or the `X-Request-Id` header); drop `category`; `details: string[]`; add a helper that maps `VALIDATION_FAILED` details onto form fields (see X-VAL-01).

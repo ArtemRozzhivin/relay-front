@@ -11,7 +11,7 @@ export default defineConfig({
 		// Not jsdom's default 3000, the API's origin: a relative /api/session/* call must reach the app.
 		environmentOptions: { jsdom: { url: 'http://localhost:3001' } },
 		setupFiles: './src/__tests__/setup.ts',
-		exclude: [...configDefaults.exclude, '.claude/worktrees/**'],
+		exclude: [...configDefaults.exclude, '.claude/worktrees/**', 'e2e/**'],
 		coverage: {
 			provider: 'v8',
 			reporter: ['text', 'html'],

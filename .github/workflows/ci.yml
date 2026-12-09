@@ -27,9 +27,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        env:
-          # CI runs no e2e tests, so skip downloading the Cypress binary.
-          CYPRESS_INSTALL_BINARY: 0
 
       - name: Type-check
         run: npm run type-check

@@ -31,13 +31,56 @@ The dashboard has no mock backend: it needs the API and its worker running. Firs
 - **CORS.** The API must allow this origin: `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`, then restart the API. Without it every request fails as a network error. CSV uploads also need the S3 bucket's CORS rule ([`docs/relay/README.md`](docs/relay/README.md#run-both-locally)).
 - **Node 24**, the version the API and CI use.
 
+## End-to-end tests
+
+The journeys in `e2e/` (session, jobs, failed jobs, API keys, playground, overview, import, admin,
+and axe on every page) drive real browsers against the **real** API: nothing answers for Relay.
+Each test registers a fresh account through the API and signs it in on its own, so no two tests
+share data or a session. Every test runs in Chromium, Firefox and WebKit; the accessibility audit
+(`e2e/a11y.spec.ts`, WCAG 2.2 AA tags, light and dark theme) runs in Chromium only. Why Playwright:
+[ADR 0006](docs/adr/0006-playwright-for-e2e.md).
+
+1. **The stack**, as in [Run it beside the API](#run-it-beside-the-api): Postgres and Redis, the
+   API, the worker, and the dashboard on 3001 (`npm run dev`; a server already listening there is
+   reused).
+2. **The API with `RATE_LIMITS=false`** in `../relay-api/.env`, then restart the API. The suite
+   registers and signs in an account per test, and the API counts registrations (5 an hour),
+   sign-ins (10 a minute) and refreshes (60 a minute) per address: every test comes from yours,
+   and every sign-in from the Next server's. With the limits on, the run stops at the first `429`
+   with a message saying so.
+3. **The browsers**, once per machine: `npx playwright install chromium firefox webkit`.
+4. **Run:**
+
+   ```bash
+   npm run e2e                                  # every project, headless
+   npx playwright test --project=chromium       # one browser
+   npx playwright test e2e/jobs.spec.ts         # one spec
+   E2E_RUN_IMPORT=1 npm run e2e                 # with the import journey
+   npm run e2e:ui                               # Playwright's UI mode
+   npm run e2e:report                           # open the last HTML report
+   ```
+
+The optional switches are read from the shell, not from `.env.local` (`.env.example` lists them):
+
+| Variable                                 | Default                 | What it does                                                                                     |
+| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)  |
+| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names             |
+| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips         |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips |
+
+**Reading the result.** The terminal lists each test per project. A failed test keeps its trace and
+screenshot under `test-results/`; `npm run e2e:report` opens the HTML report, where each test shows
+them, and each axe test its violations as the `axe-violations` attachment.
+`npx playwright show-trace <trace.zip>` opens a trace directly.
+
 ## Stack
 
 - **Next.js 16** (App Router, Turbopack) · **React 19** · **TypeScript** (strict)
 - **Feature-Sliced Design** layering, enforced by **ESLint boundaries** + **Steiger** (the official FSD linter)
 - **Redux Toolkit + RTK Query**: one shared `api` instance that entities extend; **socket.io-client** for live job updates
 - **react-hook-form + zod** forms, **Tailwind v4** (CSS-first tokens) + **shadcn/Radix** UI kit in `src/shared/ui`, **Geist** font via `next/font`
-- **Typed env** (`@t3-oss/env-nextjs`), **conventional commits** (commitlint), **Husky** hooks, **Vitest** + Testing Library + **MSW**, **Cypress** (no e2e specs yet)
+- **Typed env** (`@t3-oss/env-nextjs`), **conventional commits** (commitlint), **Husky** hooks, **Vitest** + Testing Library + **MSW**, **Playwright** e2e (Chromium, Firefox, WebKit) with **axe**
 - **Generators** (`npm run g`) for FSD slices, RTK Query endpoints, Redux slices, hooks and tests, with public-API barrels wired up
 
 ## Project structure
@@ -54,7 +97,7 @@ src/
   __tests__/              # Vitest setup and test utilities
 docs/                     # the Relay guide, requirements, plan, architecture, page docs, flow specs
 plop/                     # generator templates for `npm run g`
-cypress/                  # e2e support files (no specs yet)
+e2e/                      # Playwright journeys against the real API; e2e/support holds fixtures and helpers
 ```
 
 > **Why `_pages`?** Next.js reserves `src/pages` for its legacy Pages Router. FSD's official Next.js guide recommends the underscore prefix. Import via `@/_pages/<slice>`.
@@ -92,17 +135,17 @@ Generated slices pass the boundary linters out of the box. The full argument lis
 
 ## Scripts
 
-| Script                                 | What it does                                                    |
-| -------------------------------------- | --------------------------------------------------------------- |
-| `npm run dev` / `build` / `start`      | Next.js dev / production build / serve (dev and serve on 3001)  |
-| `npm run analyze`                      | Production build + bundle analyzer                              |
-| `npm run g`                            | Run a generator (plop)                                          |
-| `npm run lint` / `lint:fix`            | ESLint (incl. FSD import boundaries)                            |
-| `npm run lint:fsd`                     | Steiger (FSD architecture linter)                               |
-| `npm run type-check`                   | `tsc --noEmit`                                                  |
-| `npm run format` / `format:check`      | Prettier                                                        |
-| `npm run test` / `test:watch`          | Vitest                                                          |
-| `npm run cypress:open` / `cypress:run` | Cypress e2e (no specs yet, so `cypress:run` has nothing to run) |
+| Script                                  | What it does                                                          |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `npm run dev` / `build` / `start`       | Next.js dev / production build / serve (dev and serve on 3001)        |
+| `npm run analyze`                       | Production build + bundle analyzer                                    |
+| `npm run g`                             | Run a generator (plop)                                                |
+| `npm run lint` / `lint:fix`             | ESLint (incl. FSD import boundaries)                                  |
+| `npm run lint:fsd`                      | Steiger (FSD architecture linter)                                     |
+| `npm run type-check`                    | `tsc --noEmit`                                                        |
+| `npm run format` / `format:check`       | Prettier                                                              |
+| `npm run test` / `test:watch`           | Vitest                                                                |
+| `npm run e2e` / `e2e:ui` / `e2e:report` | Playwright e2e against the running stack ([below](#end-to-end-tests)) |
 
 Every script is explained in `docs/SCRIPTS.md`.
 
@@ -111,7 +154,7 @@ Every script is explained in `docs/SCRIPTS.md`.
 - **ESLint `boundaries`** — downward-only imports + public-API-only entry points (covers every layer incl. `_pages`).
 - **Steiger** — FSD-specific structural checks (`app`, `widgets`, `features`, `entities`, `shared`).
 - **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (format + lint + steiger + type-check + test + build).
-- **CI** — `.github/workflows/ci.yml` runs type-check, lint, lint:fsd, test, format:check and build on Node 24, for every pull request and every push to `main`. No e2e.
+- **CI** — `.github/workflows/ci.yml` runs type-check, lint, lint:fsd, test, format:check and build on Node 24, for every pull request and every push to `main`. No e2e yet: it needs the API stack.
 - **Editor** — in VS Code / Cursor, accept the recommended extensions (Prettier, ESLint, Tailwind CSS IntelliSense) for format-on-save; `.editorconfig` covers other editors.
 
 ## Docker: don't rely on it yet
@@ -133,7 +176,7 @@ Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §
 
 The repo ships Claude Code configuration so the AI follows the same rules you do:
 
-- **Agents** (`.claude/agents/`) — `test-writer` writes Vitest/RTL/Cypress tests.
+- **Agents** (`.claude/agents/`) — `test-writer` writes Vitest/RTL unit tests and Playwright e2e journeys.
 - **Skills** (`.claude/skills/`) — `fsd` (this repo's layers/segments/generators + two-layer RTK Query pattern).
 - **Commands** (`.claude/commands/`) — `/worktree-new` and `/worktree-remove` create/remove a git worktree as a sibling folder.
 - **Settings** (`.claude/settings.json`) — shared permissions plus a `PostToolUse` hook that runs Prettier on every file Claude writes, so formatting never blocks a commit. Per-developer overrides live in the gitignored `.claude/settings.local.json`.
