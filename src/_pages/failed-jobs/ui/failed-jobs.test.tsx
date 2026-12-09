@@ -389,6 +389,29 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(refreshCounts()).toBeEnabled();
 	});
 
+	it('WHEN a count is rate limited without Retry-After THEN the counts say "try again shortly" with the reference, no wait shows, and Refresh counts stays enabled (FAIL-11)', async () => {
+		answerBulkRetry({
+			count: (errorCode) =>
+				errorCode === 'TERMINAL_FAILURE'
+					? () => fail(429, 'TOO_MANY_REQUESTS', 'Too many requests')
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+
+		renderPage();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent(
+			"Couldn't load the counts. Too many requests — try again shortly.",
+		);
+		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
+			/^Can't be fixed by retrying$/,
+		);
+		expect(refreshCounts()).toBeEnabled();
+	});
+
 	it('WHEN the dead-letter list is invalidated, as a job event does THEN the list is asked again and the counts are not (FAIL-12)', async () => {
 		const { counts } = answerBulkRetry();
 		const searches = answerDeadLetters();
