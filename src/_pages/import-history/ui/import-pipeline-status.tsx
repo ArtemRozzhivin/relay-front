@@ -4,7 +4,9 @@ import { type JSX, useRef } from 'react';
 
 import { PipelineStatusBadge, useGetPipeline } from '@/entities/pipeline';
 
-import { API_ERROR_CODES } from '@/shared/config';
+import { rateLimitWait } from '@/shared/api';
+import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
+import { useRetryAfterWait } from '@/shared/lib/hooks';
 import type { RelayError } from '@/shared/types';
 import { Button, CopyButton, Skeleton, Text } from '@/shared/ui';
 
@@ -20,6 +22,9 @@ function PipelineLookupError({
 	onRetry,
 }: PipelineLookupErrorProps): JSX.Element {
 	const referenceRef = useRef<HTMLElement>(null);
+	const retryAfterSeconds = rateLimitWait(error);
+	const waitLeft = useRetryAfterWait(retryAfterSeconds, error.requestId);
+	const isWaiting = waitLeft > 0;
 
 	return (
 		<span className="flex max-w-xs flex-col items-start gap-1 whitespace-normal">
@@ -27,7 +32,7 @@ function PipelineLookupError({
 				{IMPORT_HISTORY_COPY.pipelineError}
 			</Text>
 			<Text as="span" size="xs" variant="secondary">
-				{error.message}
+				{retryAfterSeconds ? rateLimitMessage(waitLeft) : error.message}
 			</Text>
 			{error.requestId ? (
 				<span className="flex items-center gap-1">
@@ -45,7 +50,17 @@ function PipelineLookupError({
 				</span>
 			) : null}
 			{error.code === API_ERROR_CODES.PIPELINE_NOT_FOUND ? null : (
-				<Button type="button" variant="outline" size="xs" onClick={onRetry}>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					// aria-disabled, not disabled, so keyboard focus stays on it through the wait.
+					aria-disabled={isWaiting}
+					onClick={() => {
+						if (!isWaiting) onRetry();
+					}}
+					className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+				>
 					{IMPORT_HISTORY_COPY.retry}
 				</Button>
 			)}

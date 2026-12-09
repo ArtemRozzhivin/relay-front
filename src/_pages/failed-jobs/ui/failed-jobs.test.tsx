@@ -761,6 +761,29 @@ describe('FailedJobsPage: the list', () => {
 		expect(retryAll()).toBeEnabled();
 	});
 
+	it('WHEN the list answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		answerBulkRetry();
+		const searches = answerDeadLetters(() =>
+			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+				headers: { 'Retry-After': '15' },
+			}),
+		);
+		renderPage();
+
+		const alert = await screen.findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 15 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		const before = searches.length;
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(15_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(searches).toHaveLength(before);
+	});
+
 	it('WHEN the list is being asked again, as all through Retry all THEN Load more is disabled and a press asks nothing', async () => {
 		answerBulkRetry();
 		let release: () => void = () => {};

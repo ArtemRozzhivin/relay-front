@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 
 import { useJob } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import {
 	API_ERROR_CODES,
 	resolveErrorCopy,
@@ -44,6 +45,7 @@ function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;

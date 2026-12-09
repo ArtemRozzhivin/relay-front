@@ -14,6 +14,7 @@ import {
 	useGetApiKeys,
 } from '@/entities/api-key';
 
+import { rateLimitWait } from '@/shared/api';
 import { formatDate } from '@/shared/lib';
 import {
 	EmptyState,
@@ -117,6 +118,7 @@ export function ApiKeysList(): JSX.Element {
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;

@@ -1,8 +1,14 @@
 import { StrictMode } from 'react';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { applyJobEvent, type Job } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
@@ -105,6 +111,10 @@ function renderPage(id: string) {
 
 const title = (name: string) =>
 	screen.findByRole('heading', { level: 1, name });
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 function fact(label: string): HTMLElement | null {
 	return (
@@ -236,6 +246,29 @@ describe('JobDetailsPage: finding the job', () => {
 		expect(
 			within(alert).getByRole('button', { name: 'Retry' }),
 		).toBeInTheDocument();
+	});
+
+	it('WHEN the job answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const id = fakeUuid();
+		const reads = answerJob(id, () =>
+			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+				headers: { 'Retry-After': '20' },
+			}),
+		);
+		renderPage(id);
+
+		const alert = await screen.findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 20 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		const before = reads.length;
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(20_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(reads.length).toBe(before);
 	});
 });
 

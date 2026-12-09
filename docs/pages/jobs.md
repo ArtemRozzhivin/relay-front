@@ -95,18 +95,18 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 
 ## States & messages
 
-| State        | When                                                                   | What the user sees                                                                                                                                         |
-| ------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading      | the page opens, or a filter changes                                    | placeholder rows in the shape of the list; screen readers hear "Loading jobs…"                                                                             |
-| Loading more | **Load more** is pressed                                               | a spinner in the button, which can't be pressed again until the jobs arrive                                                                                |
-| Empty        | the account has no jobs, and no filter is set                          | "No jobs yet" — "Start an import and its jobs show up here as they run." and the **Start an import** button                                                |
-| Empty        | a filter is set and no job matches it                                  | "No jobs match these filters" — "Try another status or type, or clear the filters." and the **Clear filters** button                                       |
-| Error        | Relay answers with an unexpected error                                 | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                 |
-| Error        | too many requests                                                      | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more, "… try again shortly." with no wait given), the reference, and **Retry** |
-| Error        | Relay is unavailable                                                   | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                  |
-| Error        | Relay doesn't answer at all                                            | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                               |
-| Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again                        |
-| Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                        |
+| State        | When                                                                   | What the user sees                                                                                                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading      | the page opens, or a filter changes                                    | placeholder rows in the shape of the list; screen readers hear "Loading jobs…"                                                                                                                                                                                      |
+| Loading more | **Load more** is pressed                                               | a spinner in the button, which can't be pressed again until the jobs arrive                                                                                                                                                                                         |
+| Empty        | the account has no jobs, and no filter is set                          | "No jobs yet" — "Start an import and its jobs show up here as they run." and the **Start an import** button                                                                                                                                                         |
+| Empty        | a filter is set and no job matches it                                  | "No jobs match these filters" — "Try another status or type, or clear the filters." and the **Clear filters** button                                                                                                                                                |
+| Error        | Relay answers with an unexpected error                                 | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                                                                                                          |
+| Error        | too many requests                                                      | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
+| Error        | Relay is unavailable                                                   | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
+| Error        | Relay doesn't answer at all                                            | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
+| Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again                                                                                                                                 |
+| Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                                                                                                                                 |
 
 **Retry** loads the list again. The table is announced to screen readers as "Jobs".
 
@@ -117,8 +117,8 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 - No total: the page never says how many jobs there are, only whether there are more to load.
 - "Retrying" and "Stopping…" can't be filtered on: they are Waiting and Running jobs to Relay.
 - Relay sends the account's jobs at most 300 times a minute, every open tab together, and each
-  page of the list counts once; past that, the "Too many requests" message shows until the wait
-  ends.
+  page of the list counts once; past that, the "Too many requests" message counts the wait down, and
+  **Retry** works again once it ends.
 - A mistyped filter in the address stays in the address, ignored, until that filter is changed or
   the filters are cleared.
 

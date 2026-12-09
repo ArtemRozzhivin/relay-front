@@ -11,6 +11,7 @@ import {
 	useGetPipeline,
 } from '@/entities/pipeline';
 
+import { rateLimitWait } from '@/shared/api';
 import { API_ERROR_CODES, resolveErrorCopy } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
 import { Container, ErrorState } from '@/shared/ui';
@@ -74,6 +75,7 @@ function PipelineContent({ id }: PipelinePageProps): JSX.Element {
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;

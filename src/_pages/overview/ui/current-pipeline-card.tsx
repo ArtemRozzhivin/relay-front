@@ -7,6 +7,7 @@ import { PipelineStages } from '@/widgets/pipeline-stages';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
+import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
 import { Button, EmptyState, ErrorState, Skeleton, Text } from '@/shared/ui';
@@ -59,6 +60,7 @@ export function CurrentPipelineCard({
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;

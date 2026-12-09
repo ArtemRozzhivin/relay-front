@@ -1,4 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -281,6 +287,30 @@ describe('ApiKeysPage', () => {
 		expect(alert).toHaveTextContent(`Reference: ${TEST_REQUEST_ID}`);
 		expect(rowOf('Shop sync')).toBeInTheDocument();
 		expect(newKeyButton()).toBeDisabled();
+	});
+
+	it('WHEN the list answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
+		vi.useRealTimers();
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(NOW);
+		const list = answerList([
+			() =>
+				fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+					headers: { 'Retry-After': '30' },
+				}),
+		]);
+		renderPage();
+
+		const alert = await within(keysSection()).findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(30_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(list.calls()).toBe(1);
 	});
 
 	it('WHEN the page shows THEN rotation is explained beside the list', async () => {

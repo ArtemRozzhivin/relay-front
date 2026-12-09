@@ -5,6 +5,7 @@ import { CircleCheck } from 'lucide-react';
 
 import { useDeadLetters } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { EmptyState, ErrorState, Skeleton, Text } from '@/shared/ui';
 
@@ -68,6 +69,7 @@ export function FailedJobsCard({
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;
