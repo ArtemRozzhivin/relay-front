@@ -232,6 +232,31 @@ describe('JobDetailsPage: finding the job', () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
+	it('WHEN Retry is pressed in the error THEN the placeholders show while the job is read again (X-STATE-01)', async () => {
+		const subject = job({ status: 'SUCCEEDED' });
+		const held = deferred();
+		let broken = true;
+		answerJob(subject.id, async () => {
+			if (broken) {
+				return fail(500, 'INTERNAL_ERROR', 'Internal error', {
+					requestId: REQUEST_ID,
+				});
+			}
+			await held.promise;
+			return ok(subject);
+		});
+		const { user } = renderPage(subject.id);
+		const alert = await screen.findByRole('alert');
+
+		broken = false;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(await screen.findByText('Loading job…')).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+		held.release();
+		expect(await title('Mock job')).toBeInTheDocument();
+	});
+
 	it('WHEN Relay gives no answer at all THEN the network copy and Retry show, with no reference (X-STATE-01)', async () => {
 		const id = fakeUuid();
 		answerJob(id, () => HttpResponse.error());

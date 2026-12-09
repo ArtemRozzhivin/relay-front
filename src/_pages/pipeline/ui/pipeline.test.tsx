@@ -231,6 +231,40 @@ describe('PipelinePage: not found — PIPE-12, X-VAL-03', () => {
 	});
 });
 
+describe('PipelinePage: errors — X-STATE-01', () => {
+	it('WHEN Retry is pressed in the error THEN the placeholders show while the pipeline is read again', async () => {
+		const user = userEvent.setup();
+		const subject = pipeline({ status: 'RUNNING' });
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let broken = true;
+		server.use(
+			http.get(`${apiUrl}/pipelines/:id`, async () => {
+				if (broken) return fail(500, 'INTERNAL_ERROR', 'Internal error');
+				await held;
+				return ok(subject);
+			}),
+		);
+		answerImportJob(subject);
+		answerAiJobs([[]]);
+		renderPage(subject.id);
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+
+		broken = false;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(await screen.findByText('Loading pipeline…')).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+		release();
+		expect(
+			await screen.findByRole('heading', { level: 1, name: 'Pipeline' }),
+		).toBeInTheDocument();
+	});
+});
+
 describe('PipelinePage: rate limited — X-429-01', () => {
 	it('WHEN the pipeline answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends', async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });

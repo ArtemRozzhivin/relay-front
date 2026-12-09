@@ -309,6 +309,42 @@ describe('ImportHistoryPage', () => {
 		expect(gets).toHaveLength(4);
 	});
 
+	it("WHEN a row's Retry is pressed THEN its status shows as loading while its pipeline is asked again (HIST-01)", async () => {
+		const run = pipeline({ status: 'COMPLETED' });
+		const subject = pipelineImport(run);
+		answerImports([subject]);
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let asked = 0;
+		server.use(
+			http.get(`${apiUrl}/pipelines/:id`, async () => {
+				asked += 1;
+				if (asked === 1) {
+					return fail(500, 'INTERNAL_ERROR', 'Internal server error');
+				}
+				await held;
+				return ok(run);
+			}),
+		);
+		const { user } = renderPage();
+		const row = await waitFor(() => {
+			const found = rowOf(subject);
+			expect(within(found).getByText(PIPELINE_ERROR)).toBeVisible();
+			return found;
+		});
+
+		await user.click(within(row).getByRole('button', { name: 'Retry' }));
+
+		expect(
+			await within(row).findByText('Loading its pipeline…'),
+		).toBeInTheDocument();
+		expect(within(row).queryByText(PIPELINE_ERROR)).not.toBeInTheDocument();
+		release();
+		expect(await within(row).findByText('Completed')).toBeVisible();
+	});
+
 	it('WHEN the account has no imports THEN the empty state links to a new import and no pipeline is fetched (HIST-01)', async () => {
 		answerImports([]);
 		const gets = answerPipelines([]);

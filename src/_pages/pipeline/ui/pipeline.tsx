@@ -58,7 +58,9 @@ type PipelinePageProps = {
 function PipelineContent({ id }: PipelinePageProps): JSX.Element {
 	// The API answers a non-UUID id with 400, so it is never asked.
 	const validId = isUuid(id);
-	const { pipeline, error, refetch } = useGetPipeline(validId ? id : null);
+	const { pipeline, isLoading, error, refetch } = useGetPipeline(
+		validId ? id : null,
+	);
 
 	// A 404 keeps the pipeline from the last answer in the cache, so the error decides first.
 	if (!validId || error?.code === API_ERROR_CODES.PIPELINE_NOT_FOUND) {
@@ -80,7 +82,9 @@ function PipelineContent({ id }: PipelinePageProps): JSX.Element {
 		/>
 	) : null;
 
-	if (pipeline === undefined) return errorState ?? <PipelineSkeleton />;
+	if (pipeline === undefined) {
+		return isLoading || errorState === null ? <PipelineSkeleton /> : errorState;
+	}
 
 	return (
 		<>

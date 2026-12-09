@@ -77,10 +77,9 @@ export function ImportPipelineStatus({
 }: ImportPipelineStatusProps): JSX.Element | null {
 	// TODO(M1): replace with GET /pipelines when relay-api adds it
 	const { pipeline, isLoading, error, refetch } = useGetPipeline(pipelineId);
+	const isNotFound = error?.code === API_ERROR_CODES.PIPELINE_NOT_FOUND;
 
-	if (error) return <PipelineLookupError error={error} onRetry={refetch} />;
-
-	if (isLoading) {
+	if (isLoading && !isNotFound) {
 		return (
 			<span className="inline-flex" aria-busy="true">
 				<Skeleton className="h-5 w-24" />
@@ -90,6 +89,8 @@ export function ImportPipelineStatus({
 			</span>
 		);
 	}
+
+	if (error) return <PipelineLookupError error={error} onRetry={refetch} />;
 
 	return pipeline ? <PipelineStatusBadge status={pipeline.status} /> : null;
 }
