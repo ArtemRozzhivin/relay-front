@@ -101,7 +101,8 @@ while its jobs report progress. Older imports load only on **Load more**.
 | Row error      | the row's pipeline doesn't exist, or belongs to another account | "Couldn’t load its pipeline." and "This pipeline doesn't exist, or isn't yours.", with no **Retry**                                                                                                                                               |
 
 **Retry** under the list loads the list again; **Retry** in a row asks for that row's pipeline only.
-The table is announced to screen readers as "Imports".
+The table is announced to screen readers as "Imports". A row's **View job** or **View pipeline**
+names its import for them ("View pipeline for products.csv, started 3 minutes ago").
 
 ## Known limitations
 

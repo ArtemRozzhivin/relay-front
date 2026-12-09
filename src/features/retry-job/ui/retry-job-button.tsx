@@ -13,12 +13,15 @@ import { useRetryJobAction } from '../model';
 type RetryJobButtonProps = {
 	job: Job;
 	warning?: ReactNode;
+	// Read after the button's label ("Retry the Import job…") where many rows each have one.
+	context?: string;
 	className?: string;
 };
 
 export function RetryJobButton({
 	job,
 	warning,
+	context,
 	className,
 }: RetryJobButtonProps): JSX.Element | null {
 	const {
@@ -36,6 +39,9 @@ export function RetryJobButton({
 	if (!canRetry(current)) return null;
 
 	const disabled = pendingMode !== null || isBlocked;
+	const contextText = context ? (
+		<span className="sr-only"> {context}</span>
+	) : null;
 
 	const ask = (mode: RetryMode) => {
 		if (!warning) {
@@ -63,6 +69,7 @@ export function RetryJobButton({
 				{pendingMode === 'resume'
 					? RETRY_MODE_COPY.resume.pending
 					: RETRY_MODE_COPY.resume.action}
+				{contextText}
 			</Button>
 			{canStartOver(current) ? (
 				<Button
@@ -76,6 +83,7 @@ export function RetryJobButton({
 					{pendingMode === 'start'
 						? RETRY_MODE_COPY.start.pending
 						: RETRY_MODE_COPY.start.action}
+					{contextText}
 				</Button>
 			) : null}
 			{warning ? (

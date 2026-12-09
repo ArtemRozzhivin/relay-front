@@ -386,7 +386,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 		});
 		await waitFor(() =>
 			expect(
-				within(table).getAllByRole('button', { name: 'Retry' }),
+				within(table).getAllByRole('button', { name: /^Retry the / }),
 			).toHaveLength(2),
 		);
 		await settle();
@@ -397,7 +397,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 				.map((link) => link.getAttribute('href')),
 		).not.toContain(ROUTING_PATH.PIPELINE_DETAILS(subject.id));
 		expect(
-			within(table).queryByRole('link', { name: 'View pipeline' }),
+			within(table).queryByRole('link', { name: /^View pipeline/ }),
 		).toBeNull();
 
 		expect(deadSearches).toHaveLength(2);

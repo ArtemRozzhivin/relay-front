@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe('DeadLettersTable: rows', () => {
-	it('WHEN dead letters render THEN each row shows its type linked to its details, the reason in plain words with the message, attempts, when it failed, and a pipeline link only when it has one (FAIL-13, PIPE-09)', () => {
+	it('WHEN dead letters render THEN each row shows its type linked to its details, the reason in plain words with the message, attempts, when it failed, and a pipeline link named after its row only when it has one (FAIL-13, PIPE-09)', () => {
 		const imported = deadImport();
 		const batch = deadBatch();
 
@@ -133,7 +133,7 @@ describe('DeadLettersTable: rows', () => {
 			imported.finishedAt,
 		);
 		expect(
-			within(importRow).queryByRole('link', { name: 'View pipeline' }),
+			within(importRow).queryByRole('link', { name: /^View pipeline/ }),
 		).not.toBeInTheDocument();
 
 		const batchRow = rowOf(batch);
@@ -143,8 +143,38 @@ describe('DeadLettersTable: rows', () => {
 		);
 		expect(batchRow).toHaveTextContent('5 of 5');
 		expect(
-			within(batchRow).getByRole('link', { name: 'View pipeline' }),
+			within(batchRow).getByRole('link', {
+				name: 'View pipeline for the AI enrichment job that failed 5 minutes ago',
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(PIPELINE_ID));
+	});
+
+	it("WHEN rows render THEN each Retry and Start over carries its row's job and failure time for screen readers", () => {
+		const imported = deadImport();
+		const batch = deadBatch();
+
+		renderWithProviders(
+			<DeadLettersTable
+				items={[imported, batch]}
+				emptyState={NOTHING_FAILED}
+			/>,
+		);
+
+		expect(
+			within(rowOf(imported)).getByRole('button', {
+				name: 'Retry the Import job that failed 5 minutes ago',
+			}),
+		).toHaveTextContent(/^Retry/);
+		expect(
+			within(rowOf(imported)).getByRole('button', {
+				name: 'Start over the Import job that failed 5 minutes ago',
+			}),
+		).toBeInTheDocument();
+		expect(
+			within(rowOf(batch)).getByRole('button', {
+				name: 'Retry the AI enrichment job that failed 5 minutes ago',
+			}),
+		).toBeInTheDocument();
 	});
 
 	it('WHEN an import failed as mostly invalid rows THEN the row says it is probably the wrong file', () => {
@@ -208,7 +238,7 @@ describe('DeadLettersTable: rows', () => {
 		).toStrictEqual(['Type', 'Reason', 'Attempts', 'Failed', 'Actions']);
 		expect(within(rowOf(batch)).getAllByRole('cell')).toHaveLength(5);
 		expect(
-			screen.queryByRole('link', { name: 'View pipeline' }),
+			screen.queryByRole('link', { name: /^View pipeline/ }),
 		).not.toBeInTheDocument();
 	});
 
@@ -242,11 +272,13 @@ describe('DeadLettersTable: retrying a row', () => {
 			.getAllByRole('link', { name: 'AI enrichment' })
 			.map((link) => link.closest('tr') as HTMLElement);
 
-		await user.click(within(firstRow).getByRole('button', { name: 'Retry' }));
+		await user.click(
+			within(firstRow).getByRole('button', { name: /^Retry the / }),
+		);
 
 		await waitFor(() =>
 			expect(
-				within(firstRow).queryByRole('button', { name: 'Retry' }),
+				within(firstRow).queryByRole('button', { name: /^Retry the / }),
 			).not.toBeInTheDocument(),
 		);
 		expect(sent).toStrictEqual([first.id]);
@@ -255,7 +287,7 @@ describe('DeadLettersTable: retrying a row', () => {
 			expect.anything(),
 		);
 		expect(
-			within(secondRow).getByRole('button', { name: 'Retry' }),
+			within(secondRow).getByRole('button', { name: /^Retry the / }),
 		).toBeEnabled();
 	});
 
@@ -274,11 +306,11 @@ describe('DeadLettersTable: retrying a row', () => {
 		);
 
 		expect(
-			within(rowOf(batch)).queryByRole('button', { name: 'Start over' }),
+			within(rowOf(batch)).queryByRole('button', { name: /^Start over the / }),
 		).not.toBeInTheDocument();
 
 		await user.click(
-			within(rowOf(imported)).getByRole('button', { name: 'Start over' }),
+			within(rowOf(imported)).getByRole('button', { name: /^Start over the / }),
 		);
 
 		await waitFor(() =>
@@ -308,7 +340,7 @@ describe('DeadLettersTable: retrying a row', () => {
 		);
 
 		await user.click(
-			within(rowOf(warned)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(warned)).getByRole('button', { name: /^Retry the / }),
 		);
 
 		const dialog = await screen.findByRole('dialog', {
@@ -323,7 +355,7 @@ describe('DeadLettersTable: retrying a row', () => {
 		await waitFor(() => expect(sent).toStrictEqual([warned.id]));
 
 		await user.click(
-			within(rowOf(plain)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(plain)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(sent).toHaveLength(2));
 		expect(sent[1]).toBe(plain.id);

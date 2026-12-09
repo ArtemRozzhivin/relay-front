@@ -856,7 +856,9 @@ describe('FailedJobsPage: retrying', () => {
 
 		for (const action of ['Retry', 'Start over'] as const) {
 			await user.click(
-				within(rowOf(piped)).getByRole('button', { name: action }),
+				within(rowOf(piped)).getByRole('button', {
+					name: new RegExp(`^${action} the `),
+				}),
 			);
 			const dialog = await screen.findByRole('dialog');
 			expect(dialog).toHaveTextContent(
@@ -873,11 +875,11 @@ describe('FailedJobsPage: retrying', () => {
 		expect(retried).toHaveLength(0);
 
 		await user.click(
-			within(rowOf(alone)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(alone)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(retried).toStrictEqual([alone.id]));
 		await user.click(
-			within(rowOf(batch)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(batch)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(retried).toStrictEqual([alone.id, batch.id]));
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

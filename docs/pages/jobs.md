@@ -108,7 +108,9 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 | Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again                        |
 | Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                        |
 
-**Retry** loads the list again. The table is announced to screen readers as "Jobs".
+**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each
+**View pipeline** names its row for them ("View pipeline for the Import job created 3 minutes
+ago").
 
 ## Known limitations
 

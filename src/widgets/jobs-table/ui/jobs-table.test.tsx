@@ -225,7 +225,7 @@ describe('JobsTable', () => {
 
 		const pipelineRow = await rowOf('Import');
 		const pipelineLink = within(pipelineRow).getByRole('link', {
-			name: 'View pipeline',
+			name: /^View pipeline for the Import job created /,
 		});
 		expect(pipelineLink).toHaveAttribute(
 			'href',
@@ -233,7 +233,7 @@ describe('JobsTable', () => {
 		);
 		expect(
 			within(await rowOf('Mock job')).queryByRole('link', {
-				name: 'View pipeline',
+				name: /^View pipeline/,
 			}),
 		).toBeNull();
 
