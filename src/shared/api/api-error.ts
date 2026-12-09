@@ -215,6 +215,12 @@ export function isCapError(e: unknown): boolean {
 	return getRelayError(e).isCap;
 }
 
+export function rateLimitWait(error: RelayError | null): number | null {
+	return error?.code === API_ERROR_CODES.TOO_MANY_REQUESTS
+		? error.retryAfterSeconds
+		: null;
+}
+
 export function isNotFound(e: unknown): boolean {
 	const error = getRelayError(e);
 	if (error.kind !== 'api') return false;

@@ -117,18 +117,18 @@ A reason shows when the status is hovered or focused in the list, and written ou
 
 ## States & messages
 
-| State         | When                                            | What the user sees                                                                                                                                         |
-| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading       | the page opens                                  | placeholder rows in the shape of the list; screen readers hear "Loading products…"                                                                         |
-| Loading more  | **Load more** is pressed                        | a spinner in the button, which can't be pressed again until the products arrive                                                                            |
-| Empty         | the account has no products                     | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                   |
-| Empty         | no loaded product matches the filter            | "No loaded product matches “{text}”" — "Only the loaded products are filtered. Load more, or clear the filter." and the **Clear filter** button            |
-| Error         | Relay answers with an unexpected error          | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                 |
-| Error         | too many requests                               | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more, "… try again shortly." with no wait given), the reference, and **Retry** |
-| Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                  |
-| Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                               |
-| Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them                                                                    |
-| Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                          |
+| State         | When                                            | What the user sees                                                                                                                                                                                                                                                  |
+| ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading       | the page opens                                  | placeholder rows in the shape of the list; screen readers hear "Loading products…"                                                                                                                                                                                  |
+| Loading more  | **Load more** is pressed                        | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                     |
+| Empty         | the account has no products                     | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                            |
+| Empty         | no loaded product matches the filter            | "No loaded product matches “{text}”" — "Only the loaded products are filtered. Load more, or clear the filter." and the **Clear filter** button                                                                                                                     |
+| Error         | Relay answers with an unexpected error          | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                                                                                                          |
+| Error         | too many requests                               | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
+| Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
+| Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
+| Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them                                                                                                                                                                             |
+| Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                   |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
 
@@ -148,8 +148,8 @@ A reason shows when the status is hovered or focused in the list, and written ou
   as one request, at most once a minute: an image that runs out within a minute of the last reload
   stays a placeholder until that minute is up.
 - Relay sends the account's products at most 300 times a minute, every open tab together, and each
-  page of the list counts once; past that, the "Too many requests" message shows until the wait
-  ends.
+  page of the list counts once; past that, the "Too many requests" message counts the wait down, and
+  **Retry** works again once it ends.
 
 ## For developers
 

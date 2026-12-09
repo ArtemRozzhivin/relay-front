@@ -10,6 +10,7 @@ import {
 
 import type { Pipeline } from '@/entities/pipeline';
 
+import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { ErrorState, H2, H3, Text } from '@/shared/ui';
 
@@ -60,6 +61,7 @@ function FailedBatchGroup({
 			title={COPY.failedBatchesError}
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;

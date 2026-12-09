@@ -10,6 +10,7 @@ import {
 	useProducts,
 } from '@/entities/product';
 
+import { rateLimitWait } from '@/shared/api';
 import { Container, ErrorState, H1, LoadMoreButton } from '@/shared/ui';
 
 import { PRODUCTS_COPY, PRODUCTS_PAGE_SIZE } from '../config';
@@ -59,6 +60,7 @@ export function ProductsPage(): JSX.Element {
 				<ErrorState
 					message={error.message}
 					requestId={error.requestId}
+					retryAfterSeconds={rateLimitWait(error)}
 					onRetry={refetch}
 				/>
 			) : (
@@ -91,6 +93,7 @@ export function ProductsPage(): JSX.Element {
 					<ErrorState
 						message={error.message}
 						requestId={error.requestId}
+						retryAfterSeconds={rateLimitWait(error)}
 						onRetry={refetch}
 					/>
 				) : null}

@@ -1,7 +1,13 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 import {
@@ -155,6 +161,23 @@ async function renderLoaded(subject: Pipeline, importJob?: Job) {
 	return view;
 }
 
+const rateLimited = (retryAfter: number) =>
+	fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+		headers: { 'Retry-After': String(retryAfter) },
+	});
+
+async function alertWith(text: string): Promise<HTMLElement> {
+	const alert = (await screen.findAllByRole('alert')).find((element) =>
+		element.textContent?.includes(text),
+	);
+	if (alert === undefined) throw new Error(`No alert says "${text}"`);
+	return alert;
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 function stageItem(title: string): HTMLElement {
 	const list = screen.getByRole('list', { name: 'Pipeline stages' });
 	const item = within(list).getByRole('heading', { name: title }).closest('li');
@@ -207,6 +230,142 @@ describe('PipelinePage: not found — PIPE-12, X-VAL-03', () => {
 
 		expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
 		expect(screen.queryByRole('list', { name: 'Pipeline stages' })).toBeNull();
+	});
+});
+
+describe('PipelinePage: errors — X-STATE-01', () => {
+	it('WHEN Retry is pressed in the error THEN the placeholders show while the pipeline is read again', async () => {
+		const user = userEvent.setup();
+		const subject = pipeline({ status: 'RUNNING' });
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let broken = true;
+		server.use(
+			http.get(`${apiUrl}/pipelines/:id`, async () => {
+				if (broken) return fail(500, 'INTERNAL_ERROR', 'Internal error');
+				await held;
+				return ok(subject);
+			}),
+		);
+		answerImportJob(subject);
+		answerAiJobs([[]]);
+		renderPage(subject.id);
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+
+		broken = false;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(await screen.findByText('Loading pipeline…')).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+		release();
+		expect(
+			await screen.findByRole('heading', { level: 1, name: 'Pipeline' }),
+		).toBeInTheDocument();
+	});
+});
+
+describe('PipelinePage: the import job — PIPE-01, X-STATE-01', () => {
+	it('WHEN the import job can’t be read THEN its error shows under the stages, and Retry brings the import’s results', async () => {
+		const user = userEvent.setup();
+		const subject = pipeline({ status: 'RUNNING' });
+		let broken = true;
+		answerPipeline(() => subject);
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(subject.importJobId)}`, () =>
+				broken
+					? fail(500, 'INTERNAL_ERROR', 'Internal error')
+					: ok(importOf(subject)),
+			),
+		);
+		answerAiJobs([[]]);
+		renderPage(subject.id);
+
+		const alert = await alertWith("Couldn't load the import job.");
+		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+		expect(alert).toHaveTextContent(/Reference: /);
+		expect(within(stageItem('Import')).queryByText('Imported')).toBeNull();
+
+		broken = false;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(
+			await within(stageItem('Import')).findByText('Imported'),
+		).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+});
+
+describe('PipelinePage: rate limited — X-429-01', () => {
+	it('WHEN the pipeline answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const subject = pipeline();
+		const gets = answerPipeline(() => rateLimited(12));
+		renderPage(subject.id);
+
+		const alert = await screen.findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 12 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		const before = gets.length;
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(12_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(gets).toHaveLength(before);
+	});
+
+	it('WHEN the failed-batch scan answers 429 with Retry-After THEN its error counts the wait down with Retry disabled', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const subject = pipeline({
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 4, DEAD_LETTERED: 1 },
+			},
+		});
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () =>
+				rateLimited(25),
+			),
+		);
+		await renderLoaded(subject);
+
+		const alert = await alertWith("Couldn't load the failed batches.");
+		expect(alert).toHaveTextContent('Too many requests — try again in 25 s.');
+		expect(
+			within(alert).getByRole('button', { name: 'Retry' }),
+		).toHaveAttribute('aria-disabled', 'true');
+
+		act(() => vi.advanceTimersByTime(5_000));
+		expect(alert).toHaveTextContent('Too many requests — try again in 20 s.');
+	});
+
+	it('WHEN the summary-step lookup answers 429 with Retry-After THEN its error counts the wait down with Retry disabled', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const subject = pipeline({
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'pipeline.finalize': { DEAD_LETTERED: 1 },
+			},
+		});
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () =>
+				rateLimited(40),
+			),
+		);
+		await renderLoaded(subject);
+
+		const alert = await alertWith("Couldn't look up the failed summary step.");
+		expect(alert).toHaveTextContent('Too many requests — try again in 40 s.');
+		expect(
+			within(alert).getByRole('button', { name: 'Retry' }),
+		).toHaveAttribute('aria-disabled', 'true');
 	});
 });
 

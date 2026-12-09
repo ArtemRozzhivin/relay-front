@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pipeline } from '@/entities/pipeline';
 import type { Product, ProductImage } from '@/entities/product';
 
-import { apiUrl, ok, page, server } from '@/shared/api/msw';
+import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import {
@@ -97,6 +103,10 @@ const failToLoad = (images: HTMLImageElement[]) =>
 	});
 
 describe('ProductsPage', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it('WHEN the page opens THEN it asks for one page of 100 products, with no other parameter, and shows the columns (PROD-01, PROD-02)', async () => {
 		const searches = serveProducts();
 
@@ -337,6 +347,55 @@ describe('ProductsPage', () => {
 
 		await user.click(await screen.findByRole('button', { name: 'Retry' }));
 
+		expect(await table()).toBeInTheDocument();
+	});
+
+	it('WHEN the first page answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let asked = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () => {
+				asked += 1;
+				return fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+					headers: { 'Retry-After': '30' },
+				});
+			}),
+		);
+		renderPage();
+
+		const alert = await screen.findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(30_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(asked).toBe(1);
+	});
+
+	it('WHEN Load more answers 429 with Retry-After THEN the rows stay and the wait counts down under them with Retry disabled (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) =>
+				new URL(request.url).searchParams.has('cursor')
+					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+							headers: { 'Retry-After': '50' },
+						})
+					: ok(page([product()], 'next')),
+			),
+		);
+		renderPage();
+		await table();
+
+		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Too many requests — try again in 50 s.');
+		expect(
+			within(alert).getByRole('button', { name: 'Retry' }),
+		).toHaveAttribute('aria-disabled', 'true');
 		expect(await table()).toBeInTheDocument();
 	});
 });

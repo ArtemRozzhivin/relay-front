@@ -7,7 +7,7 @@ import { AdminRevokeApiKeys } from '@/features/admin-revoke-api-keys';
 import { useGetAdminApiKeys } from '@/entities/api-key';
 
 import { API_ERROR_CODES } from '@/shared/config';
-import { H2, Text } from '@/shared/ui';
+import { H1, H2, Text } from '@/shared/ui';
 
 import { ADMIN_API_KEYS_COPY } from '../config';
 import { useAdminApiKeysFilters } from '../model';
@@ -43,6 +43,10 @@ export function AdminApiKeysContent(): JSX.Element {
 
 	return (
 		<>
+			<div className="flex flex-col gap-2">
+				<H1>{ADMIN_API_KEYS_COPY.title}</H1>
+				<Text variant="secondary">{ADMIN_API_KEYS_COPY.description}</Text>
+			</div>
 			<AdminApiKeysFilterBar
 				emailInput={emailInput}
 				isEmailInvalid={isEmailInvalid}
