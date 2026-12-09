@@ -467,7 +467,7 @@ describe('AdminApiKeysPage: bulk revoke', () => {
 		).toBeInTheDocument();
 		expect(
 			within(dialog).getByRole('button', { name: 'Revoke 1 key' }),
-		).toBeDisabled();
+		).toHaveAttribute('aria-disabled', 'true');
 		expect(revoke.bodies()).toStrictEqual([{ dryRun: true }]);
 	});
 });

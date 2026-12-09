@@ -212,7 +212,7 @@ describe('AdminRevokeApiKeys: one account', () => {
 });
 
 describe('AdminRevokeApiKeys: every account', () => {
-	it('WHEN no email is set THEN the dry run has no email, and the confirm needs the typed phrase', async () => {
+	it('WHEN no email is set THEN the dry run has no email, and the confirm shows it needs the typed phrase', async () => {
 		const revoke = answerRevoke(() => ok({ matched: 57, revoked: 0 }));
 		const { user } = renderRevoke(EVERYONE);
 
@@ -226,10 +226,10 @@ describe('AdminRevokeApiKeys: every account', () => {
 		expect(
 			within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`),
 		).toHaveValue('');
-		expect(confirmButton(dialog)).toBeDisabled();
+		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'true');
 	});
 
-	it('WHEN a wrong phrase is typed and submitted with Enter THEN nothing is revoked and the phrase is asked for again', async () => {
+	it('WHEN a wrong phrase is typed and submitted with Enter THEN nothing is revoked and the field says what to type', async () => {
 		const revoke = answerRevoke(() => ok({ matched: 57, revoked: 0 }));
 		const { user } = renderRevoke(EVERYONE);
 		const dialog = await openConfirm(user);
@@ -237,14 +237,39 @@ describe('AdminRevokeApiKeys: every account', () => {
 
 		await user.type(phrase, 'Revoke every key{Enter}');
 		await settle();
-		await user.clear(phrase);
-		await user.type(phrase, 'revoke all keys{Enter}');
-		await settle();
 
-		expect(confirmButton(dialog)).toBeDisabled();
+		expect(phrase).toHaveAttribute('aria-invalid', 'true');
+		expect(phrase).toHaveAccessibleDescription(
+			`Type “${PHRASE}” exactly as shown.`,
+		);
+		expect(phrase).toHaveFocus();
+		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'true');
 		expect(revoke.revokes()).toHaveLength(0);
 		expect(revoke.bodies()).toHaveLength(1);
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
+	});
+
+	it('WHEN the confirm is pressed before the phrase matches THEN the field says what to type, and the message goes once it matches', async () => {
+		const revoke = answerRevoke(() => ok({ matched: 57, revoked: 0 }));
+		const { user } = renderRevoke(EVERYONE);
+		const dialog = await openConfirm(user);
+		const phrase = within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`);
+		await user.type(phrase, 'revoke all keys');
+
+		await user.click(confirmButton(dialog));
+		await settle();
+
+		expect(phrase).toHaveAccessibleDescription(
+			`Type “${PHRASE}” exactly as shown.`,
+		);
+		expect(revoke.revokes()).toHaveLength(0);
+
+		await user.clear(phrase);
+		await user.type(phrase, PHRASE);
+
+		expect(phrase).toHaveAttribute('aria-invalid', 'false');
+		expect(phrase).not.toHaveAccessibleDescription();
+		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the form is submitted with a wrong phrase anyway THEN the field says so and nothing is sent', async () => {
@@ -305,7 +330,7 @@ describe('AdminRevokeApiKeys: every account', () => {
 		expect(
 			within(second).getByLabelText(`Type “${PHRASE}” to confirm`),
 		).toHaveValue('');
-		expect(confirmButton(second)).toBeDisabled();
+		expect(confirmButton(second)).toHaveAttribute('aria-disabled', 'true');
 	});
 });
 
