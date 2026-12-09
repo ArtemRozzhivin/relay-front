@@ -48,6 +48,8 @@ const ALICE_KEY = adminApiKey({
 });
 
 const ACCESS_COPY = "You don't have access to this page.";
+const DESCRIPTION =
+	"Every account's API keys, newest first. Revoke one account's keys, or every account's after a leak.";
 
 type ListAnswer = { items: AdminApiKey[]; nextCursor: string | null };
 
@@ -117,7 +119,7 @@ describe('AdminApiKeysPage: access', () => {
 		expect(screen.queryByRole('search')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the API refuses the list with 403 although the token says ADMIN THEN the access copy shows and no data or revoke', async () => {
+	it('WHEN the API refuses the list with 403 although the token says ADMIN THEN the title and the access copy show, and no description, data or revoke', async () => {
 		server.use(
 			http.get(LIST_URL, () =>
 				fail(HTTP_STATUS_CODES.FORBIDDEN, 'FORBIDDEN', 'Forbidden'),
@@ -127,6 +129,10 @@ describe('AdminApiKeysPage: access', () => {
 		renderPage();
 
 		expect(await screen.findByRole('alert')).toHaveTextContent(ACCESS_COPY);
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Admin · API keys' }),
+		).toBeInTheDocument();
+		expect(screen.queryByText(DESCRIPTION)).not.toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole('button', { name: /Revoke/ }),
@@ -135,7 +141,7 @@ describe('AdminApiKeysPage: access', () => {
 });
 
 describe('AdminApiKeysPage: the list', () => {
-	it('WHEN an admin opens the page THEN every account’s keys are listed with their owner, and the query string is empty', async () => {
+	it('WHEN an admin opens the page THEN the title and description show, every account’s keys are listed with their owner, and the query string is empty', async () => {
 		const list = answerList([
 			{ items: [BOB_KEY, ALICE_KEY], nextCursor: null },
 		]);
@@ -150,6 +156,10 @@ describe('AdminApiKeysPage: the list', () => {
 		expect(rows[2]).toHaveTextContent('alice@example.com');
 		expect(rows[2]).toHaveTextContent('Revoked');
 		expect(list.queries()).toStrictEqual(['']);
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Admin · API keys' }),
+		).toBeInTheDocument();
+		expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
 	});
 
 	it('WHEN the URL holds an email and a status THEN both are sent, the email lower-cased', async () => {

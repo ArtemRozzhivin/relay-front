@@ -211,7 +211,8 @@ characters only.
   — the dry run, the typed phrase, the count's freshness and every refusal.
 - **Gotchas:**
   - The role check is for the screen only; the API's `403 FORBIDDEN` is what protects the data.
-    A `403` on the list replaces the whole content with the access copy.
+    A `403` on the list replaces the whole content, the description included, with the title and
+    the access copy: `AdminApiKeysForbidden` and `AdminApiKeysContent` each render the page title.
   - The URL email is read as raw text (`parseAsString`) and validated in the hook, not dropped by
     a nuqs parser: a bad address must hold the list and block the revoke, never turn into "every
     account".
