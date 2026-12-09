@@ -164,8 +164,6 @@ Reference. **Result** shows what a finished job produced, and **Input** what it 
 - A job can't be stopped while it is the import of a pipeline: there is no way to stop a pipeline,
   and stopping its import early would fail the whole pipeline.
 - Neither **Cancel** nor **Start over** asks for confirmation, except the pipeline warning above.
-- The pipeline's own page isn't built yet, so **View pipeline** leads to a page that doesn't exist
-  until it is.
 
 ## For developers
 
