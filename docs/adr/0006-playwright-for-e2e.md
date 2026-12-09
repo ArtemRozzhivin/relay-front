@@ -34,7 +34,9 @@ browsers, not in jsdom:
   `Origin`) in that test's context. `page.route` and `page.routeWebSocket` force only failures the
   API can't produce on demand: a 503 at start-up, a lost answer, the socket blocked.
 - The API must run with `RATE_LIMITS=false`, since every test registers and signs in from one
-  address.
+  address, and must accept the playground's `MOCK` and `CHARGE` jobs (`TEST_JOB_TYPES=true` where
+  the API has that switch), which most journeys start for their setup. The worker runs with
+  `LLM_PROVIDER=fake`, so the import journey's AI enrichment costs nothing.
 - Base URL, API URL and the opt-in switches are environment variables with local defaults, and
   `webServer` reuses a running app locally, so a later CI job can build and start the app itself.
 - Cypress, its config and its support files are removed.
@@ -54,8 +56,9 @@ browsers, not in jsdom:
 ## Consequences
 
 - Every journey runs three times; with the API's worker (5 jobs at once by default) the suite
-  takes minutes, and it can't run in CI until a job starts the API stack (Postgres, Redis, the API
-  with `RATE_LIMITS=false`, the worker).
+  takes about two minutes locally without the import journey, and it can't run in CI until a job
+  starts the API stack (Postgres, Redis, the API with `RATE_LIMITS=false`, the worker with
+  `LLM_PROVIDER=fake`).
 - Browsers are installed per machine with `npx playwright install chromium firefox webkit`
   (Playwright doesn't download them on `npm ci`).
 - A test that fails in one engine only is reported with its trace, never skipped silently;

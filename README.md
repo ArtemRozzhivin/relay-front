@@ -37,7 +37,8 @@ The journeys in `e2e/` (session, jobs, failed jobs, API keys, playground, overvi
 and axe on every page) drive real browsers against the **real** API: nothing answers for Relay.
 Each test registers a fresh account through the API and signs it in on its own, so no two tests
 share data or a session. Every test runs in Chromium, Firefox and WebKit; the accessibility audit
-(`e2e/a11y.spec.ts`, WCAG 2.2 AA tags, light and dark theme) runs in Chromium only. Why Playwright:
+(`e2e/a11y.spec.ts`, WCAG 2.2 AA tags, light and dark theme, plus the finished pipeline page in the
+import journey) runs in Chromium only. Why Playwright:
 [ADR 0006](docs/adr/0006-playwright-for-e2e.md).
 
 1. **The stack**, as in [Run it beside the API](#run-it-beside-the-api): Postgres and Redis, the
@@ -47,7 +48,10 @@ share data or a session. Every test runs in Chromium, Firefox and WebKit; the ac
    registers and signs in an account per test, and the API counts registrations (5 an hour),
    sign-ins (10 a minute) and refreshes (60 a minute) per address: every test comes from yours,
    and every sign-in from the Next server's. With the limits on, the run stops at the first `429`
-   with a message saying so.
+   with a message saying so. If the API has the `TEST_JOB_TYPES` switch, set it to `true` too:
+   off, `POST /jobs` refuses the mock jobs and charges the journeys start. Keep the worker on
+   `LLM_PROVIDER=fake` (the API's default): with `claude`, the import journey's AI enrichment
+   calls the real model on your key.
 3. **The browsers**, once per machine: `npx playwright install chromium firefox webkit`.
 4. **Run:**
 
@@ -62,12 +66,13 @@ share data or a session. Every test runs in Chromium, Firefox and WebKit; the ac
 
 The optional switches are read from the shell, not from `.env.local` (`.env.example` lists them):
 
-| Variable                                 | Default                 | What it does                                                                                     |
-| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)  |
-| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names             |
-| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips         |
-| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips |
+| Variable                                 | Default                 | What it does                                                                                                                             |
+| ---------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)                                          |
+| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names                                                     |
+| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                 |
+| `E2E_TEST_JOB_TYPES`                     | on                      | `0` skips the Playground journeys and its axe audit, for an app built without the Playground (the API still needs `MOCK` jobs for setup) |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                         |
 
 **Reading the result.** The terminal lists each test per project. A failed test keeps its trace and
 screenshot under `test-results/`; `npm run e2e:report` opens the HTML report, where each test shows

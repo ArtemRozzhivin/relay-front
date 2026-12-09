@@ -13,7 +13,7 @@ export default defineConfig({
 	retries: CI ? 1 : 0,
 	// Every test drives the one local API and its worker (5 jobs at once by default): more workers only queue.
 	workers: CI ? 2 : 4,
-	timeout: 90_000,
+	timeout: 120_000,
 	expect: { timeout: 15_000 },
 	reporter: [['list'], ['html', { open: 'never' }]],
 	use: {

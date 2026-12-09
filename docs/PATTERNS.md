@@ -1148,4 +1148,6 @@ test even when the code catches the error.
   be made to produce (a 503, a lost answer, the socket blocked), never a normal
   answer. Assert by role and accessible name, with the page doc's copy; wait on
   UI state, never on a fixed delay. Accessibility is `e2e/a11y.spec.ts`: axe
-  with the WCAG 2.2 AA tags on every page, light and dark, in Chromium.
+  with the WCAG 2.2 AA tags on every page, light and dark, in Chromium
+  (`expectNoAxeViolations` in `e2e/support/axe.ts`, which a journey also calls
+  for a page only it can reach).

@@ -103,8 +103,8 @@ Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E ru
 - `page.route()` / `page.routeWebSocket()` **only to force a failure** the real API can't be made to produce on demand (a `503`, a lost answer, the socket blocked: `e2e/support/socket.ts`). Never fulfil a happy path or an answer the API gives for real.
 - Name tests WHEN → THEN. Query by role, label and text with the page doc's exact copy; never by class or CSS structure. Wait on UI state (`expect(locator)…` with a longer `timeout` for live job changes), never `waitForTimeout`.
 - Every test must pass in all three engines. A failure in one engine only is a finding: report it with its trace before any `test.fixme` (with a one-line reason).
-- Accessibility: add a new page to `e2e/a11y.spec.ts` (axe, WCAG 2.2 AA tags, light and dark, Chromium only). Don't allowlist or disable rules.
-- Journeys that spend scarce resources are opt-in: `E2E_RUN_IMPORT=1` (upload slips, S3), `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (an admin made by SQL).
+- Accessibility: add a new page to `e2e/a11y.spec.ts` (axe, WCAG 2.2 AA tags, light and dark, Chromium only); a page only a journey can reach calls `expectNoAxeViolations` from `e2e/support/axe.ts` there. Don't allowlist or disable rules.
+- Journeys that spend scarce resources are opt-in: `E2E_RUN_IMPORT=1` (upload slips, S3), `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (an admin made by SQL). Playground journeys and audits skip with `E2E_TEST_JOB_TYPES=0`, for an app built without the Playground.
 
 ## Output requirements
 

@@ -119,8 +119,8 @@ npm run e2e:ui           # Playwright's UI mode: pick, watch and debug tests
 npm run e2e:report       # Open the HTML report of the last run (traces of failed tests)
 ```
 
-They run against the real stack (the API with `RATE_LIMITS=false`, its worker, and the dashboard
-on 3001), not in CI yet. Browsers once per machine: `npx playwright install chromium firefox
+They run against the real stack (the API with `RATE_LIMITS=false`, its worker with
+`LLM_PROVIDER=fake`, and the dashboard on 3001), not in CI yet. Browsers once per machine: `npx playwright install chromium firefox
 webkit`. Setup, the `E2E_*` switches and how to read a report: README → End-to-end tests.
 
 ---
@@ -182,7 +182,7 @@ git push --no-verify
 | `npm run type-check` | Before push                | ~10-20s  |
 | `npm run test`       | Before push, after changes | ~5-15s   |
 | `npm run build`      | Before push (hook), CI     | ~30-60s  |
-| `npm run e2e`        | Against the running API    | ~5-10min |
+| `npm run e2e`        | Against the running API    | ~2min    |
 
 ---
 

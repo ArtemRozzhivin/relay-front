@@ -15,3 +15,5 @@ export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? '';
 export const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? '';
 
 export const HAS_ADMIN = ADMIN_EMAIL !== '' && ADMIN_PASSWORD !== '';
+
+export const TEST_JOB_TYPES = process.env.E2E_TEST_JOB_TYPES !== '0';
