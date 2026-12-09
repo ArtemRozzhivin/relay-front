@@ -146,6 +146,6 @@ seconds; the more pages are loaded, the longer it waits between reloads.
   - Which empty state shows depends on the parsed filters, so `?status=bogus` with no jobs shows "No
     jobs yet", not the no-match state.
   - "Any" is the Select value `any`: Radix Select refuses an empty item value.
-  - The page reads nuqs without a `<Suspense>` boundary because it renders below `SessionGate`,
-    which never renders on the server ([`docs/STRUCTURE.md`](../STRUCTURE.md#nextjs-integration)).
+  - The route file wraps the page in `<Suspense>`: the page reads the URL with nuqs, and without it
+    `next build` would prerender that read.
   - URL writes use nuqs's defaults: `history: 'replace'`, shallow.

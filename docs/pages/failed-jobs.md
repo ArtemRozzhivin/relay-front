@@ -249,5 +249,5 @@ The table is announced to screen readers as "Failed jobs", the tabs as "Reasons"
   - This page has no socket code: a job that leaves the dead letters reaches the list through the
     realtime provider's batched `{Job,'LIST'}` invalidation (`src/app/providers`). The counts provide
     no tag, so events never refetch them.
-  - The page reads nuqs without a `<Suspense>` boundary because it renders below `SessionGate`,
-    which never renders on the server ([`docs/STRUCTURE.md`](../STRUCTURE.md#nextjs-integration)).
+  - The route file wraps the page in `<Suspense>`: the page reads the URL with nuqs, and without it
+    `next build` would prerender that read.
