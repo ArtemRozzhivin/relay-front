@@ -1,10 +1,11 @@
+import { configureStore, type Middleware } from '@reduxjs/toolkit';
 import { waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { countJobEvent } from '@/shared/api';
+import { api, countJobEvent, countSocketConnect } from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
@@ -100,6 +101,38 @@ function runningAndFailed() {
 
 const read = (store: Store, id: string) =>
 	store.dispatch(pipelineApi.endpoints.getPipeline.initiate(id));
+
+// RTK skips an initiate on a pending entry and counts the skip as a request that ended.
+function storeRecordingSkippedReads() {
+	const skipped: unknown[] = [];
+	const record: Middleware = () => (next) => (action) => {
+		if (
+			pipelineApi.endpoints.getPipeline.matchRejected(action) &&
+			action.meta.condition
+		) {
+			skipped.push(action);
+		}
+		return next(action);
+	};
+	const store = configureStore({
+		reducer: { [api.reducerPath]: api.reducer },
+		middleware: (getDefaultMiddleware) =>
+			getDefaultMiddleware().concat(api.middleware, record),
+	});
+	return { store, skipped };
+}
+
+function holdEach(count: number) {
+	const releases: (() => void)[] = [];
+	const held = Array.from(
+		{ length: count },
+		() =>
+			new Promise<void>((resolve) => {
+				releases.push(resolve);
+			}),
+	);
+	return { held, releases };
+}
 
 describe('startPipeline: job events and the answer', () => {
 	it('WHEN a job event lands while the start is on its way THEN getPipeline holds the answer at once and one GET brings the pipeline as it now is', async () => {
@@ -217,5 +250,42 @@ describe('getPipeline: job events and a first read', () => {
 		await settle();
 
 		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN a connect’s refetch is already out as an overtaken first read lands THEN no read is started on it, and the last event during that refetch still reads it again', async () => {
+		const { store, skipped } = storeRecordingSkippedReads();
+		const { running, failed } = runningAndFailed();
+		const { held, releases } = holdEach(2);
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(running.id)}`,
+				async () => {
+					const index = reads.length;
+					const answer = index < held.length ? running : failed;
+					reads.push(answer);
+					await held[index];
+					return ok(answer);
+				},
+			),
+		);
+		const cached = () =>
+			pipelineApi.endpoints.getPipeline.select(running.id)(store.getState())
+				.data;
+
+		store.dispatch(pipelineApi.endpoints.getPipeline.initiate(running.id));
+		await waitFor(() => expect(reads).toHaveLength(1));
+		countSocketConnect();
+		store.dispatch(api.util.invalidateTags(['Pipeline']));
+		releases[0]();
+		await waitFor(() => expect(reads).toHaveLength(2));
+		store.dispatch(
+			api.util.invalidateTags([{ type: 'Pipeline', id: running.id }]),
+		);
+		releases[1]();
+
+		await waitFor(() => expect(cached()).toStrictEqual(failed));
+		expect(reads).toStrictEqual([running, running, failed]);
+		expect(skipped).toStrictEqual([]);
 	});
 });
