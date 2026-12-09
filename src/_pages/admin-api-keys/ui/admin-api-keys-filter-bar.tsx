@@ -94,9 +94,9 @@ export function AdminApiKeysFilterBar({
 						event.preventDefault();
 						applyEmail();
 					}}
-					className="flex items-end gap-2"
+					className="flex w-full items-end gap-2 sm:w-auto"
 				>
-					<div className="flex flex-col gap-2">
+					<div className="flex min-w-0 flex-1 flex-col gap-2">
 						<Label htmlFor={emailId}>{ADMIN_API_KEYS_COPY.email}</Label>
 						<Input
 							id={emailId}
@@ -110,7 +110,7 @@ export function AdminApiKeysFilterBar({
 							aria-describedby={
 								error === null ? emailHintId : `${emailHintId} ${emailErrorId}`
 							}
-							className="min-w-64"
+							className="sm:min-w-64"
 						/>
 					</div>
 					<Button type="submit" variant="outline" disabled={disabled}>
