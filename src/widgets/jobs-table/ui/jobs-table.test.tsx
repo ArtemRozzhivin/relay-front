@@ -322,7 +322,7 @@ describe('JobsTable', () => {
 
 		const { container } = renderTable();
 
-		expect(screen.getByRole('status')).toHaveTextContent('Loading jobs…');
+		expect(screen.getByText('Loading jobs…')).toHaveAttribute('role', 'status');
 		expect(
 			container.querySelectorAll('[data-slot="skeleton"]').length,
 		).toBeGreaterThan(0);

@@ -15,8 +15,9 @@ import {
 
 import { useDeadLetters } from '@/entities/job';
 
-import { ErrorState } from '@/shared/ui';
+import { ErrorState, ResultsAnnouncer } from '@/shared/ui';
 
+import { failedJobsShown } from '../config';
 import { importRetryWarning } from './import-retry-warning';
 
 type ReasonPanelProps = {
@@ -55,6 +56,17 @@ export function ReasonPanel({
 
 	return (
 		<div className="flex flex-col gap-4">
+			<ResultsAnnouncer
+				query={JSON.stringify(filter)}
+				// An error state speaks for itself as an alert.
+				message={
+					isLoading
+						? null
+						: jobs.length === 0 && errorState
+							? ''
+							: failedJobsShown(jobs.length, hasMore)
+				}
+			/>
 			{/* Stays mounted on an empty list: its run, status and wait outlive the rows it re-drove. */}
 			<RedriveButton
 				filter={filter}

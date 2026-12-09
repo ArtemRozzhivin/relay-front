@@ -110,7 +110,8 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 
 **Retry** loads the list again. The table is announced to screen readers as "Jobs". Each
 **View pipeline** names its row for them ("View pipeline for the Import job created 3 minutes
-ago").
+ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
+shown, more to load.", "No jobs to show.").
 
 ## Known limitations
 

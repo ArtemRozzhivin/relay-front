@@ -184,6 +184,30 @@ describe('JobsPage', () => {
 		expect(filter('Type')).toHaveTextContent('Charge');
 	});
 
+	it('WHEN a filter is picked THEN its results are read out once they load, and the first list was not', async () => {
+		answerJobs((params) =>
+			params.has('type')
+				? { items: [] }
+				: { items: [job(), job()], next: 'c1' },
+		);
+		const { user } = renderPage();
+		await screen.findAllByText('Mock job');
+		expect(screen.queryByText(/shown/)).toBeNull();
+
+		await pick(user, 'Type', 'Charge');
+
+		expect(await screen.findByText('No jobs to show.')).toHaveAttribute(
+			'role',
+			'status',
+		);
+
+		await pick(user, 'Type', 'Any type');
+
+		expect(
+			await screen.findByText('2 jobs shown, more to load.'),
+		).toHaveAttribute('role', 'status');
+	});
+
 	it('WHEN Failed is picked THEN the URL and the request carry DEAD_LETTERED (JOBS-05, X-URL-01)', async () => {
 		const searches = answerJobs();
 		const { user, onUrlUpdate } = renderPage();

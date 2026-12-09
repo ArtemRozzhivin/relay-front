@@ -173,6 +173,9 @@ characters only.
 | Outcome unknown                 | The answer to a revoke is lost: no answer, an answer that isn't Relay's, or a server error | In the dialog: "It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking."; also a notification ("Something went wrong. Reference: {reference}" or "Can't reach Relay. Check your connection."); the list reloads                                              |
 | Unexpected failure              | The count fails for another reason, or Relay refuses the revoke in another way             | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first                                                                                                                                                                                  |
 
+After a filter change, what the list now shows is read out to screen readers once it loads ("1 key
+shown.", "No keys to show.").
+
 ## Known limitations
 
 - The email filter is an exact match on one whole address: there is no search, and no filter by

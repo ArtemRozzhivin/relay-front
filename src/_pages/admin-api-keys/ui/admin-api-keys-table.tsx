@@ -15,6 +15,7 @@ import type { RelayError } from '@/shared/types';
 import {
 	ErrorState,
 	LoadMoreButton,
+	ResultsAnnouncer,
 	Skeleton,
 	Table,
 	TableBody,
@@ -25,7 +26,7 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import { ADMIN_API_KEYS_COPY } from '../config';
+import { ADMIN_API_KEYS_COPY, apiKeysShown } from '../config';
 
 const COLUMNS = [
 	'Owner',
@@ -106,6 +107,8 @@ function AdminApiKeyRow({ apiKey }: { apiKey: AdminApiKey }): JSX.Element {
 }
 
 type AdminApiKeysTableProps = {
+	// The filters the list was asked for: a change of them reads out the new results.
+	query: string;
 	apiKeys: AdminApiKey[];
 	hasMore: boolean;
 	isLoading: boolean;
@@ -117,6 +120,7 @@ type AdminApiKeysTableProps = {
 };
 
 export function AdminApiKeysTable({
+	query,
 	apiKeys,
 	hasMore,
 	isLoading,
@@ -126,7 +130,28 @@ export function AdminApiKeysTable({
 	onLoadMore,
 	onRetry,
 }: AdminApiKeysTableProps): JSX.Element {
-	if (isLoading) return <AdminApiKeysTableSkeleton />;
+	const announcer = (
+		<ResultsAnnouncer
+			query={query}
+			// An error state speaks for itself as an alert.
+			message={
+				isLoading
+					? null
+					: error && apiKeys.length === 0
+						? ''
+						: apiKeysShown(apiKeys.length, hasMore)
+			}
+		/>
+	);
+
+	if (isLoading) {
+		return (
+			<>
+				{announcer}
+				<AdminApiKeysTableSkeleton />
+			</>
+		);
+	}
 
 	const errorState = error ? (
 		<ErrorState
@@ -136,28 +161,38 @@ export function AdminApiKeysTable({
 		/>
 	) : null;
 
-	if (apiKeys.length === 0) return errorState ?? <>{emptyState}</>;
+	if (apiKeys.length === 0) {
+		return (
+			<>
+				{announcer}
+				{errorState ?? emptyState}
+			</>
+		);
+	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<Table
-				aria-label={ADMIN_API_KEYS_COPY.tableLabel}
-				scrollRegionLabel={ADMIN_API_KEYS_COPY.tableLabel}
-			>
-				<AdminApiKeysTableHeader />
-				<TableBody>
-					{apiKeys.map((apiKey) => (
-						<AdminApiKeyRow key={apiKey.id} apiKey={apiKey} />
-					))}
-				</TableBody>
-			</Table>
-			{errorState}
-			<LoadMoreButton
-				hasNextPage={hasMore}
-				isFetchingNextPage={isLoadingMore}
-				onLoadMore={onLoadMore}
-				className="self-center"
-			/>
-		</div>
+		<>
+			{announcer}
+			<div className="flex flex-col gap-4">
+				<Table
+					aria-label={ADMIN_API_KEYS_COPY.tableLabel}
+					scrollRegionLabel={ADMIN_API_KEYS_COPY.tableLabel}
+				>
+					<AdminApiKeysTableHeader />
+					<TableBody>
+						{apiKeys.map((apiKey) => (
+							<AdminApiKeyRow key={apiKey.id} apiKey={apiKey} />
+						))}
+					</TableBody>
+				</Table>
+				{errorState}
+				<LoadMoreButton
+					hasNextPage={hasMore}
+					isFetchingNextPage={isLoadingMore}
+					onLoadMore={onLoadMore}
+					className="self-center"
+				/>
+			</div>
+		</>
 	);
 }

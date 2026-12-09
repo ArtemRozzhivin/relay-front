@@ -38,3 +38,11 @@ export const ADMIN_API_KEYS_COPY = {
 	invalidEmailDescription:
 		'No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters.',
 } as const;
+
+const COUNT_FORMAT = new Intl.NumberFormat('en-US');
+
+export function apiKeysShown(count: number, hasMore: boolean): string {
+	if (count === 0) return 'No keys to show.';
+	const keys = `${COUNT_FORMAT.format(count)} ${count === 1 ? 'key' : 'keys'} shown`;
+	return hasMore ? `${keys}, more to load.` : `${keys}.`;
+}

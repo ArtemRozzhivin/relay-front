@@ -170,7 +170,8 @@ count.
 
 The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's
 **Retry**, **Start over** and **View pipeline** name its job for them ("Retry the Import job that
-failed 5 minutes ago").
+failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
+once it loads ("1 failed job shown.", "No failed jobs to show.").
 
 ## Known limitations
 

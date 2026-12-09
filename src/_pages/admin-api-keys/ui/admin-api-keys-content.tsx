@@ -78,6 +78,7 @@ export function AdminApiKeysContent(): JSX.Element {
 				<EmailFilterNotValid onClearFilters={clearFilters} />
 			) : (
 				<AdminApiKeysTable
+					query={JSON.stringify(filters)}
 					apiKeys={list.apiKeys}
 					hasMore={list.hasMore}
 					isLoading={list.isLoading}

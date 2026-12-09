@@ -3,6 +3,12 @@ const COUNT_FORMAT = new Intl.NumberFormat('en-US');
 export const formatCount = (value: number): string =>
 	COUNT_FORMAT.format(value);
 
+export function failedJobsShown(count: number, hasMore: boolean): string {
+	if (count === 0) return 'No failed jobs to show.';
+	const jobs = `${formatCount(count)} failed ${count === 1 ? 'job' : 'jobs'} shown`;
+	return hasMore ? `${jobs}, more to load.` : `${jobs}.`;
+}
+
 export const dateIncomplete = (label: string): string =>
 	`“${label}” needs a full date and time.`;
 
