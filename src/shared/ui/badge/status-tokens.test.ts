@@ -15,6 +15,7 @@ const NON_TEXT_PAIRS: Array<[string, string]> = [
 	]),
 	['--sidebar', '--sidebar-ring'],
 	['--sidebar-accent', '--sidebar-ring'],
+	...SURFACES.map((surface): [string, string] => [surface, '--control-border']),
 ];
 
 type Tokens = Map<string, string>;
