@@ -1,0 +1,225 @@
+---
+routes:
+  - /imports/new
+page: new-import
+status: real
+---
+
+# New import
+
+## Purpose
+
+Turns a CSV file of products on the user's computer into an import: the file is checked and
+previewed in the browser, uploaded, and then either imported alone or imported and enriched (AI
+categories and tags, plus stored images). It also explains what a file needs, and offers a sample
+file to start from.
+
+## Access
+
+Signed-in users only. A signed-out visitor is sent to Sign in and comes back to this page after
+signing in. The page is reached from **New import** in the navigation, the overview's **New
+import** quick action, and **Import your first CSV** on an empty Products page.
+
+## User flows
+
+### Get the sample file
+
+- **Starts from:** **Download the sample CSV**, under "What the file needs".
+- **Goal:** have a file that imports as it is, or a template to copy.
+- **Steps:** press the link.
+- **Result:** the browser saves `relay-sample-products.csv`: ten products (a watch, headphones,
+  a running shoe, an instant camera, sunglasses, a perfume, a backpack, a mug, a succulent and a
+  brogue) with every column filled in, prices in euros, and image links on the public internet.
+  The download works even when signed out.
+- **Next:** drop the file on the page.
+- **Blocked when:** —
+
+### Check a file
+
+- **Starts from:** the drop zone, "Drop a CSV file here, or choose one".
+- **Goal:** know the file is one Relay can read, before anything is sent.
+- **Steps:** drop one file on the drop zone, or click it (or reach it with Tab and press Enter or
+  Space) and pick a file.
+- **Result:** "Checking the file…", then either the preview or a message under the drop zone
+  saying why the file was refused (below). The preview shows the file's name, the header row and
+  up to the first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. Nothing
+  is sent to Relay for a refused file, so it doesn't use an upload.
+- **Next:** start the import, or choose another file.
+- **Blocked when:** an import is being started (the drop zone is off until it ends).
+
+### Import and enrich
+
+- **Starts from:** **Import and enrich**, once a file passed the check.
+- **Goal:** import the products, then have AI categorise and tag them and their images stored.
+- **Steps:** press **Import and enrich**. The page shows "Getting an upload link…", then
+  "Uploading the file…" with a progress bar, then "Starting the import…" and "Import started.
+  Opening it…".
+- **Result:** the import runs as a pipeline, and its page opens.
+- **Next:** watch the pipeline on its page.
+- **Blocked when:** a pipeline of the account is already running: the button is off and "A
+  pipeline is already running: Import and enrich waits until it finishes. Import only still works."
+  shows under it, with **Open the running pipeline**.
+
+### Import only
+
+- **Starts from:** **Import only**, once a file passed the check.
+- **Goal:** save or update the products without AI or images.
+- **Steps:** press **Import only**; the same steps show as above.
+- **Result:** the import runs on its own, and its job page opens.
+- **Next:** watch the import on its job page.
+- **Blocked when:** three imports of the account are still waiting or running (Relay refuses the
+  fourth; the message is below). A running pipeline doesn't block it.
+
+### Try again after a start that may have gone through
+
+- **Starts from:** a start that got no clear answer from Relay ("Can't reach Relay. Check your
+  connection." or "Something went wrong. Reference: {reference}"), with **Try again** under it.
+- **Goal:** finish starting the import without starting it twice.
+- **Steps:** press **Try again**. The file isn't uploaded again.
+- **Result:** if the first start had gone through, Relay recognises it and the page opens it; if
+  not, the import starts now.
+- **Next:** the pipeline or job page.
+- **Blocked when:** the two start buttons stay off while **Try again** is offered. Choosing the
+  same file again changes nothing. Choosing another file brings the start buttons back, with
+  "Your last start may have gone through. Check Jobs before you start again." (**Jobs** opens the
+  jobs list) until the next start ends.
+
+## What's on the page
+
+The title "New import" and a line saying what the page is for. On the left (on top on narrow
+screens): the drop zone ("One .csv file with a header row, up to 50 MB."), the preview once a file
+is checked, the two start buttons with "Import and enrich imports the products, then categorises
+and tags them with AI and stores their images. Import only imports them." under them, the running
+pipeline hint when one runs, and, while a start is under way, its status line, the upload's
+progress and any failure. On the right: "What the file needs", with the sample download and the
+file's rules, and "Importing again".
+
+The rules, word for word:
+
+- "The first row names the columns: sku, name, price and currency are required, description and
+  imageUrl are optional. Any order and any upper or lower case work; other columns are ignored."
+- "Relay finds the columns by these names only: rename yours in the file before you upload it."
+- "Commas separate the columns, not semicolons. Put a cell that holds a comma in double quotes."
+- "price is written like 19.99: up to 7 digits before the point and 2 after, with no thousands
+  separators and no decimal comma."
+- "currency is a three-letter code, such as EUR or USD."
+- "imageUrl is a public http or https link, on port 80 or 443 and with no user name or password in
+  it, to a JPEG, PNG, WebP, GIF or AVIF image of up to 10 MB. Links to your own computer or a
+  private network fail."
+- "A sku holds up to 100 characters, a name up to 500, a description up to 5 000 and an imageUrl up
+  to 2 000. An empty description or imageUrl is fine."
+- "The file can be up to 50 MB."
+- "A row with a missing or wrong value is skipped and counted as invalid, and the other rows are
+  still imported. The import then shows some skipped rows with their reason, and offers the full
+  list as a report to download."
+- "A whole file is refused when more than half of its first 100 rows (of all its rows, in a
+  shorter file) are invalid, or when a row is over 64 KB or has more than 1 000 cells."
+- "Your store holds up to 5 000 products: rows past that count as invalid."
+
+Importing again, word for word:
+
+- "A product whose sku is already in your store is updated, not added twice. When a sku appears
+  twice in one file, its last row wins. Products missing from the file are never deleted."
+- "Import and enrich skips the products already categorised and imaged as they are now. Those whose
+  category or image failed, or whose name, description or image link changed, go through again,
+  and when Relay uses a paid AI model, their categorising is paid for again."
+
+## Fields, filters & statuses
+
+| Name              | Type   | Required    | Rules / meaning                                                                                                                                                                                   |
+| ----------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSV file          | Field  | Always      | One file whose name ends in .csv (any case), 1 byte to 50 MB, whose first row with content names sku, name, price and currency, separated by commas. Several files dropped at once: none is taken |
+| Import and enrich | Button | —           | On once a file passed the check; off while a start is under way, while a pipeline runs, and after a start that may have gone through                                                              |
+| Import only       | Button | —           | On once a file passed the check; off while a start is under way and after a start that may have gone through. Never held by a running pipeline                                                    |
+| Try again         | Button | Conditional | Shown after a start that may have gone through, or that Relay refused for a limit; sends the same start again without a new upload                                                                |
+| Upload progress   | Status | Conditional | While the file uploads: a bar and its percentage. At 100 % every byte has left the browser and the page waits for the file storage's answer                                                       |
+| sku               | Column | Always      | Up to 100 characters. A sku already in the store updates that product                                                                                                                             |
+| name              | Column | Always      | Up to 500 characters                                                                                                                                                                              |
+| price             | Column | Always      | Like 19.99: up to 7 digits, then up to 2 decimals; no thousands separators, no decimal comma                                                                                                      |
+| currency          | Column | Always      | Three letters, any case (eur reads as EUR)                                                                                                                                                        |
+| description       | Column | Optional    | Up to 5 000 characters; empty means none                                                                                                                                                          |
+| imageUrl          | Column | Optional    | A public http or https link, up to 2 000 characters; empty means no image                                                                                                                         |
+
+## States & messages
+
+| State             | When                                                            | What the user sees                                                                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Empty             | the page opens                                                  | the drop zone; both start buttons off                                                                                                                                                                                      |
+| Pipeline running  | the account's newest pipeline is running                        | "A pipeline is already running: Import and enrich waits until it finishes. Import only still works." and **Open the running pipeline**, before any file is chosen                                                          |
+| Checking          | a file was chosen                                               | "Checking the file…"                                                                                                                                                                                                       |
+| Checked           | the file passed                                                 | "Preview", the file's name, "The header and the first {n} rows of the file." and the table                                                                                                                                 |
+| Checked, no rows  | the file has a header and nothing under it                      | "The file has a header row but no products under it."                                                                                                                                                                      |
+| Refused           | several files dropped                                           | "Drop one file at a time."                                                                                                                                                                                                 |
+| Refused           | the name doesn't end in .csv                                    | "Choose a CSV file: its name must end in .csv."                                                                                                                                                                            |
+| Refused           | the file is empty                                               | "This file is empty."                                                                                                                                                                                                      |
+| Refused           | the file is over 50 MB                                          | "This file is larger than 50 MB, the most Relay accepts."                                                                                                                                                                  |
+| Refused           | the file can't be read (moved or deleted since it was picked)   | "This file couldn't be read. Choose it again."                                                                                                                                                                             |
+| Refused           | no header row can be found                                      | "This file has no header row Relay can read. Its first row must name the columns sku, name, price and currency."                                                                                                           |
+| Refused           | the columns are separated by semicolons                         | "This file separates its columns with semicolons. Relay reads commas only: save it again with commas between the columns."                                                                                                 |
+| Refused           | a required column is missing                                    | "The first row must name the columns sku, name, price and currency. Missing: {columns}."                                                                                                                                   |
+| Starting          | a start button was pressed                                      | "Getting an upload link…", "Uploading the file…" with the progress bar, "Starting the import…"                                                                                                                             |
+| Starting          | the upload link expired before the upload began, the first time | "The upload link expired before the upload started, so a new one was used: that's another of today's 20 uploads." and the start goes on                                                                                    |
+| Success           | the import started                                              | "Import started. Opening it…", then the pipeline or job page                                                                                                                                                               |
+| Error             | the day's uploads are used up                                   | "You've reached today's upload limit (20 in 24 hours)."                                                                                                                                                                    |
+| Error             | too many requests                                               | "Too many requests — try again in {N} s." ("… in {M} min." from 2 minutes), counting down; the buttons come back when it ends                                                                                              |
+| Error             | Relay can't be reached, or is unavailable                       | "Can't reach Relay. Check your connection."                                                                                                                                                                                |
+| Error             | the upload link expired twice in one start                      | "The upload link expired before the upload started. Try again: it uses another of today's 20 uploads."                                                                                                                     |
+| Error             | the file storage refused the upload                             | "The file storage refused the upload ({code}). Try again: it uses another of today's 20 uploads."                                                                                                                          |
+| Error             | the upload didn't go through                                    | "The upload didn't go through, so the import wasn't started. Check your connection and try again: it uses another of today's 20 uploads. If it keeps failing, the file storage may not accept uploads from this site yet." |
+| Error             | the uploaded file can't be found any more                       | "The upload didn't finish, or has expired. Please choose the file again."                                                                                                                                                  |
+| Error             | another pipeline is running (started elsewhere, or not spotted) | "A pipeline is already running. Wait for it to finish." (with **Open the running pipeline** when the page knows it) and **Try again**                                                                                      |
+| Error             | three imports are already unfinished                            | Relay's own message, or "Too many jobs of this type are unfinished. Try again when one of them finishes.", and **Try again**                                                                                               |
+| Error             | anything unexpected                                             | "Something went wrong. Reference: {reference}" (or "Something went wrong. Please try again.")                                                                                                                              |
+| Leaving mid-start | the tab is closed or reloaded while a start is under way        | the browser's own "Leave site?" question                                                                                                                                                                                   |
+
+## Known limitations
+
+- Relay has no column mapping: a file whose columns have other names must be renamed before it is
+  uploaded. There is no separate switch for AI or images: the only choices are **Import and
+  enrich** and **Import only**.
+- Relay offers no preview: the page previews the file itself, from its first 64 KB, so it shows
+  at most 10 rows and can't say how many rows the file holds or whether they are valid. Bad rows
+  show only once the import has run.
+- Relay has no list of pipelines, so the page finds a running one among the account's five newest
+  imports. While it looks, or if it can't ask, nothing is held: Relay then refuses a second
+  pipeline when it is started, with the message above.
+- Every upload uses one of the account's 20 a day, whether or not the import then starts.
+- If the file storage doesn't accept uploads from this site yet (its operator sets that once),
+  every upload ends with "The upload didn't go through, …". The page can't tell this from a lost
+  connection.
+- Importing the same products again with **Import and enrich** sends the failed and changed ones
+  through AI again, which costs money when Relay uses a paid AI model; the page says so but can't
+  say which model Relay uses.
+- The sample's pictures are on a public photo site: if one is taken down, that product's image
+  fails.
+
+## For developers
+
+- **Code:** `src/_pages/new-import` — `ui/new-import.tsx` composes `StartImport`
+  (`src/features/start-import`: drop zone, preview, the two buttons, the hint, upload and submit)
+  with `useCurrentPipeline()` (`src/features/find-current-pipeline`); `ui/csv-rules.tsx` is the
+  rules section and the sample link; the copy and the sample's path are in
+  `config/new-import-copy.ts`. Route file `app/(dashboard)/imports/new/page.tsx`, with no
+  `<Suspense>`: the page doesn't read the address.
+- **Data:** the lookup reads `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` for
+  the newest import with a `pipelineId` (M1). The page passes the pipeline's id as
+  `runningPipelineId` only while `isRunning`; loading and errors pass `null`, as the spec allows
+  (`TOO_MANY_RUNNING_PIPELINES` at submit is the backstop). The start writes `POST /uploads`, the
+  S3 presigned POST, then `POST /pipelines` or `POST /jobs`.
+- **Spec:** [`docs/specs/csv-import.md`](../specs/csv-import.md) — the checks, the slip, the S3
+  upload, the submit and every failure.
+- **The sample:** `public/samples/relay-sample-products.csv`, header `SAMPLE_CSV_HEADER`
+  (`sku,name,price,currency,description,imageUrl`). `config/sample-csv.test.ts` runs it through
+  `checkCsvFile` and the API's row rules, and allows only the twelve Unsplash links the developer
+  approved (U15); the ten it uses answered `200 image/jpeg` without a redirect on 2026-12-08. `proxy.ts`'s
+  matcher skips `/samples/` (and any path with a dot), so the file downloads without a session.
+- **Gotchas:**
+  - The sample's SKUs aren't sequential on purpose: Relay's built-in fake AI model picks a
+    category from a hash of the SKU, and each SKU was chosen so that it picks a fitting one
+    (accessories for the watch, footwear for the shoes…). Changing a SKU changes its category with
+    the fake model.
+  - The bucket's CORS rule must name the dashboard's origin (`docs/relay/README.md`); without it
+    the upload fails as `network` and nothing is submitted (IMPORT-20).
+  - Re-import costs (AD7): the fan-out batches every product not `READY` for its current name,
+    description or image link, so failed and changed products are enriched, and with Claude
+    billed, again. "Importing again" says so; **Import only** starts no batches.
