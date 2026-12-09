@@ -311,7 +311,7 @@ describe('JobsPage', () => {
 		expect(screen.queryByRole('link', { name: 'Start an import' })).toBeNull();
 	});
 
-	it('WHEN Clear filters is clicked THEN both filters leave the URL and the unfiltered list is asked (JOBS-06, X-URL-01)', async () => {
+	it('WHEN Clear filters is clicked THEN both filters leave the URL, the unfiltered list is asked and focus goes to the filter before it (JOBS-06, X-URL-01)', async () => {
 		const searches = answerJobs((params) =>
 			params.size === 0 ? { items: [job({ type: 'MOCK' })] } : { items: [] },
 		);
@@ -325,5 +325,6 @@ describe('JobsPage', () => {
 		expect(searches).toStrictEqual(['?status=CANCELLED&type=CHARGE', '']);
 		expect(filter('Status')).toHaveTextContent('Any status');
 		expect(filter('Type')).toHaveTextContent('Any type');
+		expect(filter('Type')).toHaveFocus();
 	});
 });

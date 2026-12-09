@@ -61,6 +61,7 @@ function ImportList(): JSX.Element {
 				hasNextPage={hasMore}
 				isFetchingNextPage={isLoadingMore}
 				onLoadMore={loadMore}
+				loadedCount={jobs.length}
 				className="self-center"
 			/>
 		</div>

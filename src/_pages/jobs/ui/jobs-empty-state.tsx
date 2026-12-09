@@ -1,9 +1,11 @@
+'use client';
+
 import type { JSX } from 'react';
 import Link from 'next/link';
 import { SearchX } from 'lucide-react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button, EmptyState } from '@/shared/ui';
+import { Button, EmptyState, useFocusRescue } from '@/shared/ui';
 
 export function NoJobsYet(): JSX.Element {
 	return (
@@ -26,13 +28,20 @@ type NoMatchingJobsProps = {
 export function NoMatchingJobs({
 	onClearFilters,
 }: NoMatchingJobsProps): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+
 	return (
 		<EmptyState
 			icon={SearchX}
 			title="No jobs match these filters"
 			description="Try another status or type, or clear the filters."
 			action={
-				<Button type="button" variant="outline" onClick={onClearFilters}>
+				<Button
+					ref={rescueFocus}
+					type="button"
+					variant="outline"
+					onClick={onClearFilters}
+				>
 					Clear filters
 				</Button>
 			}

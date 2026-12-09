@@ -33,6 +33,8 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Steps:** open the page; the list loads; press **Load more** at the bottom for more.
 - **Result:** every key of every account, newest first, revoked ones included, each with its
   owner's email. **Load more** adds the next ones under them and disappears after the last one.
+  Screen readers hear how many came ("Loaded 20 more."); when it disappears, focus moves to the
+  last row.
 - **Next:** filter the list, or revoke keys in bulk.
 - **Blocked when:** the list can't load: the error shows with **Retry**.
 

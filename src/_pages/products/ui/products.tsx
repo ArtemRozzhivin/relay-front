@@ -98,6 +98,7 @@ export function ProductsPage(): JSX.Element {
 					hasNextPage={hasMore}
 					isFetchingNextPage={isLoadingMore}
 					onLoadMore={loadMore}
+					loadedCount={products.length}
 					className="self-center"
 				/>
 			</div>

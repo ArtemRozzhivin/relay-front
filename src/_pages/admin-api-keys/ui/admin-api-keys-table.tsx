@@ -190,6 +190,7 @@ export function AdminApiKeysTable({
 					hasNextPage={hasMore}
 					isFetchingNextPage={isLoadingMore}
 					onLoadMore={onLoadMore}
+					loadedCount={apiKeys.length}
 					className="self-center"
 				/>
 			</div>

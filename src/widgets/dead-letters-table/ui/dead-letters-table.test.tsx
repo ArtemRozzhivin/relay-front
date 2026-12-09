@@ -258,7 +258,7 @@ describe('DeadLettersTable: rows', () => {
 });
 
 describe('DeadLettersTable: retrying a row', () => {
-	it('WHEN Retry is clicked on a row THEN that job alone is retried where it stopped and its buttons go (FAIL-05)', async () => {
+	it('WHEN Retry is clicked on a row THEN that job alone is retried where it stopped, its buttons go and focus stays in its row (FAIL-05)', async () => {
 		vi.useRealTimers();
 		const user = userEvent.setup();
 		const success = vi.spyOn(toast, 'success');
@@ -282,6 +282,11 @@ describe('DeadLettersTable: retrying a row', () => {
 			).not.toBeInTheDocument(),
 		);
 		expect(sent).toStrictEqual([first.id]);
+		await waitFor(() =>
+			expect(
+				within(firstRow).getByRole('link', { name: /^View pipeline for / }),
+			).toHaveFocus(),
+		);
 		expect(success).toHaveBeenCalledWith(
 			'Queued to run again.',
 			expect.anything(),

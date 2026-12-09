@@ -108,6 +108,7 @@ export function JobsTable({
 						hasNextPage={hasMore}
 						isFetchingNextPage={isLoadingMore}
 						onLoadMore={loadMore}
+						loadedCount={jobs.length}
 						className="self-center"
 					/>
 				) : null}

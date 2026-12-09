@@ -28,7 +28,8 @@ this page after signing in.
 - **Steps:** read the list, 100 products at a time, sorted by SKU from A to Z; press **Load more**
   at the bottom for the next 100.
 - **Result:** the next products are added under the ones already shown. **Load more** disappears
-  once the last product is shown.
+  once the last product is shown. Screen readers hear how many came ("Loaded 100 more."); when it
+  disappears, focus moves to the last row.
 - **Next:** filter the loaded products, or open one.
 - **Blocked when:** —
 

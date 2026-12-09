@@ -6,7 +6,7 @@ import { Download } from 'lucide-react';
 import { canDownloadErrorReport, type Job } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { Button, Text } from '@/shared/ui';
+import { Button, Text, useFocusRescue } from '@/shared/ui';
 
 import { DOWNLOAD_ERROR_REPORT_COPY } from '../config';
 import { useDownloadErrorReport } from '../model';
@@ -22,6 +22,7 @@ export function DownloadErrorReportButton({
 }: DownloadErrorReportButtonProps): JSX.Element | null {
 	const { download, isPreparing, isExpired, isBlocked } =
 		useDownloadErrorReport(job.id);
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 
 	if (!canDownloadErrorReport(job)) return null;
 
@@ -42,6 +43,7 @@ export function DownloadErrorReportButton({
 		<>
 			{expiredStatus}
 			<Button
+				ref={rescueFocus}
 				type="button"
 				variant="outline"
 				color="secondary"

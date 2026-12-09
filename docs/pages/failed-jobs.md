@@ -28,7 +28,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Steps:** pick one of the three reason tabs (**Can't be fixed by retrying**, **Gave up after
   retries**, **Workers lost it**); read the list; press **Load more** at the bottom for more.
 - **Result:** the list shows that reason's failed jobs, the one that failed first at the top. **Load
-  more** adds the next ones under them and disappears once the last one is shown.
+  more** adds the next ones under them and disappears once the last one is shown. Screen readers
+  hear how many came ("Loaded 20 more."); when it disappears, focus moves to the last row.
 - **Next:** open a job or its pipeline, retry a job, or retry them all.
 - **Blocked when:** a **Retry all** is running (the tabs can't be changed until it ends).
 

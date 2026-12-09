@@ -15,6 +15,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Text,
+	useFocusRescue,
 } from '@/shared/ui';
 
 import {
@@ -55,6 +56,7 @@ export function AdminApiKeysFilterBar({
 	onClearFilters,
 	className,
 }: AdminApiKeysFilterBarProps): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 	const emailId = useId();
 	const emailHintId = useId();
 	const emailErrorId = useId();
@@ -146,6 +148,7 @@ export function AdminApiKeysFilterBar({
 				</div>
 				{canClear ? (
 					<Button
+						ref={rescueFocus}
 						type="button"
 						variant="outline"
 						disabled={disabled}

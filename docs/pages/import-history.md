@@ -28,7 +28,8 @@ this page after signing in.
 - **Steps:** read the list, 20 imports at a time; press **Load more** at the bottom for the next 20
   older ones.
 - **Result:** the older imports are added under the ones already shown, each with its status.
-  **Load more** disappears once the oldest import is shown.
+  **Load more** disappears once the oldest import is shown. Screen readers hear how many came
+  ("Loaded 20 more."); when it disappears, focus moves to the last row.
 - **Next:** open an import's pipeline or job.
 - **Blocked when:** —
 

@@ -27,7 +27,8 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** see what Relay is doing, or did, for the account.
 - **Steps:** read the list; press **Load more** at the bottom for older jobs.
 - **Result:** the older jobs are added under the ones already shown. **Load more** disappears once
-  the oldest job is shown.
+  the oldest job is shown. Screen readers hear how many came ("Loaded 20 more."); when it
+  disappears, focus moves to the last row.
 - **Next:** open a job, or its pipeline.
 - **Blocked when:** —
 
