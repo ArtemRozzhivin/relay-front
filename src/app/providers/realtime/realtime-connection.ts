@@ -12,6 +12,8 @@ import { refreshProductsOnJobEvent } from '@/entities/product';
 
 import {
 	clearAccessToken,
+	countJobEvent,
+	countSocketConnect,
 	createInvalidationBatcher,
 	createRelaySocket,
 	getAccessToken,
@@ -141,6 +143,8 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		retries = 0;
 		lastRefreshAt = Number.NEGATIVE_INFINITY;
 		store.dispatch(socketConnected());
+		// An answer out across this connect may predate events the socket never heard.
+		countSocketConnect();
 		batcher.flush(CONNECT_TAGS);
 	}
 
@@ -162,6 +166,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	}
 
 	function onJobUpdated(event: JobUpdatedEvent): void {
+		countJobEvent();
 		// Read before applyJobEvent patches anything.
 		const cachedType = selectCachedJobType(store.getState(), event.id);
 

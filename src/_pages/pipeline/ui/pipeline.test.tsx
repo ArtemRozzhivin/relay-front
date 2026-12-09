@@ -13,7 +13,7 @@ import {
 	refreshUnfinishedPipelines,
 } from '@/entities/pipeline';
 
-import { api } from '@/shared/api';
+import { api, countJobEvent } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
@@ -407,6 +407,7 @@ describe('PipelinePage: a FAILED pipeline — PIPE-07, U13', () => {
 			jobUpdatedEvent(finalize, { status: 'RUNNING' }),
 			jobUpdatedEvent(finalize),
 		]) {
+			countJobEvent();
 			store.dispatch(refreshUnfinishedPipelines(event));
 		}
 		releaseStart();

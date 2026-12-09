@@ -4,21 +4,20 @@ import { describe, expect, it } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { apiUrl, ok, server } from '@/shared/api/msw';
+import { countJobEvent } from '@/shared/api';
+import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import {
 	fakeUuid,
 	FIXTURE_TIMES,
-	job,
-	jobUpdatedEvent,
+	pipeline,
 	pipelineSummary,
 	startedPipeline,
 	uploadSlip,
 } from '@/__tests__/fixtures';
 
 import type { Pipeline } from '../model/pipeline';
-import { refreshUnfinishedPipelines } from '../model/refresh-unfinished-pipelines';
 import { pipelineApi } from './pipeline';
 
 type Store = ReturnType<typeof makeStore>;
@@ -64,26 +63,48 @@ function failedImport() {
 		summary: pipelineSummary('FAILED'),
 		finishedAt: FIXTURE_TIMES.finished,
 	};
-	const importDied = jobUpdatedEvent(
-		job({
-			type: 'import.csv',
-			status: 'DEAD_LETTERED',
-			pipelineId: answered.id,
-			id: answered.importJobId,
+	return { answer: { ...answered, replayed: false }, answered, failed };
+}
+
+const MISSING = 'missing';
+
+// Each read takes the next answer, the last one repeating; `whileOut` runs while the read is out.
+function answerReads(
+	id: string,
+	answers: (Pipeline | typeof MISSING)[],
+	whileOut: () => void = () => {},
+): string[] {
+	const reads: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(id)}`, () => {
+			const answer = answers[Math.min(reads.length, answers.length - 1)];
+			reads.push(id);
+			whileOut();
+			return answer === MISSING
+				? fail(404, 'PIPELINE_NOT_FOUND', 'Pipeline not found')
+				: ok(answer);
 		}),
 	);
-	return {
-		answer: { ...answered, replayed: false },
-		answered,
-		failed,
-		importDied,
-	};
+	return reads;
 }
+
+function runningAndFailed() {
+	const running = pipeline({ status: 'RUNNING' });
+	const failed: Pipeline = {
+		...pipeline({ status: 'FAILED' }),
+		id: running.id,
+		importJobId: running.importJobId,
+	};
+	return { running, failed };
+}
+
+const read = (store: Store, id: string) =>
+	store.dispatch(pipelineApi.endpoints.getPipeline.initiate(id));
 
 describe('startPipeline: job events and the answer', () => {
 	it('WHEN a job event lands while the start is on its way THEN getPipeline holds the answer at once and one GET brings the pipeline as it now is', async () => {
 		const store = makeStore();
-		const { answer, answered, failed, importDied } = failedImport();
+		const { answer, answered, failed } = failedImport();
 		const post = holdRequests('post', API_ROUTES.PIPELINES.CREATE, answer);
 		const read = holdRequests(
 			'get',
@@ -93,7 +114,7 @@ describe('startPipeline: job events and the answer', () => {
 
 		const started = start(store);
 		await waitFor(() => expect(post.seen).toHaveLength(1));
-		store.dispatch(refreshUnfinishedPipelines(importDied));
+		countJobEvent();
 		post.release();
 		await started;
 
@@ -108,14 +129,14 @@ describe('startPipeline: job events and the answer', () => {
 
 	it('WHEN the only job event landed before the start was sent THEN no GET follows the answer', async () => {
 		const store = makeStore();
-		const { answer, answered, importDied } = failedImport();
+		const { answer, answered } = failedImport();
 		const post = holdRequests('post', API_ROUTES.PIPELINES.CREATE, answer);
 		const read = holdRequests(
 			'get',
 			API_ROUTES.PIPELINES.BY_ID(answered.id),
 			answered,
 		);
-		store.dispatch(refreshUnfinishedPipelines(importDied));
+		countJobEvent();
 
 		const started = start(store);
 		post.release();
@@ -124,5 +145,77 @@ describe('startPipeline: job events and the answer', () => {
 
 		expect(cachedPipeline(store, answered.id)).toStrictEqual(answered);
 		expect(read.seen).toHaveLength(0);
+	});
+});
+
+describe('getPipeline: job events and a first read', () => {
+	it('WHEN events land while the first read is out and it lands unfinished THEN it is read once more', async () => {
+		const store = makeStore();
+		const { running, failed } = runningAndFailed();
+		const reads = answerReads(running.id, [running, failed], countJobEvent);
+
+		read(store, running.id);
+
+		await waitFor(() =>
+			expect(cachedPipeline(store, running.id)).toStrictEqual(failed),
+		);
+		expect(reads).toHaveLength(2);
+	});
+
+	it('WHEN events land while the first read is out and it lands final THEN it is not read again', async () => {
+		const store = makeStore();
+		const { running, failed } = runningAndFailed();
+		const reads = answerReads(running.id, [failed, running], countJobEvent);
+
+		read(store, running.id);
+		await waitFor(() =>
+			expect(cachedPipeline(store, running.id)).toStrictEqual(failed),
+		);
+		await settle();
+
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN the first read fails while events land THEN it is not read again', async () => {
+		const store = makeStore();
+		const { running } = runningAndFailed();
+		const reads = answerReads(running.id, [MISSING], countJobEvent);
+
+		read(store, running.id);
+		await waitFor(() =>
+			expect(
+				pipelineApi.endpoints.getPipeline.select(running.id)(store.getState())
+					.isError,
+			).toBe(true),
+		);
+		await settle();
+
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN events land during every read and the pipeline stays unfinished THEN three reads follow the first, no more', async () => {
+		const store = makeStore();
+		const { running } = runningAndFailed();
+		const reads = answerReads(running.id, [running], countJobEvent);
+
+		read(store, running.id);
+		await waitFor(() => expect(reads).toHaveLength(4));
+		await settle();
+
+		expect(reads).toHaveLength(4);
+	});
+
+	it('WHEN the entry already holds a copy THEN events during its refetch add no read', async () => {
+		const store = makeStore();
+		const { running } = runningAndFailed();
+		const reads = answerReads(running.id, [running], countJobEvent);
+		await store.dispatch(
+			pipelineApi.util.upsertQueryData('getPipeline', running.id, running),
+		);
+
+		await read(store, running.id).refetch();
+		await settle();
+
+		expect(reads).toHaveLength(1);
 	});
 });

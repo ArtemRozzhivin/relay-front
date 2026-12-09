@@ -1,9 +1,16 @@
-import type {
-	TagDescription,
-	TypedMutationOnQueryStarted,
+import {
+	QueryStatus,
+	type TagDescription,
+	type TypedMutationOnQueryStarted,
 } from '@reduxjs/toolkit/query';
 
-import { api, type ApiTagType, type baseQuery } from '@/shared/api';
+import {
+	api,
+	type ApiTagType,
+	type baseQuery,
+	realtimeCounts,
+	reconnectedSince,
+} from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
@@ -11,7 +18,11 @@ import type { Page } from '@/shared/types';
 import { isJobFinal } from '../lib/job-status-view';
 import { isNewerJobCopy } from '../lib/newest-job';
 import type { CancelJobResponse } from '../model/cancel-job';
-import { withEarlyJobEvent } from '../model/early-job-events';
+import {
+	earlyEventMayBeLost,
+	earlyEventsMark,
+	withEarlyJobEvent,
+} from '../model/early-job-events';
 import type {
 	GetDeadLettersParams,
 	GetDeadLettersResponse,
@@ -61,6 +72,8 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 	typeof baseQuery,
 	'api'
 > = async (_arg, { dispatch, getState, queryFulfilled }) => {
+	const sentAt = realtimeCounts();
+	const recordAtSend = earlyEventsMark();
 	let answer: Job;
 	try {
 		({ data: answer } = await queryFulfilled);
@@ -78,7 +91,14 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 
 	await dispatch(jobApi.util.upsertQueryData('getJob', job.id, job));
 	// The event lacks finishedAt and modelUsage, and a final job sends no more events to bring them.
-	if (isJobFinal(job.status) && !isJobFinal(newest.status)) {
+	const fieldsMissing = isJobFinal(job.status) && !isJobFinal(newest.status);
+	// Missed while the socket was down, or dropped from a record the answer outlasted.
+	const eventsMissed =
+		!isJobFinal(job.status) &&
+		(reconnectedSince(sentAt) || earlyEventMayBeLost(recordAtSend));
+	const { status } = jobApi.endpoints.getJob.select(job.id)(getState());
+	// A read already out began after the upsert, and RTK miscounts an initiate it skips.
+	if ((fieldsMissing || eventsMissed) && status !== QueryStatus.pending) {
 		dispatch(
 			jobApi.endpoints.getJob.initiate(job.id, {
 				subscribe: false,

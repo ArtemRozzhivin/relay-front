@@ -1,10 +1,10 @@
 import { waitFor } from '@testing-library/react';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { api } from '@/shared/api';
+import { api, countSocketConnect } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
@@ -64,20 +64,34 @@ type Store = ReturnType<typeof makeStore>;
 const cachedJob = (store: Store, id: string) =>
 	jobApi.endpoints.getJob.select(id)(store.getState()).data;
 
-async function answerAfterEvent(
+async function answerAfter(
+	route: string,
+	answer: Job,
+	meanwhile: () => void,
+	send: () => PromiseLike<unknown>,
+) {
+	const held = holdRequests('post', route, answer);
+	const sent = send();
+	await waitFor(() => expect(held.seen).toHaveLength(1));
+	meanwhile();
+	held.release();
+	await sent;
+	await settle();
+}
+
+function answerAfterEvent(
 	store: Store,
 	route: string,
 	answer: Job,
 	event: JobUpdatedEvent,
 	send: () => PromiseLike<unknown>,
 ) {
-	const held = holdRequests('post', route, answer);
-	const sent = send();
-	await waitFor(() => expect(held.seen).toHaveLength(1));
-	store.dispatch(applyJobEvent(event));
-	held.release();
-	await sent;
-	await settle();
+	return answerAfter(
+		route,
+		answer,
+		() => store.dispatch(applyJobEvent(event)),
+		send,
+	);
 }
 
 function submitAfterEvent(store: Store, answer: Job, event: JobUpdatedEvent) {
@@ -504,6 +518,90 @@ describe('a job event that lands before the answer', () => {
 			expect(cachedJob(store, running.id)).toStrictEqual(cancelled),
 		);
 		expect(reads).toHaveLength(1);
+	});
+});
+
+describe('events the record may have missed while the answer was out', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('WHEN the socket reconnects while a submit is out and the answer is unfinished THEN one read brings the job as it now is', async () => {
+		const store = makeStore();
+		const answer = submittedJob();
+		const { replayed: _replayed, ...queued } = answer;
+		const done: Job = {
+			...queued,
+			status: 'SUCCEEDED',
+			attempts: 1,
+			startedAt: FIXTURE_TIMES.started,
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: FIXTURE_TIMES.finished,
+		};
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), done);
+
+		await answerAfter(API_ROUTES.JOBS.CREATE, answer, countSocketConnect, () =>
+			store.dispatch(
+				jobApi.endpoints.submitJob.initiate({
+					idempotencyKey: 'key-1',
+					type: 'MOCK',
+					payload: {},
+				}),
+			),
+		);
+
+		await waitFor(() =>
+			expect(cachedJob(store, answer.id)).toStrictEqual(done),
+		);
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN a submit answer takes a minute and is unfinished THEN one read brings the job, as an event kept for it may have expired', async () => {
+		vi.useFakeTimers({ toFake: ['performance'] });
+		const store = makeStore();
+		const answer = submittedJob();
+		const { replayed: _replayed, ...queued } = answer;
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(answer.id),
+			queued,
+		);
+
+		await answerAfter(
+			API_ROUTES.JOBS.CREATE,
+			answer,
+			() => vi.advanceTimersByTime(60_000),
+			() =>
+				store.dispatch(
+					jobApi.endpoints.submitJob.initiate({
+						idempotencyKey: 'key-1',
+						type: 'MOCK',
+						payload: {},
+					}),
+				),
+		);
+
+		await waitFor(() => expect(reads).toHaveLength(1));
+	});
+
+	it('WHEN the socket reconnects while a cancel is out and the answer is final THEN nothing is read', async () => {
+		const store = makeStore();
+		const cancelled = job({ status: 'CANCELLED' });
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(cancelled.id),
+			cancelled,
+		);
+
+		await answerAfter(
+			API_ROUTES.JOBS.CANCEL(cancelled.id),
+			cancelled,
+			countSocketConnect,
+			() => store.dispatch(jobApi.endpoints.cancelJob.initiate(cancelled.id)),
+		);
+
+		expect(cachedJob(store, cancelled.id)).toStrictEqual(cancelled);
+		expect(reads).toHaveLength(0);
 	});
 });
 
