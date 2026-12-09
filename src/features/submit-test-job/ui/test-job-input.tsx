@@ -1,0 +1,60 @@
+import type { ChangeEvent, JSX, Ref } from 'react';
+
+import { Input, Label, Text } from '@/shared/ui';
+
+type TestJobInputField = {
+	name: string;
+	value: string;
+	onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+	onBlur: () => void;
+	ref: Ref<HTMLInputElement>;
+	disabled?: boolean;
+};
+
+type TestJobInputProps = {
+	id: string;
+	label: string;
+	hint: string;
+	field: TestJobInputField;
+	error?: string;
+	inputMode?: 'numeric' | 'decimal';
+	placeholder?: string;
+};
+
+export function TestJobInput({
+	id,
+	label,
+	hint,
+	field,
+	error,
+	inputMode,
+	placeholder,
+}: TestJobInputProps): JSX.Element {
+	const hintId = `${id}-hint`;
+	const errorId = `${id}-error`;
+
+	return (
+		<div className="flex flex-col gap-2">
+			<Label htmlFor={id}>{label}</Label>
+			<Input
+				{...field}
+				id={id}
+				type="text"
+				inputMode={inputMode}
+				placeholder={placeholder}
+				autoComplete="off"
+				spellCheck={false}
+				aria-invalid={Boolean(error)}
+				aria-describedby={error ? `${hintId} ${errorId}` : hintId}
+			/>
+			<Text id={hintId} size="sm" variant="secondary">
+				{hint}
+			</Text>
+			{error ? (
+				<Text id={errorId} size="sm" className="text-destructive-text">
+					{error}
+				</Text>
+			) : null}
+		</div>
+	);
+}

@@ -1,0 +1,148 @@
+---
+routes:
+  - /playground
+page: playground
+status: real
+---
+
+# Playground
+
+## Purpose
+
+Lets anyone with an account start two kinds of test job — a mock job that sleeps and can fail on
+purpose, and a fake charge — to see how Relay retries, reports progress, cancels, and runs a
+request exactly once. Useful in a demo; it isn't part of the store catalog story.
+
+## Access
+
+Any signed-in user, whatever their role, from **Playground** in the navigation (right after
+Products). Each person's test jobs are their own. Signed-out visitors are sent to Sign in, and come
+back here afterwards.
+
+## User flows
+
+### Start a mock job
+
+- **Starts from:** the "Mock job" card.
+- **Goal:** watch a job run, fail and retry, report progress, or be cancelled.
+- **Steps:** change Duration, Steps, Failure rate or Max attempts if you like (they start at 5000
+  ms, 10 steps, 0 and 5) → **Submit mock job**.
+- **Result:** "Job submitted." under the form, with the job's status (Waiting, Running, Retrying,
+  Done, Failed…) and its progress, both following the job live, and **Open the job**.
+- **Next:** **Open the job** to see every attempt and to cancel it; or submit another.
+- **Blocked when:** a value is out of range (the field says so and nothing is sent); too many jobs
+  were started in the last minute (the wait shows and counts down).
+
+### Start a charge
+
+- **Starts from:** the "Charge" card.
+- **Goal:** see a payment recorded exactly once, even when a worker dies halfway.
+- **Steps:** type a Reference (an order number, say); change Amount, Delay or Max attempts if you
+  like → **Submit charge**.
+- **Result:** as for a mock job. If the job ends Done after a retry that found the payment already
+  made, "Charged exactly once: a retry found this payment already made, so Relay didn't charge it
+  again." is highlighted.
+- **Next:** **Open the job**; with a long Delay, try cancelling it there after the payment went
+  through.
+- **Blocked when:** as for a mock job.
+
+### Send the same request again
+
+- **Starts from:** **Send the same request again**, under a submitted job.
+- **Goal:** see that Relay never starts the same request twice.
+- **Steps:** read the hint under it ("It carries the same Idempotency-Key, so Relay answers with
+  this job instead of starting another.") → press it ("Sending…" while it runs).
+- **Result:** Relay answers with the same job instead of a new one: "Relay already had this
+  request; here is the same job." is highlighted, and **Open the job** still leads to that job.
+- **Next:** —
+- **Blocked when:** another request from this card is on its way; the wait after too many jobs.
+
+### Try again after no answer
+
+- **Starts from:** a submit that got no answer (connection lost, or a server failure).
+- **Goal:** start the job without starting it twice.
+- **Steps:** read the message → press the submit button again without changing the values.
+- **Result:** the job, or, if Relay had received the first try, that same job with "Relay already
+  had this request; here is the same job."
+- **Next:** —
+- **Blocked when:** — (changing a value first makes it a new request, which may start a second
+  job if the first try did reach Relay).
+
+## What's on the page
+
+The title "Playground", with "Start test jobs to see how Relay runs work: retries, progress,
+cancelling, and requests that take effect exactly once. Relay accepts up to 60 new jobs a minute
+from your account." Below it, a note: **Test jobs share the queue with real work** — "Mock jobs
+and charges wait in the same queue, for the same workers, as imports, image batches and pipeline
+summaries. While a long test job runs it holds a worker, so real work may start later." Then two
+cards side by side (stacked on narrow screens): **Mock job** and **Charge**, each with its form,
+its submit button and, once something was submitted, the result under the form.
+
+## Fields, filters & statuses
+
+| Name            | Type   | Required | Rules / meaning                                                                                                                                                          |
+| --------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Duration (ms)   | Field  | Always   | Mock job. A whole number from 0 to 60,000; starts at 5000. "Enter a whole number of milliseconds from 0 to 60,000."                                                      |
+| Steps           | Field  | Always   | Mock job. A whole number from 1 to 100; starts at 10. The sleep is split into this many steps, each reported as progress. "Enter a whole number of steps from 1 to 100." |
+| Failure rate    | Field  | Always   | Mock job. A number from 0 (never) to 1 (always), decimals allowed; starts at 0. The chance each attempt fails on purpose. "Enter a number from 0 to 1, such as 0.3."     |
+| Amount (cents)  | Field  | Always   | Charge. A whole number of cents above 0; starts at 1999. "Enter a whole number of cents above 0."                                                                        |
+| Reference       | Field  | Always   | Charge. Spaces around it are dropped; 1–200 characters; empty at first. "Enter a reference." / "Use 200 characters or fewer."                                            |
+| Delay (ms)      | Field  | Always   | Charge. How long it keeps running after the payment is recorded: a whole number from 0 to 60,000; starts at 0. "Enter a whole number of milliseconds from 0 to 60,000."  |
+| Max attempts    | Field  | Always   | Both cards. How many times Relay tries before the job counts as failed: a whole number from 1 to 20; starts at 5. "Enter a whole number of attempts from 1 to 20."       |
+| Status (result) | Status | —        | The submitted job's status, live: **Waiting**, **Retrying**, **Running**, **Stopping…**, **Done**, **Failed** or **Cancelled**, as on the job's own page.                |
+
+## States & messages
+
+| State                      | When                                                             | What the user sees                                                                                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Submitting                 | A submit is on its way                                           | The button reads "Submitting…" and is disabled; a second click starts nothing                                                                                                                                                   |
+| Field errors               | A value is out of range                                          | The message under each field; nothing is sent                                                                                                                                                                                   |
+| Field errors from Relay    | Relay refuses a value the form let through                       | Relay's message under the field; one it can't place shows above the button; "Some fields aren't valid." when Relay names no field                                                                                               |
+| Success                    | A job was started                                                | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows every attempt, and lets you cancel it."), **Send the same request again**                                                      |
+| Same job                   | Relay had already received this request                          | "Relay already had this request; here is the same job." highlighted, with that job                                                                                                                                              |
+| Charged exactly once       | A charge ended Done after a retry found the payment already made | "Charged exactly once: a retry found this payment already made, so Relay didn't charge it again." highlighted                                                                                                                   |
+| Too many requests, waiting | Too many jobs were started in the last minute                    | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons and **Send the same request again** disabled until it ends                                                                          |
+| Too many requests, no wait | Relay refuses without saying how long to wait                    | "Too many requests — try again shortly."; the button stays usable                                                                                                                                                               |
+| No answer                  | The connection failed, or Relay failed on its side               | "Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}"), then "Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one." |
+| Request mix-up             | Relay saw the same request id with other values                  | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
+| Unexpected failure         | Anything else                                                    | "Something went wrong. Reference: {reference}"                                                                                                                                                                                  |
+
+## Known limitations
+
+- A mock job's failures are random: with a failure rate between 0 and 1, how many attempts fail
+  differs from run to run.
+- The exactly-once highlight on a charge shows only when a worker really died halfway through it;
+  the playground can't make that happen.
+- Leaving or reloading the page clears the results; the jobs themselves stay, in Jobs.
+- Test jobs show in Jobs and Failed jobs beside real work, and nothing marks them as tests apart
+  from their type (Mock job, Charge).
+
+## For developers
+
+- **Code:** `src/_pages/playground` — `PlaygroundPage` (a server component) with the shared-queue
+  note, composing `SubmitTestJob` from `features/submit-test-job`: one `MockJobForm` and one
+  `ChargeJobForm`, each a react-hook-form + Zod form (`model/submit-test-job.schema.ts`) over
+  `useTestJobSubmission`, and `SubmittedTestJob` for the result. Route file:
+  `app/(dashboard)/playground/page.tsx`. Nav entry: `src/widgets/app-shell/config/nav-items.ts`.
+- **Data:** `POST /jobs` through `useSubmitJob` (`entities/job`), which invalidates `{Job,'LIST'}`
+  and upserts `getJob` from the answer. The result reads the job with `useJob(id)`: the upserted
+  entry, so no `GET`, then kept current by `job.updated` from the socket.
+- **Spec:** [`docs/specs/job-actions.md`](../specs/job-actions.md) — cancelling a mock job or a
+  charge (safe points, a charge whose payment went through).
+- **Gotchas:**
+  - One `Idempotency-Key` per submit (`useIdempotencyKey`). After a failure the key is kept with
+    the request it was sent with: a submit with the same values reuses it, different values get a
+    new one, so the key never goes out with another body (`422 IDEMPOTENCY_KEY_REUSED`). It is
+    dropped after success and after `IDEMPOTENCY_KEY_REUSED`. "Send the same request again" resends
+    the answered request with its own key on purpose, to show `replayed: true`.
+  - Double submits: a ref guard covers the render before the button disables, and the button
+    ignores a double click's second click (`event.detail > 1`), which a fast local answer would
+    otherwise let through as a new submit.
+  - The `429` wait (`useRetryAfterCountdown`) is held by `SubmitTestJob` and shared by both cards:
+    they post to the same route, whose counter the wait is about. `MOCK` and `CHARGE` have no
+    per-account cap.
+  - Inputs are text fields (`inputMode` numeric or decimal); the schema trims them and turns them
+    into numbers, so an empty field fails instead of becoming 0. The ranges mirror the API's
+    (`relay-api` `src/jobs/jobs.schema.ts`), whole numbers included.
+  - Every failure shows in the card (`handledCodes` lists all codes); only a network failure also
+    toasts, from the error middleware.

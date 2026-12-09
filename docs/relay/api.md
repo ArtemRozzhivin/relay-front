@@ -327,13 +327,13 @@ typing them `unknown` everywhere.
 Headers: `Idempotency-Key`. Answers **202** `SubmittedJob`, for a first submit and a replay alike.
 
 ```ts
-type SubmitJob = { maxAttempts?: number /* 1–20, default 5 */ } & (
+type SubmitJob = { maxAttempts?: number /* whole, 1–20, default 5 */ } & (
 	| {
 			type: 'MOCK';
 			payload: {
-				durationMs?: number /* 0–60000, def 10 */;
+				durationMs?: number /* whole, 0–60000, def 10 */;
 				failureRate?: number /* 0–1, def 0 */;
-				steps?: number; /* 1–100, def 1 */
+				steps?: number; /* whole, 1–100, def 1 */
 			};
 	  }
 	| {
@@ -341,7 +341,7 @@ type SubmitJob = { maxAttempts?: number /* 1–20, default 5 */ } & (
 			payload: {
 				amountCents: number /* integer > 0 */;
 				reference: string /* 1–200 */;
-				delayMs?: number; /* 0–60000, def 0 */
+				delayMs?: number; /* whole, 0–60000, def 0 */
 			};
 	  }
 	| {

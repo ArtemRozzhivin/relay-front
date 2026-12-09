@@ -1931,7 +1931,7 @@ below it ([Branch model](#branch-model)).
 
 ### Tasks
 
-- [ ] **F9.1 · Playground** · lane X · deps G3 · W6 · parallel-safe
+- [x] **F9.1 · Playground** · lane X · deps G3 · W6 · parallel-safe
   - **Files:** `src/features/submit-test-job/**`, `src/_pages/playground/**`,
     `app/(dashboard)/playground/page.tsx`, `docs/pages/playground.md`.
   - **Build:** MOCK and CHARGE forms with the API's ranges (`docs/relay/api.md:331-366`), one
