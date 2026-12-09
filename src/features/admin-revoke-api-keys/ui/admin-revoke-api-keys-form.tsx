@@ -57,7 +57,8 @@ export function AdminRevokeApiKeysForm({
 					: ADMIN_REVOKE_COPY.everyAccountBody}
 			</Text>
 			{recounted ? (
-				<Text role="status" variant="secondary">
+				// An alert is read out on insertion, and this comes just before an irreversible revoke.
+				<Text role="alert" variant="secondary">
 					{ADMIN_REVOKE_COPY.recounted}
 				</Text>
 			) : null}

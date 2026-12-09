@@ -498,7 +498,9 @@ describe('AdminRevokeApiKeys: the count belongs to its filter', () => {
 		await waitFor(() =>
 			expect(screen.getByRole('dialog')).toHaveAccessibleName('Revoke 5 keys?'),
 		);
-		expect(screen.getByRole('dialog')).toHaveTextContent(
+		expect(
+			within(screen.getByRole('dialog')).getByRole('alert'),
+		).toHaveTextContent(
 			'Keys may have changed since the first count, so it was checked again. Check the number, then revoke.',
 		);
 		expect(revoke.revokes()).toHaveLength(0);
