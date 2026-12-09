@@ -2,6 +2,7 @@ import { api } from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 
 import type { GetPipelineResponse } from '../model/get-pipeline';
+import { countedJobEvents } from '../model/job-event-count';
 import type { Pipeline } from '../model/pipeline';
 import type {
 	StartedPipeline,
@@ -29,17 +30,27 @@ export const pipelineApi = api.injectEndpoints({
 			transformResponse: (response: StartPipelineResponse) => response.data,
 			invalidatesTags: [{ type: 'Job', id: 'LIST' }],
 			async onQueryStarted(_args, { dispatch, queryFulfilled }) {
+				const eventsBefore = countedJobEvents();
 				try {
 					const {
 						data: { replayed: _replayed, ...pipeline },
 					} = await queryFulfilled;
-					dispatch(
+					await dispatch(
 						pipelineApi.util.upsertQueryData(
 							'getPipeline',
 							pipeline.id,
 							pipeline,
 						),
 					);
+					// Events name no pipeline, so one that beat the answer found nothing to refresh.
+					if (countedJobEvents() !== eventsBefore) {
+						dispatch(
+							pipelineApi.endpoints.getPipeline.initiate(pipeline.id, {
+								subscribe: false,
+								forceRefetch: true,
+							}),
+						);
+					}
 				} catch {
 					// The caller gets the failure from the mutation's own result.
 				}

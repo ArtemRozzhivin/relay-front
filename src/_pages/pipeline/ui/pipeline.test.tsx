@@ -3,9 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import { type AppStore, makeStore } from '@/app/store';
+
 import type { Job } from '@/entities/job';
 import {
 	type Pipeline,
+	pipelineApi,
 	type PipelineJobCounts,
 	refreshUnfinishedPipelines,
 } from '@/entities/pipeline';
@@ -15,12 +18,16 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import {
+	fakeUuid,
 	FIXTURE_TIMES,
 	job,
 	jobError,
 	type JobFixture,
 	jobUpdatedEvent,
 	pipeline,
+	pipelineSummary,
+	startedPipeline,
+	uploadSlip,
 } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -141,9 +148,10 @@ function aiBatch(
 const filled = (count: number, make: () => Job): Job[] =>
 	Array.from({ length: count }, make);
 
-function renderPage(id: string) {
+function renderPage(id: string, store?: AppStore) {
 	return renderWithProviders(<PipelinePage id={id} />, {
 		preloadedState: signedInState(),
+		store,
 	});
 }
 
@@ -332,6 +340,87 @@ describe('PipelinePage: a FAILED pipeline — PIPE-07, U13', () => {
 		).toBeNull();
 		await settle();
 		expect(deadSearches).toStrictEqual([]);
+	});
+
+	it('WHEN an all-bad import fails the pipeline before the start’s answer is handled THEN the page opened after it turns FAILED without a reload (PIPE-08)', async () => {
+		const store = makeStore(signedInState());
+		const { replayed: _replayed, ...answered } = startedPipeline();
+		const failed: Pipeline = {
+			...answered,
+			status: 'FAILED',
+			jobs: {
+				'import.csv': { DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			summary: pipelineSummary('FAILED'),
+			finishedAt: FIXTURE_TIMES.finished,
+		};
+		const deadImport = importOf(failed, {
+			status: 'DEAD_LETTERED',
+			error: jobError('TERMINAL_FAILURE', {
+				message: 'Most of the first rows are invalid',
+			}),
+		});
+		const finalize = job({
+			type: 'pipeline.finalize',
+			status: 'SUCCEEDED',
+			pipelineId: failed.id,
+		});
+		let releaseStart: () => void = () => {};
+		const startHeld = new Promise<void>((resolve) => {
+			releaseStart = resolve;
+		});
+		const starts: string[] = [];
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.PIPELINES.CREATE}`, async () => {
+				starts.push(answered.id);
+				await startHeld;
+				return ok({ ...answered, replayed: false }, { status: 202 });
+			}),
+		);
+		let releaseRead: () => void = () => {};
+		const readHeld = new Promise<void>((resolve) => {
+			releaseRead = resolve;
+		});
+		const gets: string[] = [];
+		server.use(
+			http.get(`${apiUrl}/pipelines/:id`, async ({ params }) => {
+				gets.push(String(params.id));
+				await readHeld;
+				return ok(failed);
+			}),
+		);
+		answerImportJob(failed, deadImport);
+		answerDeadLetters();
+		answerAiJobs([[]]);
+
+		const started = store.dispatch(
+			pipelineApi.endpoints.startPipeline.initiate({
+				key: uploadSlip().key,
+				idempotencyKey: fakeUuid(),
+			}),
+		);
+		await waitFor(() => expect(starts).toHaveLength(1));
+		for (const event of [
+			jobUpdatedEvent(deadImport, { status: 'RUNNING' }),
+			jobUpdatedEvent(deadImport),
+			jobUpdatedEvent(finalize, { status: 'RUNNING' }),
+			jobUpdatedEvent(finalize),
+		]) {
+			store.dispatch(refreshUnfinishedPipelines(event));
+		}
+		releaseStart();
+		await act(async () => {
+			await started;
+		});
+		renderPage(answered.id, store);
+
+		await screen.findByRole('heading', { level: 1, name: 'Pipeline' });
+		expect(screen.queryByText('This pipeline failed')).toBeNull();
+
+		releaseRead();
+		expect(await screen.findByText('This pipeline failed')).toBeInTheDocument();
+		expect(gets).toStrictEqual([answered.id]);
 	});
 });
 

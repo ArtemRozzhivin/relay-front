@@ -5,6 +5,7 @@ import type { JobStatus, JobUpdatedEvent } from '@/entities/job/@x/pipeline';
 import type { InvalidationTag } from '@/shared/api';
 
 import { pipelineApi } from '../api/pipeline';
+import { countJobEvent } from './job-event-count';
 import type { Pipeline } from './pipeline';
 
 type PipelineCacheState = Parameters<
@@ -32,19 +33,21 @@ function isUnfinished({ status, jobs }: Pipeline): boolean {
 	);
 }
 
-// The event names no pipeline, so every event refreshes each unfinished one in the cache.
+// The event names no pipeline, so every event refreshes each cached one unfinished or loading.
 export const refreshUnfinishedPipelines =
 	(_event: JobUpdatedEvent): RefreshUnfinishedPipelinesThunk =>
 	(_dispatch, getState) => {
+		countJobEvent();
 		const state = getState();
 
 		return pipelineApi.util
 			.selectCachedArgsForQuery(state, 'getPipeline')
 			.flatMap((id): InvalidationTag[] => {
-				const { data } = pipelineApi.endpoints.getPipeline.select(id)(state);
+				const { data, isLoading } =
+					pipelineApi.endpoints.getPipeline.select(id)(state);
+				// A first read still on its way may predate this event, and the event may be the last.
+				const due = data === undefined ? isLoading : isUnfinished(data);
 
-				return data !== undefined && isUnfinished(data)
-					? [{ type: 'Pipeline', id }]
-					: [];
+				return due ? [{ type: 'Pipeline', id }] : [];
 			});
 	};

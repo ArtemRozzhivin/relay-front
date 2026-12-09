@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -194,6 +194,47 @@ describe('refreshUnfinishedPipelines', () => {
 		expect(store.dispatch(refreshUnfinishedPipelines(ANY_EVENT))).toStrictEqual(
 			[],
 		);
+	});
+
+	it('WHEN a pipeline’s first read is still on its way THEN any event returns its tag, and the pipeline refetches once that read lands', async () => {
+		const running = pipeline({ status: 'RUNNING' });
+		const failed: Pipeline = {
+			...pipeline({ status: 'FAILED' }),
+			id: running.id,
+			importJobId: running.importJobId,
+		};
+		let release: () => void = () => {};
+		const firstReadHeld = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(running.id)}`,
+				async () => {
+					const answer = reads.length === 0 ? running : failed;
+					reads.push(answer);
+					if (answer === running) await firstReadHeld;
+					return ok(answer);
+				},
+			),
+		);
+		const { store, result } = renderHookWithProviders(
+			() => useGetPipeline(running.id),
+			{ preloadedState: signedInState() },
+		);
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		const tags = store.dispatch(refreshUnfinishedPipelines(ANY_EVENT));
+		expect(tags).toStrictEqual([{ type: 'Pipeline', id: running.id }]);
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(tags));
+		});
+		release();
+
+		await waitFor(() => expect(result.current.pipeline?.status).toBe('FAILED'));
+		expect(reads).toHaveLength(2);
 	});
 
 	it('WHEN it runs on a burst of events THEN it sends no request and invalidates nothing itself', async () => {

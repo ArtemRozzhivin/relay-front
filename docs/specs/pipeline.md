@@ -132,10 +132,10 @@ counts; it never derives or "corrects" one from another.
 ### 2. Live behaviour
 
 - **Refetching** ([`realtime.md`](realtime.md) R8, RT-11, PIPE-08): on **any** `job.updated`, every
-  cached `getPipeline(id)` that is `RUNNING`, or whose counts hold a `QUEUED` or `RUNNING` job,
-  is refetched, batched to about once a second. A final pipeline with nothing unfinished is left
-  alone. The import job follows its own events (R1–R7: its status and `progress` are patched into
-  `getJob(id)`). A reconnect refetches both.
+  cached `getPipeline(id)` that is `RUNNING`, or whose counts hold a `QUEUED` or `RUNNING` job, or
+  whose first read is still on its way, is refetched, batched to about once a second. A final
+  pipeline with nothing unfinished is left alone. The import job follows its own events (R1–R7:
+  its status and `progress` are patched into `getJob(id)`). A reconnect refetches both.
 - **A quiet import (R14).** The import reports progress after every 500 rows. After its last
   batch it writes the error report, reads the file again to plan the batches and fans out, with
   no event for a while (`import-csv.handler.ts:164, 255-275`). When a `RUNNING` import's progress
@@ -176,7 +176,7 @@ counts; it never derives or "corrects" one from another.
 
 | From                      | Event                                       | To                                                                   | Side effects                                                 |
 | ------------------------- | ------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
-| —                         | `POST /pipelines` answers `202`             | `RUNNING`; Import Waiting, batch stages "Waiting for the import"     | `startPipeline` upserts `getPipeline`                        |
+| —                         | `POST /pipelines` answers `202`             | `RUNNING`; Import Waiting, batch stages "Waiting for the import"     | `getPipeline` upserted; a read if events beat it (R8)        |
 | Import Waiting            | The import starts and reports rows          | Import Running, "{n} rows read"                                      | `getJob` patched by events; the pipeline refetched (R8)      |
 | Import Running            | No progress for 10 s                        | + "Finishing import…"                                                | —                                                            |
 | Import Running            | It fans out (no event of its own)           | Batch stages Running, or Nothing to do                               | Seen at the next refetch: the batches' own events trigger it |
@@ -213,6 +213,7 @@ counts; it never derives or "corrects" one from another.
 | The import job isn't loaded (yet), or failed to load                                                       | The import stage's status comes from the pipeline's counts                                                              | The badge only: no rows, no samples, no download               |
 | The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                  |
 | A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary **Failed** |
+| The import fails before the start's answer is handled (an all-bad file, an idle worker)                    | The answer shows, then one read brings `FAILED` ([`realtime.md`](realtime.md) R8)                                       | Running, then "This pipeline failed"                           |
 | A `FAILED` pipeline's import is retried and succeeds                                                       | No batch is written                                                                                                     | Import Done; batch stages still Not started                    |
 | `COMPLETED_WITH_ERRORS` with `failedBatches: 0`                                                            | Status shown as given; stages from the counts                                                                           | Every stage Done; Summary **Completed with errors**            |
 | A batch failed, then was retried to success after the pipeline finished                                    | Stage from the counts, summary unchanged                                                                                | The stage Done; the summary still counts the failed batch      |
