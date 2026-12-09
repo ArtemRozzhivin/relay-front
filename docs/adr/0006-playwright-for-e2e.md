@@ -56,9 +56,10 @@ browsers, not in jsdom:
 ## Consequences
 
 - Every journey runs three times; with the API's worker (5 jobs at once by default) the suite
-  takes about two minutes locally without the import journey, and it can't run in CI until a job
-  starts the API stack (Postgres, Redis, the API with `RATE_LIMITS=false`, the worker with
-  `LLM_PROVIDER=fake`).
+  takes about two minutes locally without the import journey. In CI, `.github/workflows/e2e.yml`
+  starts the API stack itself (`e2e/stack/`: relay-api's images at a pinned commit, Postgres,
+  Redis, RustFS for S3), and WebKit runs there against a dev server, because it drops the
+  production build's `Secure` refresh cookie on `http://localhost`.
 - Browsers are installed per machine with `npx playwright install chromium firefox webkit`
   (Playwright doesn't download them on `npm ci`).
 - A test that fails in one engine only is reported with its trace, never skipped silently;

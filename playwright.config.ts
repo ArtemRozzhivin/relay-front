@@ -1,10 +1,25 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { BASE_URL } from './e2e/support/env';
+import { BASE_URL, WEBKIT_BASE_URL } from './e2e/support/env';
 
 const CI = Boolean(process.env.CI);
 
 const A11Y_SPEC = /a11y\.spec\.ts$/;
+
+const SERVER_TIMEOUT_MS = 120_000;
+
+// A production build's refresh cookie is Secure, which WebKit drops on http://localhost; a dev server's isn't.
+const webkitDevServer =
+	WEBKIT_BASE_URL === BASE_URL
+		? []
+		: [
+				{
+					command: `npx next dev --turbopack -p ${new URL(WEBKIT_BASE_URL).port}`,
+					url: WEBKIT_BASE_URL,
+					reuseExistingServer: !CI,
+					timeout: SERVER_TIMEOUT_MS,
+				},
+			];
 
 export default defineConfig({
 	testDir: './e2e',
@@ -15,7 +30,11 @@ export default defineConfig({
 	workers: CI ? 2 : 4,
 	timeout: 120_000,
 	expect: { timeout: 15_000 },
-	reporter: [['list'], ['html', { open: 'never' }]],
+	reporter: [
+		...(CI ? [['github'] as const] : []),
+		['list'],
+		['html', { open: 'never' }],
+	],
 	use: {
 		baseURL: BASE_URL,
 		trace: 'retain-on-failure',
@@ -30,14 +49,17 @@ export default defineConfig({
 		},
 		{
 			name: 'webkit',
-			use: { ...devices['Desktop Safari'] },
+			use: { ...devices['Desktop Safari'], baseURL: WEBKIT_BASE_URL },
 			testIgnore: A11Y_SPEC,
 		},
 	],
-	webServer: {
-		command: 'npm run start',
-		url: BASE_URL,
-		reuseExistingServer: !CI,
-		timeout: 120_000,
-	},
+	webServer: [
+		{
+			command: 'npm run start',
+			url: BASE_URL,
+			reuseExistingServer: !CI,
+			timeout: SERVER_TIMEOUT_MS,
+		},
+		...webkitDevServer,
+	],
 });

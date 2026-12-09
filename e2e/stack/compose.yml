@@ -1,0 +1,138 @@
+# The Relay stack the e2e suite runs against in CI, and that a developer can boot the same way:
+# Postgres, Redis, an S3-compatible store, relay-api's migrations, its API and its worker.
+# Started through ./stack.sh, which also makes the bucket ready and can add an ADMIN account.
+#
+# Every service shares the host's network: the API signs upload and download links for the S3
+# store's address, and the browser, the API and the worker must all reach it at that same
+# localhost address. Host networking works as such on Linux (CI); Docker Desktop needs it turned on.
+name: relay-e2e
+
+x-relay-api: &relay-api
+  image: relay-api:e2e
+  build:
+    context: ${RELAY_API_DIR:-../../../relay-api}
+    target: runtime
+  network_mode: host
+  restart: 'no'
+
+x-relay-env: &relay-env
+  LOG_LEVEL: info
+  DATABASE_URL: postgresql://relay:relay@localhost:${E2E_PG_PORT:-5432}/relay
+  REDIS_URL: redis://localhost:${E2E_REDIS_PORT:-6379}
+  AWS_REGION: eu-central-1
+  S3_BUCKET: relay-e2e
+  S3_ENDPOINT: http://localhost:${E2E_S3_PORT:-9000}
+  # Not secrets: the store lives for one run and holds nothing else.
+  AWS_ACCESS_KEY_ID: relay-e2e
+  AWS_SECRET_ACCESS_KEY: relay-e2e-secret-key
+  LLM_PROVIDER: fake
+  TEST_JOB_TYPES: 'true'
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    network_mode: host
+    command: ['postgres', '-p', '${E2E_PG_PORT:-5432}']
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: relay
+      POSTGRES_DB: relay
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U relay -d relay -p ${E2E_PG_PORT:-5432}']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    network_mode: host
+    command: ['redis-server', '--port', '${E2E_REDIS_PORT:-6379}', '--save', '']
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-p', '${E2E_REDIS_PORT:-6379}', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # MinIO's images are gone from the registries; RustFS speaks the same S3, presigned POST
+  # policies and bucket CORS included.
+  s3:
+    image: rustfs/rustfs:1.0.7
+    network_mode: host
+    environment:
+      RUSTFS_ADDRESS: ':${E2E_S3_PORT:-9000}'
+      RUSTFS_REGION: eu-central-1
+      RUSTFS_ACCESS_KEY: relay-e2e
+      RUSTFS_SECRET_KEY: relay-e2e-secret-key
+      RUSTFS_CONSOLE_ENABLE: 'false'
+    tmpfs:
+      # Owned by the image's rustfs user, which can't write a root-owned mount.
+      - /data:uid=10001,gid=10001
+    healthcheck:
+      test:
+        ['CMD', 'curl', '-fsS', 'http://localhost:${E2E_S3_PORT:-9000}/health']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The bucket, and the CORS that lets the dashboard's pages post uploads to it.
+  bucket:
+    <<: *relay-api
+    command: ['node', '/app/stack/bucket.mjs']
+    volumes:
+      - ./bucket.mjs:/app/stack/bucket.mjs:ro
+    environment:
+      <<: *relay-env
+      BUCKET_CORS_ORIGINS: ${E2E_APP_ORIGINS:-http://localhost:3001}
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  migrate:
+    image: relay-api:e2e-migrate
+    build:
+      context: ${RELAY_API_DIR:-../../../relay-api}
+      target: migrate
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql://relay:relay@localhost:${E2E_PG_PORT:-5432}/relay
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *relay-api
+    command: ['node', 'dist/main.js']
+    environment:
+      <<: *relay-env
+      PORT: ${E2E_API_PORT:-3000}
+      JWT_ACCESS_SECRET: relay-e2e-access-secret-not-a-real-one
+      JWT_REFRESH_SECRET: relay-e2e-refresh-secret-not-a-real-one
+      CORS_ORIGINS: ${E2E_APP_ORIGINS:-http://localhost:3001}
+      # Every test registers and signs in its own account, all from one address.
+      RATE_LIMITS: 'false'
+    depends_on: &relay-ready
+      migrate:
+        condition: service_completed_successfully
+      bucket:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:${E2E_API_PORT:-3000}/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  worker:
+    <<: *relay-api
+    command: ['node', 'dist/worker.js']
+    environment:
+      <<: *relay-env
+    depends_on: *relay-ready

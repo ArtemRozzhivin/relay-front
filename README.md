@@ -66,18 +66,45 @@ import journey) runs in Chromium only. Why Playwright:
 
 The optional switches are read from the shell, not from `.env.local` (`.env.example` lists them):
 
-| Variable                                 | Default                 | What it does                                                                                                                             |
-| ---------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)                                          |
-| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names                                                     |
-| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                 |
-| `E2E_TEST_JOB_TYPES`                     | on                      | `0` skips the Playground journeys and its axe audit, for an app built without the Playground (the API still needs `MOCK` jobs for setup) |
-| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                         |
+| Variable                                 | Default                 | What it does                                                                                                                                                                                    |
+| ---------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)                                                                                                 |
+| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names                                                                                                            |
+| `E2E_WEBKIT_BASE_URL`                    | `E2E_BASE_URL`          | Another address for the WebKit project, where Playwright starts a dev server: WebKit drops a production build's `Secure` refresh cookie on `http://localhost` (CI sets `http://localhost:3002`) |
+| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                                                                        |
+| `E2E_TEST_JOB_TYPES`                     | on                      | `0` skips the Playground journeys and its axe audit, for an app built without the Playground (the API still needs `MOCK` jobs for setup)                                                        |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                                                                                |
 
 **Reading the result.** The terminal lists each test per project. A failed test keeps its trace and
 screenshot under `test-results/`; `npm run e2e:report` opens the HTML report, where each test shows
 them, and each axe test its violations as the `axe-violations` attachment.
 `npx playwright show-trace <trace.zip>` opens a trace directly.
+
+### In CI
+
+`.github/workflows/e2e.yml` runs the whole suite, the import and admin journeys included, on every
+pull request, every push to `main` and on demand:
+
+1. It checks out relay-api at the commit `RELAY_API_REF` names (top of the workflow) beside this
+   repository, and builds its Dockerfile's `runtime` and `migrate` targets, cached in GitHub's cache.
+2. `e2e/stack/stack.sh up` starts `e2e/stack/compose.yml` on the host network: Postgres, Redis,
+   [RustFS](https://github.com/rustfs/rustfs) as the S3 store (MinIO's images are gone), the bucket
+   with CORS for the dashboard, the migrations, the API (`RATE_LIMITS=false`,
+   `TEST_JOB_TYPES=true`) and the worker (`LLM_PROVIDER=fake`). `stack.sh admin` registers an
+   account and promotes it to ADMIN by SQL.
+3. It builds the dashboard and runs `npx playwright test` with `CI` set: two workers, one retry,
+   Chromium and Firefox on the production build (`npm run start`, 3001), WebKit on a dev server
+   (3002).
+
+**Reading a failure.** The run's summary lists each failed test, with its file and line. The
+`playwright-report` artifact holds the HTML report and `test-results/` (traces, screenshots); open
+it with `npx playwright show-report <unzipped folder>/playwright-report`, or a trace with
+`npx playwright show-trace`. When a step fails, the **Relay logs** step prints the API's, the
+worker's and the setup steps' logs. A test that passes on its retry is marked flaky in the report.
+
+The same stack boots on a Linux machine (or Docker Desktop with host networking turned on) with
+`e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`; the script's header lists the ports it can
+move to beside a running dev stack.
 
 ## Stack
 
@@ -102,7 +129,7 @@ src/
   __tests__/              # Vitest setup and test utilities
 docs/                     # the Relay guide, requirements, plan, architecture, page docs, flow specs
 plop/                     # generator templates for `npm run g`
-e2e/                      # Playwright journeys against the real API; e2e/support holds fixtures and helpers
+e2e/                      # Playwright journeys against the real API; e2e/support holds fixtures and helpers, e2e/stack the CI stack
 ```
 
 > **Why `_pages`?** Next.js reserves `src/pages` for its legacy Pages Router. FSD's official Next.js guide recommends the underscore prefix. Import via `@/_pages/<slice>`.
@@ -159,7 +186,7 @@ Every script is explained in `docs/SCRIPTS.md`.
 - **ESLint `boundaries`** — downward-only imports + public-API-only entry points (covers every layer incl. `_pages`).
 - **Steiger** — FSD-specific structural checks (`app`, `widgets`, `features`, `entities`, `shared`).
 - **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (format + lint + steiger + type-check + test + build).
-- **CI** — `.github/workflows/ci.yml` runs type-check, lint, lint:fsd, test, format:check and build on Node 24, for every pull request and every push to `main`. No e2e yet: it needs the API stack.
+- **CI** — `.github/workflows/ci.yml` runs type-check, lint, lint:fsd, test, format:check and build on Node 24, for every pull request and every push to `main`. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
 - **Editor** — in VS Code / Cursor, accept the recommended extensions (Prettier, ESLint, Tailwind CSS IntelliSense) for format-on-save; `.editorconfig` covers other editors.
 
 ## Docker: don't rely on it yet
