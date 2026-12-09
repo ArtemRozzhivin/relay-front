@@ -11,23 +11,21 @@ const TABBABLE = [
 	'[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+// Nearest first, those before the node ahead of those after it: whichever survives the commit wins.
 function tabbableNeighbours(node: HTMLElement): HTMLElement[] {
-	let previous: HTMLElement | null = null;
-	let next: HTMLElement | null = null;
+	const before: HTMLElement[] = [];
+	const after: HTMLElement[] = [];
 	for (const candidate of document.querySelectorAll<HTMLElement>(TABBABLE)) {
 		if (node.contains(candidate)) continue;
 		if (
 			node.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_PRECEDING
 		) {
-			previous = candidate;
+			before.push(candidate);
 		} else {
-			next = candidate;
-			break;
+			after.push(candidate);
 		}
 	}
-	return [previous, next].filter(
-		(candidate): candidate is HTMLElement => candidate !== null,
-	);
+	return [...before.reverse(), ...after];
 }
 
 function focusFirst(candidates: HTMLElement[]): void {
@@ -40,8 +38,8 @@ function focusFirst(candidates: HTMLElement[]): void {
 
 /**
  * A ref for a control that can remove itself once used (a Retry whose job no longer fails, a
- * Load more on the last page). If it holds focus when it goes, focus moves to the control before
- * it, or else the one after it, instead of falling to the page's body.
+ * Load more on the last page). If it holds focus when it goes, focus moves to the nearest control
+ * before it that is still there, or else after it, instead of falling to the page's body.
  */
 export function useFocusRescue<T extends HTMLElement>(): RefCallback<T> {
 	return useCallback((node: T | null) => {
