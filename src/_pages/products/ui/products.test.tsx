@@ -10,6 +10,7 @@ import { apiUrl, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import {
+	fakeUuid,
 	job,
 	pipeline,
 	product,
@@ -369,7 +370,7 @@ describe('ProductsPage expired image links', () => {
 		count: number,
 		hold: (request: number) => Promise<void> = async () => {},
 	): number[] {
-		const ids = Array.from({ length: count }, (_, index) => `product-${index}`);
+		const ids = Array.from({ length: count }, () => fakeUuid());
 		const requestedAt: number[] = [];
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async () => {

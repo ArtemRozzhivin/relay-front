@@ -11,6 +11,8 @@ import {
 	SESSION_ROUTES,
 } from '@/shared/config';
 
+import { job, relayUser, submittedJob } from '@/__tests__/fixtures';
+
 import { api } from './api';
 import { getRelayError } from './api-error';
 import { baseQuery } from './base-query';
@@ -53,8 +55,8 @@ function fakeApi(
 	};
 }
 
-const ok = (data: unknown) =>
-	HttpResponse.json({ success: true, data, requestId: REQUEST_ID });
+const ok = (data: unknown, status = 200) =>
+	HttpResponse.json({ success: true, data, requestId: REQUEST_ID }, { status });
 
 function fail(
 	status: number,
@@ -190,10 +192,7 @@ describe('baseQuery — headers', () => {
 		server.use(
 			http.post(`${API_URL}${API_ROUTES.AUTH.REGISTER}`, ({ request }) => {
 				hasAuthorization = request.headers.has('Authorization');
-				return HttpResponse.json(
-					{ success: true, data: {}, requestId: REQUEST_ID },
-					{ status: 201 },
-				);
+				return ok(relayUser(), 201);
 			}),
 		);
 		setAccessToken(TOKEN);
@@ -218,7 +217,7 @@ describe('baseQuery — headers', () => {
 			http.post(`${API_URL}${API_ROUTES.JOBS.CREATE}`, async ({ request }) => {
 				contentType = request.headers.get('Content-Type');
 				body = await request.json();
-				return ok({});
+				return ok(submittedJob(), 202);
 			}),
 		);
 
@@ -240,7 +239,7 @@ describe('baseQuery — headers', () => {
 			http.post(`${API_URL}${API_ROUTES.JOBS.CANCEL(id)}`, ({ request }) => {
 				contentType = request.headers.get('Content-Type');
 				credentials = request.credentials;
-				return ok({});
+				return ok(job({ id, status: 'CANCELLED' }), 202);
 			}),
 		);
 
@@ -410,10 +409,7 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 					body: await request.json(),
 				});
 				return authorization === `Bearer ${NEW_TOKEN}`
-					? HttpResponse.json(
-							{ success: true, data: { id: JOB_ID }, requestId: REQUEST_ID },
-							{ status: 202 },
-						)
+					? ok(submittedJob({ id: JOB_ID }), 202)
 					: unauthorized();
 			}),
 		);
@@ -454,17 +450,25 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 	it('WHEN two requests meet 401 together THEN one refresh serves both', async () => {
 		let rejected = 0;
 		const bothRejected = deferred();
-		const answer = ({ request }: { request: Request }) => {
-			if (request.headers.get('Authorization') === `Bearer ${NEW_TOKEN}`) {
-				return ok({ items: [], nextCursor: null });
-			}
-			rejected += 1;
-			if (rejected === 2) bothRejected.resolve();
-			return unauthorized();
-		};
+		const answer =
+			(data: unknown) =>
+			({ request }: { request: Request }) => {
+				if (request.headers.get('Authorization') === `Bearer ${NEW_TOKEN}`) {
+					return ok(data);
+				}
+				rejected += 1;
+				if (rejected === 2) bothRejected.resolve();
+				return unauthorized();
+			};
 		server.use(
-			http.get(`${API_URL}${API_ROUTES.JOBS.LIST}`, answer),
-			http.get(`${API_URL}${API_ROUTES.JOBS.BY_ID(JOB_ID)}`, answer),
+			http.get(
+				`${API_URL}${API_ROUTES.JOBS.LIST}`,
+				answer({ items: [], nextCursor: null }),
+			),
+			http.get(
+				`${API_URL}${API_ROUTES.JOBS.BY_ID(JOB_ID)}`,
+				answer(job({ id: JOB_ID })),
+			),
 		);
 		const refresh = serveRefresh(async () => {
 			await bothRejected.promise;
@@ -473,13 +477,13 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 		});
 		setAccessToken(OLD_TOKEN);
 
-		const [list, job] = await Promise.all([
+		const [list, one] = await Promise.all([
 			baseQuery(API_ROUTES.JOBS.LIST, fakeApi(), {}),
 			baseQuery(API_ROUTES.JOBS.BY_ID(JOB_ID), fakeApi(), {}),
 		]);
 
 		expect(list.error).toBeUndefined();
-		expect(job.error).toBeUndefined();
+		expect(one.error).toBeUndefined();
 		expect(refresh.count).toBe(1);
 		expect(rejected).toBe(2);
 	});
