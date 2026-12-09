@@ -1,17 +1,11 @@
-import { Circle } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import { ROUTING_PATH } from '@/shared/config';
 
 import { fakeUuid } from '@/__tests__/fixtures';
 
-import { NAV_ITEMS, type NavItem } from '../config';
+import { NAV_ITEMS } from '../config';
 import { activeNavHref } from './active-nav-href';
-
-const withImportHistory: NavItem[] = [
-	...NAV_ITEMS,
-	{ label: 'Imports', href: ROUTING_PATH.IMPORTS.ROOT, icon: Circle },
-];
 
 describe('activeNavHref', () => {
 	it.each<[string, string, string | null]>([
@@ -28,6 +22,12 @@ describe('activeNavHref', () => {
 			ROUTING_PATH.SETTINGS.API_KEYS,
 			ROUTING_PATH.SETTINGS.API_KEYS,
 		],
+		['the new-import page', ROUTING_PATH.IMPORTS.NEW, ROUTING_PATH.IMPORTS.NEW],
+		[
+			'the import history',
+			ROUTING_PATH.IMPORTS.ROOT,
+			ROUTING_PATH.IMPORTS.ROOT,
+		],
 		['a page with no entry', ROUTING_PATH.PIPELINE_DETAILS(fakeUuid()), null],
 		['a path that only starts like an entry', `${ROUTING_PATH.JOBS}ite`, null],
 	])('WHEN on %s THEN the active entry is %s', (_label, pathname, active) => {
@@ -35,14 +35,11 @@ describe('activeNavHref', () => {
 	});
 
 	it('WHEN two entries cover the path THEN the longer one wins, whatever their order', () => {
-		expect(activeNavHref(withImportHistory, '/imports/new')).toBe(
-			ROUTING_PATH.IMPORTS.NEW,
-		);
-		expect(activeNavHref(withImportHistory, '/imports')).toBe(
-			ROUTING_PATH.IMPORTS.ROOT,
-		);
 		expect(
-			activeNavHref([...withImportHistory].reverse(), '/imports/new'),
+			activeNavHref([...NAV_ITEMS].reverse(), ROUTING_PATH.IMPORTS.NEW),
 		).toBe(ROUTING_PATH.IMPORTS.NEW);
+		expect(
+			activeNavHref([...NAV_ITEMS].reverse(), ROUTING_PATH.SETTINGS.API_KEYS),
+		).toBe(ROUTING_PATH.SETTINGS.API_KEYS);
 	});
 });
