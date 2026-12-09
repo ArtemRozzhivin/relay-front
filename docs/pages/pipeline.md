@@ -130,7 +130,8 @@ good, **Failed batches** comes last: a table for AI enrichment and one for Image
 | Error                  | a batch was already retried elsewhere                                                         | "Only failed jobs can be retried."; its buttons go once the batch is read again                                                                                                                                                                                                                                                                                                                     |
 
 The stages are announced to screen readers as "Pipeline stages"; the tables as "Failed AI
-enrichment batches" and "Failed image batches".
+enrichment batches" and "Failed image batches". A change of the pipeline's status while the page
+is open is read out once, politely ("Pipeline status: Completed with errors").
 
 ## Known limitations
 

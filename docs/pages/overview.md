@@ -173,7 +173,8 @@ Each card has its own states; one card's error or loading never hides another ca
 | Session ended                | the session could no longer be renewed (expired, or signed out on another device)                                                                          | Sign in, with "Your session has ended. Please sign in again."                                                                                                                                                                              |
 
 **Retry** in a card loads that card again. The cards are announced to screen readers by their
-titles; the stages as "Pipeline stages" and the activity table as "Jobs".
+titles; the stages as "Pipeline stages" and the activity table as "Jobs". A change of the current
+pipeline's status is read out once, politely ("Pipeline status: Completed").
 
 ## Known limitations
 
