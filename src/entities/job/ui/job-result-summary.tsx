@@ -47,7 +47,10 @@ function InvalidSamples({
 			<Text size="xs" variant="secondary">
 				{RESULT_COPY.invalidSamplesHint}
 			</Text>
-			<Table aria-label={RESULT_COPY.invalidSamples}>
+			<Table
+				aria-label={RESULT_COPY.invalidSamples}
+				scrollRegionLabel={RESULT_COPY.invalidSamples}
+			>
 				<TableHeader>
 					<TableRow>
 						<TableHead>

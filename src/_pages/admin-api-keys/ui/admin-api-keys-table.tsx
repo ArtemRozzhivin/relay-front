@@ -140,7 +140,10 @@ export function AdminApiKeysTable({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<Table aria-label={ADMIN_API_KEYS_COPY.tableLabel}>
+			<Table
+				aria-label={ADMIN_API_KEYS_COPY.tableLabel}
+				scrollRegionLabel={ADMIN_API_KEYS_COPY.tableLabel}
+			>
 				<AdminApiKeysTableHeader />
 				<TableBody>
 					{apiKeys.map((apiKey) => (

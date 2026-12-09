@@ -58,7 +58,12 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-6">
-					<pre className="overflow-x-auto rounded-lg border border-border bg-muted p-3 font-mono text-sm text-foreground">
+					<pre
+						role="region"
+						aria-label="Authorization header"
+						tabIndex={0}
+						className="overflow-x-auto rounded-lg border border-border bg-muted p-3 font-mono text-sm text-foreground"
+					>
 						<code>{AUTHORIZATION_HEADER}</code>
 					</pre>
 					<div className="flex flex-col gap-3">
@@ -93,7 +98,12 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 							variable first.
 						</Text>
 						<div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3">
-							<pre className="min-w-0 flex-1 overflow-x-auto font-mono text-sm text-foreground">
+							<pre
+								role="region"
+								aria-label="Example request"
+								tabIndex={0}
+								className="min-w-0 flex-1 overflow-x-auto font-mono text-sm text-foreground"
+							>
 								<code ref={exampleRef}>{example}</code>
 							</pre>
 							<CopyButton
