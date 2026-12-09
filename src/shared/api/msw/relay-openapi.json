@@ -1,0 +1,3068 @@
+{
+	"openapi": "3.0.0",
+	"paths": {
+		"/auth/login": {
+			"post": {
+				"operationId": "AuthController_login",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"email": {
+										"type": "string",
+										"format": "email",
+										"pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+									},
+									"password": { "type": "string", "minLength": 8 }
+								},
+								"required": ["email", "password"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "A session and its renewal token",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"accessToken": {
+													"type": "string",
+													"description": "A JWT, for `Authorization: Bearer`"
+												},
+												"refreshToken": { "type": "string" },
+												"user": {
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string",
+															"format": "uuid",
+															"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+														},
+														"email": {
+															"type": "string",
+															"format": "email",
+															"pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+														},
+														"role": {
+															"type": "string",
+															"enum": ["USER", "ADMIN"]
+														},
+														"createdAt": {
+															"type": "string",
+															"format": "date-time",
+															"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+														},
+														"updatedAt": {
+															"type": "string",
+															"format": "date-time",
+															"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+														}
+													},
+													"required": [
+														"id",
+														"email",
+														"role",
+														"createdAt",
+														"updatedAt"
+													],
+													"additionalProperties": false
+												}
+											},
+											"required": ["accessToken", "refreshToken", "user"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"summary": "Sign in, for a session",
+				"tags": ["Sessions"]
+			}
+		},
+		"/auth/register": {
+			"post": {
+				"operationId": "AuthController_register",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"email": {
+										"type": "string",
+										"format": "email",
+										"pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+									},
+									"password": { "type": "string", "minLength": 8 }
+								},
+								"required": ["email", "password"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The account, its email lower-cased: one address is one account in any case",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"email": {
+													"type": "string",
+													"format": "email",
+													"pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+												},
+												"role": { "type": "string", "enum": ["USER", "ADMIN"] },
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"updatedAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": [
+												"id",
+												"email",
+												"role",
+												"createdAt",
+												"updatedAt"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"summary": "Make an account",
+				"tags": ["Sessions"]
+			}
+		},
+		"/auth/refresh": {
+			"post": {
+				"operationId": "AuthController_refresh",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"refreshToken": { "type": "string", "minLength": 1 }
+								},
+								"required": ["refreshToken"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "A new session and renewal token",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"accessToken": {
+													"type": "string",
+													"description": "A JWT, for `Authorization: Bearer`"
+												},
+												"refreshToken": { "type": "string" }
+											},
+											"required": ["accessToken", "refreshToken"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"summary": "Renew a session; the token sent is spent",
+				"tags": ["Sessions"]
+			}
+		},
+		"/auth/logout": {
+			"post": {
+				"operationId": "AuthController_logout",
+				"parameters": [],
+				"responses": {
+					"204": { "description": "Signed out" },
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "End every one of the account's sessions",
+				"tags": ["Sessions"]
+			}
+		},
+		"/jobs": {
+			"post": {
+				"operationId": "JobsController_submit",
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"description": "Yours to choose, once per piece of work: the same key again answers with what the first request made. Not beginning with `pipeline:`",
+						"required": true,
+						"schema": { "type": "string" }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"oneOf": [
+									{
+										"type": "object",
+										"properties": {
+											"type": { "type": "string", "enum": ["MOCK"] },
+											"payload": {
+												"type": "object",
+												"properties": {
+													"durationMs": {
+														"default": 10,
+														"type": "integer",
+														"minimum": 0,
+														"maximum": 60000
+													},
+													"failureRate": {
+														"default": 0,
+														"type": "number",
+														"minimum": 0,
+														"maximum": 1
+													},
+													"steps": {
+														"default": 1,
+														"type": "integer",
+														"minimum": 1,
+														"maximum": 100
+													}
+												},
+												"additionalProperties": false
+											},
+											"maxAttempts": {
+												"default": 5,
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 20
+											}
+										},
+										"required": ["type", "payload"],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": { "type": "string", "enum": ["CHARGE"] },
+											"payload": {
+												"type": "object",
+												"properties": {
+													"amountCents": {
+														"type": "integer",
+														"minimum": 0,
+														"exclusiveMinimum": true,
+														"maximum": 9007199254740991
+													},
+													"reference": {
+														"type": "string",
+														"minLength": 1,
+														"maxLength": 200
+													},
+													"delayMs": {
+														"default": 0,
+														"type": "integer",
+														"minimum": 0,
+														"maximum": 60000
+													}
+												},
+												"required": ["amountCents", "reference"],
+												"additionalProperties": false
+											},
+											"maxAttempts": {
+												"default": 5,
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 20
+											}
+										},
+										"required": ["type", "payload"],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": { "type": "string", "enum": ["import.csv"] },
+											"payload": {
+												"type": "object",
+												"properties": {
+													"key": {
+														"type": "string",
+														"pattern": "^uploads\\/[0-9a-f-]{36}\\/[0-9a-f-]{36}\\.csv$"
+													}
+												},
+												"required": ["key"],
+												"additionalProperties": false
+											},
+											"maxAttempts": {
+												"default": 5,
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 20
+											}
+										},
+										"required": ["type", "payload"],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": { "type": "string", "enum": ["image.process"] },
+											"payload": {
+												"type": "object",
+												"properties": {
+													"skus": {
+														"minItems": 1,
+														"maxItems": 50,
+														"type": "array",
+														"items": {
+															"type": "string",
+															"minLength": 1,
+															"maxLength": 100
+														}
+													}
+												},
+												"required": ["skus"],
+												"additionalProperties": false
+											},
+											"maxAttempts": {
+												"default": 5,
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 20
+											}
+										},
+										"required": ["type", "payload"],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": { "type": "string", "enum": ["ai.enrich"] },
+											"payload": {
+												"type": "object",
+												"properties": {
+													"skus": {
+														"minItems": 1,
+														"maxItems": 20,
+														"type": "array",
+														"items": {
+															"type": "string",
+															"minLength": 1,
+															"maxLength": 100
+														}
+													}
+												},
+												"required": ["skus"],
+												"additionalProperties": false
+											},
+											"maxAttempts": {
+												"default": 5,
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 20
+											}
+										},
+										"required": ["type", "payload"],
+										"additionalProperties": false
+									}
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"202": {
+						"description": "The job, queued",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"userId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"type": {
+													"type": "string",
+													"enum": [
+														"MOCK",
+														"CHARGE",
+														"import.csv",
+														"image.process",
+														"ai.enrich",
+														"pipeline.finalize"
+													]
+												},
+												"payload": {},
+												"status": {
+													"type": "string",
+													"enum": [
+														"QUEUED",
+														"RUNNING",
+														"SUCCEEDED",
+														"DEAD_LETTERED",
+														"CANCELLED"
+													]
+												},
+												"attempts": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 9007199254740991
+												},
+												"maxAttempts": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"idempotencyKey": { "type": "string" },
+												"result": {
+													"description": "Set when it succeeds; the type's own shape"
+												},
+												"error": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"code": { "type": "string" },
+														"message": { "type": "string" },
+														"attempt": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991
+														},
+														"reason": { "type": "string" }
+													},
+													"required": ["code", "message"],
+													"additionalProperties": false
+												},
+												"progress": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"processed": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"total": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"message": { "type": "string" }
+													},
+													"required": ["processed"],
+													"additionalProperties": false
+												},
+												"cancelRequested": { "type": "boolean" },
+												"effectCommitted": { "type": "boolean" },
+												"correlationId": { "type": "string" },
+												"pipelineId": {
+													"nullable": true,
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"modelUsage": {
+													"type": "object",
+													"properties": {
+														"tokensIn": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"tokensOut": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"estimatedCostUsd": { "type": "number" }
+													},
+													"required": [
+														"tokensIn",
+														"tokensOut",
+														"estimatedCostUsd"
+													],
+													"additionalProperties": false
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"updatedAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"startedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"finishedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"replayed": {
+													"type": "boolean",
+													"description": "True when an earlier request with this key made the job"
+												}
+											},
+											"required": [
+												"id",
+												"userId",
+												"type",
+												"payload",
+												"status",
+												"attempts",
+												"maxAttempts",
+												"idempotencyKey",
+												"result",
+												"error",
+												"progress",
+												"cancelRequested",
+												"effectCommitted",
+												"correlationId",
+												"pipelineId",
+												"modelUsage",
+												"createdAt",
+												"updatedAt",
+												"startedAt",
+												"finishedAt",
+												"replayed"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "Submit a job; it runs after the answer",
+				"tags": ["Jobs"]
+			},
+			"get": {
+				"operationId": "JobsController_findMany",
+				"parameters": [
+					{
+						"name": "status",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"QUEUED",
+								"RUNNING",
+								"SUCCEEDED",
+								"DEAD_LETTERED",
+								"CANCELLED"
+							]
+						}
+					},
+					{
+						"name": "type",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"MOCK",
+								"CHARGE",
+								"import.csv",
+								"image.process",
+								"ai.enrich",
+								"pipeline.finalize"
+							]
+						}
+					},
+					{
+						"name": "limit",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"default": 20,
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100
+						}
+					},
+					{
+						"name": "cursor",
+						"required": false,
+						"in": "query",
+						"schema": { "type": "string", "maxLength": 652 }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of jobs",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"items": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"userId": {
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"type": {
+																"type": "string",
+																"enum": [
+																	"MOCK",
+																	"CHARGE",
+																	"import.csv",
+																	"image.process",
+																	"ai.enrich",
+																	"pipeline.finalize"
+																]
+															},
+															"payload": {},
+															"status": {
+																"type": "string",
+																"enum": [
+																	"QUEUED",
+																	"RUNNING",
+																	"SUCCEEDED",
+																	"DEAD_LETTERED",
+																	"CANCELLED"
+																]
+															},
+															"attempts": {
+																"type": "integer",
+																"minimum": 0,
+																"maximum": 9007199254740991
+															},
+															"maxAttempts": {
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991
+															},
+															"idempotencyKey": { "type": "string" },
+															"result": {
+																"description": "Set when it succeeds; the type's own shape"
+															},
+															"error": {
+																"nullable": true,
+																"type": "object",
+																"properties": {
+																	"code": { "type": "string" },
+																	"message": { "type": "string" },
+																	"attempt": {
+																		"type": "integer",
+																		"minimum": -9007199254740991,
+																		"maximum": 9007199254740991
+																	},
+																	"reason": { "type": "string" }
+																},
+																"required": ["code", "message"],
+																"additionalProperties": false
+															},
+															"progress": {
+																"nullable": true,
+																"type": "object",
+																"properties": {
+																	"processed": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"total": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"message": { "type": "string" }
+																},
+																"required": ["processed"],
+																"additionalProperties": false
+															},
+															"cancelRequested": { "type": "boolean" },
+															"effectCommitted": { "type": "boolean" },
+															"correlationId": { "type": "string" },
+															"pipelineId": {
+																"nullable": true,
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"modelUsage": {
+																"type": "object",
+																"properties": {
+																	"tokensIn": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"tokensOut": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"estimatedCostUsd": { "type": "number" }
+																},
+																"required": [
+																	"tokensIn",
+																	"tokensOut",
+																	"estimatedCostUsd"
+																],
+																"additionalProperties": false
+															},
+															"createdAt": {
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"updatedAt": {
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"startedAt": {
+																"nullable": true,
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"finishedAt": {
+																"nullable": true,
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															}
+														},
+														"required": [
+															"id",
+															"userId",
+															"type",
+															"payload",
+															"status",
+															"attempts",
+															"maxAttempts",
+															"idempotencyKey",
+															"result",
+															"error",
+															"progress",
+															"cancelRequested",
+															"effectCommitted",
+															"correlationId",
+															"pipelineId",
+															"modelUsage",
+															"createdAt",
+															"updatedAt",
+															"startedAt",
+															"finishedAt"
+														],
+														"additionalProperties": false
+													}
+												},
+												"nextCursor": { "nullable": true, "type": "string" }
+											},
+											"required": ["items", "nextCursor"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "The account's jobs, newest first",
+				"tags": ["Jobs"]
+			}
+		},
+		"/jobs/retry": {
+			"post": {
+				"operationId": "JobsController_redriveMatching",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"type": {
+										"type": "string",
+										"enum": [
+											"MOCK",
+											"CHARGE",
+											"import.csv",
+											"image.process",
+											"ai.enrich",
+											"pipeline.finalize"
+										]
+									},
+									"errorCode": {
+										"type": "string",
+										"enum": [
+											"TERMINAL_FAILURE",
+											"ATTEMPTS_EXHAUSTED",
+											"DELIVERY_ABANDONED"
+										]
+									},
+									"deadLetteredFrom": {
+										"type": "string",
+										"format": "date-time",
+										"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+									},
+									"deadLetteredTo": {
+										"type": "string",
+										"format": "date-time",
+										"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+									},
+									"limit": {
+										"default": 500,
+										"type": "integer",
+										"minimum": 1,
+										"maximum": 1000
+									},
+									"dryRun": { "default": false, "type": "boolean" }
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"202": {
+						"description": "How many were re-driven, and how many still match",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"redriven": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 9007199254740991
+												},
+												"remaining": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 9007199254740991
+												}
+											},
+											"required": ["redriven", "remaining"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "Re-drive the dead letters a filter matches, a batch per call",
+				"tags": ["Jobs"]
+			}
+		},
+		"/jobs/{id}/retry": {
+			"post": {
+				"operationId": "JobsController_redrive",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					},
+					{
+						"name": "from",
+						"required": false,
+						"in": "query",
+						"schema": { "type": "string", "enum": ["start"] }
+					}
+				],
+				"responses": {
+					"202": {
+						"description": "The job, queued again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"userId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"type": {
+													"type": "string",
+													"enum": [
+														"MOCK",
+														"CHARGE",
+														"import.csv",
+														"image.process",
+														"ai.enrich",
+														"pipeline.finalize"
+													]
+												},
+												"payload": {},
+												"status": {
+													"type": "string",
+													"enum": [
+														"QUEUED",
+														"RUNNING",
+														"SUCCEEDED",
+														"DEAD_LETTERED",
+														"CANCELLED"
+													]
+												},
+												"attempts": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 9007199254740991
+												},
+												"maxAttempts": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"idempotencyKey": { "type": "string" },
+												"result": {
+													"description": "Set when it succeeds; the type's own shape"
+												},
+												"error": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"code": { "type": "string" },
+														"message": { "type": "string" },
+														"attempt": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991
+														},
+														"reason": { "type": "string" }
+													},
+													"required": ["code", "message"],
+													"additionalProperties": false
+												},
+												"progress": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"processed": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"total": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"message": { "type": "string" }
+													},
+													"required": ["processed"],
+													"additionalProperties": false
+												},
+												"cancelRequested": { "type": "boolean" },
+												"effectCommitted": { "type": "boolean" },
+												"correlationId": { "type": "string" },
+												"pipelineId": {
+													"nullable": true,
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"modelUsage": {
+													"type": "object",
+													"properties": {
+														"tokensIn": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"tokensOut": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"estimatedCostUsd": { "type": "number" }
+													},
+													"required": [
+														"tokensIn",
+														"tokensOut",
+														"estimatedCostUsd"
+													],
+													"additionalProperties": false
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"updatedAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"startedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"finishedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": [
+												"id",
+												"userId",
+												"type",
+												"payload",
+												"status",
+												"attempts",
+												"maxAttempts",
+												"idempotencyKey",
+												"result",
+												"error",
+												"progress",
+												"cancelRequested",
+												"effectCommitted",
+												"correlationId",
+												"pipelineId",
+												"modelUsage",
+												"createdAt",
+												"updatedAt",
+												"startedAt",
+												"finishedAt"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "Re-drive one dead-lettered job",
+				"tags": ["Jobs"]
+			}
+		},
+		"/jobs/{id}/cancel": {
+			"post": {
+				"operationId": "JobsController_cancel",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					}
+				],
+				"responses": {
+					"202": {
+						"description": "The job: cancelled, or stopping at its next safe point",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"userId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"type": {
+													"type": "string",
+													"enum": [
+														"MOCK",
+														"CHARGE",
+														"import.csv",
+														"image.process",
+														"ai.enrich",
+														"pipeline.finalize"
+													]
+												},
+												"payload": {},
+												"status": {
+													"type": "string",
+													"enum": [
+														"QUEUED",
+														"RUNNING",
+														"SUCCEEDED",
+														"DEAD_LETTERED",
+														"CANCELLED"
+													]
+												},
+												"attempts": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 9007199254740991
+												},
+												"maxAttempts": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"idempotencyKey": { "type": "string" },
+												"result": {
+													"description": "Set when it succeeds; the type's own shape"
+												},
+												"error": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"code": { "type": "string" },
+														"message": { "type": "string" },
+														"attempt": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991
+														},
+														"reason": { "type": "string" }
+													},
+													"required": ["code", "message"],
+													"additionalProperties": false
+												},
+												"progress": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"processed": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"total": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"message": { "type": "string" }
+													},
+													"required": ["processed"],
+													"additionalProperties": false
+												},
+												"cancelRequested": { "type": "boolean" },
+												"effectCommitted": { "type": "boolean" },
+												"correlationId": { "type": "string" },
+												"pipelineId": {
+													"nullable": true,
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"modelUsage": {
+													"type": "object",
+													"properties": {
+														"tokensIn": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"tokensOut": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"estimatedCostUsd": { "type": "number" }
+													},
+													"required": [
+														"tokensIn",
+														"tokensOut",
+														"estimatedCostUsd"
+													],
+													"additionalProperties": false
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"updatedAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"startedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"finishedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": [
+												"id",
+												"userId",
+												"type",
+												"payload",
+												"status",
+												"attempts",
+												"maxAttempts",
+												"idempotencyKey",
+												"result",
+												"error",
+												"progress",
+												"cancelRequested",
+												"effectCommitted",
+												"correlationId",
+												"pipelineId",
+												"modelUsage",
+												"createdAt",
+												"updatedAt",
+												"startedAt",
+												"finishedAt"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "Ask for a job to stop",
+				"tags": ["Jobs"]
+			}
+		},
+		"/jobs/dead-letters": {
+			"get": {
+				"operationId": "JobsController_findDeadLetters",
+				"parameters": [
+					{
+						"name": "type",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"MOCK",
+								"CHARGE",
+								"import.csv",
+								"image.process",
+								"ai.enrich",
+								"pipeline.finalize"
+							]
+						}
+					},
+					{
+						"name": "errorCode",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"TERMINAL_FAILURE",
+								"ATTEMPTS_EXHAUSTED",
+								"DELIVERY_ABANDONED"
+							]
+						}
+					},
+					{
+						"name": "deadLetteredFrom",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"format": "date-time",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+						}
+					},
+					{
+						"name": "deadLetteredTo",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"format": "date-time",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+						}
+					},
+					{
+						"name": "limit",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"default": 20,
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100
+						}
+					},
+					{
+						"name": "cursor",
+						"required": false,
+						"in": "query",
+						"schema": { "type": "string", "maxLength": 652 }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of dead-lettered jobs",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"items": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"userId": {
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"type": {
+																"type": "string",
+																"enum": [
+																	"MOCK",
+																	"CHARGE",
+																	"import.csv",
+																	"image.process",
+																	"ai.enrich",
+																	"pipeline.finalize"
+																]
+															},
+															"payload": {},
+															"status": {
+																"type": "string",
+																"enum": [
+																	"QUEUED",
+																	"RUNNING",
+																	"SUCCEEDED",
+																	"DEAD_LETTERED",
+																	"CANCELLED"
+																]
+															},
+															"attempts": {
+																"type": "integer",
+																"minimum": 0,
+																"maximum": 9007199254740991
+															},
+															"maxAttempts": {
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991
+															},
+															"idempotencyKey": { "type": "string" },
+															"result": {
+																"description": "Set when it succeeds; the type's own shape"
+															},
+															"error": {
+																"nullable": true,
+																"type": "object",
+																"properties": {
+																	"code": { "type": "string" },
+																	"message": { "type": "string" },
+																	"attempt": {
+																		"type": "integer",
+																		"minimum": -9007199254740991,
+																		"maximum": 9007199254740991
+																	},
+																	"reason": { "type": "string" }
+																},
+																"required": ["code", "message"],
+																"additionalProperties": false
+															},
+															"progress": {
+																"nullable": true,
+																"type": "object",
+																"properties": {
+																	"processed": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"total": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"message": { "type": "string" }
+																},
+																"required": ["processed"],
+																"additionalProperties": false
+															},
+															"cancelRequested": { "type": "boolean" },
+															"effectCommitted": { "type": "boolean" },
+															"correlationId": { "type": "string" },
+															"pipelineId": {
+																"nullable": true,
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"modelUsage": {
+																"type": "object",
+																"properties": {
+																	"tokensIn": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"tokensOut": {
+																		"type": "integer",
+																		"minimum": 0,
+																		"maximum": 9007199254740991
+																	},
+																	"estimatedCostUsd": { "type": "number" }
+																},
+																"required": [
+																	"tokensIn",
+																	"tokensOut",
+																	"estimatedCostUsd"
+																],
+																"additionalProperties": false
+															},
+															"createdAt": {
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"updatedAt": {
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"startedAt": {
+																"nullable": true,
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"finishedAt": {
+																"nullable": true,
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															}
+														},
+														"required": [
+															"id",
+															"userId",
+															"type",
+															"payload",
+															"status",
+															"attempts",
+															"maxAttempts",
+															"idempotencyKey",
+															"result",
+															"error",
+															"progress",
+															"cancelRequested",
+															"effectCommitted",
+															"correlationId",
+															"pipelineId",
+															"modelUsage",
+															"createdAt",
+															"updatedAt",
+															"startedAt",
+															"finishedAt"
+														],
+														"additionalProperties": false
+													}
+												},
+												"nextCursor": { "nullable": true, "type": "string" }
+											},
+											"required": ["items", "nextCursor"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "The dead letters a filter matches, oldest dead first",
+				"tags": ["Jobs"]
+			}
+		},
+		"/jobs/{id}": {
+			"get": {
+				"operationId": "JobsController_findOne",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The job",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"userId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"type": {
+													"type": "string",
+													"enum": [
+														"MOCK",
+														"CHARGE",
+														"import.csv",
+														"image.process",
+														"ai.enrich",
+														"pipeline.finalize"
+													]
+												},
+												"payload": {},
+												"status": {
+													"type": "string",
+													"enum": [
+														"QUEUED",
+														"RUNNING",
+														"SUCCEEDED",
+														"DEAD_LETTERED",
+														"CANCELLED"
+													]
+												},
+												"attempts": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 9007199254740991
+												},
+												"maxAttempts": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"idempotencyKey": { "type": "string" },
+												"result": {
+													"description": "Set when it succeeds; the type's own shape"
+												},
+												"error": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"code": { "type": "string" },
+														"message": { "type": "string" },
+														"attempt": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991
+														},
+														"reason": { "type": "string" }
+													},
+													"required": ["code", "message"],
+													"additionalProperties": false
+												},
+												"progress": {
+													"nullable": true,
+													"type": "object",
+													"properties": {
+														"processed": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"total": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"message": { "type": "string" }
+													},
+													"required": ["processed"],
+													"additionalProperties": false
+												},
+												"cancelRequested": { "type": "boolean" },
+												"effectCommitted": { "type": "boolean" },
+												"correlationId": { "type": "string" },
+												"pipelineId": {
+													"nullable": true,
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"modelUsage": {
+													"type": "object",
+													"properties": {
+														"tokensIn": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"tokensOut": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"estimatedCostUsd": { "type": "number" }
+													},
+													"required": [
+														"tokensIn",
+														"tokensOut",
+														"estimatedCostUsd"
+													],
+													"additionalProperties": false
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"updatedAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"startedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"finishedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": [
+												"id",
+												"userId",
+												"type",
+												"payload",
+												"status",
+												"attempts",
+												"maxAttempts",
+												"idempotencyKey",
+												"result",
+												"error",
+												"progress",
+												"cancelRequested",
+												"effectCommitted",
+												"correlationId",
+												"pipelineId",
+												"modelUsage",
+												"createdAt",
+												"updatedAt",
+												"startedAt",
+												"finishedAt"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "A job: its status, progress and result",
+				"tags": ["Jobs"]
+			}
+		},
+		"/jobs/{id}/error-report": {
+			"get": {
+				"operationId": "JobsController_errorReport",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Signed for 5 minutes",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"url": { "type": "string", "format": "uri" },
+												"expiresAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": ["url", "expiresAt"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "A link to download an import's invalid rows",
+				"tags": ["Jobs"]
+			}
+		},
+		"/pipelines": {
+			"post": {
+				"operationId": "PipelinesController_start",
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"description": "Yours to choose, once per piece of work: the same key again answers with what the first request made. Not beginning with `pipeline:`",
+						"required": true,
+						"schema": { "type": "string" }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"key": {
+										"type": "string",
+										"pattern": "^uploads\\/[0-9a-f-]{36}\\/[0-9a-f-]{36}\\.csv$"
+									}
+								},
+								"required": ["key"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"202": {
+						"description": "The pipeline, with its import queued",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"userId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"idempotencyKey": { "type": "string" },
+												"correlationId": { "type": "string" },
+												"status": {
+													"type": "string",
+													"enum": [
+														"RUNNING",
+														"COMPLETED",
+														"COMPLETED_WITH_ERRORS",
+														"FAILED"
+													]
+												},
+												"importJobId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"jobs": {
+													"type": "object",
+													"additionalProperties": {
+														"type": "object",
+														"additionalProperties": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														}
+													},
+													"description": "How many of the pipeline's jobs of each type are in each status"
+												},
+												"summary": {
+													"nullable": true,
+													"description": "Set once the pipeline finishes",
+													"type": "object",
+													"properties": {
+														"import": {
+															"nullable": true,
+															"type": "object",
+															"properties": {
+																"rows": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"imported": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"invalid": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																}
+															},
+															"required": ["rows", "imported", "invalid"],
+															"additionalProperties": false
+														},
+														"enrich": {
+															"type": "object",
+															"properties": {
+																"batches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failedBatches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"enriched": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failed": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																}
+															},
+															"required": [
+																"batches",
+																"failedBatches",
+																"enriched",
+																"failed"
+															],
+															"additionalProperties": false
+														},
+														"images": {
+															"type": "object",
+															"properties": {
+																"batches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failedBatches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"processed": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failed": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																}
+															},
+															"required": [
+																"batches",
+																"failedBatches",
+																"processed",
+																"failed"
+															],
+															"additionalProperties": false
+														}
+													},
+													"required": ["import", "enrich", "images"],
+													"additionalProperties": false
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"finishedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"replayed": { "type": "boolean" }
+											},
+											"required": [
+												"id",
+												"userId",
+												"idempotencyKey",
+												"correlationId",
+												"status",
+												"importJobId",
+												"jobs",
+												"summary",
+												"createdAt",
+												"finishedAt",
+												"replayed"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "Import a CSV, then enrich and image what it imported",
+				"tags": ["Pipelines"]
+			}
+		},
+		"/pipelines/{id}": {
+			"get": {
+				"operationId": "PipelinesController_findOne",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The pipeline",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"userId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"idempotencyKey": { "type": "string" },
+												"correlationId": { "type": "string" },
+												"status": {
+													"type": "string",
+													"enum": [
+														"RUNNING",
+														"COMPLETED",
+														"COMPLETED_WITH_ERRORS",
+														"FAILED"
+													]
+												},
+												"importJobId": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"jobs": {
+													"type": "object",
+													"additionalProperties": {
+														"type": "object",
+														"additionalProperties": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														}
+													},
+													"description": "How many of the pipeline's jobs of each type are in each status"
+												},
+												"summary": {
+													"nullable": true,
+													"description": "Set once the pipeline finishes",
+													"type": "object",
+													"properties": {
+														"import": {
+															"nullable": true,
+															"type": "object",
+															"properties": {
+																"rows": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"imported": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"invalid": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																}
+															},
+															"required": ["rows", "imported", "invalid"],
+															"additionalProperties": false
+														},
+														"enrich": {
+															"type": "object",
+															"properties": {
+																"batches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failedBatches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"enriched": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failed": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																}
+															},
+															"required": [
+																"batches",
+																"failedBatches",
+																"enriched",
+																"failed"
+															],
+															"additionalProperties": false
+														},
+														"images": {
+															"type": "object",
+															"properties": {
+																"batches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failedBatches": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"processed": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																},
+																"failed": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 9007199254740991
+																}
+															},
+															"required": [
+																"batches",
+																"failedBatches",
+																"processed",
+																"failed"
+															],
+															"additionalProperties": false
+														}
+													},
+													"required": ["import", "enrich", "images"],
+													"additionalProperties": false
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"finishedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": [
+												"id",
+												"userId",
+												"idempotencyKey",
+												"correlationId",
+												"status",
+												"importJobId",
+												"jobs",
+												"summary",
+												"createdAt",
+												"finishedAt"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "How a pipeline is going, and its summary once done",
+				"tags": ["Pipelines"]
+			}
+		},
+		"/products": {
+			"get": {
+				"operationId": "ProductsController_findMany",
+				"parameters": [
+					{
+						"name": "limit",
+						"required": false,
+						"in": "query",
+						"schema": {
+							"default": 20,
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100
+						}
+					},
+					{
+						"name": "cursor",
+						"required": false,
+						"in": "query",
+						"schema": { "type": "string", "maxLength": 972 }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of products",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"items": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"userId": {
+																"type": "string",
+																"format": "uuid",
+																"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+															},
+															"sku": { "type": "string" },
+															"name": { "type": "string" },
+															"description": {
+																"nullable": true,
+																"type": "string"
+															},
+															"priceCents": {
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991
+															},
+															"currency": { "type": "string" },
+															"imageUrl": {
+																"nullable": true,
+																"type": "string"
+															},
+															"image": {
+																"nullable": true,
+																"description": "`null` without an `imageUrl`; links are signed for an hour",
+																"oneOf": [
+																	{
+																		"type": "object",
+																		"properties": {
+																			"status": {
+																				"type": "string",
+																				"enum": ["PENDING"]
+																			}
+																		},
+																		"required": ["status"],
+																		"additionalProperties": false
+																	},
+																	{
+																		"type": "object",
+																		"properties": {
+																			"status": {
+																				"type": "string",
+																				"enum": ["READY"]
+																			},
+																			"thumb": {
+																				"type": "string",
+																				"format": "uri"
+																			},
+																			"medium": {
+																				"type": "string",
+																				"format": "uri"
+																			},
+																			"large": {
+																				"type": "string",
+																				"format": "uri"
+																			}
+																		},
+																		"required": [
+																			"status",
+																			"thumb",
+																			"medium",
+																			"large"
+																		],
+																		"additionalProperties": false
+																	},
+																	{
+																		"type": "object",
+																		"properties": {
+																			"status": {
+																				"type": "string",
+																				"enum": ["FAILED"]
+																			},
+																			"error": {
+																				"nullable": true,
+																				"type": "string"
+																			}
+																		},
+																		"required": ["status", "error"],
+																		"additionalProperties": false
+																	}
+																]
+															},
+															"enrichment": {
+																"oneOf": [
+																	{
+																		"type": "object",
+																		"properties": {
+																			"status": {
+																				"type": "string",
+																				"enum": ["PENDING"]
+																			}
+																		},
+																		"required": ["status"],
+																		"additionalProperties": false
+																	},
+																	{
+																		"type": "object",
+																		"properties": {
+																			"status": {
+																				"type": "string",
+																				"enum": ["READY"]
+																			},
+																			"category": {
+																				"type": "string",
+																				"enum": [
+																					"apparel",
+																					"footwear",
+																					"accessories",
+																					"beauty",
+																					"home",
+																					"kitchen",
+																					"electronics",
+																					"toys",
+																					"sports",
+																					"books",
+																					"food",
+																					"other"
+																				]
+																			},
+																			"tags": {
+																				"type": "array",
+																				"items": { "type": "string" }
+																			}
+																		},
+																		"required": ["status", "category", "tags"],
+																		"additionalProperties": false
+																	},
+																	{
+																		"type": "object",
+																		"properties": {
+																			"status": {
+																				"type": "string",
+																				"enum": ["FAILED"]
+																			},
+																			"error": {
+																				"nullable": true,
+																				"type": "string"
+																			}
+																		},
+																		"required": ["status", "error"],
+																		"additionalProperties": false
+																	}
+																]
+															},
+															"createdAt": {
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															},
+															"updatedAt": {
+																"type": "string",
+																"format": "date-time",
+																"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+															}
+														},
+														"required": [
+															"id",
+															"userId",
+															"sku",
+															"name",
+															"description",
+															"priceCents",
+															"currency",
+															"imageUrl",
+															"image",
+															"enrichment",
+															"createdAt",
+															"updatedAt"
+														],
+														"additionalProperties": false
+													}
+												},
+												"nextCursor": { "nullable": true, "type": "string" }
+											},
+											"required": ["items", "nextCursor"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "The account's catalog, by sku",
+				"tags": ["Products"]
+			}
+		},
+		"/uploads": {
+			"post": {
+				"operationId": "UploadsController_create",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "POST the file to `url`, with `fields`, starting before `expiresAt` (a minute), then name `key` in an import or a pipeline",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"key": {
+													"type": "string",
+													"description": "What an import or a pipeline names the file by"
+												},
+												"url": {
+													"type": "string",
+													"format": "uri",
+													"description": "Where to POST the file, as multipart form data"
+												},
+												"fields": {
+													"type": "object",
+													"additionalProperties": { "type": "string" },
+													"description": "The form fields to send with it, before the file"
+												},
+												"expiresAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"maxBytes": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												}
+											},
+											"required": [
+												"key",
+												"url",
+												"fields",
+												"expiresAt",
+												"maxBytes"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "A slip to send one CSV straight to storage",
+				"tags": ["Uploads"]
+			}
+		},
+		"/api-keys": {
+			"post": {
+				"operationId": "ApiKeysController_create",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 100
+									},
+									"scopes": {
+										"minItems": 1,
+										"type": "array",
+										"items": { "type": "string", "enum": ["read", "write"] }
+									}
+								},
+								"required": ["name", "scopes"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The key, with its secret",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"name": { "type": "string" },
+												"prefix": {
+													"type": "string",
+													"description": "The first 12 characters, to tell keys apart"
+												},
+												"scopes": {
+													"type": "array",
+													"items": {
+														"type": "string",
+														"enum": ["read", "write"]
+													}
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"lastUsedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"revokedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"key": {
+													"type": "string",
+													"description": "The secret. In this response and nowhere else: keep it now"
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"prefix",
+												"scopes",
+												"createdAt",
+												"lastUsedAt",
+												"revokedAt",
+												"key"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "Make an API key; its secret is shown once",
+				"tags": ["API keys"]
+			},
+			"get": {
+				"operationId": "ApiKeysController_list",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Newest first",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string",
+														"format": "uuid",
+														"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+													},
+													"name": { "type": "string" },
+													"prefix": {
+														"type": "string",
+														"description": "The first 12 characters, to tell keys apart"
+													},
+													"scopes": {
+														"type": "array",
+														"items": {
+															"type": "string",
+															"enum": ["read", "write"]
+														}
+													},
+													"createdAt": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"lastUsedAt": {
+														"nullable": true,
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"revokedAt": {
+														"nullable": true,
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"prefix",
+													"scopes",
+													"createdAt",
+													"lastUsedAt",
+													"revokedAt"
+												],
+												"additionalProperties": false
+											}
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "The account's keys, revoked ones too",
+				"tags": ["API keys"]
+			}
+		},
+		"/api-keys/{id}/revoke": {
+			"post": {
+				"operationId": "ApiKeysController_revoke",
+				"parameters": [
+					{
+						"name": "id",
+						"required": true,
+						"in": "path",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The key, revoked",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string",
+													"format": "uuid",
+													"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+												},
+												"name": { "type": "string" },
+												"prefix": {
+													"type": "string",
+													"description": "The first 12 characters, to tell keys apart"
+												},
+												"scopes": {
+													"type": "array",
+													"items": {
+														"type": "string",
+														"enum": ["read", "write"]
+													}
+												},
+												"createdAt": {
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"lastUsedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"revokedAt": {
+													"nullable": true,
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"prefix",
+												"scopes",
+												"createdAt",
+												"lastUsedAt",
+												"revokedAt"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "Revoke a key, from the next request on",
+				"tags": ["API keys"]
+			}
+		}
+	},
+	"info": {
+		"title": "Relay API",
+		"description": "Relay runs a seller's catalog work in the background: CSV imports, product images, AI\ncategories and tags, and pipelines that chain them. A request is accepted at once and the work\nruns after it — poll `GET /jobs/{id}` or `GET /pipelines/{id}` for how it goes.\n\n## Signing in\n\nEvery route but registering, logging in and refreshing a session takes\n`Authorization: Bearer <token>`, with one of:\n\n- **A session**: the `accessToken` `POST /auth/login` returns. It lasts 15 minutes; renew it with\n  `POST /auth/refresh`. For a person.\n- **An API key**: `relay_…`, made with `POST /api-keys` while signed in. It lasts until revoked,\n  and its secret is shown once, when it is made. For a seller's own system. An account holds\n  one key at a time. A `read` key makes the `GET` requests of jobs, pipelines and products; a\n  `write` key the `POST`s of jobs, pipelines and uploads. A key is never accepted by `/auth`\n  or `/api-keys`.\n\n## Every request that starts work takes an `Idempotency-Key`\n\n`POST /jobs` and `POST /pipelines` require the header. Send the same key again — after a timeout,\nsay — and you get the job the first request made, with `replayed: true`, never a second one. The\nsame key with a different body is `422 IDEMPOTENCY_KEY_REUSED`. A key may not begin with\n`pipeline:`.\n\n## Answers\n\nA success is `{ success: true, data, requestId }`; a failure is\n`{ success: false, error: { code, message, details? }, requestId }`, `error.code` saying which.\n`details` comes with `400 VALIDATION_FAILED`, one message for each thing wrong. Quote the\n`requestId` — also in the `X-Request-Id` header — when asking about a request. Send an\n`X-Request-Id` of your own, up to 128 letters, digits and `_.:-`, and it is used instead.\n\nToo many requests is `429` with a `Retry-After` in seconds. Too much unfinished work is `429`\ntoo, without one: an account holds at most 3 imports, 50 image batches and 10 AI batches queued\nor running, and runs one pipeline at a time. A place frees when one of them finishes; a\npipeline's own batches take none. A store holds at most 5 000 products: an import reports a row\nfor a new one past that as invalid, with why, and imports the rest.\n\nLists are paged by cursor: pass the `nextCursor` a page returns as `?cursor=`, until it is\n`null`. Jobs come newest first, products by `sku`, and dead letters in the order they died,\noldest first.",
+		"version": "1",
+		"contact": {}
+	},
+	"tags": [],
+	"servers": [],
+	"components": {
+		"securitySchemes": {
+			"session": {
+				"scheme": "bearer",
+				"bearerFormat": "JWT",
+				"type": "http",
+				"description": "A session: the accessToken POST /auth/login returns"
+			},
+			"apiKey": {
+				"scheme": "bearer",
+				"bearerFormat": "relay_…",
+				"type": "http",
+				"description": "An API key, made with POST /api-keys"
+			}
+		},
+		"schemas": {
+			"ErrorEnvelope": {
+				"type": "object",
+				"properties": {
+					"success": { "type": "boolean", "enum": [false] },
+					"error": {
+						"type": "object",
+						"properties": {
+							"code": { "type": "string" },
+							"message": { "type": "string" },
+							"details": {}
+						},
+						"required": ["code", "message"],
+						"additionalProperties": false
+					},
+					"requestId": { "type": "string" }
+				},
+				"required": ["success", "error", "requestId"],
+				"additionalProperties": false
+			}
+		}
+	}
+}

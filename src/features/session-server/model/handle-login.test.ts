@@ -3,7 +3,14 @@ import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { apiUrl, appUrl, fail, ok, server } from '@/shared/api/msw';
+import {
+	apiUrl,
+	appUrl,
+	expectOffContractAnswer,
+	fail,
+	ok,
+	server,
+} from '@/shared/api/msw';
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiErrorResponse } from '@/shared/types';
 
@@ -14,6 +21,13 @@ import { handleLogin } from './handle-login';
 const LOGIN_URL = `${apiUrl}${API_ROUTES.AUTH.LOGIN}`;
 const NOW_MS = Date.UTC(2026, 11, 6, 12, 0, 0);
 const THIRTY_DAYS_S = 30 * 24 * 60 * 60;
+
+const offContract = (resolver: () => Response) => () => {
+	expectOffContractAnswer(
+		'the handler must refuse a login answer Relay never sends',
+	);
+	return resolver();
+};
 
 const base64Url = (text: string): string =>
 	Buffer.from(text).toString('base64url');
@@ -331,16 +345,20 @@ describe('handleLogin', () => {
 					headers: { 'Content-Type': 'text/html' },
 				}),
 		],
-		['a 200 has no tokens', () => ok({ user: relayUser() })],
+		['a 200 has no tokens', offContract(() => ok({ user: relayUser() }))],
 		[
 			'a 200 has an unknown role',
-			() =>
+			offContract(() =>
 				ok({
 					...relayLogin(),
 					user: { ...relayUser(), role: 'OWNER' },
 				}),
+			),
 		],
-		['a 200 is not an envelope', () => HttpResponse.json(relayLogin())],
+		[
+			'a 200 is not an envelope',
+			offContract(() => HttpResponse.json(relayLogin())),
+		],
 	])(
 		'WHEN %s THEN 503 SERVICE_UNAVAILABLE and no cookie',
 		async (_label, resolver) => {
