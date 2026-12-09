@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: 'Relay dashboard',
+	title: { default: 'Relay dashboard', template: '%s · Relay' },
 	description:
 		'Upload a product catalog, watch its background jobs run live, and retry what failed.',
 };
