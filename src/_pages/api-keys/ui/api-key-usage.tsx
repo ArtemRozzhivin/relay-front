@@ -109,7 +109,7 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 							href={`${baseUrl}${API_ROUTES.DOCS}`}
 							target="_blank"
 							rel="noopener noreferrer"
-							className="inline-flex items-center gap-1 font-medium text-primary-text underline-offset-4 hover:underline"
+							className="inline-flex items-center gap-1 font-medium text-primary-text underline underline-offset-4"
 						>
 							API reference
 							<ExternalLink aria-hidden="true" className="size-3.5" />

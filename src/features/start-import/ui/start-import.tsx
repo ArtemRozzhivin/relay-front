@@ -42,7 +42,7 @@ function RunningPipelineLink({ id }: { id: string }): JSX.Element {
 	return (
 		<Link
 			href={ROUTING_PATH.PIPELINE_DETAILS(id)}
-			className="font-medium text-primary-text underline-offset-4 hover:underline"
+			className="font-medium text-primary-text underline underline-offset-4"
 		>
 			{START_IMPORT_COPY.openRunningPipeline}
 		</Link>
@@ -101,7 +101,7 @@ export function StartImport({
 						{START_IMPORT_COPY.lastStartUnsure}{' '}
 						<Link
 							href={ROUTING_PATH.JOBS}
-							className="font-medium text-primary-text underline-offset-4 hover:underline"
+							className="font-medium text-primary-text underline underline-offset-4"
 						>
 							{START_IMPORT_COPY.jobs}
 						</Link>{' '}

@@ -108,7 +108,7 @@ export function JobResultSummary({
 					{RESULT_COPY.pipelineSummary}{' '}
 					<Link
 						href={ROUTING_PATH.PIPELINE_DETAILS(pipelineId)}
-						className="font-medium text-primary-text underline-offset-4 hover:underline"
+						className="font-medium text-primary-text underline underline-offset-4"
 					>
 						{RESULT_COPY.viewPipeline}
 					</Link>
