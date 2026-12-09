@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import path from 'node:path';
 
 import { expectNoAxeViolations, THEMES } from './support/axe';
-import { RUN_IMPORT } from './support/env';
+import { API_URL, RUN_IMPORT } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
 
 const SAMPLE_CSV = path.join(
@@ -129,9 +129,10 @@ test.describe('Import', () => {
 		).toHaveAttribute('href', pipelineUrl);
 	});
 
-	test('WHEN an import of mostly bad rows fails and Start over is pressed THEN it is queued to start over from the first row', async ({
+	test('WHEN an import of mostly bad rows fails and Start over is pressed THEN it is queued to start over from the first row and fails again', async ({
 		page,
 		account,
+		relay,
 	}) => {
 		await signIn(page, account);
 		await chooseFile(page, {
@@ -144,6 +145,7 @@ test.describe('Import', () => {
 		await page.getByRole('button', { name: 'Import only' }).click();
 
 		await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+		const jobId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
 		const main = page.getByRole('main');
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Import' }),
@@ -157,16 +159,48 @@ test.describe('Import', () => {
 			),
 		).toBeVisible();
 
+		const firstRun = await relay.getJob(jobId);
+
+		const retried = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'POST' &&
+				response.url().startsWith(`${API_URL}/jobs/${jobId}/retry`),
+		);
 		await page.getByRole('button', { name: 'Start over' }).click();
 
+		const answer = await retried;
+		expect(new URL(answer.url()).searchParams.get('from')).toBe('start');
+		expect(answer.status()).toBe(202);
+		expect((await answer.json()).data).toMatchObject({
+			status: 'QUEUED',
+			attempts: 0,
+		});
 		await expect(
 			page.getByText('Queued to start over from the first row.'),
 		).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(
-			0,
-		);
-		await expect(main.getByText('Failed', { exact: true })).toBeVisible({
-			timeout: 60_000,
-		});
+
+		// An idle worker fails it again within milliseconds: only its new finish time tells the runs apart.
+		await expect
+			.poll(
+				async () => {
+					const job = await relay.getJob(jobId);
+					return (
+						job.status === 'DEAD_LETTERED' &&
+						Date.parse(job.finishedAt ?? '') >
+							Date.parse(firstRun.finishedAt ?? '')
+					);
+				},
+				{ timeout: 60_000 },
+			)
+			.toBe(true);
+		const secondRun = await relay.getJob(jobId);
+		expect(secondRun.attempts).toBe(1);
+		expect(secondRun.error?.code).toBe(firstRun.error?.code);
+		await expect(main.getByText('Failed', { exact: true })).toBeVisible();
+		await expect(
+			page.getByText(
+				'Most of the first rows are invalid: this is probably the wrong file.',
+			),
+		).toBeVisible();
 	});
 });
