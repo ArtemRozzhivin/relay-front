@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { type JSX, useState } from 'react';
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +20,23 @@ const retryButton = () => screen.getByRole('button', { name: 'Retry' });
 afterEach(() => {
 	vi.useRealTimers();
 });
+
+function RetriedRegion(): JSX.Element {
+	const [failed, setFailed] = useState(true);
+
+	return (
+		<section aria-label="Jobs">
+			{failed ? (
+				<ErrorState
+					message="Something went wrong."
+					onRetry={() => setFailed(false)}
+				/>
+			) : (
+				<p>Loading jobs…</p>
+			)}
+		</section>
+	);
+}
 
 describe('ErrorState', () => {
 	it('WHEN a query fails THEN the message shows in an alert', () => {
@@ -161,5 +185,42 @@ describe('ErrorState', () => {
 		);
 		fireEvent.click(retryButton());
 		expect(onRetry).toHaveBeenCalledTimes(1);
+	});
+
+	it('WHEN Retry replaces the error THEN focus moves to the region that held it, not to the page, until it moves on', async () => {
+		const user = userEvent.setup();
+		render(<RetriedRegion />);
+		const region = screen.getByRole('region', { name: 'Jobs' });
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+		expect(screen.getByText('Loading jobs…')).toBeInTheDocument();
+		await waitFor(() => expect(region).toHaveFocus());
+
+		act(() => region.blur());
+		expect(region).not.toHaveAttribute('tabindex');
+	});
+
+	it('WHEN the error goes while focus is elsewhere THEN focus stays where it is', async () => {
+		const view = (failed: boolean) => (
+			<>
+				<input aria-label="Search" />
+				<section aria-label="Jobs">
+					{failed ? (
+						<ErrorState message="Something went wrong." onRetry={vi.fn()} />
+					) : null}
+				</section>
+			</>
+		);
+		const { rerender } = render(view(true));
+		screen.getByRole('textbox', { name: 'Search' }).focus();
+
+		rerender(view(false));
+		await act(() => Promise.resolve());
+
+		expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus();
+		expect(screen.getByRole('region', { name: 'Jobs' })).not.toHaveAttribute(
+			'tabindex',
+		);
 	});
 });
