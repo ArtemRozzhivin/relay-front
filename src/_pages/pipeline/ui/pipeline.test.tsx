@@ -265,6 +265,37 @@ describe('PipelinePage: errors — X-STATE-01', () => {
 	});
 });
 
+describe('PipelinePage: the import job — PIPE-01, X-STATE-01', () => {
+	it('WHEN the import job can’t be read THEN its error shows under the stages, and Retry brings the import’s results', async () => {
+		const user = userEvent.setup();
+		const subject = pipeline({ status: 'RUNNING' });
+		let broken = true;
+		answerPipeline(() => subject);
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(subject.importJobId)}`, () =>
+				broken
+					? fail(500, 'INTERNAL_ERROR', 'Internal error')
+					: ok(importOf(subject)),
+			),
+		);
+		answerAiJobs([[]]);
+		renderPage(subject.id);
+
+		const alert = await alertWith("Couldn't load the import job.");
+		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+		expect(alert).toHaveTextContent(/Reference: /);
+		expect(within(stageItem('Import')).queryByText('Imported')).toBeNull();
+
+		broken = false;
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		expect(
+			await within(stageItem('Import')).findByText('Imported'),
+		).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+});
+
 describe('PipelinePage: rate limited — X-429-01', () => {
 	it('WHEN the pipeline answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends', async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });

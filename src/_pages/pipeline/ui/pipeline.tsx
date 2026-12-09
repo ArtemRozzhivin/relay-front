@@ -27,7 +27,11 @@ import { SummaryStepRetry } from './summary-step-retry';
 const NOT_FOUND_MESSAGE = resolveErrorCopy(API_ERROR_CODES.PIPELINE_NOT_FOUND);
 
 function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
-	const { job: importJob } = useJob(pipeline.importJobId);
+	const {
+		job: importJob,
+		error: importJobError,
+		refetch: refetchImportJob,
+	} = useJob(pipeline.importJobId);
 	const isFinal = isPipelineFinal(pipeline.status);
 	const summaryStepFailed =
 		!isFinal && (pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED ?? 0) > 0;
@@ -43,6 +47,15 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 					summaryStepFailed ? <SummaryStepRetry pipeline={pipeline} /> : null
 				}
 			/>
+			{importJobError ? (
+				<ErrorState
+					title={COPY.importJobError}
+					message={importJobError.message}
+					requestId={importJobError.requestId}
+					retryAfterSeconds={rateLimitWait(importJobError)}
+					onRetry={refetchImportJob}
+				/>
+			) : null}
 			{isFinal && pipeline.summary !== null ? (
 				<PipelineSummary pipeline={pipeline} summary={pipeline.summary} />
 			) : null}

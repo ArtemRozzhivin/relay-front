@@ -14,6 +14,7 @@ export const PIPELINE_PAGE_COPY = {
 	copyReference: 'Copy reference',
 	importJob: 'Import',
 	viewImportJob: 'View import job',
+	importJobError: "Couldn't load the import job.",
 	failedTitle: 'This pipeline failed',
 	failedBody:
 		"Its import didn't finish, so no products were enriched or imaged. Retrying the import would save the products but start no batches.",
