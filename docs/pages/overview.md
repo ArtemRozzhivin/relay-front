@@ -9,9 +9,10 @@ status: partial
 
 ## Purpose
 
-The first page a signed-in seller sees: a starting point to import a catalog or look at the products
-Relay made from it. This doc also describes the frame every dashboard page shares (the navigation,
-the connection badge and the user menu), since that frame has no page of its own.
+The first page a signed-in seller sees: how their latest catalog import is doing, what Relay ran
+most recently, how many jobs failed for good, and a starting point to import a catalog or look at
+the products. This doc also describes the frame every dashboard page shares (the navigation, the
+connection badge and the user menu), since that frame has no page of its own.
 
 ## Access
 
@@ -20,13 +21,45 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 ## User flows
 
+### Follow the current pipeline
+
+- **Starts from:** the overview, "Current pipeline".
+- **Goal:** see how the latest import with enrichment is doing.
+- **Steps:** read the four stages (**Import**, **AI enrichment**, **Images**, **Summary**), each
+  with its status and one line of progress; press **View pipeline** for everything else.
+- **Result:** the stages move on their own while the pipeline runs; **View pipeline** opens the
+  Pipeline page.
+- **Next:** Pipeline.
+- **Blocked when:** none of the account's five newest imports has a pipeline: the card shows "No
+  pipeline yet" instead.
+
 ### Start an import
 
-- **Starts from:** the overview.
+- **Starts from:** the overview: **Start an import** in "Current pipeline" when there is no
+  pipeline yet, or **New import** under "Quick actions".
 - **Goal:** upload a product catalog.
-- **Steps:** press **New import** under "Quick actions".
+- **Steps:** press either button.
 - **Result:** the New import page opens.
 - **Next:** New import.
+- **Blocked when:** —
+
+### Look at recent jobs
+
+- **Starts from:** the overview, "Recent activity".
+- **Goal:** see what Relay ran last.
+- **Steps:** read the 20 newest jobs; open one from its type, or its pipeline from **View
+  pipeline**; press **View all jobs** for the full list.
+- **Result:** the Job details, Pipeline or Jobs page opens.
+- **Next:** Job details, Pipeline or Jobs.
+- **Blocked when:** —
+
+### Check the failed jobs
+
+- **Starts from:** the overview, "Failed jobs".
+- **Goal:** know whether anything failed for good, and retry it.
+- **Steps:** read the count; press **View failed jobs**.
+- **Result:** the Failed jobs page opens, where they can be retried.
+- **Next:** Failed jobs.
 - **Blocked when:** —
 
 ### Browse the products
@@ -42,9 +75,9 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 - **Starts from:** any dashboard page.
 - **Goal:** reach another screen.
-- **Steps:** pick an entry in the navigation: Overview, Jobs, New import, Failed jobs, Products,
-  API keys or Account. The entry for the screen being shown is highlighted, also on a page below it
-  (a single job highlights Jobs).
+- **Steps:** pick a screen's entry in the navigation; administrators also see Admin · API keys.
+  The entry for the screen being shown is highlighted, also on a page below it (a single job
+  highlights Jobs).
 - **Result:** that screen opens.
 - **Next:** —
 - **Blocked when:** —
@@ -71,15 +104,20 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 ## What's on the page
 
-The overview has a heading and a "Quick actions" block with two buttons, **New import** and
-**Products**. Nothing else yet: no figures, charts or empty cards.
+Under the "Overview" heading come four cards. **Current pipeline** shows the latest import with
+enrichment: when it was created, its four stages in a compact list, and **View pipeline**.
+**Failed jobs** shows how many jobs failed for good, up to "100+", and **View failed jobs**.
+**Quick actions** holds **New import** and **Products**. **Recent activity**, across the page,
+lists the 20 newest jobs with **View all jobs**. Each card loads, fails and retries on its own, so
+one that can't load leaves the others working. Everything on the page updates by itself while the
+live updates are connected. There are no charts or totals: Relay doesn't provide them.
 
 ### App shell
 
 Every dashboard page sits in the same frame:
 
 - **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
-  the overview, then Overview, Jobs, New import, Failed jobs, Products, API keys and Account.
+  the overview, then one entry per screen, starting with Overview, Jobs and New import.
   Entries meant for administrators appear only for an account with the Admin role.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
@@ -95,37 +133,61 @@ Every dashboard page sits in the same frame:
 
 ## Fields, filters & statuses
 
-| Name                     | Type   | Required | Rules / meaning                                                                                                                 |
-| ------------------------ | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Connection: Live         | Status | —        | Live updates are connected: lists and pages change on their own as jobs move                                                    |
-| Connection: Reconnecting | Status | —        | The connection dropped after having worked, and the dashboard is trying again. Pages stay as they were until it is back         |
-| Connection: Offline      | Status | —        | The browser is offline, or reconnecting has failed for 30 seconds. Pages don't update on their own until it is back             |
-| Connection: (nothing)    | Status | —        | Live updates haven't connected yet, or aren't running                                                                           |
-| Role                     | Status | —        | User or Admin, as the account had it when this browser last renewed its session (at most 15 minutes ago)                        |
-| Navigation entry         | —      | —        | Highlighted when its screen, or a page below it, is shown. When two entries fit (API keys under Account), the closer one is lit |
+| Name                     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                       |
+| ------------------------ | ------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Created                  | Field  | Conditional | Under "Current pipeline", when there is one: the date and time it started, in the computer's time zone                                                                                                                                                |
+| Import stage             | Status | Conditional | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with a bar and "{n} rows read", then "Finishing import…" when it goes quiet · Done, with "{imported} imported, {invalid} invalid" · Failed, with why · Cancelled · Stopping…       |
+| AI enrichment stage      | Status | Conditional | Waiting, Running, Done, Done with errors, Failed, Nothing to do, Not started. "{done} of {total} batches done" (", {n} failed" when some did), with a bar                                                                                             |
+| Images stage             | Status | Conditional | As AI enrichment                                                                                                                                                                                                                                      |
+| Summary stage            | Status | Conditional | Waiting, Running, Summary step failed, then the pipeline's final status: Completed, Completed with errors or Failed. The card has no buttons: retries are on the Pipeline page                                                                        |
+| Failed jobs count        | Field  | Conditional | How many jobs failed for good and wait in Failed jobs: "1 failed job", "{n} failed jobs", or "100+ failed jobs" when there are more than 100. Not shown when there are none                                                                           |
+| Recent activity          | Table  | Conditional | The 20 newest jobs of any type and status, newest first, with the same columns as the Jobs page: Type (a link to the job), Status, Progress, Attempts, Created, Pipeline (**View pipeline**). No **Load more**: **View all jobs** opens the full list |
+| Connection: Live         | Status | —           | Live updates are connected: lists and pages change on their own as jobs move                                                                                                                                                                          |
+| Connection: Reconnecting | Status | —           | The connection dropped after having worked, and the dashboard is trying again. Pages stay as they were until it is back                                                                                                                               |
+| Connection: Offline      | Status | —           | The browser is offline, or reconnecting has failed for 30 seconds. Pages don't update on their own until it is back                                                                                                                                   |
+| Connection: (nothing)    | Status | —           | Live updates haven't connected yet, or aren't running                                                                                                                                                                                                 |
+| Role                     | Status | —           | User or Admin, as the account had it when this browser last renewed its session (at most 15 minutes ago)                                                                                                                                              |
+| Navigation entry         | —      | —           | Highlighted when its screen, or a page below it, is shown. When two entries fit (API keys under Account), the closer one is lit                                                                                                                       |
 
 ## States & messages
 
-| State                        | When                                                                                                                                                       | What the user sees                                                                                                                                                                                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Loading                      | any dashboard page opens or is reloaded, until the session is known                                                                                        | "Loading..." with a spinner over the whole page                                                                                                                                                              |
-| Error                        | the page opens and Relay, or the dashboard's own server, doesn't answer                                                                                    | a full page "Can't reach Relay. Check your connection." with a **Retry** button, which tries again; never the Sign in page                                                                                   |
-| Signed out                   | no session, or it has ended                                                                                                                                | "Loading..." briefly, then Sign in; after signing in, back to the page that was asked for                                                                                                                    |
-| Signing out                  | from choosing **Sign out (all devices)** until it is done: at most 45 s, after any session renewal or sign-out already running in another tab has finished | the menu stays open and the entry reads "Signing out…", disabled, as does every other sign-out button in the tab; then Sign in                                                                               |
-| Sign-out not finished        | this browser signed out, but the dashboard's own server didn't confirm it                                                                                  | Sign in, with "We couldn't finish signing you out on this device. Reconnect and sign out again." If a reload signs the tab back in, the same warning shows above the dashboard page instead. Once either way |
-| Other devices not signed out | this browser signed out, but Relay didn't confirm that the other devices were                                                                              | Sign in, with "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Once                                                                            |
-| Signed out elsewhere         | the user signed out in another tab of this browser                                                                                                         | Sign in, with no message                                                                                                                                                                                     |
-| Session ended                | the session could no longer be renewed (expired, or signed out on another device)                                                                          | Sign in, with "Your session has ended. Please sign in again."                                                                                                                                                |
+Each card has its own states; one card's error or loading never hides another card.
+
+| State                        | When                                                                                                                                                       | What the user sees                                                                                                                                                                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Loading (pipeline)           | the overview opens, until the current pipeline is known                                                                                                    | placeholder lines in "Current pipeline"; screen readers hear "Loading the current pipeline…"                                                                                                                                               |
+| Loading (failed jobs)        | the overview opens, until the count is known                                                                                                               | a placeholder in "Failed jobs"; screen readers hear "Loading failed jobs…"                                                                                                                                                                 |
+| Loading (activity)           | the overview opens, until the jobs arrive                                                                                                                  | placeholder rows in "Recent activity"; screen readers hear "Loading jobs…"                                                                                                                                                                 |
+| Empty (pipeline)             | none of the five newest imports has a pipeline                                                                                                             | "No pipeline yet" — "Start an import with “Import and enrich” and follow its stages here." and **Start an import**                                                                                                                         |
+| Empty (failed jobs)          | no job has failed for good                                                                                                                                 | "No failed jobs" — "Jobs that fail for good show up here." No "0" is shown                                                                                                                                                                 |
+| Empty (activity)             | the account has no jobs                                                                                                                                    | "No jobs yet" — "Your newest jobs show up here as they run."                                                                                                                                                                               |
+| Error                        | a card's data can't be loaded                                                                                                                              | in that card only: "Something went wrong. Please try again.", "Can't reach Relay. Check your connection." or "Too many requests — try again in {N} s.", with "Reference: {reference}" and a copy button when Relay gave one, and **Retry** |
+| Error after loading          | a card that already shows its data can't refresh it                                                                                                        | the data stays, with the error and **Retry** under it                                                                                                                                                                                      |
+| Loading                      | any dashboard page opens or is reloaded, until the session is known                                                                                        | "Loading..." with a spinner over the whole page                                                                                                                                                                                            |
+| Error                        | the page opens and Relay, or the dashboard's own server, doesn't answer                                                                                    | a full page "Can't reach Relay. Check your connection." with a **Retry** button, which tries again; never the Sign in page                                                                                                                 |
+| Signed out                   | no session, or it has ended                                                                                                                                | "Loading..." briefly, then Sign in; after signing in, back to the page that was asked for                                                                                                                                                  |
+| Signing out                  | from choosing **Sign out (all devices)** until it is done: at most 45 s, after any session renewal or sign-out already running in another tab has finished | the menu stays open and the entry reads "Signing out…", disabled, as does every other sign-out button in the tab; then Sign in                                                                                                             |
+| Sign-out not finished        | this browser signed out, but the dashboard's own server didn't confirm it                                                                                  | Sign in, with "We couldn't finish signing you out on this device. Reconnect and sign out again." If a reload signs the tab back in, the same warning shows above the dashboard page instead. Once either way                               |
+| Other devices not signed out | this browser signed out, but Relay didn't confirm that the other devices were                                                                              | Sign in, with "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Once                                                                                                          |
+| Signed out elsewhere         | the user signed out in another tab of this browser                                                                                                         | Sign in, with no message                                                                                                                                                                                                                   |
+| Session ended                | the session could no longer be renewed (expired, or signed out on another device)                                                                          | Sign in, with "Your session has ended. Please sign in again."                                                                                                                                                                              |
+
+**Retry** in a card loads that card again. The cards are announced to screen readers by their
+titles; the stages as "Pipeline stages" and the activity table as "Jobs".
 
 ## Known limitations
 
-- The overview shows only the quick actions. The current import, recent activity and the count of
-  failed jobs are not built yet.
 - Relay has no statistics, so the overview never shows jobs in the last 24 hours, a success rate,
-  average durations, AI spend, a throughput chart or queue depth.
-- The connection badge stays empty until the live updates are built: nothing connects yet.
-- Jobs, New import, Failed jobs, Products and API keys open a "not found" page until each of those
-  screens is built.
+  average durations, AI spend, a throughput chart or queue depth. That is why the page is
+  `partial`.
+- Relay can't list pipelines. "Current pipeline" is the newest one among the account's five
+  newest imports: after five imports with **Import only** in a row, the card says "No pipeline
+  yet" even though an older pipeline exists. Its page is still reachable from that import's job.
+- The failed count stops at 100: past that it reads "100+". The Failed jobs page has the counts by
+  reason.
+- Recent activity shows the 20 newest jobs only; older ones are on the Jobs page.
+- After a reload, the cards load once and then once more when the live updates connect, since
+  anything that changed in between would otherwise be missed.
 - Signing out reaches other devices within 15 minutes, not at once: a device that already has a
   session keeps it until it would next renew it.
 - If Relay is down while signing out, this browser is still signed out, but other devices are not.
@@ -138,9 +200,23 @@ Every dashboard page sits in the same frame:
 
 ## For developers
 
-- **Code:** `src/_pages/overview` (the quick actions). Route file `app/(dashboard)/page.tsx`;
-  `app/(dashboard)/layout.tsx` wraps every dashboard route in `RequireSession` (`src/app/providers`)
-  and `AppShell` (`src/widgets/app-shell`).
+- **Code:** `src/_pages/overview`: `CurrentPipelineCard` (`useCurrentPipeline` from
+  `src/features/find-current-pipeline`, `PipelineStages variant="compact"` from
+  `src/widgets/pipeline-stages`), `FailedJobsCard` (`useDeadLetters({}, { limit: 100 })`,
+  `failedCountView` in `lib`), `RecentActivity` (`JobsTable` from `src/widgets/jobs-table`,
+  `limit: 20`, `showLoadMore={false}`) and `QuickActions`, each in an `OverviewSection` card.
+  Copy and the two limits are in `config`. Route file `app/(dashboard)/page.tsx`;
+  `app/(dashboard)/layout.tsx` wraps every dashboard route in `RequireSession`
+  (`src/app/providers`) and `AppShell` (`src/widgets/app-shell`).
+- **Data:** a first load sends four GETs, all on the 300-a-minute GET budget every tab shares:
+  `GET /jobs?type=import.csv&limit=5` (the lookup), then `GET /pipelines/:id` (skipped when no
+  import has a pipeline), `GET /jobs?limit=20` and `GET /jobs/dead-letters?limit=100`. The import
+  job for the compact import stage is the one the lookup followed (`useCurrentPipeline`'s
+  `importJob`), so it costs no request of its own. No polling: the realtime provider
+  invalidates tags. Every `{Job,'LIST'}` invalidation refetches the three lists once each, R8
+  refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
+  too) refetches all four once ([`docs/specs/realtime.md`](../specs/realtime.md) §1).
+  A remount within a minute reads the cache.
 - **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`), filters entries by
   `roles` against the viewer's role and marks the active one with `aria-current` (`page` on its own
   route, `true` below it; the longest matching `href` wins). `ConnectionBadge` reads
@@ -150,17 +226,20 @@ Every dashboard page sits in the same frame:
   `useSyncExternalStore`: one sign-out per tab, and every control shows "Signing out…" while it
   runs. `AppShell` renders `IncompleteSignOutNotice` in a `Container` between the header and the
   page; with nothing pending it renders nothing.
-- **Data:** no API call on the overview yet. The shell reads the session and socket-status slices.
-  Sign-out: `useEndSession` (`src/entities/session`) → `POST /api/session/logout`, then
-  `router.replace('/login')`. When it resolves `{ cookieCleared: false }` ("We couldn't finish
-  signing you out on this device…") or `{ cookieCleared: true, revoked: false }` ("…we couldn't
-  sign out your other devices…"), the kind alone is kept in `sessionStorage` (this tab only, never
-  the URL or the store), so it survives the full page load Next falls back to when its server is
-  down. `IncompleteSignOutNotice`, on `/login` and in the shell, shows it: the first to mount takes
-  it, once.
-- **Spec:** [`docs/specs/session.md`](../specs/session.md) — §3 Start-up, §7 Sign out, §9 Guarding
-  routes, Copy. Live updates and the badge: [`docs/specs/realtime.md`](../specs/realtime.md).
+- **Shell data:** the shell reads the session and socket-status slices. Sign-out: `useEndSession`
+  (`src/entities/session`) → `POST /api/session/logout`, then `router.replace('/login')`. When it
+  resolves `{ cookieCleared: false }` ("We couldn't finish signing you out on this device…") or
+  `{ cookieCleared: true, revoked: false }` ("…we couldn't sign out your other devices…"), the kind
+  alone is kept in `sessionStorage` (this tab only, never the URL or the store), so it survives the
+  full page load Next falls back to when its server is down. `IncompleteSignOutNotice`, on
+  `/login` and in the shell, shows it: the first to mount takes it, once.
+- **Spec:** [`docs/specs/pipeline.md`](../specs/pipeline.md) (the stages, the compact card);
+  [`docs/specs/realtime.md`](../specs/realtime.md) (what refetches live, the badge);
+  [`docs/specs/session.md`](../specs/session.md) — §3 Start-up, §7 Sign out, §9 Guarding routes,
+  Copy.
 - **Gotchas:**
+  - A card shows its data and its error together after a failed refresh; it shows the error alone
+    only when it has nothing to show.
   - The navigation entry list is frozen: a new screen adds its entry through a one-line change
     request (`roles: ['ADMIN']` for an admin screen).
   - On sign-out `RequireSession` sees the status change and sends the user to `/login?next=…`

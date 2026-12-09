@@ -102,11 +102,23 @@ describe('useCurrentPipeline', () => {
 		expect(result.current.isRunning).toBe(true);
 	});
 
+	it("WHEN it follows an import's pipelineId THEN importJob is that import, not a newer one without a pipeline (OVER-01)", async () => {
+		const running = pipeline();
+		const followed = importOf(running);
+		serveImports([importOf(null), followed, importOf(pipeline())]);
+		servePipeline(running);
+
+		const { result } = renderCurrentPipeline();
+
+		await waitFor(() => expect(result.current.pipeline).toStrictEqual(running));
+		expect(result.current.importJob).toStrictEqual(followed);
+	});
+
 	it.each([
 		['no imports', []],
 		['only imports without a pipeline', [importOf(null), importOf(null)]],
 	])(
-		'WHEN the list holds %s THEN pipeline is null, isRunning is false and no pipeline is fetched',
+		'WHEN the list holds %s THEN pipeline and importJob are null, isRunning is false and no pipeline is fetched',
 		async (_case, imports) => {
 			serveImports(imports);
 
@@ -115,6 +127,7 @@ describe('useCurrentPipeline', () => {
 			await waitFor(() => expect(result.current.isLoading).toBe(false));
 			expect(result.current).toMatchObject({
 				pipeline: null,
+				importJob: null,
 				isRunning: false,
 				error: null,
 			});
