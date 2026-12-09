@@ -2,6 +2,7 @@ import type { AppStore } from '@/app/store';
 
 import {
 	applyJobEvent,
+	forgetEarlyJobEvents,
 	JOB_UPDATED_EVENT,
 	type JobUpdatedEvent,
 	selectCachedJobType,
@@ -198,6 +199,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 			closed = true;
 
 			batcher.dispose();
+			forgetEarlyJobEvents();
 			clearTimeout(offlineMark);
 			clearTimeout(retry);
 			socket.off('connect', onConnect);

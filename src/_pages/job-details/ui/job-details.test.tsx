@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { applyJobEvent, type Job } from '@/entities/job';
+import { type AppStore, makeStore } from '@/app/store';
+
+import { applyJobEvent, type Job, jobApi } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { api, type InvalidationTag } from '@/shared/api';
@@ -19,6 +21,7 @@ import {
 	jobError,
 	jobUpdatedEvent,
 	pipeline,
+	submittedJob,
 } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -93,12 +96,13 @@ function answerRetry(dead: Job): string[] {
 	return searches;
 }
 
-function renderPage(id: string) {
+function renderPage(id: string, store?: AppStore) {
 	const user = userEvent.setup();
 	const view = renderWithProviders(
 		<StrictMode>
 			<JobDetailsPage id={id} />
 		</StrictMode>,
+		{ store },
 	);
 	return { ...view, user };
 }
@@ -539,5 +543,61 @@ describe('JobDetailsPage: live updates', () => {
 
 		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
 		expect(reads).toHaveLength(firstReads + 1);
+	});
+});
+
+describe('JobDetailsPage: opened after a submit', () => {
+	it('WHEN the import failed before its submit answer was handled THEN the page shows it failed at once, with no Cancel, and one read brings its times', async () => {
+		const store = makeStore();
+		const answer = submittedJob({ type: 'import.csv' });
+		const { replayed: _replayed, ...queued } = answer;
+		const dead = {
+			...queued,
+			status: 'DEAD_LETTERED',
+			attempts: 1,
+			error: jobError('TERMINAL_FAILURE'),
+			startedAt: FIXTURE_TIMES.started,
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: FIXTURE_TIMES.finished,
+		} as Job;
+		const submit = deferred();
+		const submits: string[] = [];
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async () => {
+				submits.push(answer.id);
+				await submit.promise;
+				return ok(answer, { status: 202 });
+			}),
+		);
+		const read = deferred();
+		const reads = answerJob(answer.id, async () => {
+			await read.promise;
+			return ok(dead);
+		});
+
+		const submitted = store.dispatch(
+			jobApi.endpoints.submitJob.initiate({
+				idempotencyKey: fakeUuid(),
+				type: 'import.csv',
+				payload: queued.payload,
+			}),
+		);
+		await waitFor(() => expect(submits).toHaveLength(1));
+		store.dispatch(applyJobEvent(jobUpdatedEvent(dead)));
+		submit.release();
+		await act(async () => {
+			await submitted;
+			await settle();
+		});
+		renderPage(answer.id, store);
+
+		expect(await screen.findByText('Failed')).toBeInTheDocument();
+		expect(screen.queryByText('Waiting')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+		expect(fact('Took')).toBeNull();
+
+		read.release();
+		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
+		expect(reads).toHaveLength(1);
 	});
 });

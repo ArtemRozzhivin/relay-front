@@ -3,7 +3,10 @@ import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
 import type { InvalidationTag } from '@/shared/api';
 
 import { jobApi } from '../api/job';
+import { jobEventFields } from '../lib/job-event-fields';
 import { isJobFinal } from '../lib/job-status-view';
+import { isNewerJobCopy } from '../lib/newest-job';
+import { rememberEarlyJobEvent } from './early-job-events';
 import type { Job } from './job';
 import { JOB_STATUSES, type JobStatus } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
@@ -19,46 +22,14 @@ export type ApplyJobEventThunk = ThunkAction<
 	UnknownAction
 >;
 
-type EventFields = Pick<
-	Job,
-	| 'status'
-	| 'attempts'
-	| 'updatedAt'
-	| 'result'
-	| 'error'
-	| 'progress'
-	| 'cancelRequested'
->;
-
 const JOB_LIST_TAG = { type: 'Job', id: 'LIST' } as const;
 
 function isKnownStatus(status: string): status is JobStatus {
 	return (JOB_STATUSES as readonly string[]).includes(status);
 }
 
-// Absent means null: a retry clears the error by leaving it out.
-function eventFields(event: JobUpdatedEvent): EventFields {
-	return {
-		status: event.status,
-		attempts: event.attempts,
-		updatedAt: event.updatedAt,
-		result: event.result ?? null,
-		error: event.error ?? null,
-		progress: event.progress ?? null,
-		cancelRequested: event.cancelRequested ?? false,
-	};
-}
-
-// Two writes in one millisecond tie: a final status then outlives a non-final one.
-function appliesTo(
-	copy: Pick<Job, 'status' | 'updatedAt'>,
-	event: JobUpdatedEvent,
-): boolean {
-	const copyAt = Date.parse(copy.updatedAt);
-	const eventAt = Date.parse(event.updatedAt);
-	if (eventAt !== copyAt) return eventAt > copyAt;
-
-	return isJobFinal(event.status) || !isJobFinal(copy.status);
+function appliesTo(copy: Job, event: JobUpdatedEvent): boolean {
+	return isNewerJobCopy(event, copy);
 }
 
 function patchesRow(row: Job, event: JobUpdatedEvent): boolean {
@@ -73,7 +44,7 @@ export const applyJobEvent =
 		if (!isKnownStatus(event.status)) return [JOB_LIST_TAG];
 
 		const state = getState();
-		const fields = eventFields(event);
+		const fields = jobEventFields(event);
 		let held = false;
 		let statusChanged = false;
 		let turnedFinal = false;
@@ -96,6 +67,9 @@ export const applyJobEvent =
 					}),
 				);
 			}
+		} else {
+			// An action's answer may still be on its way, and it must not undo this event.
+			rememberEarlyJobEvent(event);
 		}
 
 		for (const list of selectLoadedJobLists(state)) {

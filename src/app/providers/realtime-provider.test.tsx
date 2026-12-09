@@ -18,6 +18,7 @@ import {
 	type JobUpdatedEvent,
 	selectLoadedJobListPages,
 } from '@/entities/job';
+import { withEarlyJobEvent } from '@/entities/job/model/early-job-events';
 import { type Pipeline, pipelineApi } from '@/entities/pipeline';
 import { productApi, selectLoadedProductPages } from '@/entities/product';
 import {
@@ -302,6 +303,26 @@ describe('RealtimeProvider · lifecycle', () => {
 		expect(socket.eventNames()).toStrictEqual([]);
 		expect(socket.io.eventNames()).toStrictEqual([]);
 		expect(statusOf(store)).toBe('idle');
+	});
+
+	it('WHEN the session leaves signed-in THEN the events kept for answers still on their way are forgotten', () => {
+		const { store } = renderRealtime();
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		const [kept, dropped] = [job(), job()];
+		for (const answer of [kept, dropped]) {
+			socket.serverEmit(
+				'job.updated',
+				jobUpdatedEvent(answer, { status: 'RUNNING', updatedAt: LATER }),
+			);
+		}
+		expect(withEarlyJobEvent(kept).status).toBe('RUNNING');
+
+		act(() => {
+			store.dispatch(signedOut());
+		});
+
+		expect(withEarlyJobEvent(dropped)).toBe(dropped);
 	});
 
 	it('WHEN signed out, then signed in again in the same tab THEN a new socket each time (RT-17)', () => {

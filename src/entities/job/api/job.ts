@@ -8,7 +8,10 @@ import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
+import { isJobFinal } from '../lib/job-status-view';
+import { isNewerJobCopy } from '../lib/newest-job';
 import type { CancelJobResponse } from '../model/cancel-job';
+import { withEarlyJobEvent } from '../model/early-job-events';
 import type {
 	GetDeadLettersParams,
 	GetDeadLettersResponse,
@@ -65,13 +68,24 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 		return;
 	}
 
-	const job = withoutReplayed(answer);
-	const cached = jobApi.endpoints.getJob.select(job.id)(getState()).data;
+	const answered = withoutReplayed(answer);
+	const cached = jobApi.endpoints.getJob.select(answered.id)(getState()).data;
 	// A socket event can land before the answer: the newer copy wins, as for events.
-	if (cached && Date.parse(cached.updatedAt) > Date.parse(job.updatedAt)) {
-		return;
-	}
+	const newest =
+		cached && !isNewerJobCopy(answered, cached) ? cached : answered;
+	const job = withEarlyJobEvent(newest);
+	if (job === cached) return;
+
 	await dispatch(jobApi.util.upsertQueryData('getJob', job.id, job));
+	// The event lacks finishedAt and modelUsage, and a final job sends no more events to bring them.
+	if (isJobFinal(job.status) && !isJobFinal(newest.status)) {
+		dispatch(
+			jobApi.endpoints.getJob.initiate(job.id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
+		);
+	}
 };
 
 export const jobApi = api.injectEndpoints({

@@ -7,6 +7,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { transferableAbortController } from 'node:util';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 
+import { forgetEarlyJobEvents } from '@/entities/job/model/early-job-events';
+
 import {
 	clearAccessToken,
 	resetSessionStateForTests,
@@ -54,6 +56,7 @@ afterEach(() => {
 	server.resetHandlers();
 	clearAccessToken();
 	resetSessionStateForTests();
+	forgetEarlyJobEvents();
 	resetSocketIoMock();
 	vi.unstubAllGlobals();
 	// Last, so the resets above run even when it fails the test.
