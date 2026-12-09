@@ -21,7 +21,7 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 				<div className="flex h-14 items-center px-5">
 					<Link
 						href={ROUTING_PATH.HOME}
-						className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring/50"
+						className="rounded-md focus-visible:outline-sidebar-ring"
 					>
 						<Text as="span" size="lg" className="font-semibold">
 							Relay
