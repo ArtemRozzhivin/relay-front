@@ -124,7 +124,8 @@ Every dashboard page sits in the same frame:
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
   first time.
-- **Theme toggle** — switches between the light and the dark look.
+- **Theme toggle** — switches between the light and the dark look; screen readers hear it as "Dark
+  theme", pressed or not.
 - **User menu** — the account's email; when opened, the email again with the role (User or Admin),
   **Account**, and **Sign out (all devices)** with its explanation.
 - **Sign-out warning** — at the top of the page area, above the page, only when a sign-out in this
