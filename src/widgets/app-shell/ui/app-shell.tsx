@@ -10,6 +10,8 @@ import { AppNav } from './app-nav';
 import { ConnectionBadge } from './connection-badge';
 import { UserMenu } from './user-menu';
 
+const CONTENT_ID = 'main-content';
+
 export type AppShellProps = {
 	children: ReactNode;
 };
@@ -17,6 +19,12 @@ export type AppShellProps = {
 export function AppShell({ children }: AppShellProps): JSX.Element {
 	return (
 		<div className="flex min-h-screen flex-col md:flex-row">
+			<a
+				href={`#${CONTENT_ID}`}
+				className="sr-only rounded-md bg-background text-sm font-medium text-foreground shadow-card focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2"
+			>
+				Skip to content
+			</a>
 			<aside className="border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-r md:border-b-0">
 				<div className="flex h-14 items-center px-5">
 					<Link
@@ -39,7 +47,9 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 				<Container>
 					<IncompleteSignOutNotice className="mt-6" />
 				</Container>
-				{children}
+				<div id={CONTENT_ID} tabIndex={-1} className="outline-none">
+					{children}
+				</div>
 			</div>
 		</div>
 	);

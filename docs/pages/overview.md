@@ -116,6 +116,8 @@ live updates are connected. There are no charts or totals: Relay doesn't provide
 
 Every dashboard page sits in the same frame:
 
+- **Skip to content** — the first thing the keyboard reaches; hidden until focused, it jumps past
+  the navigation and the header to the page itself.
 - **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
   the overview, then one entry per screen, starting with Overview, Jobs and New import.
   Entries meant for administrators appear only for an account with the Admin role.
