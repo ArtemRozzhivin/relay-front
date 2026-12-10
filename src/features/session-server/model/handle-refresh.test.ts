@@ -3,7 +3,14 @@ import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { apiUrl, appUrl, fail, ok, server } from '@/shared/api/msw';
+import {
+	apiUrl,
+	appUrl,
+	expectOffContractAnswer,
+	fail,
+	ok,
+	server,
+} from '@/shared/api/msw';
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiErrorResponse } from '@/shared/types';
 
@@ -263,7 +270,15 @@ describe('handleRefresh', () => {
 			"a proxy's HTML 502",
 			() => new HttpResponse('<html>502</html>', { status: 502 }),
 		],
-		['a 200 without a refresh token', () => ok({ accessToken: 'a.b.c' })],
+		[
+			'a 200 without a refresh token',
+			() => {
+				expectOffContractAnswer(
+					'the handler must refuse a refresh answer that lacks the refresh token',
+				);
+				return ok({ accessToken: 'a.b.c' });
+			},
+		],
 	])(
 		'WHEN the API gives %s THEN 503 SERVICE_UNAVAILABLE and the cookie is kept',
 		async (_label, resolver) => {
@@ -297,12 +312,17 @@ describe('handleRefresh', () => {
 	});
 
 	it.each([
-		['is not a JWT', 'not-a-jwt'],
-		['has no role', fakeAccessToken({ role: undefined })],
-		['is missing', undefined],
+		['is not a JWT', 'not-a-jwt', null],
+		['has no role', fakeAccessToken({ role: undefined }), null],
+		[
+			'is missing',
+			undefined,
+			'the handler must keep the new refresh token when the access token is left out',
+		],
 	])(
 		'WHEN the new access token %s THEN the new refresh token is still stored and the answer is 503',
-		async (_label, accessToken) => {
+		async (_label, accessToken, offContract) => {
+			if (offContract !== null) expectOffContractAnswer(offContract);
 			answerRefresh(() => ok({ accessToken, refreshToken: NEW_TOKEN }));
 
 			const response = await handleRefresh(refreshRequest());

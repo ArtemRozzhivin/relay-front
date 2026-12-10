@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 
 import { useJob } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import {
 	API_ERROR_CODES,
 	resolveErrorCopy,
@@ -27,7 +28,7 @@ type JobDetailsPageProps = {
 function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 	// The API answers a non-UUID id with 400, so it is never asked.
 	const validId = isUuid(id);
-	const { job, error, refetch } = useJob(validId ? id : null);
+	const { job, isLoading, error, refetch } = useJob(validId ? id : null);
 
 	// A 404 keeps the job from the last answer in the cache, so the error decides first.
 	if (!validId || error?.code === API_ERROR_CODES.JOB_NOT_FOUND) {
@@ -44,11 +45,18 @@ function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;
 
-	if (job === undefined) return errorState ?? <JobDetailsSkeleton />;
+	if (job === undefined) {
+		return isLoading || errorState === null ? (
+			<JobDetailsSkeleton />
+		) : (
+			errorState
+		);
+	}
 
 	return (
 		<>

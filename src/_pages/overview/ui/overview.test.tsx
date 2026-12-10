@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
@@ -35,6 +35,17 @@ const empty: Answer = () => ok(page([]));
 
 const serverError: Answer = () =>
 	fail(500, 'INTERNAL_ERROR', 'Internal server error');
+
+const rateLimited =
+	(retryAfter: number): Answer =>
+	() =>
+		fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+			headers: { 'Retry-After': String(retryAfter) },
+		});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 function serve({
 	imports = [empty],
@@ -305,6 +316,35 @@ describe('OverviewPage', () => {
 			}),
 		).toBeVisible();
 		expect(screen.getAllByRole('alert')).toHaveLength(1);
+	});
+
+	it('WHEN the failed count answers 429 with Retry-After THEN its card counts the wait down with Retry disabled until it ends (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const { backend } = busyAccount();
+		serve({ ...backend, failed: [rateLimited(30)] });
+		renderPage();
+
+		const alert = await within(region('Failed jobs')).findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+
+		act(() => vi.advanceTimersByTime(30_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+	});
+
+	it('WHEN the current-pipeline lookup answers 429 with Retry-After THEN its card counts the wait down with Retry disabled (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const { backend } = busyAccount();
+		serve({ ...backend, imports: [rateLimited(10)] });
+		renderPage();
+
+		const alert = await within(region('Current pipeline')).findByRole('alert');
+		expect(alert).toHaveTextContent('Too many requests — try again in 10 s.');
+		expect(
+			within(alert).getByRole('button', { name: 'Retry' }),
+		).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN the page mounts THEN it sends each request once, the import job read from the lookup it already made', async () => {

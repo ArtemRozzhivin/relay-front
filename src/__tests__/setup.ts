@@ -42,6 +42,12 @@ if (isBrowser) {
 // Imported after the bridge: MSW's interceptor extends the global Request at import time.
 const { server, assertNoUnhandledRequests } =
 	await import('@/shared/api/msw/server');
+const { checkRelayAnswer, takeContractFailure } =
+	await import('@/shared/api/msw/contract');
+
+server.events.on('response:mocked', ({ request, response }) =>
+	checkRelayAnswer(request, response),
+);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 
@@ -49,15 +55,17 @@ beforeEach(() => {
 	if (isBrowser) installFakeLocks();
 });
 
-afterEach(() => {
+afterEach(async () => {
 	cleanup();
 	server.resetHandlers();
 	clearAccessToken();
 	resetSessionStateForTests();
 	resetSocketIoMock();
 	vi.unstubAllGlobals();
-	// Last, so the resets above run even when it fails the test.
+	// Last, so the resets above run even when they fail the test.
+	const offContract = await takeContractFailure();
 	assertNoUnhandledRequests();
+	if (offContract !== null) throw new Error(offContract);
 });
 
 afterAll(async () => {

@@ -7,6 +7,7 @@ import { RetryJobButton } from '@/features/retry-job';
 
 import type { Pipeline } from '@/entities/pipeline';
 
+import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { ErrorState, Skeleton, Text } from '@/shared/ui';
 
@@ -44,6 +45,7 @@ export function SummaryStepRetry({
 				title={COPY.summaryStepError}
 				message={error.message}
 				requestId={error.requestId}
+				retryAfterSeconds={rateLimitWait(error)}
 				onRetry={refetch}
 			/>
 		);
