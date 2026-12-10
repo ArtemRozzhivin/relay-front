@@ -1,7 +1,9 @@
 import type { Job } from '../model/job';
 import { isJobFinal } from './job-status-view';
 
-function isNewer(copy: Job, current: Job): boolean {
+type JobVersion = Pick<Job, 'status' | 'updatedAt'>;
+
+export function isNewerJobCopy(copy: JobVersion, current: JobVersion): boolean {
 	const diff = Date.parse(copy.updatedAt) - Date.parse(current.updatedAt);
 	if (diff !== 0) return diff > 0;
 	// Two writes can share a millisecond: on a tie the final copy wins, as for socket events.
@@ -14,7 +16,9 @@ export function newestJob(
 ): Job {
 	return copies.reduce<Job>(
 		(newest, copy) =>
-			copy && copy.id === newest.id && isNewer(copy, newest) ? copy : newest,
+			copy && copy.id === newest.id && isNewerJobCopy(copy, newest)
+				? copy
+				: newest,
 		job,
 	);
 }

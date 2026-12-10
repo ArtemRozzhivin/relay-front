@@ -1,11 +1,11 @@
 import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
 
-import type { JobStatus, JobUpdatedEvent } from '@/entities/job/@x/pipeline';
+import type { JobUpdatedEvent } from '@/entities/job/@x/pipeline';
 
 import type { InvalidationTag } from '@/shared/api';
 
 import { pipelineApi } from '../api/pipeline';
-import type { Pipeline } from './pipeline';
+import { isPipelineUnfinished } from '../lib/is-pipeline-unfinished';
 
 type PipelineCacheState = Parameters<
 	typeof pipelineApi.util.selectCachedArgsForQuery
@@ -18,20 +18,6 @@ export type RefreshUnfinishedPipelinesThunk = ThunkAction<
 	UnknownAction
 >;
 
-const UNFINISHED_JOB_STATUSES: readonly JobStatus[] = ['QUEUED', 'RUNNING'];
-
-// A batch retried after its pipeline went final moves the counts, never the status.
-function isUnfinished({ status, jobs }: Pipeline): boolean {
-	return (
-		status === 'RUNNING' ||
-		Object.values(jobs).some((byStatus) =>
-			UNFINISHED_JOB_STATUSES.some(
-				(jobStatus) => (byStatus?.[jobStatus] ?? 0) > 0,
-			),
-		)
-	);
-}
-
 // The event names no pipeline, so every event refreshes each unfinished one in the cache.
 export const refreshUnfinishedPipelines =
 	(_event: JobUpdatedEvent): RefreshUnfinishedPipelinesThunk =>
@@ -43,7 +29,7 @@ export const refreshUnfinishedPipelines =
 			.flatMap((id): InvalidationTag[] => {
 				const { data } = pipelineApi.endpoints.getPipeline.select(id)(state);
 
-				return data !== undefined && isUnfinished(data)
+				return data !== undefined && isPipelineUnfinished(data)
 					? [{ type: 'Pipeline', id }]
 					: [];
 			});

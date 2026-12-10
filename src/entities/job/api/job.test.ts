@@ -1,15 +1,25 @@
 import { waitFor } from '@testing-library/react';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { api } from '@/shared/api';
+import { api, countSocketConnect } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
-import { job, pipeline, submittedJob } from '@/__tests__/fixtures';
+import {
+	FIXTURE_TIMES,
+	job,
+	jobError,
+	jobUpdatedEvent,
+	pipeline,
+	submittedJob,
+} from '@/__tests__/fixtures';
 
+import { applyJobEvent } from '../model/apply-job-event';
+import type { Job } from '../model/job';
+import type { JobUpdatedEvent } from '../model/job-updated-event';
 import { jobApi } from './job';
 
 const probeApi = api.injectEndpoints({
@@ -32,6 +42,69 @@ function countRequests(method: 'get' | 'post', path: string, answer: unknown) {
 		}),
 	);
 	return seen;
+}
+
+function holdRequests(method: 'get' | 'post', path: string, answer: unknown) {
+	const seen: Request[] = [];
+	let release: () => void = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	server.use(
+		http[method](`${apiUrl}${path}`, async ({ request }) => {
+			seen.push(request.clone());
+			await held;
+			return ok(answer, { status: method === 'post' ? 202 : 200 });
+		}),
+	);
+	return { seen, release };
+}
+
+type Store = ReturnType<typeof makeStore>;
+
+const cachedJob = (store: Store, id: string) =>
+	jobApi.endpoints.getJob.select(id)(store.getState()).data;
+
+async function answerAfter(
+	route: string,
+	answer: Job,
+	meanwhile: () => void,
+	send: () => PromiseLike<unknown>,
+) {
+	const held = holdRequests('post', route, answer);
+	const sent = send();
+	await waitFor(() => expect(held.seen).toHaveLength(1));
+	meanwhile();
+	held.release();
+	await sent;
+	await settle();
+}
+
+function answerAfterEvent(
+	store: Store,
+	route: string,
+	answer: Job,
+	event: JobUpdatedEvent,
+	send: () => PromiseLike<unknown>,
+) {
+	return answerAfter(
+		route,
+		answer,
+		() => store.dispatch(applyJobEvent(event)),
+		send,
+	);
+}
+
+function submitAfterEvent(store: Store, answer: Job, event: JobUpdatedEvent) {
+	return answerAfterEvent(store, API_ROUTES.JOBS.CREATE, answer, event, () =>
+		store.dispatch(
+			jobApi.endpoints.submitJob.initiate({
+				idempotencyKey: 'key-1',
+				type: 'MOCK',
+				payload: {},
+			}),
+		),
+	);
 }
 
 describe('submitJob', () => {
@@ -229,6 +302,24 @@ describe('cancelJob and retryJob', () => {
 		).toStrictEqual(cancelled);
 	});
 
+	it('WHEN the cached job is final and the answer shares its updatedAt THEN the cached copy is kept', async () => {
+		const store = makeStore();
+		const cancelled = job({ status: 'CANCELLED' });
+		const answer = {
+			...cancelled,
+			status: 'RUNNING',
+			cancelRequested: true,
+		} as Job;
+		countRequests('get', API_ROUTES.JOBS.BY_ID(cancelled.id), cancelled);
+		countRequests('post', API_ROUTES.JOBS.CANCEL(cancelled.id), answer);
+		await store.dispatch(jobApi.endpoints.getJob.initiate(cancelled.id));
+
+		await store.dispatch(jobApi.endpoints.cancelJob.initiate(cancelled.id));
+		await settle();
+
+		expect(cachedJob(store, cancelled.id)).toStrictEqual(cancelled);
+	});
+
 	it('WHEN a pipeline job is cancelled THEN the job lists and that pipeline refetch, the job itself does not', async () => {
 		const store = makeStore();
 		const pipelineId = crypto.randomUUID();
@@ -270,6 +361,248 @@ describe('cancelJob and retryJob', () => {
 		await settle();
 
 		expect(lists).toHaveLength(1);
+	});
+});
+
+describe('a job event that lands before the answer', () => {
+	const LATER = '2026-12-01T09:00:09.000Z';
+
+	it('WHEN the job dead-letters before the submit answer is handled THEN getJob holds the dead-lettered job at once, and one read brings what the event lacks', async () => {
+		const store = makeStore();
+		const answer = submittedJob();
+		const { replayed: _replayed, ...queued } = answer;
+		const dead: Job = {
+			...queued,
+			status: 'DEAD_LETTERED',
+			attempts: 1,
+			error: jobError('TERMINAL_FAILURE'),
+			startedAt: FIXTURE_TIMES.started,
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: FIXTURE_TIMES.finished,
+		};
+		const read = holdRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), dead);
+
+		await submitAfterEvent(store, answer, jobUpdatedEvent(dead));
+
+		expect(cachedJob(store, answer.id)).toStrictEqual({
+			...dead,
+			startedAt: null,
+			finishedAt: null,
+		});
+		expect(read.seen).toHaveLength(1);
+		read.release();
+		await waitFor(() =>
+			expect(cachedJob(store, answer.id)).toStrictEqual(dead),
+		);
+	});
+
+	it('WHEN the job starts running before the submit answer is handled THEN getJob holds the running job and nothing is read', async () => {
+		const store = makeStore();
+		const answer = submittedJob();
+		const { replayed: _replayed, ...queued } = answer;
+		const progress = { processed: 1, total: 3 };
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(answer.id),
+			queued,
+		);
+
+		await submitAfterEvent(
+			store,
+			answer,
+			jobUpdatedEvent(queued, {
+				status: 'RUNNING',
+				attempts: 1,
+				progress,
+				updatedAt: FIXTURE_TIMES.progressed,
+			}),
+		);
+
+		expect(cachedJob(store, answer.id)).toStrictEqual({
+			...queued,
+			status: 'RUNNING',
+			attempts: 1,
+			progress,
+			updatedAt: FIXTURE_TIMES.progressed,
+		});
+		expect(reads).toHaveLength(0);
+	});
+
+	it('WHEN an event older than a retry answer lands first THEN getJob holds the answer', async () => {
+		const store = makeStore();
+		const dead = job({ status: 'DEAD_LETTERED' });
+		const retried: Job = {
+			...dead,
+			status: 'QUEUED',
+			attempts: 0,
+			error: null,
+			progress: null,
+			startedAt: null,
+			finishedAt: null,
+			updatedAt: LATER,
+		};
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(dead.id), dead);
+
+		await answerAfterEvent(
+			store,
+			API_ROUTES.JOBS.RETRY(dead.id),
+			retried,
+			jobUpdatedEvent(dead),
+			() => store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id })),
+		);
+
+		expect(cachedJob(store, dead.id)).toStrictEqual(retried);
+		expect(reads).toHaveLength(0);
+	});
+
+	it('WHEN only a dead-letter row holds the job and it runs again before the retry answer THEN getJob holds the running job', async () => {
+		const store = makeStore();
+		const dead = job({ status: 'DEAD_LETTERED' });
+		const retried: Job = {
+			...dead,
+			status: 'QUEUED',
+			attempts: 0,
+			error: null,
+			progress: null,
+			startedAt: null,
+			finishedAt: null,
+			updatedAt: '2026-12-01T09:00:08.000Z',
+		};
+		countRequests('get', API_ROUTES.JOBS.DEAD_LETTERS, page([dead]));
+		await store.dispatch(jobApi.endpoints.getDeadLetters.initiate({}));
+
+		await answerAfterEvent(
+			store,
+			API_ROUTES.JOBS.RETRY(dead.id),
+			retried,
+			jobUpdatedEvent(retried, {
+				status: 'RUNNING',
+				attempts: 1,
+				updatedAt: LATER,
+			}),
+			() => store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id })),
+		);
+
+		expect(cachedJob(store, dead.id)).toStrictEqual({
+			...retried,
+			status: 'RUNNING',
+			attempts: 1,
+			updatedAt: LATER,
+		});
+	});
+
+	it('WHEN the event and a cancel answer share their updatedAt THEN the final one is kept', async () => {
+		const store = makeStore();
+		const running = job({ status: 'RUNNING' });
+		const answer: Job = { ...running, cancelRequested: true, updatedAt: LATER };
+		const cancelled: Job = {
+			...answer,
+			status: 'CANCELLED',
+			progress: null,
+			finishedAt: LATER,
+		};
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(running.id),
+			cancelled,
+		);
+
+		await answerAfterEvent(
+			store,
+			API_ROUTES.JOBS.CANCEL(running.id),
+			answer,
+			jobUpdatedEvent(cancelled),
+			() => store.dispatch(jobApi.endpoints.cancelJob.initiate(running.id)),
+		);
+
+		await waitFor(() =>
+			expect(cachedJob(store, running.id)).toStrictEqual(cancelled),
+		);
+		expect(reads).toHaveLength(1);
+	});
+});
+
+describe('events the record may have missed while the answer was out', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('WHEN the socket reconnects while a submit is out and the answer is unfinished THEN one read brings the job as it now is', async () => {
+		const store = makeStore();
+		const answer = submittedJob();
+		const { replayed: _replayed, ...queued } = answer;
+		const done: Job = {
+			...queued,
+			status: 'SUCCEEDED',
+			attempts: 1,
+			startedAt: FIXTURE_TIMES.started,
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: FIXTURE_TIMES.finished,
+		};
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), done);
+
+		await answerAfter(API_ROUTES.JOBS.CREATE, answer, countSocketConnect, () =>
+			store.dispatch(
+				jobApi.endpoints.submitJob.initiate({
+					idempotencyKey: 'key-1',
+					type: 'MOCK',
+					payload: {},
+				}),
+			),
+		);
+
+		await waitFor(() =>
+			expect(cachedJob(store, answer.id)).toStrictEqual(done),
+		);
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN a submit answer takes a minute and is unfinished THEN one read brings the job, as an event kept for it may have expired', async () => {
+		vi.useFakeTimers({ toFake: ['performance'] });
+		const store = makeStore();
+		const answer = submittedJob();
+		const { replayed: _replayed, ...queued } = answer;
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(answer.id),
+			queued,
+		);
+
+		await answerAfter(
+			API_ROUTES.JOBS.CREATE,
+			answer,
+			() => vi.advanceTimersByTime(60_000),
+			() =>
+				store.dispatch(
+					jobApi.endpoints.submitJob.initiate({
+						idempotencyKey: 'key-1',
+						type: 'MOCK',
+						payload: {},
+					}),
+				),
+		);
+
+		await waitFor(() => expect(reads).toHaveLength(1));
+	});
+
+	it('WHEN the socket reconnects while a cancel is out and the answer is final THEN nothing is read', async () => {
+		const store = makeStore();
+		const cancelled = job({ status: 'CANCELLED' });
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(cancelled.id),
+			cancelled,
+		);
+
+		await answerAfter(
+			API_ROUTES.JOBS.CANCEL(cancelled.id),
+			cancelled,
+			countSocketConnect,
+			() => store.dispatch(jobApi.endpoints.cancelJob.initiate(cancelled.id)),
+		);
+
+		expect(cachedJob(store, cancelled.id)).toStrictEqual(cancelled);
+		expect(reads).toHaveLength(0);
 	});
 });
 

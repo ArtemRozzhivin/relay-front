@@ -53,8 +53,11 @@ elsewhere (another tab, a script).
    answer. A second click in the meantime sends nothing.
 2. `POST /jobs/:id/cancel`, no body, no `Idempotency-Key`.
 3. `202` with the job as it now stands. That answer is the job from now on: the entity writes it
-   into `getJob(id)`, and the button shows the newest of the job it was given, the answer and any
-   refetch (by `updatedAt`), so a list row whose own data is older still updates at once.
+   into `getJob(id)`, unless the cached copy or an event that came before it is newer, and reads
+   the job once when the socket reconnected meanwhile and the job is unfinished
+   ([`realtime.md`](realtime.md#an-event-before-the-answer)), and the button shows the newest of the
+   job it was given, the answer and any refetch (by `updatedAt`), so a list row whose own data is
+   older still updates at once.
 4. The copy depends on the answer:
 
 | Answer                                                                                                       | What happens next                                                                | Button                      | User sees (toast)                                                                   |
@@ -198,7 +201,8 @@ the toast below.
 | The job is gone, or isn't the account's                                         | `404 JOB_NOT_FOUND` → one `GET /jobs/:id`, which answers `404` too, so the job page shows its not-found state             | "This job doesn't exist, or isn't yours."                                           |
 | Retrying when the type is at its cap                                            | `429 TOO_MANY_UNFINISHED_JOBS`; buttons stay enabled; no timer                                                            | The server's message, e.g. "At most 3 import.csv jobs can be unfinished at once; …" |
 | Any action over its rate limit                                                  | Disabled for `Retry-After`; nothing sent again by itself                                                                  | "Too many requests — try again in 30 s."                                            |
-| A socket event lands before the answer, and is newer                            | The newer copy is kept ([`realtime.md`](realtime.md) R1)                                                                  | The newer state                                                                     |
+| A socket event lands before the answer, and is newer                            | The newer copy is kept, even when no copy existed yet ([`realtime.md`](realtime.md#an-event-before-the-answer))           | The newer state                                                                     |
+| The socket reconnects while the cancel or retry is out                          | An unfinished answer is written, then one `GET /jobs/:id` ([`realtime.md`](realtime.md#an-event-before-the-answer))       | The job as it now is                                                                |
 | The page unmounts while a request runs                                          | The request completes; the cache takes the answer; the toast still shows                                                  | The toast                                                                           |
 | No answer at all (offline, DNS, CORS) to a cancel or retry                      | One toast from the error middleware; the button is as before                                                              | "Can't reach Relay. Check your connection."                                         |
 | No answer at all to the error-report link                                       | `useGetErrorReport` toasts it itself (the middleware covers mutations only); the button is as before                      | "Can't reach Relay. Check your connection."                                         |

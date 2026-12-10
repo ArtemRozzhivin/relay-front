@@ -196,6 +196,35 @@ describe('refreshUnfinishedPipelines', () => {
 		);
 	});
 
+	it('WHEN a pipeline’s first read is still on its way THEN an event returns no tag for it', async () => {
+		const running = pipeline({ status: 'RUNNING' });
+		let release: () => void = () => {};
+		const firstReadHeld = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const reads: string[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(running.id)}`,
+				async ({ request }) => {
+					reads.push(request.url);
+					await firstReadHeld;
+					return ok(running);
+				},
+			),
+		);
+		const { store } = renderHookWithProviders(
+			() => useGetPipeline(running.id),
+			{ preloadedState: signedInState() },
+		);
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		expect(store.dispatch(refreshUnfinishedPipelines(ANY_EVENT))).toStrictEqual(
+			[],
+		);
+		release();
+	});
+
 	it('WHEN it runs on a burst of events THEN it sends no request and invalidates nothing itself', async () => {
 		const running = pipeline({ status: 'RUNNING' });
 		const { store, gets } = await mountPipelines([running]);

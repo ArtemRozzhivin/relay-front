@@ -1,6 +1,7 @@
 export * from './apply-job-event';
 export * from './cancel-job';
 export * from './dead-letter-filter';
+export { forgetEarlyJobEvents } from './early-job-events';
 export * from './get-dead-letters';
 export * from './get-error-report';
 export * from './get-job';
