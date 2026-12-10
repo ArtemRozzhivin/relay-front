@@ -77,6 +77,8 @@ be reloaded before the warning could show, for example because the dashboard's o
 unreachable at the time. Then the Email and Password fields, the message of the last failed
 attempt, and the **Sign in** button. Under the form, the "No account yet? Create one" link.
 
+The browser tab reads "Sign in · Relay".
+
 ## Fields, filters & statuses
 
 | Name     | Type  | Required | Rules / meaning                                                                                               |

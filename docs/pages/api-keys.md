@@ -14,14 +14,15 @@ key's secret once to copy it, revoke it, and learn how a script sends it.
 
 ## Access
 
-Any signed-in user, whatever their role, from Settings. Each person sees and manages only their
-own keys. Signed-out visitors are sent to Sign in, and come back here afterwards.
+Any signed-in user, whatever their role, from API keys in the navigation. Each person sees and
+manages only their own keys. Signed-out visitors are sent to Sign in, and come back here
+afterwards.
 
 ## User flows
 
 ### See your keys
 
-- **Starts from:** Settings → API keys.
+- **Starts from:** API keys in the navigation.
 - **Goal:** check which keys exist, what they may do and whether they are still in use.
 - **Steps:** open the page; the list loads.
 - **Result:** every key the account ever made, newest first, revoked ones included.
@@ -88,6 +89,8 @@ The page never shows a key's secret outside the creation dialog: the list shows 
 first 12 characters, and the example uses `$RELAY_API_KEY`, a placeholder for the script's own
 setting.
 
+The browser tab reads "API keys · Relay".
+
 ## Fields, filters & statuses
 
 | Name             | Type   | Required | Rules / meaning                                                                                                                                                                                                                       |
@@ -122,6 +125,11 @@ setting.
 | Success, revoked           | **Revoke key** worked                                                 | "API key revoked."; the row reads Revoked                                                                                                                                                                                           |
 | Key gone                   | The key no longer exists                                              | "This key no longer exists."; the list reloads                                                                                                                                                                                      |
 | Unexpected failure         | Creating or revoking fails for another reason                         | "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); the dialog stays open to try again                                                                                                 |
+
+The table is announced to screen readers as "API keys", and each **Revoke** names its key
+("Revoke Shop sync"). The header and the example under "Using your key" can be reached with the
+keyboard, to scroll them on a narrow screen; screen readers call them "Authorization header" and
+"Example request".
 
 ## Known limitations
 

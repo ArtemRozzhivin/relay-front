@@ -83,6 +83,8 @@ summaries. While a long test job runs it holds a worker, so real work may start 
 cards side by side (stacked on narrow screens): **Mock job** and **Charge**, each with its form,
 its submit button and, once something was submitted, the result under the form.
 
+The browser tab reads "Playground · Relay".
+
 ## Fields, filters & statuses
 
 | Name            | Type   | Required | Rules / meaning                                                                                                                                                          |
@@ -145,8 +147,11 @@ Done"); progress updates aren't.
   `POST /jobs` answers `400 VALIDATION_FAILED` for both types. Vitest runs with the flag on
   (`vitest.config.mts`); tests of the off state mock `TEST_JOB_TYPES_ENABLED`.
 - **Data:** `POST /jobs` through `useSubmitJob` (`entities/job`), which invalidates `{Job,'LIST'}`
-  and upserts `getJob` from the answer. The result reads the job with `useJob(id)`: the upserted
-  entry, so no `GET`, then kept current by `job.updated` from the socket.
+  and upserts `getJob` from the answer, or from a newer `job.updated` that landed before it. The
+  result reads the job with `useJob(id)`: the upserted entry, so no `GET`, then kept current by
+  `job.updated` from the socket. One `GET /jobs/:id` follows only when that early event made the
+  job final, or events may have been missed while the submit was out
+  ([`realtime.md`](../specs/realtime.md#an-event-before-the-answer)).
 - **Spec:** [`docs/specs/job-actions.md`](../specs/job-actions.md) — cancelling a mock job or a
   charge (safe points, a charge whose payment went through).
 - **Gotchas:**

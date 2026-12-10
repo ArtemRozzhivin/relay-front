@@ -27,8 +27,8 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** see what Relay is doing, or did, for the account.
 - **Steps:** read the list; press **Load more** at the bottom for older jobs.
 - **Result:** the older jobs are added under the ones already shown. **Load more** disappears once
-  the oldest job is shown. Screen readers hear how many came ("Loaded 20 more."); when it
-  disappears, focus moves to the last row.
+  the oldest job is shown. Screen readers hear how many came ("Loaded 20 more.", with "Nothing more
+  to load." after the last ones); when it disappears, focus moves to the last row.
 - **Next:** open a job, or its pipeline.
 - **Blocked when:** —
 
@@ -48,6 +48,7 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** get back to the whole list.
 - **Steps:** press **Clear filters**.
 - **Result:** both filters are removed from the page and its address, and every job shows again.
+  Focus moves to the Type filter.
 - **Next:** browse or filter again.
 - **Blocked when:** —
 
@@ -80,6 +81,8 @@ remain. The list never says how many jobs there are in total.
 While the page is open, rows follow their jobs live: progress, attempts and messages change in
 place. When a job changes status, or a new job starts, the list reloads by itself within a few
 seconds; the more pages are loaded, the longer it waits between reloads.
+
+The browser tab reads "Jobs · Relay".
 
 ## Fields, filters & statuses
 
@@ -142,8 +145,7 @@ shown, more to load.", "No jobs to show.").
 - **Live rows (JOBS-04) come with F3.4.** This page has no socket code: the realtime provider
   (`src/app/providers/realtime-provider.tsx`) runs `applyJobEvent`, which patches a row in place
   when its status is unchanged and otherwise schedules `{Job,'LIST'}` through the invalidation
-  batcher (one window per loaded page). On a branch without F3.4 the list changes only on a reload,
-  a filter change, **Load more** or **Retry**. Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+  batcher (one window per loaded page). Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** none; the page has no multi-step or irreversible flow.
 - **Gotchas:**
   - The address holds the API's values, not the UI names: `/jobs?status=DEAD_LETTERED&type=import.csv`.
