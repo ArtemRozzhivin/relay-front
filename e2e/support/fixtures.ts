@@ -25,10 +25,11 @@ export async function signIn(
 	page: Page,
 	{ email, password }: Credentials,
 ): Promise<void> {
+	const origin = test.info().project.use.baseURL ?? BASE_URL;
 	const response = await page.request.post('/api/session/login', {
 		data: { email, password },
 		// Sent from Node, which adds no Origin, and the session route refuses a request without the app's own.
-		headers: { Origin: BASE_URL },
+		headers: { Origin: origin },
 		failOnStatusCode: false,
 	});
 	expect(response.status(), await response.text()).toBe(200);

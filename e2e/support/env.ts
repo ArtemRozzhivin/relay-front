@@ -4,6 +4,10 @@ export const BASE_URL = withoutTrailingSlash(
 	process.env.E2E_BASE_URL ?? 'http://localhost:3001',
 );
 
+export const WEBKIT_BASE_URL = withoutTrailingSlash(
+	process.env.E2E_WEBKIT_BASE_URL ?? BASE_URL,
+);
+
 export const API_URL = withoutTrailingSlash(
 	process.env.E2E_API_URL ?? 'http://localhost:3000',
 );
