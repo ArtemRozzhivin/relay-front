@@ -2052,7 +2052,8 @@ clear list of what deploying needs.
 
 ### Done when (G10)
 
-- [ ] Gate checks and `npm run build` pass; `npm run e2e` passes against the local stack and in CI
+- [x] Gate checks and `npm run build` pass; `npm run e2e` passes against the local stack and in CI
+      (on `main`, 2026-12-10: 109 passed in Chromium, Firefox and WebKit)
 - [ ] Every ID in the [coverage index](#requirement-coverage-index) is met, or marked rejected
       (with its L#) or blocked; every page doc is `real` or `partial` with its
       limitations
