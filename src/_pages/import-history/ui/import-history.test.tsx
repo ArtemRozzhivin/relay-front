@@ -309,6 +309,42 @@ describe('ImportHistoryPage', () => {
 		expect(gets).toHaveLength(4);
 	});
 
+	it("WHEN a row's Retry is pressed THEN its status shows as loading while its pipeline is asked again (HIST-01)", async () => {
+		const run = pipeline({ status: 'COMPLETED' });
+		const subject = pipelineImport(run);
+		answerImports([subject]);
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let asked = 0;
+		server.use(
+			http.get(`${apiUrl}/pipelines/:id`, async () => {
+				asked += 1;
+				if (asked === 1) {
+					return fail(500, 'INTERNAL_ERROR', 'Internal server error');
+				}
+				await held;
+				return ok(run);
+			}),
+		);
+		const { user } = renderPage();
+		const row = await waitFor(() => {
+			const found = rowOf(subject);
+			expect(within(found).getByText(PIPELINE_ERROR)).toBeVisible();
+			return found;
+		});
+
+		await user.click(within(row).getByRole('button', { name: 'Retry' }));
+
+		expect(
+			await within(row).findByText('Loading its pipeline…'),
+		).toBeInTheDocument();
+		expect(within(row).queryByText(PIPELINE_ERROR)).not.toBeInTheDocument();
+		release();
+		expect(await within(row).findByText('Completed')).toBeVisible();
+	});
+
 	it('WHEN the account has no imports THEN the empty state links to a new import and no pipeline is fetched (HIST-01)', async () => {
 		answerImports([]);
 		const gets = answerPipelines([]);
@@ -344,5 +380,69 @@ describe('ImportHistoryPage', () => {
 
 		expect(await screen.findByText('Import only')).toBeVisible();
 		expect(asked).toBe(2);
+	});
+
+	it('WHEN the imports answer 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let asked = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () => {
+				asked += 1;
+				return fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+					headers: { 'Retry-After': '30' },
+				});
+			}),
+		);
+		renderPage();
+
+		const alert = await screen.findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(30_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(asked).toBe(1);
+	});
+
+	it("WHEN a row's pipeline lookup answers 429 with Retry-After THEN the row counts the wait down and its Retry does nothing until it ends (X-429-01)", async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const run = pipeline({ status: 'COMPLETED' });
+		const subject = pipelineImport(run);
+		answerImports([subject]);
+		const gets: string[] = [];
+		server.use(
+			http.get(`${apiUrl}/pipelines/:id`, ({ params }) => {
+				gets.push(String(params.id));
+				return gets.length === 1
+					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+							headers: { 'Retry-After': '20' },
+						})
+					: ok(run);
+			}),
+		);
+		renderPage();
+
+		const row = await waitFor(() => {
+			const found = rowOf(subject);
+			expect(within(found).getByText(PIPELINE_ERROR)).toBeVisible();
+			return found;
+		});
+		const retry = within(row).getByRole('button', { name: 'Retry' });
+		expect(row).toHaveTextContent('Too many requests — try again in 20 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(20_000));
+		expect(row).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(gets).toHaveLength(1);
+
+		fireEvent.click(retry);
+
+		expect(await within(row).findByText('Completed')).toBeVisible();
+		expect(gets).toHaveLength(2);
 	});
 });

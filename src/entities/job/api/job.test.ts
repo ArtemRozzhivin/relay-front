@@ -13,6 +13,7 @@ import {
 	job,
 	jobError,
 	jobUpdatedEvent,
+	pipeline,
 	submittedJob,
 } from '@/__tests__/fixtures';
 
@@ -327,7 +328,7 @@ describe('cancelJob and retryJob', () => {
 		const pipelines = countRequests(
 			'get',
 			API_ROUTES.PIPELINES.BY_ID(pipelineId),
-			{},
+			pipeline({ id: pipelineId }),
 		);
 		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(batch.id), batch);
 		countRequests('post', API_ROUTES.JOBS.CANCEL(batch.id), {
@@ -618,7 +619,7 @@ describe('retryDeadLetters', () => {
 		const pipelines = countRequests(
 			'get',
 			API_ROUTES.PIPELINES.BY_ID(pipelineId),
-			{},
+			pipeline({ id: pipelineId }),
 		);
 		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
 			redriven: 0,
@@ -657,7 +658,7 @@ describe('retryDeadLetters', () => {
 		const pipelines = countRequests(
 			'get',
 			API_ROUTES.PIPELINES.BY_ID(pipelineId),
-			{},
+			pipeline({ id: pipelineId }),
 		);
 		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
 			redriven: 42,

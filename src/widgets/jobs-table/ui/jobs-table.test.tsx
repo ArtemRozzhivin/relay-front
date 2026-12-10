@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,6 +87,7 @@ describe('JobsTable', () => {
 
 	afterEach(() => {
 		document.removeEventListener('click', stopNavigation);
+		vi.useRealTimers();
 	});
 
 	it('WHEN a page loads THEN each row shows type, status, progress, attempts "n of m" and the relative created time (JOBS-02, X-TIME-01)', async () => {
@@ -400,5 +407,68 @@ describe('JobsTable', () => {
 		expect(await screen.findByText('Charge')).toBeInTheDocument();
 		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 		expect(screen.getByText('Mock job')).toBeInTheDocument();
+	});
+
+	it('WHEN the list answers 429 with Retry-After THEN the wait counts down, Retry does nothing until it ends, then Retry loads the list (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let calls = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () => {
+				calls += 1;
+				return calls === 1
+					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+							headers: { 'Retry-After': '30' },
+						})
+					: ok(page([job()]));
+			}),
+		);
+		renderTable();
+
+		const alert = await screen.findByRole('alert');
+		const retry = within(alert).getByRole('button', { name: 'Retry' });
+		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+		fireEvent.click(retry);
+
+		act(() => vi.advanceTimersByTime(20_000));
+		expect(alert).toHaveTextContent('Too many requests — try again in 10 s.');
+		expect(retry).toHaveAttribute('aria-disabled', 'true');
+
+		act(() => vi.advanceTimersByTime(10_000));
+		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
+		expect(retry).toHaveAttribute('aria-disabled', 'false');
+		expect(calls).toBe(1);
+
+		fireEvent.click(retry);
+
+		expect(await screen.findByText('Mock job')).toBeInTheDocument();
+		expect(calls).toBe(2);
+	});
+
+	it('WHEN Load more answers 429 with Retry-After THEN the rows stay and the wait counts down under them with Retry disabled (X-429-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) =>
+				new URL(request.url).searchParams.has('cursor')
+					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+							headers: { 'Retry-After': '45' },
+						})
+					: ok(page([job()], 'c1')),
+			),
+		);
+		renderTable();
+		await screen.findByText('Mock job');
+
+		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('Too many requests — try again in 45 s.');
+		expect(
+			within(alert).getByRole('button', { name: 'Retry' }),
+		).toHaveAttribute('aria-disabled', 'true');
+		expect(screen.getByText('Mock job')).toBeInTheDocument();
+
+		act(() => vi.advanceTimersByTime(1_000));
+		expect(alert).toHaveTextContent('Too many requests — try again in 44 s.');
 	});
 });

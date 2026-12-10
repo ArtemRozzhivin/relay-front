@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import { type GetJobsFilters, useJobs } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import {
 	Container,
 	ErrorState,
@@ -33,6 +34,7 @@ function ImportList(): JSX.Element {
 			<ErrorState
 				message={error.message}
 				requestId={error.requestId}
+				retryAfterSeconds={rateLimitWait(error)}
 				onRetry={refetch}
 			/>
 		) : (
@@ -54,6 +56,7 @@ function ImportList(): JSX.Element {
 				<ErrorState
 					message={error.message}
 					requestId={error.requestId}
+					retryAfterSeconds={rateLimitWait(error)}
 					onRetry={refetch}
 				/>
 			) : null}
