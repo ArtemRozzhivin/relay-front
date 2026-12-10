@@ -175,7 +175,9 @@ toast, unless the caller handles that error code itself.
   [`docs/relay/domain.md`](relay/domain.md) says to.
 - **`429`.** With `retryAfterSeconds` it is a rate limit
   (`TOO_MANY_REQUESTS`): disable the action that hit it with
-  `useRetryAfterCountdown` (`@/shared/lib/hooks`). Without it, `isCap` is true:
+  `useRetryAfterCountdown` (`@/shared/lib/hooks`). A query's error holds its
+  Retry the same way: pass `retryAfterSeconds={rateLimitWait(error)}` to
+  `ErrorState`. Without it, `isCap` is true:
   an account cap; show the copy or `error.message` and **never retry on a
   timer**. A `429` never means signed out.
 - **`401 UNAUTHORIZED`** is handled by the base query (refresh, retry once,

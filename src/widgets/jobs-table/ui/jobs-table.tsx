@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react';
 
 import { type GetJobsFilters, useJobs } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import { cn } from '@/shared/lib';
 import { ErrorState, LoadMoreButton, Table, TableBody } from '@/shared/ui';
 
@@ -38,6 +39,7 @@ export function JobsTable({
 			<ErrorState
 				message={error.message}
 				requestId={error.requestId}
+				retryAfterSeconds={rateLimitWait(error)}
 				onRetry={refetch}
 				className={className}
 			/>
@@ -60,6 +62,7 @@ export function JobsTable({
 				<ErrorState
 					message={error.message}
 					requestId={error.requestId}
+					retryAfterSeconds={rateLimitWait(error)}
 					onRetry={refetch}
 				/>
 			) : null}

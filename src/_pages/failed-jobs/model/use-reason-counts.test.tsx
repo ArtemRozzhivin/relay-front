@@ -55,10 +55,11 @@ describe('useReasonCounts', () => {
 
 		act(() => result.current.refresh('TERMINAL_FAILURE'));
 
-		await waitFor(() =>
-			expect(result.current.counts.TERMINAL_FAILURE.count).toBe(3),
-		);
-		expect(result.current.waitSeconds).toBe(0);
+		// The wait resets in an effect after the render that brings the count.
+		await waitFor(() => {
+			expect(result.current.counts.TERMINAL_FAILURE.count).toBe(3);
+			expect(result.current.waitSeconds).toBe(0);
+		});
 	});
 
 	it("WHEN another count loads during a count's wait THEN that wait stays", async () => {

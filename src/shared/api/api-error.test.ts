@@ -13,6 +13,7 @@ import {
 	getRelayError,
 	isCapError,
 	isNotFound,
+	rateLimitWait,
 	type RelayQueryError,
 } from './api-error';
 
@@ -248,6 +249,38 @@ describe('429: rate limit or cap', () => {
 		expect(getErrorMessage(error)).toBe(
 			'Too many requests — try again shortly.',
 		);
+	});
+});
+
+describe('rateLimitWait', () => {
+	it('WHEN a TOO_MANY_REQUESTS came with Retry-After THEN its seconds are the wait', () => {
+		const error = relayFail(
+			429,
+			{ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
+			{ retryAfterSeconds: 45 },
+		);
+
+		expect(rateLimitWait(getRelayError(error))).toBe(45);
+	});
+
+	it('WHEN a TOO_MANY_REQUESTS came without Retry-After THEN there is no wait', () => {
+		const error = relayFail(429, {
+			code: 'TOO_MANY_REQUESTS',
+			message: 'Too many requests',
+		});
+
+		expect(rateLimitWait(getRelayError(error))).toBeNull();
+	});
+
+	it('WHEN another error carries Retry-After THEN it is no rate-limit wait', () => {
+		const error = relayFail(
+			503,
+			{ code: 'SERVICE_UNAVAILABLE', message: 'Service unavailable' },
+			{ retryAfterSeconds: 30 },
+		);
+
+		expect(rateLimitWait(getRelayError(error))).toBeNull();
+		expect(rateLimitWait(null)).toBeNull();
 	});
 });
 
