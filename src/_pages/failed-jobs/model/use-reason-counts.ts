@@ -24,6 +24,10 @@ interface UseReasonCountsReturn {
 const isRateLimited = (error: RelayError | null): boolean =>
 	error?.code === API_ERROR_CODES.TOO_MANY_REQUESTS;
 
+// The countdown stands in for a rate limit with a wait; one without a wait has only the error.
+const hasWait = (error: RelayError | null): boolean =>
+	isRateLimited(error) && (error?.retryAfterSeconds ?? 0) > 0;
+
 function useRateLimitWait({ isFetching, error }: CountQuery): number {
 	const { remaining, start, reset } = useRetryAfterCountdown();
 	// The cache keeps a 429 after the page closes, and RTK stamps no time on a failure. Each answer
@@ -73,7 +77,7 @@ export function useReasonCounts(): UseReasonCountsReturn {
 		error:
 			queries
 				.map((query) => query.error)
-				.find((error) => error !== null && !isRateLimited(error)) ?? null,
+				.find((error) => error !== null && !hasWait(error)) ?? null,
 		isRefreshing: queries.some((query) => query.isFetching),
 		waitSeconds,
 		refreshAll: () => {

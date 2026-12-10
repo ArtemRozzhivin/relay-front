@@ -109,7 +109,14 @@ npm run test             # Run all unit tests once
 npm run test:watch       # Run tests in watch mode
 npm run test:ui          # Open Vitest UI
 npm run test:coverage    # Generate coverage report
+npm run contract:update  # Refresh the snapshot of Relay's OpenAPI document
 ```
+
+The unit tests check every mocked Relay answer against
+`src/shared/api/msw/relay-openapi.json` ([PATTERNS.md](PATTERNS.md#tests)).
+`contract:update` fetches it from the running API at
+`${RELAY_API_URL:-http://localhost:3000}/docs/openapi.json`: run it when Relay's routes or answers
+change, then commit the snapshot.
 
 ### E2E Tests (Playwright)
 

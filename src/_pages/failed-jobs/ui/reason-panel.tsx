@@ -15,6 +15,7 @@ import {
 
 import { useDeadLetters } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import { ErrorState } from '@/shared/ui';
 
 import { importRetryWarning } from './import-retry-warning';
@@ -49,6 +50,7 @@ export function ReasonPanel({
 		<ErrorState
 			message={error.message}
 			requestId={error.requestId}
+			retryAfterSeconds={rateLimitWait(error)}
 			onRetry={refetch}
 		/>
 	) : null;
