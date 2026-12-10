@@ -7,6 +7,8 @@ import { PipelineStages } from '@/widgets/pipeline-stages';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
+import { PipelineStatusAnnouncer } from '@/entities/pipeline';
+
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
@@ -95,6 +97,7 @@ export function CurrentPipelineCard({
 						importJob={importJob}
 						variant="compact"
 					/>
+					<PipelineStatusAnnouncer key={pipeline.id} status={pipeline.status} />
 					{errorState}
 				</>
 			) : isLoading ? (

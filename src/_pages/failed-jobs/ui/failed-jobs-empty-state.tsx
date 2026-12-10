@@ -1,7 +1,9 @@
+'use client';
+
 import type { JSX } from 'react';
 import { SearchX } from 'lucide-react';
 
-import { Button, EmptyState } from '@/shared/ui';
+import { Button, EmptyState, useFocusRescue } from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 
@@ -32,6 +34,8 @@ export function NoMatchingFailedJobs({
 	disabled,
 	onClearFilters,
 }: NoMatchingFailedJobsProps): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+
 	return (
 		<EmptyState
 			icon={SearchX}
@@ -39,6 +43,7 @@ export function NoMatchingFailedJobs({
 			description={FAILED_JOBS_COPY.noMatchingFailedJobsDescription}
 			action={
 				<Button
+					ref={rescueFocus}
 					type="button"
 					variant="outline"
 					disabled={disabled}

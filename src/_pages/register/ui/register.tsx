@@ -28,7 +28,7 @@ export function RegisterPage(): JSX.Element {
 						Already have an account?{' '}
 						<Link
 							href={signInHref}
-							className="font-medium text-primary-text underline-offset-4 hover:underline"
+							className="font-medium text-primary-text underline underline-offset-4"
 						>
 							Sign in
 						</Link>

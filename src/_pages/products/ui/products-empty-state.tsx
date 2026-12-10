@@ -1,9 +1,11 @@
+'use client';
+
 import type { JSX } from 'react';
 import Link from 'next/link';
 import { SearchX } from 'lucide-react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button, EmptyState } from '@/shared/ui';
+import { Button, EmptyState, useFocusRescue } from '@/shared/ui';
 
 import { noMatchingProducts, PRODUCTS_COPY } from '../config';
 
@@ -32,13 +34,20 @@ export function NoMatchingProducts({
 	query,
 	onClearFilter,
 }: NoMatchingProductsProps): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+
 	return (
 		<EmptyState
 			icon={SearchX}
 			title={noMatchingProducts(query.trim())}
 			description={PRODUCTS_COPY.noMatchingProductsDescription}
 			action={
-				<Button type="button" variant="outline" onClick={onClearFilter}>
+				<Button
+					ref={rescueFocus}
+					type="button"
+					variant="outline"
+					onClick={onClearFilter}
+				>
 					{PRODUCTS_COPY.clearFilter}
 				</Button>
 			}

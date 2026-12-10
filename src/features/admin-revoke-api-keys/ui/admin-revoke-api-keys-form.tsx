@@ -57,7 +57,8 @@ export function AdminRevokeApiKeysForm({
 					: ADMIN_REVOKE_COPY.everyAccountBody}
 			</Text>
 			{recounted ? (
-				<Text role="status" variant="secondary">
+				// An alert is read out on insertion, and this comes just before an irreversible revoke.
+				<Text role="alert" variant="secondary">
 					{ADMIN_REVOKE_COPY.recounted}
 				</Text>
 			) : null}
@@ -114,8 +115,11 @@ export function AdminRevokeApiKeysForm({
 				<Button
 					type="submit"
 					color="destructive"
-					disabled={!canConfirm || isSending || isWaiting}
+					disabled={isSending || isWaiting}
+					// Not disabled: Enter or a press on a wrong phrase must reach validation and show why.
+					aria-disabled={!canConfirm}
 					aria-busy={isSending}
+					className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 				>
 					{submitLabel(sending, matched)}
 				</Button>

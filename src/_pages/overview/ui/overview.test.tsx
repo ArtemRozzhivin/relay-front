@@ -258,8 +258,8 @@ describe('OverviewPage', () => {
 			'Loading failed jobs…',
 		);
 		expect(
-			within(region('Recent activity')).getByRole('status'),
-		).toHaveTextContent('Loading jobs…');
+			within(region('Recent activity')).getByText('Loading jobs…'),
+		).toHaveAttribute('role', 'status');
 
 		release();
 		expect(

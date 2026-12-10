@@ -40,7 +40,7 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 					{fileName}
 				</Text>
 			</div>
-			<Table>
+			<Table scrollRegionLabel={START_IMPORT_COPY.previewTitle}>
 				<TableCaption className="sr-only">
 					{previewCaption(rows.length)}
 				</TableCaption>

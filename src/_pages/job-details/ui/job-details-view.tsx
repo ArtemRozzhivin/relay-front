@@ -6,6 +6,7 @@ import {
 	JobPayloadView,
 	JobProgressBar,
 	JobResultSummary,
+	JobStatusAnnouncer,
 	JobStatusBadge,
 	resultSummary,
 } from '@/entities/job';
@@ -51,6 +52,7 @@ export function JobDetailsView({ job }: JobDetailsViewProps): JSX.Element {
 				<div className="flex flex-wrap items-center gap-3">
 					<H1>{jobTitle(job.type)}</H1>
 					<JobStatusBadge job={job} showDetail={false} />
+					<JobStatusAnnouncer key={job.id} job={job} />
 				</div>
 				<JobProgressBar job={job} className="max-w-md" />
 				<JobErrorMessage job={job} className="max-w-prose" />

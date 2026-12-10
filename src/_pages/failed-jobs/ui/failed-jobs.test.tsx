@@ -742,7 +742,7 @@ describe('FailedJobsPage: the list', () => {
 		).toBeInTheDocument();
 	});
 
-	it('WHEN a filter is set and nothing matches THEN the no-match state offers Clear filters (FAIL-14)', async () => {
+	it('WHEN a filter is set and nothing matches THEN the no-match state offers Clear filters, and the cleared list is read out (FAIL-14)', async () => {
 		answerBulkRetry();
 		const searches = answerDeadLetters((params) =>
 			params.has('type') ? [] : [deadBatch()],
@@ -759,6 +759,10 @@ describe('FailedJobsPage: the list', () => {
 
 		await screen.findByRole('table', { name: 'Failed jobs' });
 		expect(searches.at(-1)).toBe('?errorCode=TERMINAL_FAILURE');
+		expect(screen.getByText('1 failed job shown.')).toHaveAttribute(
+			'role',
+			'status',
+		);
 	});
 
 	it('WHEN the list fails THEN the error shows with its reference and Retry, and Retry all is disabled', async () => {
@@ -902,7 +906,9 @@ describe('FailedJobsPage: retrying', () => {
 
 		for (const action of ['Retry', 'Start over'] as const) {
 			await user.click(
-				within(rowOf(piped)).getByRole('button', { name: action }),
+				within(rowOf(piped)).getByRole('button', {
+					name: new RegExp(`^${action} the `),
+				}),
 			);
 			const dialog = await screen.findByRole('dialog');
 			expect(dialog).toHaveTextContent(
@@ -919,11 +925,11 @@ describe('FailedJobsPage: retrying', () => {
 		expect(retried).toHaveLength(0);
 
 		await user.click(
-			within(rowOf(alone)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(alone)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(retried).toStrictEqual([alone.id]));
 		await user.click(
-			within(rowOf(batch)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(batch)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(retried).toStrictEqual([alone.id, batch.id]));
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

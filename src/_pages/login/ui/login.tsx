@@ -38,7 +38,7 @@ export function LoginPage(): JSX.Element {
 						No account yet?{' '}
 						<Link
 							href={withNext(ROUTING_PATH.REGISTER, next)}
-							className="font-medium text-primary-text underline-offset-4 hover:underline"
+							className="font-medium text-primary-text underline underline-offset-4"
 						>
 							Create one
 						</Link>

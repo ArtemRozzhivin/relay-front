@@ -281,7 +281,7 @@ describe('AdminApiKeysPage: the list', () => {
 });
 
 describe('AdminApiKeysPage: the email filter', () => {
-	it('WHEN a whole address is applied THEN it goes into the URL and the list asks for that owner only', async () => {
+	it('WHEN a whole address is applied THEN it goes into the URL, the list asks for that owner only and its result is read out', async () => {
 		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
 		const { user, lastUrl } = renderPage();
 		await table();
@@ -298,6 +298,10 @@ describe('AdminApiKeysPage: the email filter', () => {
 				name: 'Revoke the keys of bob@example.com…',
 			}),
 		).toBeInTheDocument();
+		expect(await screen.findByText('1 key shown.')).toHaveAttribute(
+			'role',
+			'status',
+		);
 	});
 
 	it('WHEN a partial address is applied THEN it is refused under the field and nothing changes', async () => {
@@ -509,7 +513,7 @@ describe('AdminApiKeysPage: bulk revoke', () => {
 		).toBeInTheDocument();
 		expect(
 			within(dialog).getByRole('button', { name: 'Revoke 1 key' }),
-		).toBeDisabled();
+		).toHaveAttribute('aria-disabled', 'true');
 		expect(revoke.bodies()).toStrictEqual([{ dryRun: true }]);
 	});
 });

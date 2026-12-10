@@ -217,15 +217,17 @@ describe('ImportHistoryPage', () => {
 		expect(within(standaloneRow).getByText('Import only')).toBeVisible();
 		expect(within(standaloneRow).getByText('Failed')).toBeVisible();
 		expect(
-			within(standaloneRow).getByRole('link', { name: 'View job' }),
+			within(standaloneRow).getByRole('link', { name: /^View job for / }),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(standalone.id));
 		expect(
-			within(rowOf(withPipeline)).getByRole('link', { name: 'View pipeline' }),
+			within(rowOf(withPipeline)).getByRole('link', {
+				name: /^View pipeline for /,
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(run.id));
 		expect(gets).toStrictEqual([run.id]);
 	});
 
-	it('WHEN imports load THEN each row shows its file, kind, created time, imported and invalid rows from its result, status and link (HIST-01)', async () => {
+	it('WHEN imports load THEN each row shows its file, kind, created time, imported and invalid rows from its result, status and a link named after the row (HIST-01)', async () => {
 		const createdAt = new Date(Date.now() - 3 * MINUTE).toISOString();
 		const done = standaloneImport({ createdAt });
 		const running = standaloneImport({ status: 'RUNNING', createdAt });
@@ -256,7 +258,7 @@ describe('ImportHistoryPage', () => {
 			'118',
 			'2',
 			'Done',
-			'View job',
+			`View job for ${fileOf(done)}, started 3 minutes ago`,
 		]);
 		expect(cellsOf(rowOf(running))).toStrictEqual([
 			fileOf(running),
@@ -265,7 +267,7 @@ describe('ImportHistoryPage', () => {
 			'',
 			'',
 			'Running',
-			'View job',
+			`View job for ${fileOf(running)}, started 3 minutes ago`,
 		]);
 	});
 
@@ -289,7 +291,7 @@ describe('ImportHistoryPage', () => {
 			`${PIPELINE_ERROR}Something went wrong. Please try again.Reference: ${TEST_REQUEST_ID}`,
 		);
 		expect(
-			within(brokenRow).getByRole('link', { name: 'View pipeline' }),
+			within(brokenRow).getByRole('link', { name: /^View pipeline for / }),
 		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(runs[1].id));
 		await waitFor(() =>
 			expect(within(rowOf(imports[2])).getByText('Running')).toBeVisible(),

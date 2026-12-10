@@ -28,7 +28,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Steps:** pick one of the three reason tabs (**Can't be fixed by retrying**, **Gave up after
   retries**, **Workers lost it**); read the list; press **Load more** at the bottom for more.
 - **Result:** the list shows that reason's failed jobs, the one that failed first at the top. **Load
-  more** adds the next ones under them and disappears once the last one is shown.
+  more** adds the next ones under them and disappears once the last one is shown. Screen readers
+  hear how many came ("Loaded 20 more."); when it disappears, focus moves to the last row.
 - **Next:** open a job or its pipeline, retry a job, or retry them all.
 - **Blocked when:** a **Retry all** is running (the tabs can't be changed until it ends).
 
@@ -169,7 +170,10 @@ count.
 | Retry all: stopped  | Relay can't be reached, or answers with an error                                                                                         | "Stopped. Retried {n} so far." and the message ("Can't reach Relay. Check your connection." or "Something went wrong. Reference: {reference}"); **Resume** carries on                                                                                                                    |
 | Ignored             | the address holds a value the dashboard doesn't know, a date Relay wouldn't take (no seconds, 30 February, 24:00), or dates out of order | the list shows as if that value weren't there; a filter that can't be read reads **Any type** or stays empty; dates out of order show the message above                                                                                                                                  |
 
-The table is announced to screen readers as "Failed jobs", the tabs as "Reasons".
+The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's
+**Retry**, **Start over** and **View pipeline** name its job for them ("Retry the Import job that
+failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
+once it loads ("1 failed job shown.", "No failed jobs to show.").
 
 ## Known limitations
 

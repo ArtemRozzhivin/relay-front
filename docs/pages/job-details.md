@@ -151,7 +151,8 @@ Reference. **Result** shows what a finished job produced, and **Input** what it 
 | Expired            | the error report is older than 7 days                                                       | "The error report has expired (they're kept 7 days)." in place of the button                                                                                                                                                                                        |
 
 **Retry** in an error reads the job again. The page's sections are announced to screen readers as
-"Details", "Result" and "Input".
+"Details", "Result" and "Input". A status change while the page is open is read out once, politely
+("Job status: Done"); progress updates aren't.
 
 ## Known limitations
 

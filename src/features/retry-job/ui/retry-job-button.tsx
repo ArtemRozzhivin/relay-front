@@ -5,7 +5,7 @@ import { type JSX, type ReactNode, useState } from 'react';
 import { canRetry, canStartOver, type Job } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { Button, Modal, Text } from '@/shared/ui';
+import { Button, Modal, Text, useFocusRescue } from '@/shared/ui';
 
 import { RETRY_JOB_LABELS, RETRY_MODE_COPY, type RetryMode } from '../config';
 import { useRetryJobAction } from '../model';
@@ -13,12 +13,15 @@ import { useRetryJobAction } from '../model';
 type RetryJobButtonProps = {
 	job: Job;
 	warning?: ReactNode;
+	// Read after the button's label ("Retry the Import job…") where many rows each have one.
+	context?: string;
 	className?: string;
 };
 
 export function RetryJobButton({
 	job,
 	warning,
+	context,
 	className,
 }: RetryJobButtonProps): JSX.Element | null {
 	const {
@@ -30,12 +33,16 @@ export function RetryJobButton({
 	// The mode outlives the open flag so the title doesn't change while the dialog closes.
 	const [confirmMode, setConfirmMode] = useState<RetryMode>('resume');
 	const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 
 	// The dialog belongs to this dead letter: once the job runs again, a later failure mustn't reopen it.
 	if (isConfirmOpen && !canRetry(current)) setIsConfirmOpen(false);
 	if (!canRetry(current)) return null;
 
 	const disabled = pendingMode !== null || isBlocked;
+	const contextText = context ? (
+		<span className="sr-only"> {context}</span>
+	) : null;
 
 	const ask = (mode: RetryMode) => {
 		if (!warning) {
@@ -55,6 +62,7 @@ export function RetryJobButton({
 	return (
 		<div className={cn('flex flex-wrap items-center gap-2', className)}>
 			<Button
+				ref={rescueFocus}
 				type="button"
 				disabled={disabled}
 				aria-busy={pendingMode === 'resume'}
@@ -63,9 +71,11 @@ export function RetryJobButton({
 				{pendingMode === 'resume'
 					? RETRY_MODE_COPY.resume.pending
 					: RETRY_MODE_COPY.resume.action}
+				{contextText}
 			</Button>
 			{canStartOver(current) ? (
 				<Button
+					ref={rescueFocus}
 					type="button"
 					variant="outline"
 					color="secondary"
@@ -76,6 +86,7 @@ export function RetryJobButton({
 					{pendingMode === 'start'
 						? RETRY_MODE_COPY.start.pending
 						: RETRY_MODE_COPY.start.action}
+					{contextText}
 				</Button>
 			) : null}
 			{warning ? (

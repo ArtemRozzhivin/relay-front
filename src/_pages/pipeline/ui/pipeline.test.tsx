@@ -199,7 +199,9 @@ describe('PipelinePage: not found — PIPE-12, X-VAL-03', () => {
 
 		renderPage('not-a-uuid');
 
-		expect(screen.getByText('Pipeline not found')).toBeInTheDocument();
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Pipeline not found' }),
+		).toBeInTheDocument();
 		expect(screen.getByText(NOT_FOUND)).toBeInTheDocument();
 		await settle();
 		expect(gets).toStrictEqual([]);
@@ -501,6 +503,24 @@ describe('PipelinePage: a FAILED pipeline — PIPE-07, U13', () => {
 		expect(deadSearches).toStrictEqual([]);
 	});
 
+	it('WHEN the pipeline failed THEN its stage titles sit under a Stages heading, not under the failure notice', async () => {
+		const subject = pipeline({ status: 'FAILED' });
+		answerDeadLetters();
+		answerAiJobs([[]]);
+
+		await renderLoaded(subject);
+
+		const outline = screen
+			.getAllByRole('heading')
+			.map((heading) => `${heading.tagName} ${heading.textContent}`);
+		expect(outline.slice(0, 4)).toStrictEqual([
+			'H1 Pipeline',
+			'H2 This pipeline failed',
+			'H2 Stages',
+			'H3 Import',
+		]);
+	});
+
 	it('WHEN an all-bad import fails the pipeline before the start’s answer is handled THEN the page opened after it turns FAILED without a reload (PIPE-08)', async () => {
 		const store = makeStore(signedInState());
 		const { replayed: _replayed, ...answered } = startedPipeline();
@@ -635,7 +655,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 		});
 		await waitFor(() =>
 			expect(
-				within(table).getAllByRole('button', { name: 'Retry' }),
+				within(table).getAllByRole('button', { name: /^Retry the / }),
 			).toHaveLength(2),
 		);
 		await settle();
@@ -646,7 +666,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 				.map((link) => link.getAttribute('href')),
 		).not.toContain(ROUTING_PATH.PIPELINE_DETAILS(subject.id));
 		expect(
-			within(table).queryByRole('link', { name: 'View pipeline' }),
+			within(table).queryByRole('link', { name: /^View pipeline/ }),
 		).toBeNull();
 
 		expect(deadSearches).toHaveLength(2);
