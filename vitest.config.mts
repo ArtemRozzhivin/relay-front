@@ -7,7 +7,10 @@ export default defineConfig({
 	test: {
 		globals: true,
 		environment: 'jsdom',
-		env: { NEXT_PUBLIC_API_URL: 'http://localhost:3000' },
+		env: {
+			NEXT_PUBLIC_API_URL: 'http://localhost:3000',
+			NEXT_PUBLIC_TEST_JOB_TYPES: 'true',
+		},
 		// Not jsdom's default 3000, the API's origin: a relative /api/session/* call must reach the app.
 		environmentOptions: { jsdom: { url: 'http://localhost:3001' } },
 		setupFiles: './src/__tests__/setup.ts',

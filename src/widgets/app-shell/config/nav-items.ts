@@ -21,6 +21,7 @@ export type NavItem = {
 	href: string;
 	icon: LucideIcon;
 	roles?: readonly Role[];
+	testJobTypesOnly?: true;
 };
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -30,7 +31,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
 	{ label: 'Imports', href: ROUTING_PATH.IMPORTS.ROOT, icon: History },
 	{ label: 'Failed jobs', href: ROUTING_PATH.FAILED_JOBS, icon: TriangleAlert },
 	{ label: 'Products', href: ROUTING_PATH.PRODUCTS, icon: Package },
-	{ label: 'Playground', href: ROUTING_PATH.PLAYGROUND, icon: FlaskConical },
+	{
+		label: 'Playground',
+		href: ROUTING_PATH.PLAYGROUND,
+		icon: FlaskConical,
+		testJobTypesOnly: true,
+	},
 	{ label: 'API keys', href: ROUTING_PATH.SETTINGS.API_KEYS, icon: KeyRound },
 	{ label: 'Account', href: ROUTING_PATH.SETTINGS.ROOT, icon: UserRound },
 	{

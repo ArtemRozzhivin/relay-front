@@ -128,7 +128,7 @@ count.
 | Name          | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                            |
 | ------------- | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reason        | Filter | Always      | One of three tabs: **Can't be fixed by retrying** (the default), **Gave up after retries**, **Workers lost it**. Kept in the address                                                                                                                                                                       |
-| Type          | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. One at a time. Kept in the address                                                                                                                                                                                 |
+| Type          | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. Mock job and Charge only in a dashboard built with test jobs on (local runs and demos), never in production. One at a time. Kept in the address                                                                    |
 | Failed from   | Filter | Optional    | A date and time in the computer's time zone, to the minute. Jobs that failed at that moment or later. Kept in the address with its time zone, so a shared link means the same moment everywhere                                                                                                            |
 | Failed before | Filter | Optional    | A date and time in the computer's time zone. Jobs that failed before that moment (not at it). Must be after "Failed from". Kept in the address                                                                                                                                                             |
 | Count         | Status | Conditional | The number on each tab: the jobs that failed for that reason, whatever their type or date. A spinner until the tab's first number arrives. A refresh keeps the shown number until the new one arrives, and one that fails keeps it; a tab whose number never loaded shows none                             |
@@ -169,6 +169,7 @@ count.
 | Retry all: stopped  | Relay says to wait                                                                                                                       | "Stopped. Retried {n} so far." and "Too many requests — try again in {N} s."; **Resume** replaces **Retry all** and can be pressed once the wait is over. Nothing goes on by itself                                                                                                      |
 | Retry all: stopped  | Relay can't be reached, or answers with an error                                                                                         | "Stopped. Retried {n} so far." and the message ("Can't reach Relay. Check your connection." or "Something went wrong. Reference: {reference}"); **Resume** carries on                                                                                                                    |
 | Ignored             | the address holds a value the dashboard doesn't know, a date Relay wouldn't take (no seconds, 30 February, 24:00), or dates out of order | the list shows as if that value weren't there; a filter that can't be read reads **Any type** or stays empty; dates out of order show the message above                                                                                                                                  |
+| Ignored             | the address asks for Mock job or Charge where test jobs are off                                                                          | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                                              |
 
 The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's
 **Retry**, **Start over** and **View pipeline** name its job for them ("Retry the Import job that
@@ -205,6 +206,9 @@ once it loads ("1 failed job shown.", "No failed jobs to show.").
   of its own. During a run, the tabs, the filters and **Refresh counts** stay locked as long.
   Reloading the page unlocks it.
 - A mistyped value in the address stays there, ignored, until that filter is changed or cleared.
+  So does a Mock job or Charge filter where test jobs are off.
+- Where test jobs are off, failed mock jobs and charges made earlier still show, with their type
+  and their **Retry**, but the list can't be narrowed to them.
 
 ## For developers
 
@@ -212,7 +216,8 @@ once it loads ("1 failed job shown.", "No failed jobs to show.").
   (`src/widgets/dead-letters-table`, which renders `RetryJobButton` per row) and `RedriveButton`
   (`src/features/redrive-dead-letters`) per reason tab (Radix `Tabs`; only the chosen tab's panel
   mounts). The address is read by `useFailedJobsFilters` (`model/use-failed-jobs-filters.ts`,
-  nuqs: `errorCode` with the default `TERMINAL_FAILURE`, `type`, `from`, `to`); the date inputs
+  nuqs: `errorCode` with the default `TERMINAL_FAILURE`, `type` from `pickableJobTypes()`, `from`,
+  `to`); the date inputs
   keep a draft in `useDateRangeDraft`; the counts and their 429 wait are `useReasonCounts`. The
   JOB-19 warning is `importRetryWarning` (`ui/import-retry-warning.tsx`), passed to the table as
   `retryWarning`. Route file `app/(dashboard)/failed/page.tsx`.
@@ -231,6 +236,9 @@ once it loads ("1 failed job shown.", "No failed jobs to show.").
     dropped. `errorCode` at its default is removed from the address. The instant check
     (`isIsoInstant`) is the API's `z.iso.datetime({ offset: true })`: seconds required, a real
     calendar date and time, so `2026-02-30T10:00:00Z` or `…T00:00Z` is dropped, not sent.
+  - The Type filter and its parser take `pickableJobTypes()` (`src/entities/job`), as Jobs does:
+    without `NEXT_PUBLIC_TEST_JOB_TYPES=true`, `?type=MOCK` is dropped like any unknown value, since
+    the API refuses it unless its own `TEST_JOB_TYPES` is on.
   - The date inputs are `datetime-local`. A picked value becomes an ISO instant with the browser's
     own offset (`lib/instant.ts`). A pair out of order is never written to the address; one that
     comes in the address is shown with its error and not sent (the API would answer `400`).

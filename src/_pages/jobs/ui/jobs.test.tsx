@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http } from 'msw';
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
-import { describe, expect, it, type Mock, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 
@@ -13,6 +13,19 @@ import { job } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { JobsPage } from './jobs';
+
+const flags = vi.hoisted(() => ({ testJobTypes: true }));
+
+vi.mock('@/shared/config', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@/shared/config')>()),
+	get TEST_JOB_TYPES_ENABLED() {
+		return flags.testJobTypes;
+	},
+}));
+
+afterEach(() => {
+	flags.testJobTypes = true;
+});
 
 type Answer = { items: Job[]; next?: string | null };
 
@@ -326,5 +339,81 @@ describe('JobsPage', () => {
 		expect(filter('Status')).toHaveTextContent('Any status');
 		expect(filter('Type')).toHaveTextContent('Any type');
 		expect(filter('Type')).toHaveFocus();
+	});
+});
+
+describe('JobsPage: test job types', () => {
+	it('WHEN test job types are on and the URL holds ?type=MOCK THEN it is sent and the Type filter reads Mock job', async () => {
+		const searches = answerJobs();
+
+		renderPage('?type=MOCK');
+
+		await screen.findByRole('link', { name: 'Mock job' });
+		expect(searches).toStrictEqual(['?type=MOCK']);
+		expect(filter('Type')).toHaveTextContent('Mock job');
+	});
+
+	it('WHEN test job types are off and the Type filter opens THEN it offers Any type and the four product types, with no Mock job or Charge', async () => {
+		flags.testJobTypes = false;
+		answerJobs();
+		const { user } = renderPage();
+		await screen.findByText('Mock job');
+
+		expect(await optionsOf(user, 'Type')).toStrictEqual([
+			'Any type',
+			'Import',
+			'Images',
+			'AI enrichment',
+			'Summary',
+		]);
+	});
+
+	it.each(['?type=MOCK', '?type=CHARGE'])(
+		'WHEN test job types are off and the URL holds %s THEN nothing is sent for it and the Type filter reads Any type',
+		async (search) => {
+			flags.testJobTypes = false;
+			const searches = answerJobs();
+
+			renderPage(search);
+
+			await screen.findByText('Mock job');
+			expect(searches).toStrictEqual(['']);
+			expect(filter('Type')).toHaveTextContent('Any type');
+		},
+	);
+
+	it('WHEN test job types are off and the URL holds ?status=QUEUED&type=MOCK THEN only the status is sent', async () => {
+		flags.testJobTypes = false;
+		const searches = answerJobs();
+
+		renderPage('?status=QUEUED&type=MOCK');
+
+		await screen.findByText('Mock job');
+		expect(searches).toStrictEqual(['?status=QUEUED']);
+		expect(filter('Status')).toHaveTextContent('Waiting');
+		expect(filter('Type')).toHaveTextContent('Any type');
+	});
+
+	it('WHEN test job types are off and the URL holds only ?type=MOCK with no jobs THEN "No jobs yet" shows, not the no-match state', async () => {
+		flags.testJobTypes = false;
+		answerJobs(() => ({ items: [] }));
+
+		renderPage('?type=MOCK');
+
+		expect(await screen.findByText('No jobs yet')).toBeInTheDocument();
+	});
+
+	it('WHEN test job types are off THEN existing mock jobs and charges still show by their type', async () => {
+		flags.testJobTypes = false;
+		answerJobs(() => ({
+			items: [job({ type: 'MOCK' }), job({ type: 'CHARGE' })],
+		}));
+
+		renderPage();
+
+		expect(
+			await screen.findByRole('link', { name: 'Mock job' }),
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Charge' })).toBeInTheDocument();
 	});
 });
