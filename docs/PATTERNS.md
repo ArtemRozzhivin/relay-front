@@ -1151,5 +1151,17 @@ test data it makes you fix.
   `npx plop test <path> <Export> node` scaffolds that variant (`.test.ts`, the
   docblock first); without `node` it scaffolds a component test
   (`.test.tsx`, `renderWithProviders`).
-- Cypress runs against the **real** API; `cy.intercept` only forces a rare
-  failure the real API can't be made to produce.
+- End-to-end journeys are Playwright specs in `e2e/`, run in Chromium, Firefox
+  and WebKit against the **real** API ([ADR 0006](adr/0006-playwright-for-e2e.md)).
+  The `account` fixture (`e2e/support/fixtures.ts`) registers a fresh account per
+  test, `relay` signs it in to the API for setup (jobs, keys) with a Bearer
+  token, and `signIn(page, account)` posts to `/api/session/login` with the
+  app's `Origin`, so each browser context holds its own single-use refresh
+  token: never share a `storageState` or cookie jar between tests.
+  `page.route` / `page.routeWebSocket` only force a failure the real API can't
+  be made to produce (a 503, a lost answer, the socket blocked), never a normal
+  answer. Assert by role and accessible name, with the page doc's copy; wait on
+  UI state, never on a fixed delay. Accessibility is `e2e/a11y.spec.ts`: axe
+  with the WCAG 2.2 AA tags on every page, light and dark, in Chromium
+  (`expectNoAxeViolations` in `e2e/support/axe.ts`, which a journey also calls
+  for a page only it can reach).

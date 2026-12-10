@@ -1,0 +1,172 @@
+import type { Page } from '@playwright/test';
+import path from 'node:path';
+
+import { expectNoAxeViolations, THEMES } from './support/axe';
+import { RUN_IMPORT } from './support/env';
+import { expect, signIn, test } from './support/fixtures';
+
+const SAMPLE_CSV = path.join(
+	__dirname,
+	'..',
+	'public',
+	'samples',
+	'relay-sample-products.csv',
+);
+
+const SAMPLE_SKUS = 10;
+
+const PIPELINE_TIMEOUT = 180_000;
+
+const MOSTLY_INVALID_CSV = [
+	'sku,name,price,currency',
+	'E2E-BAD-1,Not a price,free,EUR',
+	'E2E-BAD-2,Not a price,cheap,EUR',
+	'E2E-BAD-3,Not a price,ten euros,EUR',
+	'E2E-BAD-4,Not a price,n/a,EUR',
+].join('\n');
+
+const stage = (page: Page, title: string) =>
+	page
+		.getByRole('list', { name: 'Pipeline stages' })
+		.getByRole('listitem')
+		.filter({ has: page.getByText(title, { exact: true }) });
+
+async function chooseFile(
+	page: Page,
+	file: string | { name: string; mimeType: string; buffer: Buffer },
+): Promise<void> {
+	await page.goto('/imports/new');
+	await page
+		.getByLabel(/Drop a CSV file here, or choose one/)
+		.setInputFiles(file);
+}
+
+test.describe('Import', () => {
+	test.skip(
+		!RUN_IMPORT,
+		'Set E2E_RUN_IMPORT=1: an import spends one of the day’s 20 upload slips and writes to the S3 bucket.',
+	);
+	test.describe.configure({ timeout: 300_000 });
+
+	test('WHEN the sample CSV is imported with "Import and enrich" THEN its stages reach Completed live, its products show with thumbnails, and Imports and the overview list it', async ({
+		page,
+		account,
+		browserName,
+	}, testInfo) => {
+		await signIn(page, account);
+		await chooseFile(page, SAMPLE_CSV);
+		await expect(page.getByText('relay-sample-products.csv')).toBeVisible();
+
+		await page.getByRole('button', { name: 'Import and enrich' }).click();
+
+		await expect(page).toHaveURL(/\/pipelines\/[0-9a-f-]{36}$/, {
+			timeout: 60_000,
+		});
+		const pipelineUrl = new URL(page.url()).pathname;
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Pipeline' }),
+		).toBeVisible();
+		await expect(stage(page, 'Summary')).toContainText('Completed', {
+			timeout: PIPELINE_TIMEOUT,
+		});
+		await expect(stage(page, 'Import')).toContainText('Done');
+		await expect(stage(page, 'AI enrichment')).toContainText('Done');
+		await expect(stage(page, 'Images')).toContainText('Done');
+		if (browserName === 'chromium') {
+			for (const theme of THEMES) {
+				await page.emulateMedia({ colorScheme: theme });
+				await expectNoAxeViolations(page, testInfo, 'Pipeline', theme);
+			}
+		}
+
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'Products' })
+			.click();
+		const products = page
+			.getByRole('table', { name: 'Products' })
+			.getByRole('row')
+			.filter({ hasText: /RELAY-/ });
+		await expect(products).toHaveCount(SAMPLE_SKUS);
+		await expect(products.getByText('Ready', { exact: true })).toHaveCount(
+			SAMPLE_SKUS,
+			{ timeout: 60_000 },
+		);
+		const thumbnails = products.locator('img');
+		await expect(thumbnails).toHaveCount(SAMPLE_SKUS);
+		for (const thumbnail of await thumbnails.all()) {
+			await expect
+				.poll(() =>
+					thumbnail.evaluate(
+						(img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
+					),
+				)
+				.toBe(true);
+		}
+
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'Imports' })
+			.click();
+		const imports = page
+			.getByRole('table', { name: 'Imports' })
+			.getByRole('row');
+		const imported = imports.filter({ hasText: 'Import and enrich' });
+		await expect(imported).toHaveCount(1);
+		await expect(imported).toContainText('Completed');
+		await expect(
+			imported.getByRole('link', { name: 'View pipeline' }),
+		).toHaveAttribute('href', pipelineUrl);
+
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'Overview' })
+			.click();
+		const current = page.getByRole('region', { name: 'Current pipeline' });
+		await expect(current).toContainText('Completed');
+		await expect(
+			current.getByRole('link', { name: 'View pipeline' }),
+		).toHaveAttribute('href', pipelineUrl);
+	});
+
+	test('WHEN an import of mostly bad rows fails and Start over is pressed THEN it is queued to start over from the first row', async ({
+		page,
+		account,
+	}) => {
+		await signIn(page, account);
+		await chooseFile(page, {
+			name: 'mostly-invalid.csv',
+			mimeType: 'text/csv',
+			buffer: Buffer.from(MOSTLY_INVALID_CSV),
+		});
+		await expect(page.getByText('mostly-invalid.csv')).toBeVisible();
+
+		await page.getByRole('button', { name: 'Import only' }).click();
+
+		await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+		const main = page.getByRole('main');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Import' }),
+		).toBeVisible();
+		await expect(main.getByText('Failed', { exact: true })).toBeVisible({
+			timeout: 60_000,
+		});
+		await expect(
+			page.getByText(
+				'Most of the first rows are invalid: this is probably the wrong file.',
+			),
+		).toBeVisible();
+
+		await page.getByRole('button', { name: 'Start over' }).click();
+
+		await expect(
+			page.getByText('Queued to start over from the first row.'),
+		).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(
+			0,
+		);
+		await expect(main.getByText('Failed', { exact: true })).toBeVisible({
+			timeout: 60_000,
+		});
+	});
+});

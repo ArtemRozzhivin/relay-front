@@ -118,12 +118,17 @@ The unit tests check every mocked Relay answer against
 `${RELAY_API_URL:-http://localhost:3000}/docs/openapi.json`: run it when Relay's routes or answers
 change, then commit the snapshot.
 
-### E2E Tests (Cypress)
+### E2E Tests (Playwright)
 
 ```bash
-npm run cypress:open     # Open Cypress test runner (interactive)
-npm run cypress:run      # Run E2E tests headless (no specs until F10.1; not run in CI)
+npm run e2e              # Every journey in Chromium, Firefox and WebKit (axe in Chromium), headless
+npm run e2e:ui           # Playwright's UI mode: pick, watch and debug tests
+npm run e2e:report       # Open the HTML report of the last run (traces of failed tests)
 ```
+
+They run against the real stack (the API with `RATE_LIMITS=false`, its worker with
+`LLM_PROVIDER=fake`, and the dashboard on 3001), not in CI yet. Browsers once per machine: `npx playwright install chromium firefox
+webkit`. Setup, the `E2E_*` switches and how to read a report: README → End-to-end tests.
 
 ---
 
@@ -177,14 +182,14 @@ git push --no-verify
 
 ## Quick Reference Table
 
-| Command               | When to Use                | Duration |
-| --------------------- | -------------------------- | -------- |
-| `npm run format`      | Before commit, anytime     | ~2-5s    |
-| `npm run lint:fix`    | Before commit              | ~3-5s    |
-| `npm run type-check`  | Before push                | ~10-20s  |
-| `npm run test`        | Before push, after changes | ~5-15s   |
-| `npm run build`       | Before push (hook), CI     | ~30-60s  |
-| `npm run cypress:run` | Against the running API    | ~1-5min  |
+| Command              | When to Use                | Duration |
+| -------------------- | -------------------------- | -------- |
+| `npm run format`     | Before commit, anytime     | ~2-5s    |
+| `npm run lint:fix`   | Before commit              | ~3-5s    |
+| `npm run type-check` | Before push                | ~10-20s  |
+| `npm run test`       | Before push, after changes | ~5-15s   |
+| `npm run build`      | Before push (hook), CI     | ~30-60s  |
+| `npm run e2e`        | Against the running API    | ~2min    |
 
 ---
 
@@ -236,5 +241,5 @@ The same steps run in `.github/workflows/ci.yml` (Node 24) on every pull request
 `main`. E2E needs the running API stack, so CI doesn't run it.
 
 ```bash
-npm run cypress:run      # E2E, by hand against the running API (from F10.1)
+npm run e2e              # E2E, by hand against the running API (RATE_LIMITS=false)
 ```

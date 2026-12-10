@@ -130,7 +130,7 @@ Tailwind v4 token classes only (defined in `src/app/styles/globals.css`) — no 
 
 ## Tests
 
-WHEN → THEN names; MSW per test with `server.use(...)` and the envelope helpers; a real store via `renderWithProviders`; `// @vitest-environment node` for server code; Cypress against the real API, `cy.intercept` only for rare failures. Full guide: `.claude/agents/test-writer.md`.
+WHEN → THEN names; MSW per test with `server.use(...)` and the envelope helpers; a real store via `renderWithProviders`; `// @vitest-environment node` for server code; Playwright e2e in `e2e/` against the real API (Chromium, Firefox, WebKit; a fresh account per test), `page.route` only for rare failures. Full guide: `.claude/agents/test-writer.md`.
 
 ## Enforcement
 

@@ -128,7 +128,7 @@ API, this guide is right.**
 Blocking — nothing works without them:
 
 - [x] **Port 3001:** `"dev": "next dev --turbopack -p 3001"`, `dev:https` and `start` likewise;
-      `cypress.config.ts` `baseUrl`; `docker-compose.yml` ports; the README.
+      the e2e base URL (`playwright.config.ts`); `docker-compose.yml` ports; the README.
 - [x] **`.env.example`:** `NEXT_PUBLIC_API_URL=http://localhost:3000`, with a comment naming the
       Relay API.
 - [x] **The envelope types** in `src/shared/types/api-response.ts`: success
