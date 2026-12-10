@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { configureStore, SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -681,5 +682,30 @@ describe('the setup', () => {
 
 	it('WHEN the previous test held a token THEN the holder is empty', () => {
 		expect(getAccessToken()).toBeNull();
+	});
+});
+
+describe('a store notification after the teardown', () => {
+	it("WHEN RTK's fallback timer fires after Vitest has deleted jsdom's cancelAnimationFrame THEN it doesn't throw", () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+		const jsdomCancel = Object.getOwnPropertyDescriptor(
+			globalThis,
+			'cancelAnimationFrame',
+		);
+		try {
+			const store = configureStore({ reducer: (state: number = 0) => state });
+			store.dispatch({ type: 'batched', meta: { [SHOULD_AUTOBATCH]: true } });
+			delete (globalThis as { cancelAnimationFrame?: unknown })
+				.cancelAnimationFrame;
+
+			expect(() => vi.advanceTimersByTime(100)).not.toThrow();
+		} finally {
+			if (jsdomCancel) {
+				Object.defineProperty(globalThis, 'cancelAnimationFrame', jsdomCancel);
+			}
+			frame.mockRestore();
+			vi.useRealTimers();
+		}
 	});
 });
