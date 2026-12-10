@@ -248,7 +248,9 @@ describe('AppProvider', () => {
 			toast.success('API key revoked');
 		});
 
-		expect(await screen.findByText('API key revoked')).toBeVisible();
+		await waitFor(() =>
+			expect(screen.getByText('API key revoked')).toBeVisible(),
+		);
 		expect(screen.queryByText('Overview')).not.toBeInTheDocument();
 	});
 

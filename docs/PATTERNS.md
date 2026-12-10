@@ -1146,6 +1146,9 @@ test data it makes you fix.
 - Strict Mode: pass `{ reactStrictMode: true }` to `renderWithProviders`. A `<StrictMode>` nested
   inside the wrapper doesn't run effects twice here, so such a test passes even when the code
   double-fires.
+- A toast shows its text at opacity 0 and turns visible one render later (Sonner's mount
+  effect): check it with `await waitFor(() => expect(screen.getByText(…)).toBeVisible())`, not
+  with `toBeVisible()` on what a `findBy…` returned.
 - Server code (the session route handlers, `proxy.ts`) runs under the
   `// @vitest-environment node` docblock, with a real `NextRequest`.
   `npx plop test <path> <Export> node` scaffolds that variant (`.test.ts`, the

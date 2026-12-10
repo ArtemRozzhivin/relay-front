@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Toaster } from './toast';
@@ -31,7 +31,9 @@ describe('toast', () => {
 			toast.success('API key revoked.');
 			toast.error("Couldn't retry the job.");
 		});
-		expect(await screen.findByText("Couldn't retry the job.")).toBeVisible();
+		await waitFor(() =>
+			expect(screen.getByText("Couldn't retry the job.")).toBeVisible(),
+		);
 		expect(screen.getByText('API key revoked.')).toBeInTheDocument();
 
 		await act(async () => {
