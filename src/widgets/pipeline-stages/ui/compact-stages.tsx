@@ -26,7 +26,7 @@ function CompactStageBody({
 		return (
 			<>
 				<JobProgressBar job={stage.job} />
-				{finishing ? <FinishingImport /> : null}
+				<FinishingImport finishing={finishing} />
 			</>
 		);
 	}

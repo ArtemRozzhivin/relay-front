@@ -2,10 +2,18 @@ import * as React from 'react';
 
 import { cn } from '@/shared/lib';
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+type TableProps = React.ComponentProps<'table'> & {
+	// For a table with no control in it: a tab stop is the keyboard's only way to scroll it.
+	scrollRegionLabel?: string;
+};
+
+function Table({ className, scrollRegionLabel, ...props }: TableProps) {
 	return (
 		<div
 			data-slot="table-container"
+			role={scrollRegionLabel ? 'region' : undefined}
+			aria-label={scrollRegionLabel}
+			tabIndex={scrollRegionLabel ? 0 : undefined}
 			className="relative w-full overflow-x-auto"
 		>
 			<table

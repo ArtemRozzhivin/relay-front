@@ -19,6 +19,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Text,
+	useFocusRescue,
 } from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
@@ -60,6 +61,7 @@ export function FailedJobsFilterBar({
 	onClearFilters,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 	const types = pickableJobTypes();
 	const typeId = useId();
 	const fromId = useId();
@@ -137,6 +139,7 @@ export function FailedJobsFilterBar({
 				{dateInput('to')}
 				{canClear ? (
 					<Button
+						ref={rescueFocus}
 						type="button"
 						variant="outline"
 						disabled={disabled}

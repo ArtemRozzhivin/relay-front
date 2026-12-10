@@ -58,7 +58,7 @@ describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
 		expect(screen.queryByText(/cancel|stop/i)).not.toBeInTheDocument();
 	});
 
-	it('WHEN a running import reports nothing for IMPORT_QUIET_MS THEN it reads "Finishing import…" (R14)', () => {
+	it('WHEN a running import reports nothing for IMPORT_QUIET_MS THEN it reads "Finishing import…" in a status region that was there before it (R14)', () => {
 		vi.useFakeTimers();
 		const subject = running();
 		renderWithProviders(
@@ -71,14 +71,14 @@ describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
 			/>,
 		);
 		expect(screen.queryByText('Finishing import…')).not.toBeInTheDocument();
+		const status = within(stageItem('Import')).getByRole('status');
+		expect(status).toBeEmptyDOMElement();
 
 		act(() => {
 			vi.advanceTimersByTime(IMPORT_QUIET_MS);
 		});
 
-		expect(within(stageItem('Import')).getByRole('status')).toHaveTextContent(
-			'Finishing import…',
-		);
+		expect(status).toHaveTextContent('Finishing import…');
 		expect(screen.getByText('120 rows read')).toBeInTheDocument();
 	});
 

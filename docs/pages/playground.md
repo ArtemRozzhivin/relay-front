@@ -112,6 +112,9 @@ its submit button and, once something was submitted, the result under the form.
 | Request mix-up             | Relay saw the same request id with other values                  | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
 | Unexpected failure         | Anything else                                                    | "Something went wrong. Reference: {reference}"                                                                                                                                                                                  |
 
+A change of the submitted job's status is read out to screen readers once, politely ("Job status:
+Done"); progress updates aren't.
+
 ## Known limitations
 
 - A mock job's failures are random: with a failure rate between 0 and 1, how many attempts fail

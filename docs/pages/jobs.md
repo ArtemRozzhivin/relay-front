@@ -27,7 +27,8 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** see what Relay is doing, or did, for the account.
 - **Steps:** read the list; press **Load more** at the bottom for older jobs.
 - **Result:** the older jobs are added under the ones already shown. **Load more** disappears once
-  the oldest job is shown.
+  the oldest job is shown. Screen readers hear how many came ("Loaded 20 more."); when it
+  disappears, focus moves to the last row.
 - **Next:** open a job, or its pipeline.
 - **Blocked when:** —
 
@@ -109,7 +110,10 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 | Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                                                                                                                                 |
 | Ignored      | the address asks for Mock job or Charge where test jobs are off        | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                         |
 
-**Retry** loads the list again. The table is announced to screen readers as "Jobs".
+**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each
+**View pipeline** names its row for them ("View pipeline for the Import job created 3 minutes
+ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
+shown, more to load.", "No jobs to show.").
 
 ## Known limitations
 

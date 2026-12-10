@@ -131,8 +131,11 @@ good, **Failed batches** comes last: a table for AI enrichment and one for Image
 | Error                  | the account has too many unfinished batches of that type                                      | Relay's own message, e.g. "At most 10 ai.enrich jobs can be unfinished at once; …"; **Retry** stays                                                                                                                                                                                                                                                                                                 |
 | Error                  | a batch was already retried elsewhere                                                         | "Only failed jobs can be retried."; its buttons go once the batch is read again                                                                                                                                                                                                                                                                                                                     |
 
-The stages are announced to screen readers as "Pipeline stages"; the tables as "Failed AI
-enrichment batches" and "Failed image batches".
+The stages are announced to screen readers as "Pipeline stages", under a "Stages" heading only
+they get; the tables as "Failed AI
+enrichment batches" and "Failed image batches", and a batch's **Retry** names it ("Retry the AI
+enrichment job that failed 5 minutes ago"). A change of the pipeline's status while the page
+is open is read out once, politely ("Pipeline status: Completed with errors").
 
 ## Known limitations
 

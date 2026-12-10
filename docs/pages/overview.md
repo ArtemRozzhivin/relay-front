@@ -116,13 +116,16 @@ live updates are connected. There are no charts or totals: Relay doesn't provide
 
 Every dashboard page sits in the same frame:
 
+- **Skip to content** — the first thing the keyboard reaches; hidden until focused, it jumps past
+  the navigation and the header to the page itself.
 - **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
   the overview, then one entry per screen, starting with Overview, Jobs and New import.
   Entries meant for administrators appear only for an account with the Admin role.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
   first time.
-- **Theme toggle** — switches between the light and the dark look.
+- **Theme toggle** — switches between the light and the dark look; screen readers hear it as "Dark
+  theme", pressed or not.
 - **User menu** — the account's email; when opened, the email again with the role (User or Admin),
   **Account**, and **Sign out (all devices)** with its explanation.
 - **Sign-out warning** — at the top of the page area, above the page, only when a sign-out in this
@@ -173,7 +176,8 @@ Each card has its own states; one card's error or loading never hides another ca
 | Session ended                | the session could no longer be renewed (expired, or signed out on another device)                                                                          | Sign in, with "Your session has ended. Please sign in again."                                                                                                                                                                                                                                        |
 
 **Retry** in a card loads that card again. The cards are announced to screen readers by their
-titles; the stages as "Pipeline stages" and the activity table as "Jobs".
+titles; the stages as "Pipeline stages" and the activity table as "Jobs". A change of the current
+pipeline's status is read out once, politely ("Pipeline status: Completed").
 
 ## Known limitations
 

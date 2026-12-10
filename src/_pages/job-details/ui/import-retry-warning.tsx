@@ -24,7 +24,7 @@ export function ImportRetryWarning({
 			{WARNING_COPY[kind]}{' '}
 			<Link
 				href={ROUTING_PATH.IMPORTS.NEW}
-				className="font-medium text-primary-text underline-offset-4 hover:underline"
+				className="font-medium text-primary-text underline underline-offset-4"
 			>
 				{JOB_DETAILS_COPY.startNewImport}
 			</Link>

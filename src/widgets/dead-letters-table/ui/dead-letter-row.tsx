@@ -10,6 +10,7 @@ import {
 	deadLetterReason,
 	type Job,
 	JobTypeLabel,
+	jobTypeLabel,
 } from '@/entities/job';
 
 import { referenceErrorMessage, ROUTING_PATH } from '@/shared/config';
@@ -77,6 +78,12 @@ export function DeadLetterRow({
 	retryWarning,
 	showPipelineLink = true,
 }: DeadLetterRowProps): JSX.Element {
+	const failedAgo =
+		job.finishedAt === null
+			? ''
+			: ` that failed ${formatRelativeTime(job.finishedAt)}`;
+	const rowName = `the ${jobTypeLabel(job.type)} job${failedAgo}`;
+
 	return (
 		<TableRow>
 			<TableCell className="align-top">
@@ -105,13 +112,14 @@ export function DeadLetterRow({
 								className={LINK_CLASS_NAME}
 							>
 								{VIEW_PIPELINE}
+								<span className="sr-only">{` for ${rowName}`}</span>
 							</Link>
 						</Text>
 					)}
 				</TableCell>
 			) : null}
 			<TableCell className="align-top">
-				<RetryJobButton job={job} warning={retryWarning} />
+				<RetryJobButton job={job} warning={retryWarning} context={rowName} />
 			</TableCell>
 		</TableRow>
 	);

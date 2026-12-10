@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -104,5 +105,23 @@ describe('AppShell', () => {
 		renderShell();
 
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the keyboard enters the page THEN the first stop is "Skip to content", which leads to a focusable wrapper around the page', async () => {
+		const user = userEvent.setup();
+		renderShell();
+
+		await user.tab();
+
+		const skipLink = screen.getByRole('link', { name: 'Skip to content' });
+		expect(skipLink).toHaveFocus();
+		const target = document.querySelector<HTMLElement>(
+			skipLink.getAttribute('href') ?? '',
+		);
+		expect(target).toHaveAttribute('tabindex', '-1');
+		expect(target).toContainElement(screen.getByRole('main'));
+		expect(target).not.toContainElement(
+			screen.getByRole('navigation', { name: 'Main' }),
+		);
 	});
 });
