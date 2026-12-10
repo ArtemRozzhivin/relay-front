@@ -41,6 +41,7 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
   - **`renderHookWithProviders`** — the same wrapper for a hook (entity hooks, form hooks).
   - **`signedInState()`** — a `preloadedState` with a signed-in session.
 - Network: **MSW**. The server starts in setup with `onUnhandledRequest: 'error'`, and a request no handler answers fails the test even when the code catches the fetch error. Add the answers a test needs **in that test**, with `server.use(...)` and the envelope helpers from `src/shared/api/msw` (`apiUrl`, `sessionUrl`, `ok`, `fail(status, code, message, { details, headers })`, `page` for a `Page<T>`). `src/shared/api/msw/handlers.ts` holds only shared defaults and is frozen: never add to it. Do **not** mock `fetch` or the RTK Query client.
+- Contract check: after each test, setup checks every answer MSW gave to a Relay API request against Relay's OpenAPI document, `src/shared/api/msw/relay-openapi.json` (route and method published, the documented status, a JSON body matching that status's schema). A mismatch fails the test: fix the test data (the fixtures already match). A test that sends an off-contract answer on purpose calls `expectOffContractAnswer('why')` from `@/shared/api/msw` (in the resolver when only some rows of an `it.each` need it); it then fails if every answer kept to the document. Not checked: `/admin/*`, the app's `/api/session/*`, other origins, non-JSON error bodies. When Relay's routes or answers change, `npm run contract:update` refreshes the snapshot from the running API.
 - Data: fixture factories in `src/__tests__/fixtures/` (job, pipeline, product, API key, upload, session), shaped like the API's real answers. Override the fields a test cares about; a new kind of fixture goes in a **new** file there, imported by its path (`fixtures/index.ts` is the lead's).
 - **State**: use the real Redux store (via `renderWithProviders`); do not mock the store.
 - Interactions: `@testing-library/user-event` — always `userEvent.setup()` and `await` interactions.
@@ -51,14 +52,15 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 
 - Start the file with the `// @vitest-environment node` docblock, build a `NextRequest` (from `next/server`) and call the handler; MSW answers for the API (`server.use(...)` with the envelope helpers, as above). The `features/session-server` import guard covers the slice's source files only, so its tests may import `@/shared/api/msw`.
 - Read and set cookies through `request.cookies` / `response.cookies` in assertions; the handlers never use `cookies()` from `next/headers`.
-- A test that loads `next/experimental/testing/server` sets `globalThis.AsyncLocalStorage` first, in `vi.hoisted`. Test the proxy matcher with `unstable_doesMiddlewareMatch` (`unstable_doesProxyMatch` doesn't exist in Next 16.3.0).
+- Setup sets `globalThis.AsyncLocalStorage`, which `NextRequest`, `NextResponse` and `next/experimental/testing/server` need. Test the proxy matcher with `unstable_doesMiddlewareMatch` (`unstable_doesProxyMatch` doesn't exist in Next 16.3.0).
 
 ### Browser APIs jsdom lacks or gets wrong
 
 - `navigator.locks`: setup installs a FIFO fake before each jsdom test. `removeLocks()` (from `@/__tests__/test-utils`) takes it away; `installFakeLocks(manager)` installs your own. Both go through a `Proxy` on `navigator`: a plain object breaks jsdom's getters.
-- `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test and builds the body under the stub.
+- `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test (`await installNodeFormData()` from `@/__tests__/test-utils`) and builds the body under the stub.
 - Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
 - Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.
+- Already stubbed by setup, so don't stub them again: pointer capture and `scrollIntoView` (Radix Select), `ResizeObserver`, a `Request` that takes jsdom's `AbortSignal`, and a no-op `cancelAnimationFrame` fallback on the global prototype, which a late RTK store notification finds after Vitest has deleted jsdom's globals (no wait is needed at the end of a file).
 
 ### Structure & naming
 
@@ -94,6 +96,8 @@ Test what a user sees and can do, not internals. Do NOT write tautological tests
 
 Always `await` `userEvent` interactions; use `findBy*`/`waitFor` for async updates; never use arbitrary `setTimeout` delays.
 
+A toast shows its text at opacity 0 and turns visible one render later (Sonner's mount effect): check it with `await waitFor(() => expect(screen.getByText(…)).toBeVisible())`, not with `toBeVisible()` on what a `findBy…` returned.
+
 ## E2E tests (Playwright)
 
 Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E runs against the **real** API (`E2E_API_URL`, default `http://localhost:3000`) and the real app (`E2E_BASE_URL`, default `http://localhost:3001`), never a stubbed backend, in the `chromium`, `firefox` and `webkit` projects of `playwright.config.ts`. The API must run with `RATE_LIMITS=false` (README → End-to-end tests).
@@ -118,7 +122,7 @@ Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E ru
 - [ ] Imports valid, correct FSD aliases; uses `renderWithProviders` / `renderHookWithProviders` where the store is involved.
 - [ ] No queries by class/id/CSS (unless an existing `data-testid`).
 - [ ] No tautological mock-assertion tests; network mocked via MSW with `server.use(...)` in the test, not `fetch` and not `handlers.ts`.
-- [ ] Mocked answers use Relay's envelope and real error codes; copy matches the page doc or spec exactly.
+- [ ] Mocked answers use Relay's envelope and real error codes and pass the OpenAPI contract check (or the test calls `expectOffContractAnswer(reason)` on purpose); copy matches the page doc or spec exactly.
 - [ ] Server code runs under `// @vitest-environment node`.
 - [ ] Happy path, edge cases, AND error states covered.
 - [ ] All async interactions awaited; no arbitrary delays.
