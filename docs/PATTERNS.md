@@ -1129,6 +1129,18 @@ After each test the setup resets the handlers, the token holder, the in-flight r
 mock and every `vi.stubGlobal`, so stub globals per test. A request no handler answers fails the
 test even when the code catches the error.
 
+Every answer MSW gives to a Relay API request is also checked against Relay's OpenAPI document,
+kept in `src/shared/api/msw/relay-openapi.json`: the route and method must be published, a success
+must have the documented status, and a JSON body must match that status's schema (`default` for an
+error). A mismatch fails the test with the request and what is wrong: fix the test data (the
+`@/__tests__/fixtures` factories already match). Not checked: the `/admin/*` routes, which Relay
+leaves out of its document; the app's own `/api/session/*` routes; other origins; error bodies that
+aren't JSON. A test that sends an off-contract answer on purpose calls
+`expectOffContractAnswer('why')` from `@/shared/api/msw` (in the resolver, when only some rows of an
+`it.each` need it); it then fails if no answer was off-contract. When Relay's routes or answers
+change, run `npm run contract:update` against the running API and commit the new snapshot with the
+test data it makes you fix.
+
 - Strict Mode: pass `{ reactStrictMode: true }` to `renderWithProviders`. A `<StrictMode>` nested
   inside the wrapper doesn't run effects twice here, so such a test passes even when the code
   double-fires.

@@ -3,7 +3,14 @@ import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { apiUrl, appUrl, fail, ok, server } from '@/shared/api/msw';
+import {
+	apiUrl,
+	appUrl,
+	expectOffContractAnswer,
+	fail,
+	ok,
+	server,
+} from '@/shared/api/msw';
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 
 import { fakeAccessToken } from '@/__tests__/fixtures';
@@ -210,7 +217,12 @@ describe('handleLogout', () => {
 		['the refresh gets no answer', () => HttpResponse.error()],
 		[
 			'the refresh answers without an access token',
-			() => ok({ refreshToken: MINTED_TOKEN }),
+			() => {
+				expectOffContractAnswer(
+					'the handler must cope with a refresh answer that lacks the access token',
+				);
+				return ok({ refreshToken: MINTED_TOKEN });
+			},
 		],
 	])(
 		'WHEN the access token has expired and %s THEN no second logout is sent, the cookie is cleared and the answer is 200 { revoked: false }',
