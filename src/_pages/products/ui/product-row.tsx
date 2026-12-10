@@ -49,7 +49,7 @@ export function ProductRow({
 					type="button"
 					aria-haspopup="dialog"
 					onClick={() => onOpen(product.id)}
-					className="rounded-sm text-left font-medium text-primary-text underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+					className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline"
 				>
 					{product.name}
 				</button>

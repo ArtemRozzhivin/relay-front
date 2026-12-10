@@ -6,7 +6,17 @@ import { BADGE_TONES } from './badge';
 
 const GLOBALS_CSS = path.resolve(process.cwd(), 'src/app/styles/globals.css');
 const AA_SMALL_TEXT = 4.5;
+const AA_NON_TEXT = 3;
 const SURFACES = ['--background', '--card', '--popover', '--muted'];
+const NON_TEXT_PAIRS: Array<[string, string]> = [
+	...[...SURFACES, '--accent'].map((surface): [string, string] => [
+		surface,
+		'--ring',
+	]),
+	['--sidebar', '--sidebar-ring'],
+	['--sidebar-accent', '--sidebar-ring'],
+	...SURFACES.map((surface): [string, string] => [surface, '--control-border']),
+];
 
 type Tokens = Map<string, string>;
 type Rgb = [number, number, number];
@@ -171,6 +181,15 @@ describe.each([
 			expect(
 				contrast(resolve(tokens, surface), resolve(tokens, text)),
 			).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+		},
+	);
+
+	it.each(NON_TEXT_PAIRS)(
+		`WHEN %s is next to %s THEN the contrast is at least ${AA_NON_TEXT}:1`,
+		(surface, indicator) => {
+			expect(
+				contrast(resolve(tokens, surface), resolve(tokens, indicator)),
+			).toBeGreaterThanOrEqual(AA_NON_TEXT);
 		},
 	);
 });

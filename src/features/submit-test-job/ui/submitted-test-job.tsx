@@ -6,6 +6,7 @@ import { type LucideIcon, Repeat2, ShieldCheck } from 'lucide-react';
 
 import {
 	JobProgressBar,
+	JobStatusAnnouncer,
 	JobStatusBadge,
 	JobTypeLabel,
 	resultSummary,
@@ -66,6 +67,7 @@ export function SubmittedTestJob({
 			<div className="flex flex-wrap items-start gap-3">
 				<JobTypeLabel type={job.type} className="font-medium" />
 				<JobStatusBadge job={job} />
+				<JobStatusAnnouncer key={job.id} job={job} />
 			</div>
 			<JobProgressBar job={job} />
 			{deduplicated ? (

@@ -9,6 +9,7 @@ import {
 	JobProgressBar,
 	JobStatusBadge,
 	JobTypeLabel,
+	jobTypeLabel,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
@@ -88,6 +89,9 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 							className={LINK_CLASS_NAME}
 						>
 							{VIEW_PIPELINE}
+							<span className="sr-only">
+								{` for the ${jobTypeLabel(job.type)} job created ${formatRelativeTime(job.createdAt)}`}
+							</span>
 						</Link>
 					</Text>
 				)}

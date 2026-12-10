@@ -28,6 +28,20 @@ describe('ApiKeyUsage', () => {
 		);
 	});
 
+	it('WHEN the code samples overflow a narrow screen THEN each is a named region the keyboard can reach and scroll', () => {
+		renderWithProviders(<ApiKeyUsage baseUrl={BASE_URL} />);
+
+		for (const name of ['Authorization header', 'Example request']) {
+			expect(screen.getByRole('region', { name })).toHaveAttribute(
+				'tabindex',
+				'0',
+			);
+		}
+		expect(
+			screen.getByRole('region', { name: 'Example request' }),
+		).toHaveTextContent(/^curl /);
+	});
+
 	it('WHEN "Copy example" is pressed THEN the clipboard gets the example, with the placeholder instead of a key', async () => {
 		const user = userEvent.setup();
 		renderWithProviders(<ApiKeyUsage baseUrl={BASE_URL} />);

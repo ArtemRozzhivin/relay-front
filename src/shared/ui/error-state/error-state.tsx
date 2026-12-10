@@ -14,6 +14,8 @@ import { Text } from '../text';
 interface ErrorStateBaseProps {
 	message: string;
 	title?: string;
+	// A page whose only content is this state needs its title as the page's H1.
+	titleAs?: 'p' | 'h1' | 'h2';
 	requestId?: string | null;
 	className?: string;
 }
@@ -74,6 +76,7 @@ function useKeepFocusNearby(rootRef: RefObject<HTMLElement | null>): void {
 export function ErrorState({
 	message,
 	title,
+	titleAs = 'p',
 	requestId,
 	className,
 	variant = 'error',
@@ -108,7 +111,7 @@ export function ErrorState({
 				)}
 			/>
 			{title ? (
-				<Text size="md" className="font-medium">
+				<Text as={titleAs} size="md" className="font-medium">
 					{title}
 				</Text>
 			) : null}

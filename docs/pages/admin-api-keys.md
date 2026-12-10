@@ -33,6 +33,8 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Steps:** open the page; the list loads; press **Load more** at the bottom for more.
 - **Result:** every key of every account, newest first, revoked ones included, each with its
   owner's email. **Load more** adds the next ones under them and disappears after the last one.
+  Screen readers hear how many came ("Loaded 20 more."); when it disappears, focus moves to the
+  last row.
 - **Next:** filter the list, or revoke keys in bulk.
 - **Blocked when:** the list can't load: the error shows with **Retry**.
 
@@ -82,9 +84,9 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Result:** "Revoked {n} keys across every account."; the list reloads. Every seller has to make
   a new key, and so does the Admin.
 - **Next:** tell the sellers.
-- **Blocked when:** the typed phrase isn't exactly `revoke every key`: **Revoke {n} keys** stays
-  disabled, and pressing `Enter` shows "Type “revoke every key” exactly as shown." and revokes
-  nothing. Capitals matter; spaces at the ends don't. No account has an active key: "No account
+- **Blocked when:** the typed phrase isn't exactly `revoke every key`: **Revoke {n} keys** looks
+  disabled, and pressing it or `Enter` shows "Type “revoke every key” exactly as shown." and
+  revokes nothing. Capitals matter; spaces at the ends don't. No account has an active key: "No account
   has an active key." and no dialog.
 
 ### When the count may be out of date
@@ -160,8 +162,8 @@ characters only.
 | Email not valid, in the address | The page's address holds a partial address                                                 | The field shows it with "Enter a valid email address."; "The email filter needs a whole address" — "No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters." **Clear filters** replaces the list; "The email filter isn’t a valid address. Fix it or clear it to revoke keys." replaces the revoke button; nothing is asked of Relay |
 | Checking                        | Relay is counting the keys a revoke would take                                             | The button reads **Checking…** and is disabled                                                                                                                                                                                                                                                                                                                                       |
 | Confirm, one account            | The count found keys                                                                       | "Revoke {n} keys?" (or "Revoke 1 key?") — "Every active key of {email} stops working on its next request. You can't undo this." **Cancel** / **Revoke {n} keys**                                                                                                                                                                                                                     |
-| Confirm, every account          | The count found keys and no email filter is set                                            | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys** (disabled until the phrase matches)                                                                                                                                                                                                                           |
-| Wrong phrase                    | `Enter` with a phrase that doesn't match                                                   | "Type “revoke every key” exactly as shown." under the field; nothing is revoked                                                                                                                                                                                                                                                                                                      |
+| Confirm, every account          | The count found keys and no email filter is set                                            | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys** (dimmed until the phrase matches)                                                                                                                                                                                                                             |
+| Wrong phrase                    | **Revoke {n} keys** or `Enter` with a phrase that doesn't match                            | "Type “revoke every key” exactly as shown." under the field; nothing is revoked                                                                                                                                                                                                                                                                                                      |
 | Checked again                   | The count was over a minute old, or the last try failed                                    | The new number in the title and "Keys may have changed since the first count, so it was checked again. Check the number, then revoke."                                                                                                                                                                                                                                               |
 | Revoking                        | The revoke is running                                                                      | **Revoking…**, disabled; **Cancel** and `Escape` wait for the answer                                                                                                                                                                                                                                                                                                                 |
 | Nothing to revoke               | The count is 0                                                                             | "{email} has no active keys." or "No account has an active key."                                                                                                                                                                                                                                                                                                                     |
@@ -173,6 +175,9 @@ characters only.
 | Email refused by Relay          | Relay refuses the email                                                                    | "Some fields aren't valid."                                                                                                                                                                                                                                                                                                                                                          |
 | Outcome unknown                 | The answer to a revoke is lost: no answer, an answer that isn't Relay's, or a server error | In the dialog: "It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking."; also a notification ("Something went wrong. Reference: {reference}" or "Can't reach Relay. Check your connection."); the list reloads                                              |
 | Unexpected failure              | The count fails for another reason, or Relay refuses the revoke in another way             | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first                                                                                                                                                                                  |
+
+After a filter change, what the list now shows is read out to screen readers once it loads ("1 key
+shown.", "No keys to show.").
 
 ## Known limitations
 

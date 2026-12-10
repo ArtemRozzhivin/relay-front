@@ -57,6 +57,7 @@ export function DeadLettersTable({
 					hasNextPage={hasMore}
 					isFetchingNextPage={isLoadingMore}
 					onLoadMore={onLoadMore}
+					loadedCount={items.length}
 					className="self-center"
 				/>
 			) : null}

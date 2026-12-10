@@ -47,7 +47,10 @@ function InvalidSamples({
 			<Text size="xs" variant="secondary">
 				{RESULT_COPY.invalidSamplesHint}
 			</Text>
-			<Table aria-label={RESULT_COPY.invalidSamples}>
+			<Table
+				aria-label={RESULT_COPY.invalidSamples}
+				scrollRegionLabel={RESULT_COPY.invalidSamples}
+			>
 				<TableHeader>
 					<TableRow>
 						<TableHead>
@@ -108,7 +111,7 @@ export function JobResultSummary({
 					{RESULT_COPY.pipelineSummary}{' '}
 					<Link
 						href={ROUTING_PATH.PIPELINE_DETAILS(pipelineId)}
-						className="font-medium text-primary-text underline-offset-4 hover:underline"
+						className="font-medium text-primary-text underline underline-offset-4"
 					>
 						{RESULT_COPY.viewPipeline}
 					</Link>

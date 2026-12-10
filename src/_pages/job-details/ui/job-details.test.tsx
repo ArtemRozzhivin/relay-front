@@ -151,7 +151,9 @@ describe('JobDetailsPage: finding the job', () => {
 			renderPage(id);
 
 			expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
-			expect(screen.getByText('Job not found')).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', { level: 1, name: 'Job not found' }),
+			).toBeInTheDocument();
 			await settle();
 			expect(asked).toStrictEqual([]);
 			expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
@@ -549,6 +551,47 @@ describe('JobDetailsPage: actions', () => {
 });
 
 describe('JobDetailsPage: live updates', () => {
+	it('WHEN the socket moves the job on THEN only its status change is announced, politely: not the status it opened with, not a progress tick (X-A11Y-01)', async () => {
+		const running = job({ status: 'RUNNING' });
+		answerJob(running.id, running);
+		const { store } = renderPage(running.id);
+		await title('Mock job');
+		const announcement = screen.getByText(
+			(_, element) =>
+				element?.getAttribute('role') === 'status' &&
+				element.closest('header') !== null,
+		);
+		expect(announcement).toBeEmptyDOMElement();
+
+		await act(async () => {
+			store.dispatch(
+				applyJobEvent(
+					jobUpdatedEvent(running, {
+						progress: { processed: 2, total: 3, message: 'Step 2' },
+						updatedAt: '2026-12-01T09:00:03.000Z',
+					}),
+				),
+			);
+			await settle();
+		});
+		expect(screen.getByText('2 of 3')).toBeInTheDocument();
+		expect(announcement).toBeEmptyDOMElement();
+
+		await act(async () => {
+			store.dispatch(
+				applyJobEvent(
+					jobUpdatedEvent(running, {
+						status: 'SUCCEEDED',
+						progress: { processed: 3, total: 3 },
+						updatedAt: LATER,
+					}),
+				),
+			);
+			await settle();
+		});
+		expect(announcement).toHaveTextContent('Job status: Done');
+	});
+
 	it('WHEN a job.updated event patches the job THEN the page shows it without a request; WHEN it turns final THEN one read brings Took (JOB-15)', async () => {
 		const running = job({ status: 'RUNNING' });
 		let answer: Job = running;

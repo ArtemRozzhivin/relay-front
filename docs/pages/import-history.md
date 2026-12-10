@@ -28,7 +28,8 @@ this page after signing in.
 - **Steps:** read the list, 20 imports at a time; press **Load more** at the bottom for the next 20
   older ones.
 - **Result:** the older imports are added under the ones already shown, each with its status.
-  **Load more** disappears once the oldest import is shown.
+  **Load more** disappears once the oldest import is shown. Screen readers hear how many came
+  ("Loaded 20 more."); when it disappears, focus moves to the last row.
 - **Next:** open an import's pipeline or job.
 - **Blocked when:** —
 
@@ -101,7 +102,8 @@ while its jobs report progress. Older imports load only on **Load more**.
 | Row error      | the row's pipeline doesn't exist, or belongs to another account | "Couldn’t load its pipeline." and "This pipeline doesn't exist, or isn't yours.", with no **Retry**                                                                                                                                                                                                                                                                       |
 
 **Retry** under the list loads the list again; **Retry** in a row asks for that row's pipeline only.
-The table is announced to screen readers as "Imports".
+The table is announced to screen readers as "Imports". A row's **View job** or **View pipeline**
+names its import for them ("View pipeline for products.csv, started 3 minutes ago").
 
 ## Known limitations
 

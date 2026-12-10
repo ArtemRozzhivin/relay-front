@@ -27,8 +27,10 @@
  *
  * Contrast guard: src/shared/ui/badge/status-tokens.test.ts converts every fill and its
  * -foreground, every -text and --muted-foreground on each surface, and every status pair, in
- * :root and .dark, from OKLCH to sRGB and asserts at least 4.5:1 (WCAG AA, small text). A pair
- * that fails changes only the L of its oklch(), never hue or chroma, and is recorded here (R11).
+ * :root and .dark, from OKLCH to sRGB and asserts at least 4.5:1 (WCAG AA, small text). It also
+ * asserts at least 3:1 (non-text) for the focus ring and --control-border on every surface they
+ * are drawn over. A pair that fails changes only the L of its oklch(), never hue or chroma, and
+ * is recorded here (R11).
  *
  * Lightness adjustments: none. Every pair passes with the shades as published.
  */
@@ -95,6 +97,9 @@
 	--accent-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
 	--border: oklch(92% 0.004 286.32); /* zinc-200 */
 	--input: oklch(92% 0.004 286.32); /* zinc-200 */
+	/* Checkbox, input and select edges: the lightest shade at 3:1 on every surface in both themes,
+	   so it isn't redeclared in .dark. */
+	--control-border: oklch(55.2% 0.016 285.938); /* zinc-500 */
 	/* The scrim behind dialogs: dark in both themes, so it isn't redeclared in .dark. */
 	--overlay: oklch(14.1% 0.005 285.823 / 50%); /* zinc-950 at 50% */
 
@@ -178,6 +183,7 @@
 	--color-success-text: var(--success-text);
 	--color-border: var(--border);
 	--color-input: var(--input);
+	--color-control-border: var(--control-border);
 	--color-ring: var(--ring);
 	--color-overlay: var(--overlay);
 	--color-status-waiting: var(--status-waiting);
@@ -339,11 +345,6 @@
 	color: var(--foreground);
 }
 
-[data-slot='button'][data-variant='outline'][data-color='destructive']:focus-visible {
-	border-color: color-mix(in oklch, var(--destructive) 40%, transparent);
-	--tw-ring-color: color-mix(in oklch, var(--destructive) 20%, transparent);
-}
-
 @layer utilities {
 	.h-page-content {
 		height: calc(100dvh - 10rem);
@@ -372,7 +373,12 @@
 
 @layer base {
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border outline-ring;
+	}
+
+	/* Drawn outside the element, so it is measured against the surface, never the control's own fill. */
+	:focus-visible {
+		@apply outline-2 outline-offset-2;
 	}
 
 	body {
