@@ -10,7 +10,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { applyJobEvent, type Job } from '@/entities/job';
+import { type AppStore, makeStore } from '@/app/store';
+
+import { applyJobEvent, type Job, jobApi } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { api, type InvalidationTag } from '@/shared/api';
@@ -25,6 +27,7 @@ import {
 	jobError,
 	jobUpdatedEvent,
 	pipeline,
+	submittedJob,
 } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -99,12 +102,13 @@ function answerRetry(dead: Job): string[] {
 	return searches;
 }
 
-function renderPage(id: string) {
+function renderPage(id: string, store?: AppStore) {
 	const user = userEvent.setup();
 	const view = renderWithProviders(
 		<StrictMode>
 			<JobDetailsPage id={id} />
 		</StrictMode>,
+		{ store },
 	);
 	return { ...view, user };
 }
@@ -151,7 +155,9 @@ describe('JobDetailsPage: finding the job', () => {
 			renderPage(id);
 
 			expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
-			expect(screen.getByText('Job not found')).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', { level: 1, name: 'Job not found' }),
+			).toBeInTheDocument();
 			await settle();
 			expect(asked).toStrictEqual([]);
 			expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
@@ -549,6 +555,47 @@ describe('JobDetailsPage: actions', () => {
 });
 
 describe('JobDetailsPage: live updates', () => {
+	it('WHEN the socket moves the job on THEN only its status change is announced, politely: not the status it opened with, not a progress tick (X-A11Y-01)', async () => {
+		const running = job({ status: 'RUNNING' });
+		answerJob(running.id, running);
+		const { store } = renderPage(running.id);
+		await title('Mock job');
+		const announcement = screen.getByText(
+			(_, element) =>
+				element?.getAttribute('role') === 'status' &&
+				element.closest('header') !== null,
+		);
+		expect(announcement).toBeEmptyDOMElement();
+
+		await act(async () => {
+			store.dispatch(
+				applyJobEvent(
+					jobUpdatedEvent(running, {
+						progress: { processed: 2, total: 3, message: 'Step 2' },
+						updatedAt: '2026-12-01T09:00:03.000Z',
+					}),
+				),
+			);
+			await settle();
+		});
+		expect(screen.getByText('2 of 3')).toBeInTheDocument();
+		expect(announcement).toBeEmptyDOMElement();
+
+		await act(async () => {
+			store.dispatch(
+				applyJobEvent(
+					jobUpdatedEvent(running, {
+						status: 'SUCCEEDED',
+						progress: { processed: 3, total: 3 },
+						updatedAt: LATER,
+					}),
+				),
+			);
+			await settle();
+		});
+		expect(announcement).toHaveTextContent('Job status: Done');
+	});
+
 	it('WHEN a job.updated event patches the job THEN the page shows it without a request; WHEN it turns final THEN one read brings Took (JOB-15)', async () => {
 		const running = job({ status: 'RUNNING' });
 		let answer: Job = running;
@@ -597,5 +644,61 @@ describe('JobDetailsPage: live updates', () => {
 
 		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
 		expect(reads).toHaveLength(firstReads + 1);
+	});
+});
+
+describe('JobDetailsPage: opened after a submit', () => {
+	it('WHEN the import failed before its submit answer was handled THEN the page shows it failed at once, with no Cancel, and one read brings its times', async () => {
+		const store = makeStore();
+		const answer = submittedJob({ type: 'import.csv' });
+		const { replayed: _replayed, ...queued } = answer;
+		const dead = {
+			...queued,
+			status: 'DEAD_LETTERED',
+			attempts: 1,
+			error: jobError('TERMINAL_FAILURE'),
+			startedAt: FIXTURE_TIMES.started,
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: FIXTURE_TIMES.finished,
+		} as Job;
+		const submit = deferred();
+		const submits: string[] = [];
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async () => {
+				submits.push(answer.id);
+				await submit.promise;
+				return ok(answer, { status: 202 });
+			}),
+		);
+		const read = deferred();
+		const reads = answerJob(answer.id, async () => {
+			await read.promise;
+			return ok(dead);
+		});
+
+		const submitted = store.dispatch(
+			jobApi.endpoints.submitJob.initiate({
+				idempotencyKey: fakeUuid(),
+				type: 'import.csv',
+				payload: queued.payload,
+			}),
+		);
+		await waitFor(() => expect(submits).toHaveLength(1));
+		store.dispatch(applyJobEvent(jobUpdatedEvent(dead)));
+		submit.release();
+		await act(async () => {
+			await submitted;
+			await settle();
+		});
+		renderPage(answer.id, store);
+
+		expect(await screen.findByText('Failed')).toBeInTheDocument();
+		expect(screen.queryByText('Waiting')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+		expect(fact('Took')).toBeNull();
+
+		read.release();
+		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
+		expect(reads).toHaveLength(1);
 	});
 });

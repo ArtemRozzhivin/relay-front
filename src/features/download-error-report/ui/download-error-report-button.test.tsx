@@ -151,7 +151,7 @@ describe('DownloadErrorReportButton: downloading', () => {
 });
 
 describe('DownloadErrorReportButton: failures', () => {
-	it('WHEN the report has expired THEN the expiry copy replaces the button, with no toast and no navigation', async () => {
+	it('WHEN the report has expired THEN the expiry copy replaces the button in a status region that was there before it, with no toast and no navigation', async () => {
 		const user = userEvent.setup();
 		const assign = stubNavigation();
 		const error = vi.spyOn(toast, 'error');
@@ -160,13 +160,17 @@ describe('DownloadErrorReportButton: failures', () => {
 			fail(404, 'ERROR_REPORT_NOT_FOUND', 'Error report not found'),
 		);
 		renderWithProviders(<DownloadErrorReportButton job={imported} />);
+		const status = screen.getByRole('status');
+		expect(status).toBeEmptyDOMElement();
 
 		await user.click(
 			screen.getByRole('button', { name: 'Download error report' }),
 		);
 
-		expect(await screen.findByRole('status')).toHaveTextContent(
-			"The error report has expired (they're kept 7 days).",
+		await waitFor(() =>
+			expect(status).toHaveTextContent(
+				"The error report has expired (they're kept 7 days).",
+			),
 		);
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 		expect(error).not.toHaveBeenCalled();

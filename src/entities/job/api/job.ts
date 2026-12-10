@@ -1,14 +1,28 @@
-import type {
-	TagDescription,
-	TypedMutationOnQueryStarted,
+import {
+	QueryStatus,
+	type TagDescription,
+	type TypedMutationOnQueryStarted,
 } from '@reduxjs/toolkit/query';
 
-import { api, type ApiTagType, type baseQuery } from '@/shared/api';
+import {
+	api,
+	type ApiTagType,
+	type baseQuery,
+	realtimeCounts,
+	reconnectedSince,
+} from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
+import { isJobFinal } from '../lib/job-status-view';
+import { isNewerJobCopy } from '../lib/newest-job';
 import type { CancelJobResponse } from '../model/cancel-job';
+import {
+	earlyEventMayBeLost,
+	earlyEventsMark,
+	withEarlyJobEvent,
+} from '../model/early-job-events';
 import type {
 	GetDeadLettersParams,
 	GetDeadLettersResponse,
@@ -58,6 +72,8 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 	typeof baseQuery,
 	'api'
 > = async (_arg, { dispatch, getState, queryFulfilled }) => {
+	const sentAt = realtimeCounts();
+	const recordAtSend = earlyEventsMark();
 	let answer: Job;
 	try {
 		({ data: answer } = await queryFulfilled);
@@ -65,13 +81,31 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 		return;
 	}
 
-	const job = withoutReplayed(answer);
-	const cached = jobApi.endpoints.getJob.select(job.id)(getState()).data;
+	const answered = withoutReplayed(answer);
+	const cached = jobApi.endpoints.getJob.select(answered.id)(getState()).data;
 	// A socket event can land before the answer: the newer copy wins, as for events.
-	if (cached && Date.parse(cached.updatedAt) > Date.parse(job.updatedAt)) {
-		return;
-	}
+	const newest =
+		cached && !isNewerJobCopy(answered, cached) ? cached : answered;
+	const job = withEarlyJobEvent(newest);
+	if (job === cached) return;
+
 	await dispatch(jobApi.util.upsertQueryData('getJob', job.id, job));
+	// The event lacks finishedAt and modelUsage, and a final job sends no more events to bring them.
+	const fieldsMissing = isJobFinal(job.status) && !isJobFinal(newest.status);
+	// Missed while the socket was down, or dropped from a record the answer outlasted.
+	const eventsMissed =
+		!isJobFinal(job.status) &&
+		(reconnectedSince(sentAt) || earlyEventMayBeLost(recordAtSend));
+	const { status } = jobApi.endpoints.getJob.select(job.id)(getState());
+	// A read already out began after the upsert, and RTK miscounts an initiate it skips.
+	if ((fieldsMissing || eventsMissed) && status !== QueryStatus.pending) {
+		dispatch(
+			jobApi.endpoints.getJob.initiate(job.id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
+		);
+	}
 };
 
 export const jobApi = api.injectEndpoints({

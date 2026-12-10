@@ -2,7 +2,11 @@
 
 import { type JSX, useId } from 'react';
 
-import { JOB_TYPE_LABELS, JOB_TYPES, type JobType } from '@/entities/job';
+import {
+	JOB_TYPE_LABELS,
+	type JobType,
+	pickableJobTypes,
+} from '@/entities/job';
 
 import { cn } from '@/shared/lib';
 import {
@@ -15,6 +19,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Text,
+	useFocusRescue,
 } from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
@@ -56,6 +61,8 @@ export function FailedJobsFilterBar({
 	onClearFilters,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+	const types = pickableJobTypes();
 	const typeId = useId();
 	const fromId = useId();
 	const toId = useId();
@@ -112,7 +119,7 @@ export function FailedJobsFilterBar({
 						value={type ?? ANY}
 						disabled={disabled}
 						onValueChange={(picked) => {
-							onTypeChange(JOB_TYPES.find((known) => known === picked) ?? null);
+							onTypeChange(types.find((known) => known === picked) ?? null);
 						}}
 					>
 						<SelectTrigger id={typeId} className="min-w-44">
@@ -120,7 +127,7 @@ export function FailedJobsFilterBar({
 						</SelectTrigger>
 						<SelectContent>
 							<SelectItem value={ANY}>{FAILED_JOBS_COPY.anyType}</SelectItem>
-							{JOB_TYPES.map((known) => (
+							{types.map((known) => (
 								<SelectItem key={known} value={known}>
 									{JOB_TYPE_LABELS[known]}
 								</SelectItem>
@@ -132,6 +139,7 @@ export function FailedJobsFilterBar({
 				{dateInput('to')}
 				{canClear ? (
 					<Button
+						ref={rescueFocus}
 						type="button"
 						variant="outline"
 						disabled={disabled}

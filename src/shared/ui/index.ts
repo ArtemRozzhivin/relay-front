@@ -27,4 +27,6 @@ export * from './theme-toggle';
 export * from './toast';
 export * from './tooltip';
 
+export * from './status-announcer';
+export * from './focus-rescue';
 // plop:component

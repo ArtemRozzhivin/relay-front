@@ -8,11 +8,13 @@ import { cva } from 'class-variance-authority';
 
 import { selectViewer } from '@/entities/session';
 
+import { TEST_JOB_TYPES_ENABLED } from '@/shared/config';
+
 import { NAV_ITEMS } from '../config';
 import { activeNavHref, visibleNavItems } from '../lib';
 
 const navLinkVariants = cva(
-	'flex items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring/50 [&_svg]:size-4 [&_svg]:shrink-0',
+	'flex items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0',
 	{
 		variants: {
 			active: {
@@ -31,7 +33,7 @@ export type AppNavProps = {
 export function AppNav({ className }: AppNavProps): JSX.Element {
 	const pathname = usePathname();
 	const role = useSelector(selectViewer)?.role ?? null;
-	const items = visibleNavItems(NAV_ITEMS, role);
+	const items = visibleNavItems(NAV_ITEMS, role, TEST_JOB_TYPES_ENABLED);
 	const activeHref = activeNavHref(items, pathname);
 
 	return (

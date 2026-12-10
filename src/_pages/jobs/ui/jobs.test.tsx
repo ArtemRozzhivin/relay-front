@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http } from 'msw';
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
-import { describe, expect, it, type Mock, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 
@@ -13,6 +13,19 @@ import { job } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { JobsPage } from './jobs';
+
+const flags = vi.hoisted(() => ({ testJobTypes: true }));
+
+vi.mock('@/shared/config', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@/shared/config')>()),
+	get TEST_JOB_TYPES_ENABLED() {
+		return flags.testJobTypes;
+	},
+}));
+
+afterEach(() => {
+	flags.testJobTypes = true;
+});
 
 type Answer = { items: Job[]; next?: string | null };
 
@@ -184,6 +197,30 @@ describe('JobsPage', () => {
 		expect(filter('Type')).toHaveTextContent('Charge');
 	});
 
+	it('WHEN a filter is picked THEN its results are read out once they load, and the first list was not', async () => {
+		answerJobs((params) =>
+			params.has('type')
+				? { items: [] }
+				: { items: [job(), job()], next: 'c1' },
+		);
+		const { user } = renderPage();
+		await screen.findAllByText('Mock job');
+		expect(screen.queryByText(/shown/)).toBeNull();
+
+		await pick(user, 'Type', 'Charge');
+
+		expect(await screen.findByText('No jobs to show.')).toHaveAttribute(
+			'role',
+			'status',
+		);
+
+		await pick(user, 'Type', 'Any type');
+
+		expect(
+			await screen.findByText('2 jobs shown, more to load.'),
+		).toHaveAttribute('role', 'status');
+	});
+
 	it('WHEN Failed is picked THEN the URL and the request carry DEAD_LETTERED (JOBS-05, X-URL-01)', async () => {
 		const searches = answerJobs();
 		const { user, onUrlUpdate } = renderPage();
@@ -287,7 +324,7 @@ describe('JobsPage', () => {
 		expect(screen.queryByRole('link', { name: 'Start an import' })).toBeNull();
 	});
 
-	it('WHEN Clear filters is clicked THEN both filters leave the URL and the unfiltered list is asked (JOBS-06, X-URL-01)', async () => {
+	it('WHEN Clear filters is clicked THEN both filters leave the URL, the unfiltered list is asked and focus goes to the filter before it (JOBS-06, X-URL-01)', async () => {
 		const searches = answerJobs((params) =>
 			params.size === 0 ? { items: [job({ type: 'MOCK' })] } : { items: [] },
 		);
@@ -301,5 +338,82 @@ describe('JobsPage', () => {
 		expect(searches).toStrictEqual(['?status=CANCELLED&type=CHARGE', '']);
 		expect(filter('Status')).toHaveTextContent('Any status');
 		expect(filter('Type')).toHaveTextContent('Any type');
+		expect(filter('Type')).toHaveFocus();
+	});
+});
+
+describe('JobsPage: test job types', () => {
+	it('WHEN test job types are on and the URL holds ?type=MOCK THEN it is sent and the Type filter reads Mock job', async () => {
+		const searches = answerJobs();
+
+		renderPage('?type=MOCK');
+
+		await screen.findByRole('link', { name: 'Mock job' });
+		expect(searches).toStrictEqual(['?type=MOCK']);
+		expect(filter('Type')).toHaveTextContent('Mock job');
+	});
+
+	it('WHEN test job types are off and the Type filter opens THEN it offers Any type and the four product types, with no Mock job or Charge', async () => {
+		flags.testJobTypes = false;
+		answerJobs();
+		const { user } = renderPage();
+		await screen.findByText('Mock job');
+
+		expect(await optionsOf(user, 'Type')).toStrictEqual([
+			'Any type',
+			'Import',
+			'Images',
+			'AI enrichment',
+			'Summary',
+		]);
+	});
+
+	it.each(['?type=MOCK', '?type=CHARGE'])(
+		'WHEN test job types are off and the URL holds %s THEN nothing is sent for it and the Type filter reads Any type',
+		async (search) => {
+			flags.testJobTypes = false;
+			const searches = answerJobs();
+
+			renderPage(search);
+
+			await screen.findByText('Mock job');
+			expect(searches).toStrictEqual(['']);
+			expect(filter('Type')).toHaveTextContent('Any type');
+		},
+	);
+
+	it('WHEN test job types are off and the URL holds ?status=QUEUED&type=MOCK THEN only the status is sent', async () => {
+		flags.testJobTypes = false;
+		const searches = answerJobs();
+
+		renderPage('?status=QUEUED&type=MOCK');
+
+		await screen.findByText('Mock job');
+		expect(searches).toStrictEqual(['?status=QUEUED']);
+		expect(filter('Status')).toHaveTextContent('Waiting');
+		expect(filter('Type')).toHaveTextContent('Any type');
+	});
+
+	it('WHEN test job types are off and the URL holds only ?type=MOCK with no jobs THEN "No jobs yet" shows, not the no-match state', async () => {
+		flags.testJobTypes = false;
+		answerJobs(() => ({ items: [] }));
+
+		renderPage('?type=MOCK');
+
+		expect(await screen.findByText('No jobs yet')).toBeInTheDocument();
+	});
+
+	it('WHEN test job types are off THEN existing mock jobs and charges still show by their type', async () => {
+		flags.testJobTypes = false;
+		answerJobs(() => ({
+			items: [job({ type: 'MOCK' }), job({ type: 'CHARGE' })],
+		}));
+
+		renderPage();
+
+		expect(
+			await screen.findByRole('link', { name: 'Mock job' }),
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Charge' })).toBeInTheDocument();
 	});
 });

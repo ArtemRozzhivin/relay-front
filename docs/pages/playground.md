@@ -19,6 +19,11 @@ Any signed-in user, whatever their role, from **Playground** in the navigation (
 Products). Each person's test jobs are their own. Signed-out visitors are sent to Sign in, and come
 back here afterwards.
 
+The page exists only in a dashboard built with test jobs on, as it is for local runs, tests and
+demos. A production dashboard is built with them off, because sellers never need test jobs: there
+the navigation has no **Playground**, and its address shows "404" and "This page could not be
+found." instead. Relay itself must have test jobs on as well, or it refuses both kinds.
+
 ## User flows
 
 ### Start a mock job
@@ -107,6 +112,9 @@ its submit button and, once something was submitted, the result under the form.
 | Request mix-up             | Relay saw the same request id with other values                  | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
 | Unexpected failure         | Anything else                                                    | "Something went wrong. Reference: {reference}"                                                                                                                                                                                  |
 
+A change of the submitted job's status is read out to screen readers once, politely ("Job status:
+Done"); progress updates aren't.
+
 ## Known limitations
 
 - A mock job's failures are random: with a failure rate between 0 and 1, how many attempts fail
@@ -115,7 +123,11 @@ its submit button and, once something was submitted, the result under the form.
   the playground can't make that happen.
 - Leaving or reloading the page clears the results; the jobs themselves stay, in Jobs.
 - Test jobs show in Jobs and Failed jobs beside real work, and nothing marks them as tests apart
-  from their type (Mock job, Charge).
+  from their type (Mock job, Charge). Where test jobs are off, those made earlier still show there,
+  but the Type filters no longer offer Mock job or Charge.
+- The dashboard's switch and Relay's are set apart: a dashboard with test jobs on, beside a Relay
+  with them off, shows the page, and Relay refuses every submit, its message about the job's type
+  showing above the button.
 
 ## For developers
 
@@ -124,6 +136,14 @@ its submit button and, once something was submitted, the result under the form.
   `ChargeJobForm`, each a react-hook-form + Zod form (`model/submit-test-job.schema.ts`) over
   `useTestJobSubmission`, and `SubmittedTestJob` for the result. Route file:
   `app/(dashboard)/playground/page.tsx`. Nav entry: `src/widgets/app-shell/config/nav-items.ts`.
+- **Flag:** `NEXT_PUBLIC_TEST_JOB_TYPES` (`"true"` or `"false"`, default `false`), read once in
+  `src/shared/config/env.ts` and exposed as `TEST_JOB_TYPES_ENABLED`. Off, the route file calls
+  `notFound()`, the nav entry (`testJobTypesOnly`) is filtered out by `visibleNavItems`, and
+  `pickableJobTypes()` (`src/entities/job`) drops `MOCK` and `CHARGE` from the Jobs and Failed jobs
+  filters. It is built into the bundle, so it is set before `next build`. The API's own switch is
+  `TEST_JOB_TYPES` (`relay-api` branch `feature/hide-test-job-types`, not merged yet): without it,
+  `POST /jobs` answers `400 VALIDATION_FAILED` for both types. Vitest runs with the flag on
+  (`vitest.config.mts`); tests of the off state mock `TEST_JOB_TYPES_ENABLED`.
 - **Data:** `POST /jobs` through `useSubmitJob` (`entities/job`), which invalidates `{Job,'LIST'}`
   and upserts `getJob` from the answer. The result reads the job with `useJob(id)`: the upserted
   entry, so no `GET`, then kept current by `job.updated` from the socket.

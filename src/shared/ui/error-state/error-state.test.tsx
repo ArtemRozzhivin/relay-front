@@ -98,6 +98,26 @@ describe('ErrorState', () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
+	it('WHEN titleAs is h1 THEN the title is the page heading, and by default it is no heading', () => {
+		const { rerender } = render(
+			<ErrorState variant="not-found" title="Job not found" message="Gone." />,
+		);
+		expect(screen.queryByRole('heading')).toBeNull();
+
+		rerender(
+			<ErrorState
+				variant="not-found"
+				titleAs="h1"
+				title="Job not found"
+				message="Gone."
+			/>,
+		);
+
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Job not found' }),
+		).toBeInTheDocument();
+	});
+
 	it('WHEN a rate limit gives a wait THEN the message counts down and Retry does nothing until it ends, then Retry works again', () => {
 		vi.useFakeTimers();
 		const onRetry = vi.fn();

@@ -14,6 +14,7 @@ export const PIPELINE_PAGE_COPY = {
 	copyReference: 'Copy reference',
 	importJob: 'Import',
 	viewImportJob: 'View import job',
+	stages: 'Stages',
 	importJobError: "Couldn't load the import job.",
 	failedTitle: 'This pipeline failed',
 	failedBody:

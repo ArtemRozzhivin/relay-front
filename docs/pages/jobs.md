@@ -27,7 +27,8 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** see what Relay is doing, or did, for the account.
 - **Steps:** read the list; press **Load more** at the bottom for older jobs.
 - **Result:** the older jobs are added under the ones already shown. **Load more** disappears once
-  the oldest job is shown.
+  the oldest job is shown. Screen readers hear how many came ("Loaded 20 more."); when it
+  disappears, focus moves to the last row.
 - **Next:** open a job, or its pipeline.
 - **Blocked when:** —
 
@@ -85,7 +86,7 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 | Name     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                               |
 | -------- | ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status   | Filter | Optional    | **Any status** (the default), Waiting, Running, Done, Failed or Cancelled. One at a time. Waiting also holds jobs being retried, and Running jobs being stopped: "Retrying" and "Stopping…" can't be picked. Kept in the address              |
-| Type     | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. One at a time. Kept in the address                                                                                                                    |
+| Type     | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. Mock job and Charge only in a dashboard built with test jobs on (local runs and demos), never in production. One at a time. Kept in the address       |
 | Type     | Column | Always      | The job's type, as in the Type filter. A link to the job's page                                                                                                                                                                               |
 | Status   | Column | Always      | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with "Attempt {n} of {max}" once an attempt has failed · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                       |
 | Progress | Column | Conditional | "{done} of {total}" with a bar; "{n} rows read" or "{n} processed" when the job reports no total; "Stopped at …" for a cancelled job. The job's own progress message, when it has one, shows under it. Empty when the job reports no progress |
@@ -107,8 +108,12 @@ seconds; the more pages are loaded, the longer it waits between reloads.
 | Error        | Relay doesn't answer at all                                            | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
 | Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again                                                                                                                                 |
 | Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                                                                                                                                 |
+| Ignored      | the address asks for Mock job or Charge where test jobs are off        | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                         |
 
-**Retry** loads the list again. The table is announced to screen readers as "Jobs".
+**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each
+**View pipeline** names its row for them ("View pipeline for the Import job created 3 minutes
+ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
+shown, more to load.", "No jobs to show.").
 
 ## Known limitations
 
@@ -120,14 +125,16 @@ seconds; the more pages are loaded, the longer it waits between reloads.
   page of the list counts once; past that, the "Too many requests" message counts the wait down, and
   **Retry** works again once it ends.
 - A mistyped filter in the address stays in the address, ignored, until that filter is changed or
-  the filters are cleared.
+  the filters are cleared. So does a Mock job or Charge filter where test jobs are off.
+- Where test jobs are off, mock jobs and charges made earlier still show in the list, with their
+  type, but the list can't be narrowed to them.
 
 ## For developers
 
 - **Code:** `src/_pages/jobs` composes `JobsTable` (`src/widgets/jobs-table`) with the page's own
   `JobsFilterBar` and the two empty states (`ui/jobs-empty-state.tsx`). The filters come from
   `useJobsFilters` (`model/use-jobs-filters.ts`): nuqs `useQueryStates` with
-  `parseAsStringLiteral(JOB_STATUSES)` and `parseAsStringLiteral(JOB_TYPES)`. Route file
+  `parseAsStringLiteral(JOB_STATUSES)` and `parseAsStringLiteral(pickableJobTypes())`. Route file
   `app/(dashboard)/jobs/page.tsx`.
 - **Data:** `useJobs` (`src/entities/job`) → the `getJobs` infinite query, `GET /jobs` with
   `status`, `type` and `cursor` (the API's default `limit`, 20). It provides `{Job,'LIST'}`. Each
@@ -149,3 +156,7 @@ seconds; the more pages are loaded, the longer it waits between reloads.
   - The route file wraps the page in `<Suspense>`: the page reads the URL with nuqs, and without it
     `next build` would prerender that read.
   - URL writes use nuqs's defaults: `history: 'replace'`, shallow.
+  - The Type filter and its parser take `pickableJobTypes()` (`src/entities/job`), not
+    `JOB_TYPES`: without `NEXT_PUBLIC_TEST_JOB_TYPES=true` it leaves out `MOCK` and `CHARGE`, so
+    `?type=MOCK` parses to `null` like any unknown value and never reaches the API, which would
+    answer `400 VALIDATION_FAILED` without its own `TEST_JOB_TYPES`. Labels still cover every type.

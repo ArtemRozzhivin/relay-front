@@ -7,6 +7,7 @@ import { type Fact, FactList } from '@/entities/job';
 import {
 	isPipelineFinal,
 	type Pipeline,
+	PipelineStatusAnnouncer,
 	PipelineStatusBadge,
 } from '@/entities/pipeline';
 
@@ -85,6 +86,7 @@ export function PipelineHeader({ pipeline }: PipelineHeaderProps): JSX.Element {
 			<div className="flex flex-wrap items-center gap-3">
 				<H1 className="text-3xl">{COPY.title}</H1>
 				<PipelineStatusBadge status={pipeline.status} />
+				<PipelineStatusAnnouncer key={pipeline.id} status={pipeline.status} />
 			</div>
 			<FactList facts={headerFacts(pipeline)} />
 		</header>

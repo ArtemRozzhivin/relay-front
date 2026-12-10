@@ -32,7 +32,7 @@ export const LoadingSpinner = ({
 		<div className="flex flex-col items-center justify-center gap-3">
 			<div
 				className={cn(
-					'animate-spin rounded-full border-4 border-muted',
+					'rounded-full border-4 border-muted motion-safe:animate-spin',
 					sizeClasses[size],
 					variantClasses[variant],
 				)}

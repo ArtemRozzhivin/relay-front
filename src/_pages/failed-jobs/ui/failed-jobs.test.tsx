@@ -25,6 +25,15 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { FailedJobsPage } from './failed-jobs';
 
+const flags = vi.hoisted(() => ({ testJobTypes: true }));
+
+vi.mock('@/shared/config', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@/shared/config')>()),
+	get TEST_JOB_TYPES_ENABLED() {
+		return flags.testJobTypes;
+	},
+}));
+
 const ORIGINAL_TZ = process.env.TZ;
 
 const PIPELINE_ID = '3f1e2d4c-5b6a-4798-8a9b-0c1d2e3f4a5b';
@@ -203,6 +212,7 @@ function deferred() {
 
 afterEach(() => {
 	process.env.TZ = ORIGINAL_TZ;
+	flags.testJobTypes = true;
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -742,7 +752,7 @@ describe('FailedJobsPage: the list', () => {
 		).toBeInTheDocument();
 	});
 
-	it('WHEN a filter is set and nothing matches THEN the no-match state offers Clear filters (FAIL-14)', async () => {
+	it('WHEN a filter is set and nothing matches THEN the no-match state offers Clear filters, and the cleared list is read out (FAIL-14)', async () => {
 		answerBulkRetry();
 		const searches = answerDeadLetters((params) =>
 			params.has('type') ? [] : [deadBatch()],
@@ -759,6 +769,10 @@ describe('FailedJobsPage: the list', () => {
 
 		await screen.findByRole('table', { name: 'Failed jobs' });
 		expect(searches.at(-1)).toBe('?errorCode=TERMINAL_FAILURE');
+		expect(screen.getByText('1 failed job shown.')).toHaveAttribute(
+			'role',
+			'status',
+		);
 	});
 
 	it('WHEN the list fails THEN the error shows with its reference and Retry, and Retry all is disabled', async () => {
@@ -902,7 +916,9 @@ describe('FailedJobsPage: retrying', () => {
 
 		for (const action of ['Retry', 'Start over'] as const) {
 			await user.click(
-				within(rowOf(piped)).getByRole('button', { name: action }),
+				within(rowOf(piped)).getByRole('button', {
+					name: new RegExp(`^${action} the `),
+				}),
 			);
 			const dialog = await screen.findByRole('dialog');
 			expect(dialog).toHaveTextContent(
@@ -919,11 +935,11 @@ describe('FailedJobsPage: retrying', () => {
 		expect(retried).toHaveLength(0);
 
 		await user.click(
-			within(rowOf(alone)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(alone)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(retried).toStrictEqual([alone.id]));
 		await user.click(
-			within(rowOf(batch)).getByRole('button', { name: 'Retry' }),
+			within(rowOf(batch)).getByRole('button', { name: /^Retry the / }),
 		);
 		await waitFor(() => expect(retried).toStrictEqual([alone.id, batch.id]));
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1040,5 +1056,92 @@ describe('FailedJobsPage: retrying', () => {
 		).toBeInTheDocument();
 		expect(screen.getByText('Retried 1 failed job.')).toBeInTheDocument();
 		expect(retryAll()).toBeDisabled();
+	});
+});
+
+describe('FailedJobsPage: test job types', () => {
+	async function typeOptions(user: UserEvent): Promise<(string | null)[]> {
+		await user.click(screen.getByRole('combobox', { name: 'Type' }));
+		const listbox = await screen.findByRole('listbox');
+		const options = within(listbox)
+			.getAllByRole('option')
+			.map((option) => option.textContent);
+		await user.keyboard('{Escape}');
+		return options;
+	}
+
+	it('WHEN test job types are on THEN the Type filter offers Mock job and Charge, and ?type=MOCK is sent', async () => {
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		const { user } = renderPage('?type=MOCK');
+
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		expect(searches).toStrictEqual(['?errorCode=TERMINAL_FAILURE&type=MOCK']);
+		expect(await typeOptions(user)).toStrictEqual([
+			'Any type',
+			'Mock job',
+			'Charge',
+			'Import',
+			'Images',
+			'AI enrichment',
+			'Summary',
+		]);
+	});
+
+	it('WHEN test job types are off and the Type filter opens THEN it offers Any type and the four product types, with no Mock job or Charge', async () => {
+		flags.testJobTypes = false;
+		answerBulkRetry();
+		answerDeadLetters();
+		const { user } = renderPage();
+
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		expect(await typeOptions(user)).toStrictEqual([
+			'Any type',
+			'Import',
+			'Images',
+			'AI enrichment',
+			'Summary',
+		]);
+	});
+
+	it.each(['?type=MOCK', '?type=CHARGE'])(
+		'WHEN test job types are off and the URL holds %s THEN nothing is sent for it and the Type filter reads Any type',
+		async (search) => {
+			flags.testJobTypes = false;
+			answerBulkRetry();
+			const searches = answerDeadLetters();
+
+			renderPage(search);
+
+			await screen.findByRole('table', { name: 'Failed jobs' });
+			expect(searches).toStrictEqual(['?errorCode=TERMINAL_FAILURE']);
+			expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
+				'Any type',
+			);
+		},
+	);
+
+	it('WHEN test job types are off THEN failed mock jobs and charges still show by their type', async () => {
+		flags.testJobTypes = false;
+		answerBulkRetry();
+		answerDeadLetters(() => [
+			job({
+				type: 'MOCK',
+				status: 'DEAD_LETTERED',
+				error: jobError('TERMINAL_FAILURE'),
+			}),
+			job({
+				type: 'CHARGE',
+				status: 'DEAD_LETTERED',
+				error: jobError('TERMINAL_FAILURE'),
+			}),
+		]);
+
+		renderPage();
+
+		expect(
+			await screen.findByRole('link', { name: 'Mock job' }),
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Charge' })).toBeInTheDocument();
 	});
 });

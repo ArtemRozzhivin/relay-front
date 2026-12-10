@@ -1,19 +1,15 @@
 'use client';
 
+import { useMemo } from 'react';
 import { parseAsStringLiteral, useQueryStates } from 'nuqs';
 
 import {
 	type GetJobsFilters,
 	JOB_STATUSES,
-	JOB_TYPES,
 	type JobStatus,
 	type JobType,
+	pickableJobTypes,
 } from '@/entities/job';
-
-const JOBS_FILTER_PARSERS = {
-	status: parseAsStringLiteral(JOB_STATUSES),
-	type: parseAsStringLiteral(JOB_TYPES),
-};
 
 interface UseJobsFiltersReturn {
 	filters: GetJobsFilters;
@@ -24,7 +20,15 @@ interface UseJobsFiltersReturn {
 }
 
 export function useJobsFilters(): UseJobsFiltersReturn {
-	const [{ status, type }, setFilters] = useQueryStates(JOBS_FILTER_PARSERS);
+	const types = pickableJobTypes();
+	const parsers = useMemo(
+		() => ({
+			status: parseAsStringLiteral(JOB_STATUSES),
+			type: parseAsStringLiteral(types),
+		}),
+		[types],
+	);
+	const [{ status, type }, setFilters] = useQueryStates(parsers);
 
 	return {
 		filters: { status: status ?? undefined, type: type ?? undefined },

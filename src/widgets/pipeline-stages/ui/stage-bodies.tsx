@@ -15,10 +15,15 @@ import { Progress, Text } from '@/shared/ui';
 import { PIPELINE_STAGES_COPY as COPY } from '../config';
 import type { BatchStage, ImportStage } from '../lib';
 
-export function FinishingImport(): JSX.Element {
+export function FinishingImport({
+	finishing,
+}: {
+	finishing: boolean;
+}): JSX.Element {
+	// Mounted while the import runs, so the note is read out when it appears.
 	return (
-		<Text role="status" size="xs" variant="secondary">
-			{COPY.finishingImport}
+		<Text role="status" size="xs" variant="secondary" className="empty:sr-only">
+			{finishing ? COPY.finishingImport : null}
 		</Text>
 	);
 }
@@ -52,7 +57,7 @@ export function ImportStageBody({
 	return (
 		<>
 			{job.status === 'SUCCEEDED' ? null : <JobProgressBar job={job} />}
-			{finishing ? <FinishingImport /> : null}
+			<FinishingImport finishing={finishing} />
 			<JobErrorMessage job={job} />
 			<JobResultSummary job={job} />
 			<DownloadErrorReportButton job={job} className="self-start" />

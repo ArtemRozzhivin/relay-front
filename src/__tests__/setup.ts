@@ -7,6 +7,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { transferableAbortController } from 'node:util';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 
+import { forgetEarlyJobEvents } from '@/entities/job/model/early-job-events';
+
 import {
 	clearAccessToken,
 	resetSessionStateForTests,
@@ -24,6 +26,19 @@ const isBrowser = typeof window !== 'undefined';
 	AsyncLocalStorage;
 
 if (isBrowser) {
+	// RTK can notify the store up to 600 ms after a file's last test (its 500 ms subscription sync,
+	// then a 100 ms fallback timer) and call cancelAnimationFrame after Vitest has deleted jsdom's
+	// globals. jsdom's own copy shadows this one until then.
+	Object.defineProperty(
+		Object.getPrototypeOf(globalThis),
+		'cancelAnimationFrame',
+		{
+			value: () => {},
+			configurable: true,
+			writable: true,
+		},
+	);
+
 	// jsdom has no pointer capture or scrolling, which Radix Select calls when it opens.
 	Element.prototype.hasPointerCapture ??= () => false;
 	Element.prototype.releasePointerCapture ??= () => {};
@@ -60,6 +75,7 @@ afterEach(async () => {
 	server.resetHandlers();
 	clearAccessToken();
 	resetSessionStateForTests();
+	forgetEarlyJobEvents();
 	resetSocketIoMock();
 	vi.unstubAllGlobals();
 	// Last, so the resets above run even when they fail the test.
@@ -68,15 +84,7 @@ afterEach(async () => {
 	if (offContract !== null) throw new Error(offContract);
 });
 
-afterAll(async () => {
-	// RTK batches store notifications on an animation frame with a 100 ms fallback timer that calls
-	// cancelAnimationFrame: let the last one fire while jsdom is still here, not after its teardown.
-	if (isBrowser) {
-		vi.useRealTimers();
-		await new Promise((resolve) => setTimeout(resolve, 150));
-	}
-	server.close();
-});
+afterAll(() => server.close());
 
 // jsdom replaces AbortSignal but not Node's Request, which refuses a foreign signal.
 function installSignalBridgingRequest(): void {

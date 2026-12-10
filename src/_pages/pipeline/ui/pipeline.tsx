@@ -14,7 +14,7 @@ import {
 import { rateLimitWait } from '@/shared/api';
 import { API_ERROR_CODES, resolveErrorCopy } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
-import { Container, ErrorState } from '@/shared/ui';
+import { Container, ErrorState, H2 } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { FailedBatches } from './failed-batches';
@@ -40,6 +40,8 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 		<>
 			<PipelineHeader pipeline={pipeline} />
 			{pipeline.status === 'FAILED' ? <PipelineFailedNotice /> : null}
+			{/* The stage cards' H3 titles need a section of their own, not the failure notice's. */}
+			<H2 className="sr-only">{COPY.stages}</H2>
 			<PipelineStages
 				pipeline={pipeline}
 				importJob={importJob}
@@ -80,6 +82,7 @@ function PipelineContent({ id }: PipelinePageProps): JSX.Element {
 		return (
 			<ErrorState
 				variant="not-found"
+				titleAs="h1"
 				title={COPY.notFoundTitle}
 				message={NOT_FOUND_MESSAGE}
 			/>

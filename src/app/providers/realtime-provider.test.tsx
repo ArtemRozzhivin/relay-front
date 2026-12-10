@@ -18,6 +18,7 @@ import {
 	type JobUpdatedEvent,
 	selectLoadedJobListPages,
 } from '@/entities/job';
+import { withEarlyJobEvent } from '@/entities/job/model/early-job-events';
 import { type Pipeline, pipelineApi } from '@/entities/pipeline';
 import { productApi, selectLoadedProductPages } from '@/entities/product';
 import {
@@ -48,10 +49,15 @@ import type { Page } from '@/shared/types';
 
 import {
 	fakeAccessToken,
+	fakeUuid,
+	FIXTURE_TIMES,
 	job,
 	jobUpdatedEvent,
 	pipeline,
+	pipelineSummary,
 	product,
+	startedPipeline,
+	uploadSlip,
 	viewer,
 } from '@/__tests__/fixtures';
 import {
@@ -302,6 +308,26 @@ describe('RealtimeProvider · lifecycle', () => {
 		expect(socket.eventNames()).toStrictEqual([]);
 		expect(socket.io.eventNames()).toStrictEqual([]);
 		expect(statusOf(store)).toBe('idle');
+	});
+
+	it('WHEN the session leaves signed-in THEN the events kept for answers still on their way are forgotten', () => {
+		const { store } = renderRealtime();
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		const [kept, dropped] = [job(), job()];
+		for (const answer of [kept, dropped]) {
+			socket.serverEmit(
+				'job.updated',
+				jobUpdatedEvent(answer, { status: 'RUNNING', updatedAt: LATER }),
+			);
+		}
+		expect(withEarlyJobEvent(kept).status).toBe('RUNNING');
+
+		act(() => {
+			store.dispatch(signedOut());
+		});
+
+		expect(withEarlyJobEvent(dropped)).toBe(dropped);
 	});
 
 	it('WHEN signed out, then signed in again in the same tab THEN a new socket each time (RT-17)', () => {
@@ -1070,5 +1096,223 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 		expect(productLists.length).toBeGreaterThan(0);
 		expect(productLists.length).toBeLessThanOrEqual(3);
 		expect(reads.length).toBeLessThanOrEqual(15);
+	});
+});
+
+function holdPost(route: string, answer: unknown) {
+	const posts: string[] = [];
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	server.use(
+		http.post(`${apiUrl}${route}`, async ({ request }) => {
+			posts.push(request.url);
+			await held;
+			return ok(answer, { status: 202 });
+		}),
+	);
+	return { posts, release };
+}
+
+function startPipeline(store: AppStore) {
+	return store.dispatch(
+		pipelineApi.endpoints.startPipeline.initiate({
+			key: uploadSlip().key,
+			idempotencyKey: fakeUuid(),
+		}),
+	);
+}
+
+function failedImportPipeline() {
+	const { replayed: _replayed, ...answered } = startedPipeline();
+	const failed: Pipeline = {
+		...answered,
+		status: 'FAILED',
+		jobs: {
+			'import.csv': { DEAD_LETTERED: 1 },
+			'pipeline.finalize': { SUCCEEDED: 1 },
+		},
+		summary: pipelineSummary('FAILED'),
+		finishedAt: FIXTURE_TIMES.finished,
+	};
+	const importEvent = jobUpdatedEvent(
+		job({
+			type: 'import.csv',
+			status: 'RUNNING',
+			pipelineId: answered.id,
+			id: answered.importJobId,
+		}),
+	);
+	const finalizeEvent = jobUpdatedEvent(
+		job({
+			type: 'pipeline.finalize',
+			status: 'SUCCEEDED',
+			pipelineId: answered.id,
+		}),
+	);
+	return { answered, failed, importEvent, finalizeEvent };
+}
+
+const cachedPipelineStatus = (store: AppStore, id: string) =>
+	pipelineApi.endpoints.getPipeline.select(id)(store.getState()).data?.status;
+
+describe('RealtimeProvider · answers and reads that the socket overtook', () => {
+	it('WHEN a pipeline read fails while events keep coming THEN it is not read again', async () => {
+		const store = makeStore(signedInState());
+		renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		const missing = pipeline({ status: 'RUNNING' });
+		const reads: string[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(missing.id)}`,
+				async ({ request }) => {
+					reads.push(request.url);
+					await new Promise((resolve) => setTimeout(resolve, 80));
+					return fail(404, 'PIPELINE_NOT_FOUND', 'Pipeline not found');
+				},
+			),
+		);
+		store.dispatch(pipelineApi.endpoints.getPipeline.initiate(missing.id));
+
+		for (let index = 0; index < 30; index += 1) {
+			socket.serverEmit('job.updated', unknownJobEvent());
+			await vi.advanceTimersByTimeAsync(100);
+		}
+
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN events overtake the start’s answer and then its re-read, while the page mounts THEN one more read brings the failed pipeline', async () => {
+		const store = makeStore(signedInState());
+		renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		const { answered, failed, importEvent, finalizeEvent } =
+			failedImportPipeline();
+		const start = holdPost(API_ROUTES.PIPELINES.CREATE, {
+			...answered,
+			replayed: false,
+		});
+		let releaseRead = () => {};
+		const readHeld = new Promise<void>((resolve) => {
+			releaseRead = resolve;
+		});
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(answered.id)}`,
+				async () => {
+					if (reads.length > 0) {
+						reads.push(failed);
+						return ok(failed);
+					}
+					reads.push(answered);
+					await readHeld;
+					return ok(answered);
+				},
+			),
+		);
+
+		const started = startPipeline(store);
+		await vi.waitFor(() => expect(start.posts).toHaveLength(1));
+		socket.serverEmit('job.updated', importEvent);
+		start.release();
+		await started;
+		await vi.waitFor(() => expect(reads).toHaveLength(1));
+		store.dispatch(pipelineApi.endpoints.getPipeline.initiate(answered.id));
+		socket.serverEmit('job.updated', finalizeEvent);
+		await vi.advanceTimersByTimeAsync(INVALIDATION_BATCH_MS);
+		releaseRead();
+
+		await vi.waitFor(() =>
+			expect(cachedPipelineStatus(store, answered.id)).toBe('FAILED'),
+		);
+		expect(reads).toStrictEqual([answered, failed]);
+	});
+
+	it('WHEN the socket reconnects while a start is on its way THEN its answer shows and one read brings the pipeline as it now is', async () => {
+		const store = makeStore(signedInState());
+		renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		const { answered, failed } = failedImportPipeline();
+		const start = holdPost(API_ROUTES.PIPELINES.CREATE, {
+			...answered,
+			replayed: false,
+		});
+		const reads: string[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(answered.id)}`,
+				({ request }) => {
+					reads.push(request.url);
+					return ok(failed);
+				},
+			),
+		);
+
+		const started = startPipeline(store);
+		await vi.waitFor(() => expect(start.posts).toHaveLength(1));
+		socket.simulateDisconnect('transport close');
+		socket.simulateConnect();
+		start.release();
+		await started;
+
+		await vi.waitFor(() =>
+			expect(cachedPipelineStatus(store, answered.id)).toBe('FAILED'),
+		);
+		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN the socket reconnects while a submit is on its way THEN one read brings the job its answer predates', async () => {
+		const store = makeStore(signedInState());
+		renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		const queued = job({ type: 'MOCK', status: 'QUEUED' });
+		const succeeded: Job = {
+			...queued,
+			status: 'SUCCEEDED',
+			attempts: 1,
+			updatedAt: LATER,
+			finishedAt: LATER,
+		};
+		const submit = holdPost(API_ROUTES.JOBS.CREATE, {
+			...queued,
+			replayed: false,
+		});
+		const reads: string[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.BY_ID(queued.id)}`,
+				({ request }) => {
+					reads.push(request.url);
+					return ok(succeeded);
+				},
+			),
+		);
+
+		const submitted = store.dispatch(
+			jobApi.endpoints.submitJob.initiate({
+				idempotencyKey: fakeUuid(),
+				type: 'MOCK',
+				payload: {},
+			}),
+		);
+		await vi.waitFor(() => expect(submit.posts).toHaveLength(1));
+		socket.simulateDisconnect('transport close');
+		socket.simulateConnect();
+		submit.release();
+		await submitted;
+
+		await vi.waitFor(() => expect(reads).toHaveLength(1));
+		await vi.waitFor(() =>
+			expect(
+				jobApi.endpoints.getJob.select(queued.id)(store.getState()).data,
+			).toStrictEqual(succeeded),
+		);
 	});
 });

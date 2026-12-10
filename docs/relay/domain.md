@@ -45,8 +45,9 @@ The demo built on it is a **store catalog pipeline**. A store owner:
 
 Two more job types, `MOCK` and `CHARGE`, exist to show the engine itself: a job that sleeps and can
 fail on purpose (retries, progress, cancel), and a fake payment that is written exactly once even if
-the worker dies mid-way. The dashboard can offer them on a "Playground" screen; they aren't part of
-the store story.
+the worker dies mid-way. They are test types: the API takes them only with `TEST_JOB_TYPES=true`
+(local runs, CI, demos), and the dashboard offers its "Playground" screen only when built with
+`NEXT_PUBLIC_TEST_JOB_TYPES=true`. Production leaves both off; they aren't part of the store story.
 
 ### Glossary
 

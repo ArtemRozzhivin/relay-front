@@ -23,6 +23,10 @@ export const IMPORT_HISTORY_COPY = {
 	importOnly: 'Import only',
 	viewPipeline: 'View pipeline',
 	viewJob: 'View job',
+	rowName: (fileName: string | null, startedAgo: string) =>
+		fileName === null
+			? ` for the import started ${startedAgo}`
+			: ` for ${fileName}, started ${startedAgo}`,
 	loadingPipeline: 'Loading its pipeline…',
 	pipelineError: 'Couldn’t load its pipeline.',
 	reference: 'Reference:',

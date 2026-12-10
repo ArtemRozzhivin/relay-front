@@ -52,6 +52,11 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 	const fileName = importFileName(job);
 	const counts = importCounts(job);
 	const { pipelineId } = job;
+	const rowName = (
+		<span className="sr-only">
+			{IMPORT_HISTORY_COPY.rowName(fileName, formatRelativeTime(job.createdAt))}
+		</span>
+	);
 
 	return (
 		<TableRow>
@@ -93,6 +98,7 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 							className={LINK_CLASS_NAME}
 						>
 							{IMPORT_HISTORY_COPY.viewJob}
+							{rowName}
 						</Link>
 					) : (
 						<Link
@@ -100,6 +106,7 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 							className={LINK_CLASS_NAME}
 						>
 							{IMPORT_HISTORY_COPY.viewPipeline}
+							{rowName}
 						</Link>
 					)}
 				</Text>

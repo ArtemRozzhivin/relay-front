@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 
 import { canCancel, isStopping, type Job } from '@/entities/job';
 
-import { Button } from '@/shared/ui';
+import { Button, useFocusRescue } from '@/shared/ui';
 
 import { CANCEL_JOB_LABELS } from '../config';
 import { useCancelJobAction } from '../model';
@@ -24,6 +24,7 @@ export function CancelJobButton({
 		isCancelling,
 		isBlocked,
 	} = useCancelJobAction(job);
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 
 	const stopping = isStopping(current) && !current.effectCommitted;
 	if (!stopping && !canCancel(current)) return null;
@@ -31,6 +32,7 @@ export function CancelJobButton({
 	if (stopping || isCancelling) {
 		return (
 			<Button
+				ref={rescueFocus}
 				type="button"
 				variant="outline"
 				color="secondary"
@@ -45,6 +47,7 @@ export function CancelJobButton({
 
 	return (
 		<Button
+			ref={rescueFocus}
 			type="button"
 			variant="outline"
 			color="destructive"

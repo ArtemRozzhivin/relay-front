@@ -21,7 +21,8 @@ export function ThemeToggle(): JSX.Element {
 			variant="outline"
 			color="secondary"
 			size="icon"
-			aria-label="Toggle theme"
+			aria-label="Dark theme"
+			aria-pressed={isDark}
 			onClick={() => setTheme(isDark ? 'light' : 'dark')}
 		>
 			{isDark ? <Moon /> : <Sun />}

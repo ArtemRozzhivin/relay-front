@@ -232,7 +232,7 @@ describe('JobsTable', () => {
 
 		const pipelineRow = await rowOf('Import');
 		const pipelineLink = within(pipelineRow).getByRole('link', {
-			name: 'View pipeline',
+			name: /^View pipeline for the Import job created /,
 		});
 		expect(pipelineLink).toHaveAttribute(
 			'href',
@@ -240,7 +240,7 @@ describe('JobsTable', () => {
 		);
 		expect(
 			within(await rowOf('Mock job')).queryByRole('link', {
-				name: 'View pipeline',
+				name: /^View pipeline/,
 			}),
 		).toBeNull();
 
@@ -329,7 +329,7 @@ describe('JobsTable', () => {
 
 		const { container } = renderTable();
 
-		expect(screen.getByRole('status')).toHaveTextContent('Loading jobs…');
+		expect(screen.getByText('Loading jobs…')).toHaveAttribute('role', 'status');
 		expect(
 			container.querySelectorAll('[data-slot="skeleton"]').length,
 		).toBeGreaterThan(0);
@@ -378,7 +378,7 @@ describe('JobsTable', () => {
 		expect(alert).not.toHaveTextContent('Reference:');
 	});
 
-	it('WHEN Load more fails THEN the loaded rows stay, the error shows, and Load more tries the page again', async () => {
+	it('WHEN Load more fails THEN the loaded rows stay, the error shows, and Load more tries the page again; once it brings the last page, focus moves to the new last row', async () => {
 		const user = userEvent.setup();
 		let nextPageCalls = 0;
 		server.use(
@@ -407,6 +407,44 @@ describe('JobsTable', () => {
 		expect(await screen.findByText('Charge')).toBeInTheDocument();
 		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 		expect(screen.getByText('Mock job')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+		const lastRow = await rowOf('Charge');
+		await waitFor(() =>
+			expect(lastRow).toContainElement(document.activeElement as HTMLElement),
+		);
+	});
+
+	it('WHEN Retry in the error under the rows replaces it THEN focus moves once, to the list that held it, and stays there', async () => {
+		const user = userEvent.setup();
+		let nextPageCalls = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				if (!new URL(request.url).searchParams.has('cursor')) {
+					return ok(page([job({ type: 'MOCK' })], 'c1'));
+				}
+				nextPageCalls += 1;
+				return nextPageCalls === 1
+					? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+					: ok(page([job({ type: 'CHARGE' })], 'c2'));
+			}),
+		);
+		renderTable();
+		await screen.findByText('Mock job');
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+		const alert = await screen.findByRole('alert');
+		const list = screen
+			.getByRole('table', { name: 'Jobs' })
+			.closest('[data-slot="table-container"]')?.parentElement as HTMLElement;
+
+		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+		await waitFor(() => expect(list).toHaveFocus());
+		await act(() => Promise.resolve());
+		expect(list).toHaveFocus();
+		expect(
+			screen.getByRole('button', { name: 'Load more' }),
+		).toBeInTheDocument();
 	});
 
 	it('WHEN the list answers 429 with Retry-After THEN the wait counts down, Retry does nothing until it ends, then Retry loads the list (X-429-01)', async () => {

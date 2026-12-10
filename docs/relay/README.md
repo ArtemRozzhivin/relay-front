@@ -58,6 +58,13 @@ tie the two together:
 
 And in this repo's `.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3000`.
 
+- The Playground and the `MOCK` and `CHARGE` filters need two switches, both off by default:
+  `TEST_JOB_TYPES=true` in `../relay-api/.env` (restart the API), and
+  `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local` (restart `npm run dev`). With the API's off, it
+  refuses those types as unknown ([api.md §3](api.md#post-jobs--start-one-job)). Both stay off in
+  production. The API's switch is on the `relay-api` branch `feature/hide-test-job-types`, not
+  merged yet.
+
 - The AI step uses a free, built-in fake model unless the API's `.env` says `LLM_PROVIDER=claude`
   and gives the worker an `ANTHROPIC_API_KEY`: by default the categories and tags you see are made
   up, cost nothing, and a job's `modelUsage.estimatedCostUsd` is a nominal figure. With Claude
