@@ -156,7 +156,7 @@ export const baseQuery: BaseQueryFn<
 		return finish(await send(args, api, extraOptions, current));
 	}
 
-	const outcome = await refreshSession();
+	const outcome = await refreshSession({ backOff: true });
 
 	if (outcome === 'signed-out') {
 		endSessionHere(api.dispatch, 'expired');

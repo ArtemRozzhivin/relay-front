@@ -3,7 +3,11 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '@/shared/api/msw/server';
-import { REFRESH_CLIENT_TIMEOUT_MS, SESSION_ROUTES } from '@/shared/config';
+import {
+	REFRESH_CLIENT_TIMEOUT_MS,
+	REFRESH_RETRY_MS,
+	SESSION_ROUTES,
+} from '@/shared/config';
 
 import {
 	clearAccessToken,
@@ -353,6 +357,72 @@ describe('refreshSession — one at a time', () => {
 		gate.resolve();
 		await waiting;
 		expect(getAccessToken()).toBe(NEW_TOKEN);
+	});
+});
+
+describe('refreshSession — back-off after unavailable', () => {
+	beforeEach(() => {
+		installLocks(createFakeLocks().manager);
+	});
+
+	function serveUnavailableThenSession() {
+		const calls = { count: 0 };
+		server.use(
+			http.post(REFRESH_URL, () => {
+				calls.count += 1;
+				return calls.count === 1
+					? failure(503, 'SERVICE_UNAVAILABLE')
+					: signedIn(NEW_TOKEN);
+			}),
+		);
+		return calls;
+	}
+
+	it("WHEN the last refresh answered 'unavailable' THEN a back-off refresh within REFRESH_RETRY_MS resolves 'unavailable' with no request", async () => {
+		const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+		const calls = serveUnavailableThenSession();
+
+		await expect(refreshSession()).resolves.toBe('unavailable');
+		now.mockReturnValue(1_000 + REFRESH_RETRY_MS - 1);
+
+		await expect(refreshSession({ backOff: true })).resolves.toBe(
+			'unavailable',
+		);
+		expect(calls.count).toBe(1);
+	});
+
+	it("WHEN the last refresh answered 'unavailable' THEN a refresh without back-off (timer, Retry, socket) still goes at once", async () => {
+		const calls = serveUnavailableThenSession();
+
+		await refreshSession();
+
+		await expect(refreshSession()).resolves.toMatchObject({
+			accessToken: NEW_TOKEN,
+		});
+		expect(calls.count).toBe(2);
+	});
+
+	it('WHEN REFRESH_RETRY_MS has passed THEN a back-off refresh goes', async () => {
+		const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+		const calls = serveUnavailableThenSession();
+
+		await refreshSession();
+		now.mockReturnValue(1_000 + REFRESH_RETRY_MS);
+
+		await expect(refreshSession({ backOff: true })).resolves.toMatchObject({
+			accessToken: NEW_TOKEN,
+		});
+		expect(calls.count).toBe(2);
+	});
+
+	it('WHEN a later refresh answered THEN back-off no longer holds the next one back', async () => {
+		const calls = serveUnavailableThenSession();
+
+		await refreshSession();
+		await refreshSession();
+		await refreshSession({ backOff: true });
+
+		expect(calls.count).toBe(3);
 	});
 });
 
