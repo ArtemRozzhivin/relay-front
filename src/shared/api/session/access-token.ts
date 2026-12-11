@@ -5,11 +5,12 @@ export type AccessTokenListener = (token: string | null) => void;
 type Held = {
 	token: string;
 	lifetimeMs: number | null;
+	sub: string | null;
 };
 
 // Module memory only, never Redux, Web Storage or a cookie: the token dies with the tab.
 let held: Held | null = null;
-// A token after none starts a session (a sign-in, the start-up refresh); a refresh only rotates it.
+// A token after none, or another account's, starts a session; a refresh of the same one only rotates it.
 let generation = 0;
 const listeners = new Set<AccessTokenListener>();
 
@@ -19,8 +20,9 @@ function describe(token: string): Held {
 	const iat = payload ? readNumericClaim(payload, 'iat') : null;
 	const lifetimeMs =
 		exp !== null && iat !== null && exp > iat ? (exp - iat) * 1000 : null;
+	const sub = typeof payload?.sub === 'string' ? payload.sub : null;
 
-	return { token, lifetimeMs };
+	return { token, lifetimeMs, sub };
 }
 
 function notify(token: string | null): void {
@@ -48,8 +50,9 @@ export function setAccessToken(token: string): void {
 	}
 	if (held?.token === token) return;
 
-	if (held === null) generation += 1;
-	held = describe(token);
+	const next = describe(token);
+	if (held === null || held.sub !== next.sub) generation += 1;
+	held = next;
 	notify(token);
 }
 
