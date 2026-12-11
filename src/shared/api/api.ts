@@ -12,5 +12,3 @@ export const api = createApi({
 	tagTypes: API_TAG_TYPES,
 	endpoints: () => ({}),
 });
-
-export default api;

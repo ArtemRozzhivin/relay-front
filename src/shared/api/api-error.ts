@@ -13,12 +13,6 @@ import {
 } from '@/shared/config';
 import type { ApiError, RelayError } from '@/shared/types';
 
-export {
-	type ParsedValidationDetails,
-	parseValidationDetails,
-	type ValidationFieldError,
-} from '@/shared/lib';
-
 export type RelayQueryError = FetchBaseQueryError & {
 	requestId: string | null;
 	retryAfterSeconds: number | null;

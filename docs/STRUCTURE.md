@@ -154,8 +154,8 @@ src/shared/
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton, toast
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
-            #   (getRelayError, getErrorMessage, isCapError, isNotFound,
-            #   parseValidationDetails), fetch-error-middleware;
+            #   (getRelayError, getErrorMessage, isCapError, isNotFound),
+            #   fetch-error-middleware;
             # session/: the in-memory token holder, refreshSession, withSessionLock,
             #   the cross-tab channel, sessionEnded;
             # realtime/: createRelaySocket, the socket-status slice, the
