@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
-// Unknown to tailwind-merge, globals.css's text-body-* sizes and shadow-card read as colours and get dropped.
+// globals.css token names tailwind-merge can't guess: unlisted, they read as colours or never override.
 const twMerge = extendTailwindMerge({
 	extend: {
 		theme: {
@@ -19,6 +19,8 @@ const twMerge = extendTailwindMerge({
 				'body-7xl',
 			],
 			shadow: ['card'],
+			container: ['container', 'container-sm'],
+			animate: ['progress-indeterminate'],
 		},
 	},
 });
