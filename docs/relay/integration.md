@@ -138,14 +138,14 @@ access token, `api.util.resetApiState()`, disconnect the socket (the server won'
 Logout revokes every refresh token of the account (`relay-api/src/auth/auth.service.ts:96-98`),
 but an access token is checked only by its signature and `exp`
 (`relay-api/src/auth/guards/jwt-auth.guard.ts:41-52`), and a socket only when it connects
-(`src/events/events.gateway.ts:44-64`). So this browser is signed out at once, and another device
+(`relay-api/src/events/events.gateway.ts:44-64`). So this browser is signed out at once, and another device
 at its next refresh: within the access token's lifetime, 15 minutes by default
-(`src/config/env.schema.ts:101`). Say exactly that in the UI: "Sign out (all devices)", with
+(`relay-api/src/config/env.schema.ts:101`). Say exactly that in the UI: "Sign out (all devices)", with
 "Other devices are signed out within 15 minutes." When the handler answers `200 { revoked: false }`
 the API didn't revoke anything: say so, since other devices stay signed in.
 
-Write all of this down as [`docs/specs/session.md`](../specs/README.md) before building it: it is
-the most failure-prone flow in the app.
+What the dashboard does, step by step and in every failure, is specified in
+[`docs/specs/session.md`](../specs/session.md): it is the most failure-prone flow in the app.
 
 ---
 
