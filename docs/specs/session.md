@@ -285,10 +285,18 @@ path>`, no message (the user did it themselves).
 
 ### 9. Guarding routes
 
-- **`proxy.ts`** (repo root; Next 16 always runs it on Node.js): on a matched path with no refresh
-  cookie → `307` to `/login?next=<pathname + search>`, encoded. It checks only that the cookie
-  exists, never calls the API and never refreshes: the cookie's token would be spent and the new one
-  lost (SESSION-15). Matcher:
+- **`proxy.ts`** (repo root; Next 16 always runs it on Node.js): a page load of a matched path with
+  no refresh cookie → `307` to `/login?next=<pathname + search>`, encoded. It checks only that the
+  cookie exists, never calls the API and never refreshes: the cookie's token would be spent and the
+  new one lost (SESSION-15). A page load is a request with `Sec-Fetch-Mode: navigate`, or with no
+  `Sec-Fetch-Mode` at all (browsers too old to send it). Anything else passes without the cookie:
+  the client router's RSC fetches and prefetches are `cors` requests, `RequireSession` already guards
+  client navigations, and RSC payloads carry no user data (Server Components never call the API).
+  _Why: a tab still signed in from memory whose cookie is gone (another tab's refresh got `401`, the
+  site's cookies were cleared, the browser refused the cookie) would otherwise have its RSC fetch
+  redirected to `/login`, where `RedirectIfSignedIn` sends it back to the same address: a loader
+  that never ends._ The proxy is no security boundary: any cookie value, or a hand-set header,
+  passes it. Matcher:
   `'/((?!login(?:/|$)|register(?:/|$)|api/|_next/|samples/|.*\\..*).*)'` — every path except
   `/login`, `/register`, `/api/*`, `/_next/*`, `/samples/*` and files.
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
@@ -554,6 +562,7 @@ the feature that shows it.
 | The API's access-token lifetime is two minutes or less                                                                               | Refresh half the lifetime after receipt instead of 60 s before its end                                                                                                                                                                                                                                        | Nothing                                                                                            |
 | The browser's clock is off from the API's, ahead or behind, by any amount                                                            | No effect: timers and "still valid" count the token's lifetime from its receipt on this clock, and never compare `exp` with it. One refresh per lifetime, as usual                                                                                                                                            | Nothing                                                                                            |
 | A dead cookie (revoked or expired) on a dashboard URL                                                                                | The proxy lets it through; start-up gets `'signed-out'`; the handler cleared the cookie, so the next visit is redirected by the proxy                                                                                                                                                                         | The loader, then the sign-in page                                                                  |
+| The cookie is gone while a tab is still signed in from memory (another tab's refresh got `401`, site cookies cleared)                | A click inside the app is a client navigation: its RSC fetch isn't a page load, so the proxy lets it through and `RequireSession` keeps the page. Requests work with the token in memory until the next refresh finds no cookie (`401` → `expired`). A reload is a page load, sent to `/login`                | The page; at the next refresh "Your session has ended. Please sign in again."                      |
 | `next=//evil.com`, `next=/\evil.com`, `next=/%09/evil.com`, `next=https://evil.com`, `next=/api/session/logout`, `next=/.//evil.com` | `safeReturnPath` gives `/`                                                                                                                                                                                                                                                                                    | The overview after sign-in                                                                         |
 | `Origin` missing or foreign on a handler                                                                                             | `403 FORBIDDEN`, no API call. The app's own pages never trigger it                                                                                                                                                                                                                                            | Sign-in: "Something went wrong. Reference: {requestId}"                                            |
 | A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS (`docs/relay/integration.md:298`)                                                                                                                                                             | The sign-in page after every reload                                                                |
@@ -734,7 +743,10 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   `Referrer-Policy: no-referrer`: browsers then send `Origin: null` on same-origin `POST`s.
 - **The proxy** treats an empty cookie as absent, builds `next` with `encodeURIComponent`
   (`/jobs?status=FAILED` → `/login?next=%2Fjobs%3Fstatus%3DFAILED`), and redirects `/` too
-  (`next=%2F`). With the cookie it answers `NextResponse.next()` and writes nothing.
+  (`next=%2F`). With the cookie, or on a request that isn't a page load, it answers
+  `NextResponse.next()` and writes nothing. Next strips the router's own headers (`RSC`,
+  `Next-Router-Prefetch`) from the request the proxy sees, so `Sec-Fetch-Mode`, which the browser
+  sets, is what tells a page load from the router's fetch.
 
 **Tests** (`// @vitest-environment node`, a real `NextRequest`, MSW at `NEXT_PUBLIC_API_URL`), beside
 each handler in `src/features/session-server/model/`:
@@ -771,8 +783,10 @@ each handler in `src/features/session-server/model/`:
   the first logout stalled past 10 s; in production, `__Host-relay_rt` cleared. A bad `Origin` →
   `403`, no call, cookie untouched.
 - `handle-proxy.test.ts` — no cookie → `307` to the encoded `next`, `/` included; an empty cookie
-  counts as none; a cookie → passes, nothing written; in production a plain `relay_rt` → `307`,
-  `__Host-relay_rt` → passes; the root `proxy` delegates; the matcher
+  counts as none; a cookie → passes, nothing written; no cookie with `Sec-Fetch-Mode` `cors`,
+  `no-cors` or `same-origin` → passes, nothing written; no cookie with `navigate` or with no
+  `Sec-Fetch-Mode` → `307`; in production a plain `relay_rt` → `307`, `__Host-relay_rt` → passes;
+  the root `proxy` delegates; the matcher
   (`unstable_doesMiddlewareMatch` on the root `config`) runs on `/`, `/jobs`, a query, a job page,
   `/settings/api-keys`, `/login-help`, `/registered`, and skips `/login`, `/login/`, `/register`,
   `/api/*`, `/_next/*`, `/samples/*` and `/favicon.ico`.
