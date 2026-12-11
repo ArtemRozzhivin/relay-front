@@ -40,12 +40,14 @@ export function RetryJobButton({
 	if (isConfirmOpen && !canRetry(current)) setIsConfirmOpen(false);
 	if (!canRetry(current)) return null;
 
-	const disabled = pendingMode !== null || isBlocked;
+	// aria-disabled, not disabled: focus stays on it, so a confirm dialog can give it back.
+	const isUnavailable = pendingMode !== null || isBlocked;
 	const contextText = context ? (
 		<span className="sr-only"> {context}</span>
 	) : null;
 
 	const ask = (mode: RetryMode) => {
+		if (isUnavailable) return;
 		if (!warning) {
 			void retry(mode);
 			return;
@@ -65,7 +67,7 @@ export function RetryJobButton({
 			<Button
 				ref={rescueFocus}
 				type="button"
-				disabled={disabled}
+				aria-disabled={isUnavailable}
 				aria-busy={pendingMode === 'resume'}
 				onClick={() => ask('resume')}
 			>
@@ -80,7 +82,7 @@ export function RetryJobButton({
 					type="button"
 					variant="outline"
 					color="secondary"
-					disabled={disabled}
+					aria-disabled={isUnavailable}
 					aria-busy={pendingMode === 'start'}
 					onClick={() => ask('start')}
 				>

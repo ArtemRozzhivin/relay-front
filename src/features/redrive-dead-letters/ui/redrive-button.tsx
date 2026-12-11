@@ -84,6 +84,8 @@ export function RedriveButton({
 
 	const isWaiting = waitSeconds > 0;
 	const isSending = view.phase === 'counting' || isRunning;
+	// aria-disabled, not disabled, while busy: focus stays on it, so its dialog can give it back.
+	const isBusy = isWaiting || isSending;
 
 	// A fast answer can change the phase between the two clicks of a double click: the second
 	// click is ignored, and the keys keep a phase change from reusing the button under the pointer.
@@ -93,9 +95,10 @@ export function RedriveButton({
 				<Button
 					key="resume"
 					type="button"
-					disabled={disabled || isWaiting}
+					disabled={disabled}
+					aria-disabled={isWaiting}
 					onClick={(event) => {
-						if (event.detail <= 1) void resume();
+						if (!isWaiting && event.detail <= 1) void resume();
 					}}
 				>
 					{REDRIVE_COPY.resume}
@@ -104,10 +107,11 @@ export function RedriveButton({
 				<Button
 					key="retry-all"
 					type="button"
-					disabled={disabled || isWaiting || isSending}
+					disabled={disabled}
+					aria-disabled={isBusy}
 					aria-busy={isSending}
 					onClick={(event) => {
-						if (event.detail <= 1) void start();
+						if (!isBusy && event.detail <= 1) void start();
 					}}
 				>
 					{actionLabel(view)}

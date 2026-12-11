@@ -181,7 +181,7 @@ describe('RedriveButton: the dry run and the confirm', () => {
 		await user.dblClick(screen.getByRole('button', { name: 'Retry all' }));
 
 		const checking = screen.getByRole('button', { name: 'Checking…' });
-		expect(checking).toBeDisabled();
+		expect(checking).toHaveAttribute('aria-disabled', 'true');
 		expect(checking).toHaveAttribute('aria-busy', 'true');
 		held.release();
 		await screen.findByRole('dialog');
@@ -318,11 +318,44 @@ describe('RedriveButton: the loop', () => {
 			'status',
 		);
 		const running = screen.getByRole('button', { name: 'Retrying…' });
-		expect(running).toBeDisabled();
+		expect(running).toHaveAttribute('aria-disabled', 'true');
 		expect(running).toHaveAttribute('aria-busy', 'true');
 		held.release();
 		expect(await screen.findByRole('status')).toHaveTextContent(
 			'Retried 600 failed jobs.',
+		);
+	});
+
+	it('WHEN Retry all is pressed and confirmed THEN it keeps focus while it reads Checking…, and focus goes back to it while it reads Retrying…', async () => {
+		const user = userEvent.setup();
+		const counted = deferred();
+		const looped = deferred();
+		answerRedrive(async () => {
+			await counted.promise;
+			return ok({ redriven: 0, remaining: 600 }, { status: 202 });
+		}, [
+			async () => {
+				await looped.promise;
+				return ok({ redriven: 600, remaining: 0 }, { status: 202 });
+			},
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+		const checking = screen.getByRole('button', { name: 'Checking…' });
+		expect(checking).toBeEnabled();
+		expect(checking).toHaveFocus();
+		counted.release();
+		await user.click(
+			await screen.findByRole('button', { name: 'Start retrying' }),
+		);
+
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveFocus(),
+		);
+		looped.release();
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retry all' })).toHaveFocus(),
 		);
 	});
 
@@ -605,14 +638,20 @@ describe('RedriveButton: rate limits', () => {
 		expect(screen.getByRole('status')).toHaveTextContent(
 			'Stopped. Retried 500 so far.',
 		);
-		expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Resume' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 		expect(error).not.toHaveBeenCalled();
 
 		act(() => vi.advanceTimersByTime(29_000));
 		expect(screen.getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 1 s.',
 		);
-		expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Resume' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
@@ -645,13 +684,19 @@ describe('RedriveButton: rate limits', () => {
 		expect(await screen.findByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 20 s.',
 		);
-		expect(screen.getByRole('button', { name: 'Retry all' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Retry all' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 		expect(error).not.toHaveBeenCalled();
 
 		act(() => vi.advanceTimersByTime(20_000));
 
-		expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
+		expect(screen.getByRole('button', { name: 'Retry all' })).toHaveAttribute(
+			'aria-disabled',
+			'false',
+		);
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
 		expect(dryRuns).toHaveLength(1);
 	});

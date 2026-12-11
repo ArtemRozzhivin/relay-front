@@ -80,7 +80,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Result:** "Queued to run again." or "Queued to start over from the first row." (for an AI or
   image batch of a pipeline, also "If its pipeline has already finished, the products update but
   the pipeline's status and summary stay as they are."). The row's buttons go at once, and the job
-  leaves the list as the list reloads.
+  leaves the list as the list reloads. Focus stays on the button while it reads **Retrying…**
+  (closing the dialog gives it back), then moves to the nearest row left.
 - **Next:** open the job to follow it.
 - **Blocked when:** see the retry messages under States & messages.
 
@@ -88,14 +89,14 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 
 - **Starts from:** **Retry all**, above the list of the chosen tab.
 - **Goal:** send every failed job of this tab that matches the filters back to work.
-- **Steps:** press **Retry all**. It reads **Checking…** while Relay counts them, then a dialog asks
-  "Retry {n} failed jobs?" ("Retry 1 failed job?"): "Each job resumes where it stopped. Jobs that
-  fail from now on aren't included, and retried pipeline batches count against your limits, so
-  some may have to wait for running jobs to finish." Press **Start retrying**, or **Back** to send
-  nothing.
-- **Result:** the button reads **Retrying…** with "Retried {n} so far" under it while it works
-  through them, 500 at a time, then "Retried {n} failed jobs." That tab's number is asked again,
-  and the list reloads as the jobs leave it.
+- **Steps:** press **Retry all**. It reads **Checking…** while Relay counts them, keeping focus,
+  then a dialog asks "Retry {n} failed jobs?" ("Retry 1 failed job?"): "Each job resumes where it
+  stopped. Jobs that fail from now on aren't included, and retried pipeline batches count against
+  your limits, so some may have to wait for running jobs to finish." Press **Start retrying**, or
+  **Back** to send nothing.
+- **Result:** focus goes back to the button, which reads **Retrying…** with "Retried {n} so far"
+  under it while it works through them, 500 at a time, then "Retried {n} failed jobs." That tab's
+  number is asked again, and the list reloads as the jobs leave it.
 - **Next:** browse what's left, or open the retried jobs from the Jobs page.
 - **Blocked when:** the list of the tab is empty, can't be loaded, or a date is half typed or the
   dates aren't in order (**Retry all** can't be pressed). While it runs, the tabs, the filters,
