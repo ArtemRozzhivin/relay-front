@@ -3,7 +3,8 @@
 import { type JSX, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 
-import { useFocusRescue } from '@/shared/lib/hooks';
+import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
+import { useFocusRescue, useRetryAfterWait } from '@/shared/lib/hooks';
 
 import { Button } from '../button';
 
@@ -15,6 +16,9 @@ interface LoadMoreButtonProps {
 	onLoadMore: () => void;
 	// How many items the list holds: what a press added is read out from it.
 	loadedCount: number;
+	// A 429 holds Load more too: a press during the wait would only restart it.
+	retryAfterSeconds?: number | null;
+	requestId?: string | null;
 	label?: string;
 	className?: string;
 }
@@ -37,6 +41,8 @@ export function LoadMoreButton({
 	isRefreshing,
 	onLoadMore,
 	loadedCount,
+	retryAfterSeconds,
+	requestId,
 	label = 'Load more',
 	className,
 }: LoadMoreButtonProps): JSX.Element {
@@ -44,11 +50,19 @@ export function LoadMoreButton({
 	const [press, setPress] = useState<Press | null>(null);
 	const [replays, setReplays] = useState(0);
 	const [message, setMessage] = useState('');
+	const [wasWaiting, setWasWaiting] = useState(false);
 	const replayPress = useEffectEvent(onLoadMore);
+	const isWaiting = useRetryAfterWait(retryAfterSeconds, requestId) > 0;
+
+	if (isWaiting !== wasWaiting) {
+		setWasWaiting(isWaiting);
+		if (!isWaiting) setMessage(RATE_LIMIT_OVER_MESSAGE);
+	}
 
 	if (press?.phase === 'queued' && !isRefreshing) {
-		setPress(hasMore ? { ...press, phase: 'sent' } : null);
-		if (hasMore) setReplays((count) => count + 1);
+		const canSend = hasMore && !isWaiting;
+		setPress(canSend ? { ...press, phase: 'sent' } : null);
+		if (canSend) setReplays((count) => count + 1);
 	} else if (press?.phase === 'sent' && isLoadingMore) {
 		setPress({ ...press, phase: 'loading' });
 	} else if (press?.phase === 'loading' && !isLoadingMore) {
@@ -76,9 +90,9 @@ export function LoadMoreButton({
 					variant="outline"
 					aria-busy={isBusy}
 					// aria-disabled, not disabled, so keyboard focus stays on it.
-					aria-disabled={isBusy}
+					aria-disabled={isBusy || isWaiting}
 					onClick={() => {
-						if (isLoadingMore || press?.phase === 'queued') return;
+						if (isLoadingMore || isWaiting || press?.phase === 'queued') return;
 						// Emptied first, so "Loaded 20 more." twice in a row is read out twice.
 						setMessage('');
 						if (isRefreshing) {

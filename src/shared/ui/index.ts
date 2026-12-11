@@ -33,4 +33,6 @@ export * from './status-announcer';
 export * from './copyable-reference';
 export * from './fact-list';
 export * from './date-time';
+export * from './relative-time';
+export * from './filter-select';
 // plop:component

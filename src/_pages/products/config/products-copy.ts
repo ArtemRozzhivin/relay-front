@@ -18,6 +18,15 @@ export const filterMatches = (shown: number, loaded: number): string =>
 export const noMatchingProducts = (query: string): string =>
 	`No loaded product matches “${query}”`;
 
+export const PRODUCTS_TABLE_COLUMNS = [
+	'Image',
+	'SKU',
+	'Name',
+	'Price',
+	'Category and tags',
+	'Image status',
+] as const;
+
 export const PRODUCTS_COPY = {
 	title: 'Products',
 	tableLabel: 'Products',

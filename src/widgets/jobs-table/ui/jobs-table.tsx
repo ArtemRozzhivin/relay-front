@@ -5,26 +5,33 @@ import type { JSX, ReactNode } from 'react';
 import { type GetJobsFilters, useJobs } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import { cn, formatCount } from '@/shared/lib';
+import { cn, formatShownCount } from '@/shared/lib';
 import {
 	ErrorState,
 	LoadMoreButton,
 	ResultsAnnouncer,
 	Table,
 	TableBody,
+	TableColumnsHeader,
+	TableSkeleton,
 } from '@/shared/ui';
 
 import { JobRow } from './job-row';
-import { JobsTableHeader } from './jobs-table-header';
-import { JobsTableSkeleton } from './jobs-table-skeleton';
 
 const TABLE_LABEL = 'Jobs';
 
-function jobsShown(count: number, hasMore: boolean): string {
-	if (count === 0) return 'No jobs to show.';
-	const jobs = `${formatCount(count)} ${count === 1 ? 'job' : 'jobs'} shown`;
-	return hasMore ? `${jobs}, more to load.` : `${jobs}.`;
-}
+const LOADING_LABEL = 'Loading jobs…';
+
+const JOBS_TABLE_COLUMNS = [
+	'Type',
+	'Status',
+	'Progress',
+	'Attempts',
+	'Created',
+	'Pipeline',
+] as const;
+
+const JOB_NOUN = { one: 'job', other: 'jobs' };
 
 export type JobsTableProps = {
 	filters?: GetJobsFilters;
@@ -61,7 +68,7 @@ export function JobsTable({
 					? null
 					: error && jobs.length === 0
 						? ''
-						: jobsShown(jobs.length, hasMore)
+						: formatShownCount(jobs.length, hasMore, JOB_NOUN)
 			}
 		/>
 	);
@@ -70,7 +77,11 @@ export function JobsTable({
 		return (
 			<>
 				{announcer}
-				<JobsTableSkeleton className={className} />
+				<TableSkeleton
+					columns={JOBS_TABLE_COLUMNS}
+					loadingLabel={LOADING_LABEL}
+					className={className}
+				/>
 			</>
 		);
 	}
@@ -99,7 +110,7 @@ export function JobsTable({
 			{announcer}
 			<div className={cn('flex flex-col gap-4', className)}>
 				<Table aria-label={TABLE_LABEL}>
-					<JobsTableHeader />
+					<TableColumnsHeader columns={JOBS_TABLE_COLUMNS} />
 					<TableBody>
 						{jobs.map((job) => (
 							<JobRow key={job.id} job={job} />
@@ -121,6 +132,8 @@ export function JobsTable({
 						isRefreshing={isRefreshing}
 						onLoadMore={loadMore}
 						loadedCount={jobs.length}
+						retryAfterSeconds={rateLimitWait(error)}
+						requestId={error?.requestId}
 						className="self-center"
 					/>
 				) : null}

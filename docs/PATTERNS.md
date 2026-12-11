@@ -404,6 +404,11 @@ is a plain array and a plain query. Scaffold one with
   a `fetchNextPage()` while the loaded pages are being asked again (a socket
   invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
   made then once the refresh settles.
+- Pass the list's rate limit too, as for `ErrorState`:
+  `retryAfterSeconds={rateLimitWait(error)}` and `requestId={error?.requestId}`.
+  `LoadMoreButton` then ignores presses until the wait ends (a press would only
+  restart it), drops a press queued behind a refresh that ended in one, and reads
+  out "You can try again now." when it is over.
 
 ### Template
 
@@ -1151,6 +1156,9 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **No inline `style=`** unless there is genuinely no token/utility alternative (e.g. a computed transform, or a runtime percentage such as the fill of `Progress`).
 - **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props. Headings carry the app's sizes (`H1` a page title, `H2` a section, `H3` a sub-section), so a call site doesn't set a heading's size.
 - **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs). Don't copy their class strings.
+- **An "Any …" filter** over a fixed set of values is `FilterSelect` (`label`, `anyLabel`, `values`, `labels`, `value`, `onChange` with `null` for "Any"); it holds the sentinel Radix Select needs for "no filter".
+- **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show.").
+- **A relative time** ("3 minutes ago", the date and time in a tooltip) is `RelativeTime`: it moves on by itself each minute. Text that builds on `formatRelativeTime` elsewhere, such as a row's hidden name, needs `useNow(RELATIVE_TIME_REFRESH_MS)` in its component, or it stays as first rendered. `useNow` runs one timer per interval for every reader.
 - **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled` and ignores its own click while it is set. `Button` styles `aria-disabled` like `disabled`, so the caller adds no class for it.
 - **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings. `cn` is the only class-merging helper (`clsx` + `tailwind-merge`).
 

@@ -348,7 +348,7 @@ describe('JobsPage: test job types', () => {
 
 		renderPage('?type=MOCK');
 
-		await screen.findByRole('link', { name: 'Mock job' });
+		await screen.findByRole('link', { name: /^Mock job ?,/ });
 		expect(searches).toStrictEqual(['?type=MOCK']);
 		expect(filter('Type')).toHaveTextContent('Mock job');
 	});
@@ -412,8 +412,10 @@ describe('JobsPage: test job types', () => {
 		renderPage();
 
 		expect(
-			await screen.findByRole('link', { name: 'Mock job' }),
+			await screen.findByRole('link', { name: /^Mock job ?,/ }),
 		).toBeInTheDocument();
-		expect(screen.getByRole('link', { name: 'Charge' })).toBeInTheDocument();
+		expect(
+			screen.getByRole('link', { name: /^Charge ?,/ }),
+		).toBeInTheDocument();
 	});
 });

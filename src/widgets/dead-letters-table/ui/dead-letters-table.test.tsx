@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 
+import { getRelayError } from '@/shared/api';
 import { apiUrl, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { EmptyState, toast } from '@/shared/ui';
@@ -75,8 +76,9 @@ function answerRetries(...dead: Job[]) {
 }
 
 function rowOf(subject: Job): HTMLElement {
+	// jsdom puts a space between the visible type and the hidden text that follows it.
 	const link = screen.getByRole('link', {
-		name: subject.type === 'import.csv' ? 'Import' : 'AI enrichment',
+		name: subject.type === 'import.csv' ? /^Import ?,/ : /^AI enrichment ?,/,
 	});
 	const row = link.closest('tr');
 	if (row === null) throw new Error('The type link sits outside a row');
@@ -121,7 +123,9 @@ describe('DeadLettersTable: rows', () => {
 
 		const importRow = rowOf(imported);
 		expect(
-			within(importRow).getByRole('link', { name: 'Import' }),
+			within(importRow).getByRole('link', {
+				name: /^Import ?, failed 5 minutes ago$/,
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(imported.id));
 		expect(importRow).toHaveTextContent("Can't be fixed by retrying");
 		expect(importRow).toHaveTextContent(
@@ -257,6 +261,37 @@ describe('DeadLettersTable: rows', () => {
 	});
 });
 
+describe('DeadLettersTable: Load more', () => {
+	it('WHEN the list was rate limited THEN Load more ignores presses until the wait ends', () => {
+		const onLoadMore = vi.fn();
+		const rateLimited = getRelayError({
+			status: 429,
+			data: {
+				success: false,
+				error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
+				requestId: '3f2b8c1e-9d4a-4e7b-8f60-2a1c5d9e7b34',
+			},
+			retryAfterSeconds: 30,
+			receivedAt: Date.now(),
+		});
+		renderWithProviders(
+			<DeadLettersTable
+				items={[deadBatch()]}
+				emptyState={NOTHING_FAILED}
+				hasMore
+				onLoadMore={onLoadMore}
+				error={rateLimited}
+			/>,
+		);
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+
+		fireEvent.click(loadMore);
+
+		expect(loadMore).toHaveAttribute('aria-disabled', 'true');
+		expect(onLoadMore).not.toHaveBeenCalled();
+	});
+});
+
 describe('DeadLettersTable: retrying a row', () => {
 	it('WHEN Retry is clicked on a row THEN that job alone is retried where it stopped, its buttons go and focus stays in its row (FAIL-05)', async () => {
 		vi.useRealTimers();
@@ -269,7 +304,7 @@ describe('DeadLettersTable: retrying a row', () => {
 			<DeadLettersTable items={[first, second]} emptyState={NOTHING_FAILED} />,
 		);
 		const [firstRow, secondRow] = screen
-			.getAllByRole('link', { name: 'AI enrichment' })
+			.getAllByRole('link', { name: /^AI enrichment ?,/ })
 			.map((link) => link.closest('tr') as HTMLElement);
 
 		await user.click(

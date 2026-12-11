@@ -67,7 +67,8 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** see one job in full, or the pipeline it belongs to.
 - **Steps:** click the job's type, or anywhere else on its row, to open the job. Click **View
   pipeline** to open its pipeline instead.
-- **Result:** the job's page, or its pipeline's page, opens.
+- **Result:** the job's page, or its pipeline's page, opens. A Ctrl-, Cmd- or Shift-click, or a
+  middle click, anywhere on the row opens the job in a new tab and leaves the list as it was.
 - **Next:** —
 - **Blocked when:** selecting text in a row doesn't open the job.
 
@@ -94,7 +95,7 @@ The browser tab reads "Jobs · Relay".
 | Status   | Column | Always      | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with "Attempt {n} of {max}" once an attempt has failed · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                       |
 | Progress | Column | Conditional | "{done} of {total}" with a bar; "{n} rows read" or "{n} processed" when the job reports no total; "Stopped at …" for a cancelled job. The job's own progress message, when it has one, shows under it. Empty when the job reports no progress |
 | Attempts | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                             |
-| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"). Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                    |
+| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                             |
 | Pipeline | Column | Conditional | **View pipeline**, a link to the pipeline the job belongs to. Empty for a job outside a pipeline                                                                                                                                              |
 
 ## States & messages
@@ -110,13 +111,14 @@ The browser tab reads "Jobs · Relay".
 | Error        | too many requests                                                      | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
 | Error        | Relay is unavailable                                                   | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
 | Error        | Relay doesn't answer at all                                            | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
-| Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again                                                                                                                                 |
+| Error        | loading older jobs fails                                               | the jobs already shown stay; the error, its reference and **Retry** show under them, and **Load more** asks for the same jobs again, or, after too many requests, can't be pressed until the wait ends; then screen readers hear "You can try again now."           |
 | Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                                                                                                                                 |
 | Ignored      | the address asks for Mock job or Charge where test jobs are off        | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                         |
 
-**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each
-**View pipeline** names its row for them ("View pipeline for the Import job created 3 minutes
-ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
+**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each job's
+type link adds its status and when it was created for them ("Import, Running, created 3 minutes
+ago"), and each **View pipeline** names its row ("View pipeline for the Import job created 3
+minutes ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
 shown, more to load.", "No jobs to show.").
 
 ## Known limitations

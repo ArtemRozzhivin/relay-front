@@ -89,6 +89,7 @@ describe('JobsTable', () => {
 	afterEach(() => {
 		document.removeEventListener('click', stopNavigation);
 		vi.useRealTimers();
+		vi.restoreAllMocks();
 	});
 
 	it('WHEN a page loads THEN each row shows type, status, progress, attempts "n of m" and the relative created time (JOBS-02, X-TIME-01)', async () => {
@@ -117,7 +118,7 @@ describe('JobsTable', () => {
 			'Pipeline',
 		]);
 		expect(cellsOf(row)).toStrictEqual([
-			'Mock job',
+			'Mock job, Running, created 3 minutes ago',
 			'Running',
 			'1 of 3',
 			'1 of 5',
@@ -171,19 +172,58 @@ describe('JobsTable', () => {
 		);
 	});
 
-	it('WHEN a page loads THEN each row links to its job details (JOBS-03)', async () => {
-		const [first, second] = [job({ type: 'MOCK' }), job({ type: 'CHARGE' })];
+	it('WHEN the list sits idle THEN the created time and the hidden text built from it move on each minute (X-TIME-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		answerJobs({
+			first: {
+				items: [
+					job({
+						type: 'import.csv',
+						pipelineId: fakeUuid(),
+						createdAt: minutesAgo(3),
+					}),
+				],
+				next: null,
+			},
+		});
+		renderTable();
+		const row = await rowOf('3 minutes ago');
+
+		act(() => vi.advanceTimersByTime(10 * MINUTE));
+
+		expect(within(row).getByText('13 minutes ago')).toBeInTheDocument();
+		expect(
+			within(row).getByRole('link', {
+				name: /^Import ?, Waiting, created 13 minutes ago$/,
+			}),
+		).toBeInTheDocument();
+		expect(
+			within(row).getByRole('link', {
+				name: 'View pipeline for the Import job created 13 minutes ago',
+			}),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN a page loads THEN each row links to its job details, named for screen readers by its type, status and when it was created (JOBS-03)', async () => {
+		const [first, second] = [
+			job({ type: 'MOCK', status: 'RUNNING', createdAt: minutesAgo(3) }),
+			job({ type: 'CHARGE', status: 'SUCCEEDED', createdAt: minutesAgo(5) }),
+		];
 		answerJobs({ first: { items: [first, second], next: null } });
 
 		renderTable();
 
+		// jsdom puts a space between the visible type and the hidden text that follows it.
 		expect(
-			await screen.findByRole('link', { name: 'Mock job' }),
+			await screen.findByRole('link', {
+				name: /^Mock job ?, Running, created 3 minutes ago$/,
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(first.id));
-		expect(screen.getByRole('link', { name: 'Charge' })).toHaveAttribute(
-			'href',
-			ROUTING_PATH.JOB_DETAILS(second.id),
-		);
+		expect(
+			screen.getByRole('link', {
+				name: /^Charge ?, Done, created 5 minutes ago$/,
+			}),
+		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(second.id));
 	});
 
 	it('WHEN a cell outside the links is clicked THEN the row follows its job link', async () => {
@@ -192,7 +232,7 @@ describe('JobsTable', () => {
 		renderTable();
 		const row = await rowOf('Mock job');
 		const followed = clicksOn(
-			within(row).getByRole('link', { name: 'Mock job' }),
+			within(row).getByRole('link', { name: /^Mock job ?,/ }),
 		);
 
 		await user.click(within(row).getByText('1 of 5'));
@@ -200,12 +240,57 @@ describe('JobsTable', () => {
 		expect(followed).toHaveBeenCalledTimes(1);
 	});
 
+	it.each([
+		['Ctrl', { ctrlKey: true }],
+		['Cmd', { metaKey: true }],
+		['Shift', { shiftKey: true }],
+	])(
+		'WHEN a cell outside the links is %s-clicked THEN the job opens in a new tab and this tab keeps the list',
+		async (_, modifier) => {
+			const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+			const shown = job({ status: 'RUNNING' });
+			answerJobs({ first: { items: [shown], next: null } });
+			renderTable();
+			const row = await rowOf('Mock job');
+			const followed = clicksOn(
+				within(row).getByRole('link', { name: /^Mock job/ }),
+			);
+
+			fireEvent.click(within(row).getByText('1 of 5'), modifier);
+
+			expect(opened).toHaveBeenCalledExactlyOnceWith(
+				ROUTING_PATH.JOB_DETAILS(shown.id),
+				'_blank',
+				'noopener',
+			);
+			expect(followed).not.toHaveBeenCalled();
+		},
+	);
+
+	it('WHEN a cell outside the links is middle-clicked THEN the job opens in a new tab, and a right click opens nothing', async () => {
+		const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+		const shown = job({ status: 'RUNNING' });
+		answerJobs({ first: { items: [shown], next: null } });
+		renderTable();
+		const cell = within(await rowOf('Mock job')).getByText('1 of 5');
+
+		fireEvent(cell, new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+		expect(opened).not.toHaveBeenCalled();
+
+		fireEvent(cell, new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+		expect(opened).toHaveBeenCalledExactlyOnceWith(
+			ROUTING_PATH.JOB_DETAILS(shown.id),
+			'_blank',
+			'noopener',
+		);
+	});
+
 	it('WHEN the click ends a text selection in the row THEN the job is not opened', async () => {
 		answerJobs({ first: { items: [job({ status: 'RUNNING' })], next: null } });
 		renderTable();
 		const row = await rowOf('Mock job');
 		const followed = clicksOn(
-			within(row).getByRole('link', { name: 'Mock job' }),
+			within(row).getByRole('link', { name: /^Mock job ?,/ }),
 		);
 		const selection = vi
 			.spyOn(window, 'getSelection')
@@ -246,7 +331,7 @@ describe('JobsTable', () => {
 		).toBeNull();
 
 		const jobFollowed = clicksOn(
-			within(pipelineRow).getByRole('link', { name: 'Import' }),
+			within(pipelineRow).getByRole('link', { name: /^Import ?,/ }),
 		);
 		const pipelineFollowed = clicksOn(pipelineLink);
 		await user.click(pipelineLink);
@@ -257,12 +342,14 @@ describe('JobsTable', () => {
 
 	it('WHEN Load more is clicked THEN the next page is asked with the cursor and its rows append in order (X-LIST-01)', async () => {
 		const user = userEvent.setup();
+		const [mock, charge, imported] = [
+			job({ type: 'MOCK' }),
+			job({ type: 'CHARGE' }),
+			job({ type: 'import.csv' }),
+		];
 		const searches = answerJobs({
-			first: {
-				items: [job({ type: 'MOCK' }), job({ type: 'CHARGE' })],
-				next: 'c1',
-			},
-			c1: { items: [job({ type: 'import.csv' })], next: null },
+			first: { items: [mock, charge], next: 'c1' },
+			c1: { items: [imported], next: null },
 		});
 		renderTable();
 		await screen.findByText('Mock job');
@@ -272,9 +359,11 @@ describe('JobsTable', () => {
 		await screen.findByText('Import');
 		expect(
 			screen
-				.getAllByRole('link', { name: /Mock job|Charge|Import/ })
-				.map((link) => link.textContent),
-		).toStrictEqual(['Mock job', 'Charge', 'Import']);
+				.getAllByRole('link', { name: /^(Mock job|Charge|Import) ?,/ })
+				.map((link) => link.getAttribute('href')),
+		).toStrictEqual(
+			[mock, charge, imported].map(({ id }) => ROUTING_PATH.JOB_DETAILS(id)),
+		);
 		expect(searches).toStrictEqual(['', '?cursor=c1']);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
@@ -521,30 +610,47 @@ describe('JobsTable', () => {
 		expect(calls).toBe(2);
 	});
 
-	it('WHEN Load more answers 429 with Retry-After THEN the rows stay and the wait counts down under them with Retry disabled (X-429-01)', async () => {
+	it('WHEN Load more answers 429 with Retry-After THEN the rows stay, the wait counts down under them, and neither Retry nor Load more sends anything until it ends (X-429-01)', async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let nextPageAsks = 0;
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) =>
-				new URL(request.url).searchParams.has('cursor')
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				if (!new URL(request.url).searchParams.has('cursor')) {
+					return ok(page([job()], 'c1'));
+				}
+				nextPageAsks += 1;
+				return nextPageAsks === 1
 					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 							headers: { 'Retry-After': '45' },
 						})
-					: ok(page([job()], 'c1')),
-			),
+					: ok(page([job({ type: 'CHARGE' })]));
+			}),
 		);
 		renderTable();
 		await screen.findByText('Mock job');
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
 
-		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+		fireEvent.click(loadMore);
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('Too many requests — try again in 45 s.');
 		expect(
 			within(alert).getByRole('button', { name: 'Retry' }),
 		).toHaveAttribute('aria-disabled', 'true');
+		expect(loadMore).toHaveAttribute('aria-disabled', 'true');
 		expect(screen.getByText('Mock job')).toBeInTheDocument();
 
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 44 s.');
+		fireEvent.click(loadMore);
+		await act(() => Promise.resolve());
+		expect(nextPageAsks).toBe(1);
+
+		act(() => vi.advanceTimersByTime(44_000));
+		expect(loadMore).toHaveAttribute('aria-disabled', 'false');
+		fireEvent.click(loadMore);
+
+		expect(await screen.findByText('Charge')).toBeInTheDocument();
+		expect(nextPageAsks).toBe(2);
 	});
 });

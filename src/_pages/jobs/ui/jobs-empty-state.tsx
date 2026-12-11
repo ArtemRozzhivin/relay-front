@@ -8,14 +8,16 @@ import { ROUTING_PATH } from '@/shared/config';
 import { useFocusRescue } from '@/shared/lib/hooks';
 import { Button, EmptyState } from '@/shared/ui';
 
+import { JOBS_COPY } from '../config';
+
 export function NoJobsYet(): JSX.Element {
 	return (
 		<EmptyState
-			title="No jobs yet"
-			description="Start an import and its jobs show up here as they run."
+			title={JOBS_COPY.noJobs}
+			description={JOBS_COPY.noJobsDescription}
 			action={
 				<Button asChild>
-					<Link href={ROUTING_PATH.IMPORTS.NEW}>Start an import</Link>
+					<Link href={ROUTING_PATH.IMPORTS.NEW}>{JOBS_COPY.startImport}</Link>
 				</Button>
 			}
 		/>
@@ -34,8 +36,8 @@ export function NoMatchingJobs({
 	return (
 		<EmptyState
 			icon={SearchX}
-			title="No jobs match these filters"
-			description="Try another status or type, or clear the filters."
+			title={JOBS_COPY.noMatchingJobs}
+			description={JOBS_COPY.noMatchingJobsDescription}
 			action={
 				<Button
 					ref={rescueFocus}
@@ -43,7 +45,7 @@ export function NoMatchingJobs({
 					variant="outline"
 					onClick={onClearFilters}
 				>
-					Clear filters
+					{JOBS_COPY.clearFilters}
 				</Button>
 			}
 		/>

@@ -11,16 +11,25 @@ import {
 } from '@/entities/product';
 
 import { rateLimitWait } from '@/shared/api';
-import { Container, ErrorState, H1, LoadMoreButton } from '@/shared/ui';
+import {
+	Container,
+	ErrorState,
+	H1,
+	LoadMoreButton,
+	TableSkeleton,
+} from '@/shared/ui';
 
-import { PRODUCTS_COPY, PRODUCTS_PAGE_SIZE } from '../config';
+import {
+	PRODUCTS_COPY,
+	PRODUCTS_PAGE_SIZE,
+	PRODUCTS_TABLE_COLUMNS,
+} from '../config';
 import { areProductsProcessing, filterProducts } from '../lib';
 import { useRefetchOnExpiry } from '../model';
 import { ProductDetailsModal } from './product-details-modal';
 import { NoMatchingProducts, NoProductsYet } from './products-empty-state';
 import { ProductsFilter } from './products-filter';
 import { ProductsTable } from './products-table';
-import { ProductsTableSkeleton } from './products-table-skeleton';
 import { StatusExplainer } from './status-explainer';
 
 const PRODUCTS_QUERY: GetProductsArgs = { limit: PRODUCTS_PAGE_SIZE };
@@ -54,7 +63,14 @@ export function ProductsPage(): JSX.Element {
 	const opened = products.find((product) => product.id === openId) ?? null;
 
 	const renderList = (): JSX.Element => {
-		if (isLoading) return <ProductsTableSkeleton />;
+		if (isLoading) {
+			return (
+				<TableSkeleton
+					columns={PRODUCTS_TABLE_COLUMNS}
+					loadingLabel={PRODUCTS_COPY.loading}
+				/>
+			);
+		}
 
 		if (products.length === 0) {
 			return error ? (
@@ -104,6 +120,8 @@ export function ProductsPage(): JSX.Element {
 					isRefreshing={isRefreshing}
 					onLoadMore={loadMore}
 					loadedCount={products.length}
+					retryAfterSeconds={rateLimitWait(error)}
+					requestId={error?.requestId}
 					className="self-center"
 				/>
 			</div>

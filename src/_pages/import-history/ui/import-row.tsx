@@ -1,37 +1,21 @@
 'use client';
 
-import type { JSX } from 'react';
+import { type JSX, memo } from 'react';
 
 import { type Job, JobStatusBadge } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatCount, formatDateTime, formatRelativeTime } from '@/shared/lib';
 import {
-	TableCell,
-	TableRow,
-	Text,
-	TextLink,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@/shared/ui';
+	formatCount,
+	formatRelativeTime,
+	RELATIVE_TIME_REFRESH_MS,
+} from '@/shared/lib';
+import { useNow } from '@/shared/lib/hooks';
+import { RelativeTime, TableCell, TableRow, Text, TextLink } from '@/shared/ui';
 
 import { IMPORT_HISTORY_COPY } from '../config';
 import { importCounts, importFileName } from '../lib';
 import { ImportPipelineStatus } from './import-pipeline-status';
-
-function CreatedAt({ iso }: { iso: string }): JSX.Element {
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Text as="span" tabIndex={0}>
-					<time dateTime={iso}>{formatRelativeTime(iso)}</time>
-				</Text>
-			</TooltipTrigger>
-			<TooltipContent>{formatDateTime(iso)}</TooltipContent>
-		</Tooltip>
-	);
-}
 
 function Count({ value }: { value: number | undefined }): JSX.Element | null {
 	return value === undefined ? null : (
@@ -45,7 +29,11 @@ type ImportRowProps = {
 	job: Job;
 };
 
-export function ImportRow({ job }: ImportRowProps): JSX.Element {
+export const ImportRow = memo(function ImportRow({
+	job,
+}: ImportRowProps): JSX.Element {
+	// The links' hidden row name says how long ago it started.
+	useNow(RELATIVE_TIME_REFRESH_MS);
 	const fileName = importFileName(job);
 	const counts = importCounts(job);
 	const { pipelineId } = job;
@@ -72,7 +60,7 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 				</Text>
 			</TableCell>
 			<TableCell>
-				<CreatedAt iso={job.createdAt} />
+				<RelativeTime iso={job.createdAt} />
 			</TableCell>
 			<TableCell>
 				<Count value={counts?.imported} />
@@ -107,4 +95,4 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 			</TableCell>
 		</TableRow>
 	);
-}
+});
