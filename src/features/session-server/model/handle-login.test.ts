@@ -349,7 +349,7 @@ describe('handleLogin', () => {
 			offContract(() => HttpResponse.json(loginAnswer())),
 		],
 	])(
-		'WHEN %s THEN 503 SERVICE_UNAVAILABLE and no cookie',
+		'WHEN %s THEN 503 SERVICE_UNAVAILABLE with a cause-neutral message, and no cookie',
 		async (_label, resolver) => {
 			answerLogin(resolver);
 
@@ -357,7 +357,10 @@ describe('handleLogin', () => {
 
 			expect(response.status).toBe(503);
 			const body: ApiErrorResponse = await response.json();
-			expect(body.error.code).toBe(API_ERROR_CODES.SERVICE_UNAVAILABLE);
+			expect(body.error).toStrictEqual({
+				code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+				message: 'Relay gave no usable answer',
+			});
 			expect(body.requestId).toMatch(/^[0-9a-f-]{36}$/);
 			expect(response.cookies.get('relay_rt')).toBeUndefined();
 		},

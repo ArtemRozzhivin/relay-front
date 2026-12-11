@@ -78,9 +78,11 @@ export const forbiddenOriginResponse = (): NextResponse =>
 		'Origin missing or not this app',
 	);
 
-export const relayUnavailableResponse = (): NextResponse =>
+export const relayUnavailableResponse = (
+	message = 'Relay gave no usable answer',
+): NextResponse =>
 	sessionErrorResponse(
 		HTTP_STATUS_CODES.SERVICE_UNAVAILABLE,
 		API_ERROR_CODES.SERVICE_UNAVAILABLE,
-		'Relay did not answer with an envelope',
+		message,
 	);
