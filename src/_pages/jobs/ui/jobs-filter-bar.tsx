@@ -14,6 +14,8 @@ import {
 import { cn } from '@/shared/lib';
 import { FilterSelect } from '@/shared/ui';
 
+import { JOBS_COPY } from '../config';
+
 type JobsFilterBarProps = {
 	status: JobStatus | undefined;
 	type: JobType | undefined;
@@ -32,20 +34,20 @@ export function JobsFilterBar({
 	return (
 		<div
 			role="group"
-			aria-label="Filters"
+			aria-label={JOBS_COPY.filters}
 			className={cn('flex flex-wrap gap-4', className)}
 		>
 			<FilterSelect
-				label="Status"
-				anyLabel="Any status"
+				label={JOBS_COPY.status}
+				anyLabel={JOBS_COPY.anyStatus}
 				values={JOB_STATUSES}
 				labels={JOB_STATUS_LABELS}
 				value={status}
 				onChange={onStatusChange}
 			/>
 			<FilterSelect
-				label="Type"
-				anyLabel="Any type"
+				label={JOBS_COPY.type}
+				anyLabel={JOBS_COPY.anyType}
 				values={pickableJobTypes()}
 				labels={JOB_TYPE_LABELS}
 				value={type}
