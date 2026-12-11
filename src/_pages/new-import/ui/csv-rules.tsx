@@ -30,9 +30,7 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 			aria-labelledby={headingId}
 			className={cn('flex flex-col gap-4', className)}
 		>
-			<H2 id={headingId} className="text-xl">
-				{COPY.rulesTitle}
-			</H2>
+			<H2 id={headingId}>{COPY.rulesTitle}</H2>
 			<div className="flex flex-col items-start gap-2">
 				<Text size="sm" variant="secondary">
 					{COPY.sampleNote}
@@ -45,7 +43,7 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 				</Button>
 			</div>
 			<RuleList rules={COPY.rules} />
-			<H3 className="text-base">{COPY.reimportTitle}</H3>
+			<H3>{COPY.reimportTitle}</H3>
 			<RuleList rules={COPY.reimport} />
 		</section>
 	);

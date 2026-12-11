@@ -41,7 +41,7 @@ function SummaryCard({ title, children }: SummaryCardProps): JSX.Element {
 		<Card size="sm" className="h-full">
 			<CardHeader>
 				<CardTitle>
-					<H3 className="text-base">{title}</H3>
+					<H3>{title}</H3>
 				</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">{children}</CardContent>
@@ -185,9 +185,7 @@ export function PipelineSummary({
 	return (
 		<section aria-labelledby={headingId} className="flex flex-col gap-4">
 			<div className="flex flex-col gap-1">
-				<H2 id={headingId} className="text-xl">
-					{COPY.summary}
-				</H2>
+				<H2 id={headingId}>{COPY.summary}</H2>
 				<Text variant="secondary">{COPY.summaryNote}</Text>
 			</div>
 			<div className="grid gap-4 md:grid-cols-3">

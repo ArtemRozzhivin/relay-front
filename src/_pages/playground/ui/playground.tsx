@@ -11,7 +11,7 @@ export function PlaygroundPage(): JSX.Element {
 		<main className="py-16">
 			<Container className="flex flex-col gap-8">
 				<div className="flex flex-col gap-2">
-					<H1 className="text-3xl">Playground</H1>
+					<H1>Playground</H1>
 					<Text variant="secondary">
 						Start test jobs to see how Relay runs work: retries, progress,
 						cancelling, and requests that take effect exactly once. Relay

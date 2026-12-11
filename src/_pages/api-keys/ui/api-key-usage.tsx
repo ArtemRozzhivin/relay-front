@@ -47,9 +47,7 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 			<Card>
 				<CardHeader>
 					<CardTitle>
-						<H2 id={USAGE_HEADING_ID} className="text-xl">
-							Using your key
-						</H2>
+						<H2 id={USAGE_HEADING_ID}>Using your key</H2>
 					</CardTitle>
 					<CardDescription>
 						Your scripts send the key with every request to Relay at{' '}
@@ -67,7 +65,7 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 						<code>{AUTHORIZATION_HEADER}</code>
 					</pre>
 					<div className="flex flex-col gap-3">
-						<H3 className="text-base">What a key may do</H3>
+						<H3>What a key may do</H3>
 						<dl className="flex flex-col gap-2">
 							{API_KEY_SCOPES.map((scope) => (
 								<div
@@ -91,7 +89,7 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 						</Text>
 					</div>
 					<div className="flex flex-col gap-3">
-						<H3 className="text-base">Example</H3>
+						<H3>Example</H3>
 						<Text>
 							List your newest job, with a key that can Read. Put your key in
 							the <code className="font-mono">RELAY_API_KEY</code> environment

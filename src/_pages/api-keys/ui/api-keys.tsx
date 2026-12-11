@@ -26,7 +26,7 @@ export function ApiKeysPage(): JSX.Element {
 		<main className="py-16">
 			<Container className="flex flex-col gap-8">
 				<div className="flex flex-col gap-2">
-					<H1 className="text-3xl">API keys</H1>
+					<H1>API keys</H1>
 					<Text variant="secondary">
 						A key lets your own scripts call Relay without your password.
 					</Text>
@@ -35,9 +35,7 @@ export function ApiKeysPage(): JSX.Element {
 					<Card>
 						<CardHeader>
 							<CardTitle>
-								<H2 id={KEYS_HEADING_ID} className="text-xl">
-									Your keys
-								</H2>
+								<H2 id={KEYS_HEADING_ID}>Your keys</H2>
 							</CardTitle>
 							<CardDescription>
 								You can hold one active key at a time. To rotate it, revoke the
