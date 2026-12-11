@@ -22,6 +22,12 @@ function renderBadge(status: SocketStatus) {
 }
 
 describe('ConnectionBadge', () => {
+	it('WHEN a menu or dialog aria-hides the page THEN the badge region stays exposed as aria-live', () => {
+		renderBadge('live');
+
+		expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+	});
+
 	it.each<[SocketStatus, string]>([
 		['live', 'Live'],
 		['reconnecting', 'Reconnecting…'],
