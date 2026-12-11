@@ -16,6 +16,7 @@ function relayError(overrides: Partial<RelayError>): RelayError {
 		details: [],
 		requestId: 'req-1',
 		retryAfterSeconds: null,
+		receivedAt: null,
 		isCap: false,
 		...overrides,
 	};

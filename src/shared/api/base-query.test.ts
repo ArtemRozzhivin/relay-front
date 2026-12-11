@@ -8,6 +8,7 @@ import { server } from '@/shared/api/msw/server';
 import {
 	API_ROUTES,
 	getPublicApiBaseUrl,
+	RATE_LIMIT_FALLBACK_MESSAGE,
 	SESSION_ROUTES,
 } from '@/shared/config';
 
@@ -295,7 +296,7 @@ describe('baseQuery — errors', () => {
 		});
 	});
 
-	it('WHEN a 429 carries Retry-After THEN retryAfterSeconds holds it and it is no cap', async () => {
+	it('WHEN a 429 carries Retry-After THEN retryAfterSeconds holds it, dated by when it came, and it is no cap', async () => {
 		server.use(
 			http.post(`${API_URL}${API_ROUTES.JOBS.CREATE}`, () =>
 				fail(
@@ -307,6 +308,7 @@ describe('baseQuery — errors', () => {
 			),
 		);
 
+		const sentAt = Date.now();
 		const result = await baseQuery(
 			{ url: API_ROUTES.JOBS.CREATE, method: 'POST', body: { type: 'MOCK' } },
 			fakeApi(),
@@ -314,12 +316,15 @@ describe('baseQuery — errors', () => {
 		);
 
 		expect(result.error?.retryAfterSeconds).toBe(42);
+		expect(result.error?.receivedAt).toBeGreaterThanOrEqual(sentAt);
+		expect(result.error?.receivedAt).toBeLessThanOrEqual(Date.now());
 		expect(getRelayError(result.error)).toMatchObject({
 			kind: 'api',
 			code: 'TOO_MANY_REQUESTS',
 			retryAfterSeconds: 42,
+			receivedAt: result.error?.receivedAt,
 			isCap: false,
-			message: 'Too many requests — try again in 42 s.',
+			message: RATE_LIMIT_FALLBACK_MESSAGE,
 		});
 	});
 

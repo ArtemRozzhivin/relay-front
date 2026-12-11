@@ -3,6 +3,7 @@ import {
 	REFRESH_CLIENT_TIMEOUT_MS,
 	SESSION_ROUTES,
 } from '@/shared/config';
+import { isRecord, isText } from '@/shared/lib';
 import type { SignedIn } from '@/shared/types';
 
 import { setAccessToken } from './access-token';
@@ -13,14 +14,8 @@ import { resetSessionLockForTests, withSessionLock } from './session-lock';
 // Shared by every caller while pending: a second refresh would spend the single-use cookie again.
 let inFlight: Promise<RefreshResult> | null = null;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null;
-
-const isText = (value: unknown): value is string =>
-	typeof value === 'string' && value !== '';
-
 function readSignedIn(body: unknown): SignedIn | null {
-	if (!isObject(body) || !isText(body.accessToken) || !isObject(body.user)) {
+	if (!isRecord(body) || !isText(body.accessToken) || !isRecord(body.user)) {
 		return null;
 	}
 

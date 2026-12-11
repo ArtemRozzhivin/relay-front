@@ -1,4 +1,6 @@
-export type AuthRole = 'USER' | 'ADMIN';
+export const AUTH_ROLES = ['USER', 'ADMIN'] as const;
+
+export type AuthRole = (typeof AUTH_ROLES)[number];
 
 export type AuthUser = {
 	id: string;

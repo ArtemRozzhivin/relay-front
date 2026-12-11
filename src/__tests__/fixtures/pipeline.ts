@@ -1,4 +1,5 @@
 import type {
+	FinalPipelineStatus,
 	Pipeline,
 	PipelineJobCounts,
 	PipelineStatus,
@@ -32,8 +33,7 @@ const JOB_COUNTS: { [S in PipelineStatus]: PipelineJobCounts } = {
 	},
 };
 
-const SUMMARIES: { [S in PipelineStatus]: PipelineSummary | null } = {
-	RUNNING: null,
+const SUMMARIES: { [S in FinalPipelineStatus]: PipelineSummary } = {
 	COMPLETED: {
 		import: { rows: 120, imported: 118, invalid: 2 },
 		enrich: { batches: 6, failedBatches: 0, enriched: 118, failed: 0 },
@@ -52,8 +52,8 @@ const SUMMARIES: { [S in PipelineStatus]: PipelineSummary | null } = {
 };
 
 export function pipelineSummary(
-	status: PipelineStatus = 'COMPLETED',
-): PipelineSummary | null {
+	status: FinalPipelineStatus = 'COMPLETED',
+): PipelineSummary {
 	return structuredClone(SUMMARIES[status]);
 }
 
@@ -69,7 +69,7 @@ export function pipeline(fixture: Partial<Pipeline> = {}): Pipeline {
 		status,
 		importJobId: fakeUuid(),
 		jobs: structuredClone(JOB_COUNTS[status]),
-		summary: pipelineSummary(status),
+		summary: status === 'RUNNING' ? null : pipelineSummary(status),
 		createdAt: FIXTURE_TIMES.created,
 		finishedAt: final ? FIXTURE_TIMES.finished : null,
 		...fixture,

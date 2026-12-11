@@ -6,22 +6,23 @@ import {
 	FETCH_QUERY_ERROR_STATUS,
 	getErrorCopy,
 	HTTP_STATUS_CODES,
+	isCapErrorCode,
 	NETWORK_ERROR_MESSAGE,
 	referenceErrorMessage,
 	resolveErrorCopy,
 	UNKNOWN_ERROR_MESSAGE,
 } from '@/shared/config';
-import type { ApiError, RelayError } from '@/shared/types';
-
-export {
-	type ParsedValidationDetails,
-	parseValidationDetails,
-	type ValidationFieldError,
-} from '@/shared/lib';
+import { isRecord, trimmedText } from '@/shared/lib';
+import {
+	type ApiError,
+	RELAY_ERROR_KINDS,
+	type RelayError,
+} from '@/shared/types';
 
 export type RelayQueryError = FetchBaseQueryError & {
 	requestId: string | null;
 	retryAfterSeconds: number | null;
+	receivedAt: number;
 };
 
 export const CLIENT_ERROR_CODES = {
@@ -41,28 +42,21 @@ export type GetErrorMessageOptions = {
 	fallback?: string;
 };
 
-type Loose = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Loose =>
-	typeof value === 'object' && value !== null;
-
-const RELAY_ERROR_KINDS: ReadonlySet<unknown> = new Set([
-	'api',
-	'network',
-	'unknown',
-]);
+const RELAY_ERROR_KIND_SET: ReadonlySet<unknown> = new Set(RELAY_ERROR_KINDS);
 
 const NO_ANSWER_STATUSES: ReadonlySet<unknown> = new Set([
-	FETCH_QUERY_ERROR_STATUS,
-	'TIMEOUT_ERROR',
+	FETCH_QUERY_ERROR_STATUS.FETCH_ERROR,
+	FETCH_QUERY_ERROR_STATUS.TIMEOUT_ERROR,
 ]);
 
 const INVALID_PATH_ID_DETAIL = 'Invalid UUID';
 
+const SECOND_MS = 1000;
+
 function readEnvelope(
 	data: unknown,
 ): { error: ApiError; requestId: string | null } | null {
-	if (!isObject(data) || data.success !== false || !isObject(data.error)) {
+	if (!isRecord(data) || data.success !== false || !isRecord(data.error)) {
 		return null;
 	}
 
@@ -79,25 +73,19 @@ function readEnvelope(
 		);
 	}
 
-	const requestId =
-		typeof data.requestId === 'string' && data.requestId.trim() !== ''
-			? data.requestId.trim()
-			: null;
-
-	return { error, requestId };
+	return { error, requestId: trimmedText(data.requestId) };
 }
 
-function readCapturedRequestId(e: Loose): string | null {
-	return typeof e.requestId === 'string' && e.requestId.trim() !== ''
-		? e.requestId.trim()
-		: null;
-}
-
-function readRetryAfter(e: Loose): number | null {
+function readRetryAfter(e: Record<string, unknown>): number | null {
 	const value = e.retryAfterSeconds;
 	return typeof value === 'number' && Number.isFinite(value) && value >= 0
 		? value
 		: null;
+}
+
+function readReceivedAt(e: Record<string, unknown>): number | null {
+	const value = e.receivedAt;
+	return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function networkError(): RelayError {
@@ -109,6 +97,7 @@ function networkError(): RelayError {
 		details: [],
 		requestId: null,
 		retryAfterSeconds: null,
+		receivedAt: null,
 		isCap: false,
 	};
 }
@@ -116,6 +105,7 @@ function networkError(): RelayError {
 function unknownError(
 	status: number | null,
 	requestId: string | null,
+	receivedAt: number | null,
 ): RelayError {
 	return {
 		kind: 'unknown',
@@ -125,6 +115,7 @@ function unknownError(
 		details: [],
 		requestId,
 		retryAfterSeconds: null,
+		receivedAt,
 		isCap: false,
 	};
 }
@@ -134,30 +125,26 @@ function apiError(
 	error: ApiError,
 	requestId: string | null,
 	retryAfterSeconds: number | null,
+	receivedAt: number | null,
 ): RelayError {
 	return {
 		kind: 'api',
 		status,
 		code: error.code,
-		message: resolveErrorCopy(error.code, {
-			message: error.message,
-			retryAfterSeconds,
-		}),
+		// No Retry-After in it: a stored "in 60 s" would never count down where it is shown.
+		message: resolveErrorCopy(error.code, { message: error.message }),
 		details: error.details ?? [],
 		requestId,
 		retryAfterSeconds,
-		// Caps answer 429 without Retry-After; TOO_MANY_REQUESTS is the rate limit even without one.
-		isCap:
-			status === HTTP_STATUS_CODES.TOO_MANY_REQUESTS &&
-			retryAfterSeconds === null &&
-			error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS,
+		receivedAt,
+		isCap: isCapErrorCode(error.code),
 	};
 }
 
 export function isRelayError(value: unknown): value is RelayError {
 	return (
-		isObject(value) &&
-		RELAY_ERROR_KINDS.has(value.kind) &&
+		isRecord(value) &&
+		RELAY_ERROR_KIND_SET.has(value.kind) &&
 		typeof value.code === 'string' &&
 		typeof value.message === 'string' &&
 		Array.isArray(value.details) &&
@@ -167,7 +154,7 @@ export function isRelayError(value: unknown): value is RelayError {
 
 export function getRelayError(e: unknown): RelayError {
 	if (isRelayError(e)) return e;
-	if (!isObject(e)) return unknownError(null, null);
+	if (!isRecord(e)) return unknownError(null, null, null);
 
 	const { status } = e;
 
@@ -175,20 +162,26 @@ export function getRelayError(e: unknown): RelayError {
 
 	if (typeof status === 'number') {
 		const envelope = readEnvelope(e.data);
-		const requestId = envelope?.requestId ?? readCapturedRequestId(e);
+		const requestId = envelope?.requestId ?? trimmedText(e.requestId);
 
 		return envelope
-			? apiError(status, envelope.error, requestId, readRetryAfter(e))
-			: unknownError(status, requestId);
+			? apiError(
+					status,
+					envelope.error,
+					requestId,
+					readRetryAfter(e),
+					readReceivedAt(e),
+				)
+			: unknownError(status, requestId, readReceivedAt(e));
 	}
 
-	if (status === 'PARSING_ERROR') {
+	if (status === FETCH_QUERY_ERROR_STATUS.PARSING_ERROR) {
 		const original =
 			typeof e.originalStatus === 'number' ? e.originalStatus : null;
-		return unknownError(original, readCapturedRequestId(e));
+		return unknownError(original, trimmedText(e.requestId), readReceivedAt(e));
 	}
 
-	return unknownError(null, readCapturedRequestId(e));
+	return unknownError(null, trimmedText(e.requestId), readReceivedAt(e));
 }
 
 export function getErrorMessage(
@@ -216,9 +209,17 @@ export function isCapError(e: unknown): boolean {
 }
 
 export function rateLimitWait(error: RelayError | null): number | null {
-	return error?.code === API_ERROR_CODES.TOO_MANY_REQUESTS
-		? error.retryAfterSeconds
-		: null;
+	if (
+		error?.code !== API_ERROR_CODES.TOO_MANY_REQUESTS ||
+		error.retryAfterSeconds === null
+	) {
+		return null;
+	}
+
+	const waitedMs =
+		error.receivedAt === null ? 0 : Date.now() - error.receivedAt;
+	const left = Math.ceil(error.retryAfterSeconds - waitedMs / SECOND_MS);
+	return left > 0 ? left : null;
 }
 
 export function isNotFound(e: unknown): boolean {

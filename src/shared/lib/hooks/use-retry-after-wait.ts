@@ -9,9 +9,10 @@ export function useRetryAfterWait(
 	answerId: string | null | undefined,
 ): number {
 	const { remaining, start, reset } = useRetryAfterCountdown();
+	// Keyed by the answer alone: the seconds left shrink between renders, a new 429 has a new id.
 	const waitKey =
 		retryAfterSeconds != null && retryAfterSeconds > 0
-			? `${answerId ?? ''}:${retryAfterSeconds}`
+			? (answerId ?? '')
 			: null;
 	const [startedFor, setStartedFor] = useState<string | null>(null);
 

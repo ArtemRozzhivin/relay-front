@@ -1,3 +1,5 @@
+import { UPLOADS_PER_DAY } from '@/shared/config';
+
 export const START_IMPORT_COPY = {
 	dropTitle: 'Drop a CSV file here, or choose one',
 	dropHint: 'One .csv file with a header row, up to 50 MB.',
@@ -17,8 +19,7 @@ export const START_IMPORT_COPY = {
 	uploadProgress: 'Upload progress',
 	submitting: 'Starting the import…',
 	done: 'Import started. Opening it…',
-	slipRenewed:
-		"The upload link expired before the upload started, so a new one was used: that's another of today's 20 uploads.",
+	slipRenewed: `The upload link expired before the upload started, so a new one was used: that's another of today's ${UPLOADS_PER_DAY} uploads.`,
 	tryAgain: 'Try again',
 	lastStartUnsure: 'Your last start may have gone through. Check',
 	jobs: 'Jobs',

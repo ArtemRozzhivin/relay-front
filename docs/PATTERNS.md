@@ -150,17 +150,23 @@ toast, unless the caller handles that error code itself.
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
   success, the `RelayError` on failure. They toast a failure unless its `code`
   is in `handledCodes`, and never toast a `kind: 'network'` failure:
-  `fetchErrorToastMiddleware` (`@/shared/api`) already did.
+  `fetchErrorToastMiddleware` (`@/shared/api`) already did. Error toasts stay
+  until closed, except that one: the middleware dismisses it at the next
+  answer from Relay (data or an API error, to a query or a mutation).
 - `getRelayError(e)` (`@/shared/api`) reads any caught error into a
   `RelayError`: `kind`, `status`, `code`, `message`, `details`, `requestId`,
-  `retryAfterSeconds`, `isCap`. It never throws, and returns a `RelayError` it
-  is given as is. `Result<T>` and `RelayError` are types from `@/shared/types`:
+  `retryAfterSeconds`, `receivedAt` (when the answer came, stamped by the base
+  query; `null` without one), `isCap`. It never throws, and returns a
+  `RelayError` it is given as is. `Result<T>` and `RelayError` are types from
+  `@/shared/types`:
   `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }`.
   `RelayError.code` is always a string: the API's code for `kind: 'api'`,
   `'NETWORK_ERROR'` for `network` and `'UNKNOWN_ERROR'` for `unknown`
   (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
   works for every kind. `RelayError.message` is the shared copy **without** the
-  "Reference: …" line: show it beside the `requestId`, as `ErrorState` does.
+  "Reference: …" line: show it beside the `requestId`, as `ErrorState` does. A
+  rate limit's message names no seconds either ("Too many requests — try again
+  shortly."): a number stored with it would never count down.
 - `getErrorMessage(e, options?)` (`@/shared/api`) gives one line with the
   reference folded in, for a toast or a form. Both options are optional:
   `copy` overrides the wording per code (a string, or `(error) => string`);
@@ -173,13 +179,15 @@ toast, unless the caller handles that error code itself.
   (`ERROR_COPY`) through `getErrorMessage`, which never shows a framework
   error's raw message (Nest's "Cannot GET /x"); show `error.message` only where
   [`docs/relay/domain.md`](relay/domain.md) says to.
-- **`429`.** With `retryAfterSeconds` it is a rate limit
-  (`TOO_MANY_REQUESTS`): disable the action that hit it with
-  `useRetryAfterCountdown` (`@/shared/lib/hooks`). A query's error holds its
-  Retry the same way: pass `retryAfterSeconds={rateLimitWait(error)}` to
-  `ErrorState`. Without it, `isCap` is true:
-  an account cap; show the copy or `error.message` and **never retry on a
-  timer**. A `429` never means signed out.
+- **`429`.** `TOO_MANY_REQUESTS` is the rate limit: with `retryAfterSeconds`,
+  disable the action that hit it with `useRetryAfterCountdown`
+  (`@/shared/lib/hooks`). A query's error holds its Retry the same way: pass
+  `retryAfterSeconds={rateLimitWait(error)}` to `ErrorState`. `rateLimitWait`
+  gives the wait still left, counted from `receivedAt`, so an error shown again
+  after a remount carries on with its wait instead of starting it over. The
+  four cap codes (`CAP_ERROR_CODES`, `@/shared/config`) set `isCap`: an account
+  cap, sent without a wait; show the copy or `error.message` and **never retry
+  on a timer**. A `429` never means signed out.
 - **`401 UNAUTHORIZED`** is handled by the base query (refresh, retry once,
   or end the session) before any hook sees it. A hook never refreshes or signs
   out on its own.

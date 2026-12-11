@@ -156,19 +156,20 @@ src/shared/
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton, toast
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
-            #   (getRelayError, getErrorMessage, isCapError, isNotFound,
-            #   parseValidationDetails), fetch-error-middleware, optimistic-update;
+            #   (getRelayError, getErrorMessage, isCapError, isNotFound),
+            #   fetch-error-middleware;
             # session/: the in-memory token holder, refreshSession, withSessionLock,
             #   the cross-tab channel, sessionEnded;
             # realtime/: createRelaySocket, the socket-status slice, the
             #   invalidation batcher;
             # msw/: MSW server, default handlers and envelope helpers (tests only)
-  lib/      # server-safe barrel: cn (utils), query (compactParams),
+  lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
+            #   guards (isRecord, isText, trimmedText: for reading unknown answers),
             #   form (applyServerFieldErrors, parseValidationDetails),
             #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
             #   url (safeReturnPath), money (formatMoney), format-number
             #   (formatCount), date (format-date, format-date-time,
-            #   format-relative-time, format-duration), rtk; all format in
+            #   format-relative-time, format-duration); all format in
             #   DISPLAY_LOCALE (display-locale), with cached Intl formatters
             # hooks/: client-only, imported from @/shared/lib/hooks —
             #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
@@ -177,7 +178,8 @@ src/shared/
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
-            #   AuthUser, SignedIn, form-mode
+            #   AuthUser, SignedIn, form-mode; the unions RelayErrorKind and AuthRole
+            #   are derived from the lists RELAY_ERROR_KINDS and AUTH_ROLES
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
 
