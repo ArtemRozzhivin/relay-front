@@ -95,7 +95,7 @@ The browser tab reads "Jobs · Relay".
 | Status   | Column | Always      | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with "Attempt {n} of {max}" once an attempt has failed · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                       |
 | Progress | Column | Conditional | "{done} of {total}" with a bar; "{n} rows read" or "{n} processed" when the job reports no total; "Stopped at …" for a cancelled job. The job's own progress message, when it has one, shows under it. Empty when the job reports no progress |
 | Attempts | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                             |
-| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"). Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                    |
+| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                             |
 | Pipeline | Column | Conditional | **View pipeline**, a link to the pipeline the job belongs to. Empty for a job outside a pipeline                                                                                                                                              |
 
 ## States & messages

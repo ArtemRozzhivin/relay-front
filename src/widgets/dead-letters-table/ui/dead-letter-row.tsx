@@ -13,16 +13,9 @@ import {
 } from '@/entities/job';
 
 import { referenceErrorMessage, ROUTING_PATH } from '@/shared/config';
-import { formatDateTime, formatRelativeTime } from '@/shared/lib';
-import {
-	TableCell,
-	TableRow,
-	Text,
-	TextLink,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@/shared/ui';
+import { formatRelativeTime, RELATIVE_TIME_REFRESH_MS } from '@/shared/lib';
+import { useNow } from '@/shared/lib/hooks';
+import { RelativeTime, TableCell, TableRow, Text, TextLink } from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
 
@@ -49,21 +42,6 @@ function FailureReason({ job }: { job: Job }): JSX.Element | null {
 	);
 }
 
-function FailedAt({ iso }: { iso: string | null }): JSX.Element | null {
-	if (iso === null) return null;
-
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Text as="span" tabIndex={0}>
-					<time dateTime={iso}>{formatRelativeTime(iso)}</time>
-				</Text>
-			</TooltipTrigger>
-			<TooltipContent>{formatDateTime(iso)}</TooltipContent>
-		</Tooltip>
-	);
-}
-
 type DeadLetterRowProps = {
 	job: Job;
 	retryWarning?: ReactNode;
@@ -75,6 +53,8 @@ export function DeadLetterRow({
 	retryWarning,
 	showPipelineLink = true,
 }: DeadLetterRowProps): JSX.Element {
+	// The row's name for screen readers says how long ago it failed.
+	useNow(RELATIVE_TIME_REFRESH_MS);
 	const failedAgo =
 		job.finishedAt === null
 			? ''
@@ -95,7 +75,7 @@ export function DeadLetterRow({
 				<AttemptsLabel job={job} />
 			</TableCell>
 			<TableCell className="align-top">
-				<FailedAt iso={job.finishedAt} />
+				{job.finishedAt === null ? null : <RelativeTime iso={job.finishedAt} />}
 			</TableCell>
 			{showPipelineLink ? (
 				<TableCell className="align-top">

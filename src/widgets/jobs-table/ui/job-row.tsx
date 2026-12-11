@@ -12,31 +12,11 @@ import {
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDateTime, formatRelativeTime } from '@/shared/lib';
-import {
-	TableCell,
-	TableRow,
-	Text,
-	TextLink,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@/shared/ui';
+import { formatRelativeTime, RELATIVE_TIME_REFRESH_MS } from '@/shared/lib';
+import { useNow } from '@/shared/lib/hooks';
+import { RelativeTime, TableCell, TableRow, Text, TextLink } from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
-
-function CreatedAt({ iso }: { iso: string }): JSX.Element {
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Text as="span" tabIndex={0}>
-					<time dateTime={iso}>{formatRelativeTime(iso)}</time>
-				</Text>
-			</TooltipTrigger>
-			<TooltipContent>{formatDateTime(iso)}</TooltipContent>
-		</Tooltip>
-	);
-}
 
 type JobRowProps = {
 	job: Job;
@@ -47,6 +27,8 @@ const MIDDLE_BUTTON = 1;
 export function JobRow({ job }: JobRowProps): JSX.Element {
 	const jobLinkRef = useRef<HTMLAnchorElement>(null);
 	const href = ROUTING_PATH.JOB_DETAILS(job.id);
+	// The hidden link text below says how long ago too.
+	useNow(RELATIVE_TIME_REFRESH_MS);
 
 	const openJob = (event: MouseEvent<HTMLTableRowElement>): void => {
 		// A link in the row navigates on its own, a modified click included.
@@ -91,7 +73,7 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 				<AttemptsLabel job={job} />
 			</TableCell>
 			<TableCell>
-				<CreatedAt iso={job.createdAt} />
+				<RelativeTime iso={job.createdAt} />
 			</TableCell>
 			<TableCell>
 				{job.pipelineId === null ? null : (

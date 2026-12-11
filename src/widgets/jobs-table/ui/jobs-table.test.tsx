@@ -172,6 +172,33 @@ describe('JobsTable', () => {
 		);
 	});
 
+	it('WHEN the list sits idle THEN the created time and the hidden text built from it move on each minute (X-TIME-01)', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		answerJobs({
+			first: {
+				items: [
+					job({
+						type: 'import.csv',
+						pipelineId: fakeUuid(),
+						createdAt: minutesAgo(3),
+					}),
+				],
+				next: null,
+			},
+		});
+		renderTable();
+		const row = await rowOf('3 minutes ago');
+
+		act(() => vi.advanceTimersByTime(10 * MINUTE));
+
+		expect(within(row).getByText('13 minutes ago')).toBeInTheDocument();
+		expect(
+			within(row).getByRole('link', {
+				name: 'View pipeline for the Import job created 13 minutes ago',
+			}),
+		).toBeInTheDocument();
+	});
+
 	it('WHEN a page loads THEN each row links to its job details (JOBS-03)', async () => {
 		const [first, second] = [job({ type: 'MOCK' }), job({ type: 'CHARGE' })];
 		answerJobs({ first: { items: [first, second], next: null } });

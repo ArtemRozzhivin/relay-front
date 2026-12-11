@@ -156,7 +156,8 @@ src/shared/
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
             #   CopyableReference (a request id or reference with its copy button), toast,
             #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
-            #   destructive message box)
+            #   destructive message box), RelativeTime ("3 minutes ago" with the date in a tooltip,
+            #   refreshed each minute)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound),
@@ -179,7 +180,7 @@ src/shared/
             #   use-focus-first-invalid (a form's first invalid field, once its
             #   error renders), use-focus-rescue, use-return-focus (focus that
             #   would fall to the body), use-idempotency-key, use-retry-after-countdown,
-            #   use-retry-after-wait
+            #   use-retry-after-wait, use-now (the time, moved on by one shared timer per interval)
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH), page-titles (PAGE_TITLES),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status,
