@@ -43,6 +43,7 @@ import {
 	OFFLINE_AFTER_MS,
 	REFRESH_RETRY_MS,
 	SESSION_ROUTES,
+	SOCKET_RETRY_MAX_MS,
 	SOCKET_UNAVAILABLE_RETRY_MS,
 } from '@/shared/config';
 import type { Page } from '@/shared/types';
@@ -67,7 +68,6 @@ import {
 } from '@/__tests__/mocks/socket-io-client';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
-import { SOCKET_RETRY_MAX_MS } from './realtime/config';
 import { RealtimeProvider } from './realtime-provider';
 
 vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'));

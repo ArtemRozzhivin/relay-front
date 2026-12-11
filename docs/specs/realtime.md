@@ -136,10 +136,11 @@ server runs 4.8 too, `relay-api/package.json:66`, `docs/relay/integration.md:128
      - **`'signed-out'`** → clear the token and `sessionEnded({ reason: 'expired' })`; the
        session's change of status then tears the socket down ([§1](#1-lifecycle) step 6).
      - **`'unavailable'`** → `socket.connect()` after the backoff.
-  4. **The backoff** waits `SOCKET_UNAVAILABLE_RETRY_MS` (5 s), then doubles each time (10 s,
-     20 s, 40 s) up to 60 s (`src/app/providers/realtime/config.ts`). Every `connect` resets the
-     backoff and the 15 s limit. So a handshake that keeps being refused costs a refresh at most
-     every 15 s, and about one a minute once the backoff reaches 60 s.
+  4. **The backoff** waits `SOCKET_UNAVAILABLE_RETRY_MS` (5 s), then multiplies by
+     `SOCKET_RETRY_FACTOR` (2) each time (10 s, 20 s, 40 s) up to `SOCKET_RETRY_MAX_MS` (60 s), all
+     in `src/shared/config/realtime.ts`. Every `connect` resets the backoff and the 15 s limit. So
+     a handshake that keeps being refused costs a refresh at most every 15 s, and about one a
+     minute once the backoff reaches 60 s.
 - **Any other message** (`xhr poll error`, `websocket error`, `timeout`; an origin missing from the
   API's `CORS_ORIGINS` looks like this too): the Manager keeps retrying with backoff
   (`socket.js:435-438`, `manager.js:318-355`). The provider does nothing but re-derive the state.
@@ -557,8 +558,6 @@ Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
 - `realtime/invalidation-window.ts` — `windowFor` (L26): `{Job,'LIST'}` from
   `selectLoadedJobListPages`, `{Product,'LIST'}` from `selectLoadedProductPages`, read from the
   store when the tag becomes pending; every other tag `INVALIDATION_BATCH_MS`.
-- `realtime/config.ts` — the provider's retry backoff: `SOCKET_RETRY_FIRST_MS`
-  (`SOCKET_UNAVAILABLE_RETRY_MS`, 5 s), `SOCKET_RETRY_FACTOR` (2), `SOCKET_RETRY_MAX_MS` (60 s).
 
 **Opening a connection:** `createRelaySocket()` (typed with `job.updated` only, so nothing can be
 emitted), one `createInvalidationBatcher({ dispatch: store.dispatch, windowFor })`, the listeners,

@@ -26,13 +26,14 @@ import {
 	socketReconnectFailed,
 	socketStatusRederived,
 } from '@/shared/api';
-import { OFFLINE_AFTER_MS, REFRESH_RETRY_MS } from '@/shared/config';
-
 import {
+	OFFLINE_AFTER_MS,
+	REFRESH_RETRY_MS,
 	SOCKET_RETRY_FACTOR,
-	SOCKET_RETRY_FIRST_MS,
 	SOCKET_RETRY_MAX_MS,
-} from './config';
+	SOCKET_UNAVAILABLE_RETRY_MS,
+} from '@/shared/config';
+
 import { invalidationWindowFor } from './invalidation-window';
 
 type RelayServerEvents = {
@@ -95,7 +96,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	function connectLater(): void {
 		clearTimeout(retry);
 		const delay = Math.min(
-			SOCKET_RETRY_FIRST_MS * SOCKET_RETRY_FACTOR ** retries,
+			SOCKET_UNAVAILABLE_RETRY_MS * SOCKET_RETRY_FACTOR ** retries,
 			SOCKET_RETRY_MAX_MS,
 		);
 		retries += 1;
