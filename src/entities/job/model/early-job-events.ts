@@ -1,7 +1,7 @@
 import { jobEventFields } from '../lib/job-event-fields';
-import { isJobFinal } from '../lib/job-status-view';
 import { isNewerJobCopy } from '../lib/newest-job';
 import type { Job } from './job';
+import { isJobFinal } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
 
 // An answer lands within seconds of its job's first events; a minute leaves room for a slow network.

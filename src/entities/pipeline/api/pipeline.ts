@@ -34,19 +34,29 @@ type CacheAccess = Pick<
 // Bounds the reads a busy account can cause; after them, events refresh the copy as usual.
 const MAX_REREADS = 3;
 
+type Landed = {
+	pipeline: Pipeline;
+	sentAt: RealtimeCounts;
+	// Out as the copy was written: the upsert keeps its requestId, so its answer would replace it.
+	readOut: boolean;
+};
+
 // Events name no pipeline, so the ones that land while a read is out refresh no copy of it.
 async function rereadWhileOvertaken(
 	{ dispatch, getState }: CacheAccess,
 	id: string,
-	landed: Pipeline,
-	sentAt: RealtimeCounts,
+	{ pipeline, sentAt, readOut }: Landed,
 ): Promise<void> {
-	let latest = landed;
+	let latest = pipeline;
 	let since = sentAt;
+	// A forced read's new requestId makes RTK drop that older read's answer.
+	let supersede = readOut;
 	for (let rereads = 0; rereads < MAX_REREADS; rereads += 1) {
-		if (!isPipelineUnfinished(latest) || !realtimeMovedSince(since)) return;
+		const overtaken = isPipelineUnfinished(latest) && realtimeMovedSince(since);
+		if (!overtaken && !supersede) return;
+		supersede = false;
 		const { status } = pipelineApi.endpoints.getPipeline.select(id)(getState());
-		// A read already out began after those events, and RTK miscounts an initiate it skips.
+		// A read out now began after the copy landed, and RTK miscounts an initiate it skips.
 		if (status === QueryStatus.pending) return;
 
 		since = realtimeCounts();
@@ -79,7 +89,11 @@ export const pipelineApi = api.injectEndpoints({
 				const sentAt = realtimeCounts();
 				try {
 					const { data } = await queryFulfilled;
-					await rereadWhileOvertaken(lifecycle, id, data, sentAt);
+					await rereadWhileOvertaken(lifecycle, id, {
+						pipeline: data,
+						sentAt,
+						readOut: false,
+					});
 				} catch {
 					// A failed read stays failed: events never retry it.
 				}
@@ -95,12 +109,15 @@ export const pipelineApi = api.injectEndpoints({
 			transformResponse: (response: StartPipelineResponse) => response.data,
 			invalidatesTags: [{ type: 'Job', id: LIST_TAG_ID }],
 			async onQueryStarted(_args, lifecycle) {
-				const { dispatch, queryFulfilled } = lifecycle;
+				const { dispatch, getState, queryFulfilled } = lifecycle;
 				const sentAt = realtimeCounts();
 				try {
 					const {
 						data: { replayed: _replayed, ...pipeline },
 					} = await queryFulfilled;
+					const { status } = pipelineApi.endpoints.getPipeline.select(
+						pipeline.id,
+					)(getState());
 					await dispatch(
 						pipelineApi.util.upsertQueryData(
 							'getPipeline',
@@ -108,7 +125,11 @@ export const pipelineApi = api.injectEndpoints({
 							pipeline,
 						),
 					);
-					await rereadWhileOvertaken(lifecycle, pipeline.id, pipeline, sentAt);
+					await rereadWhileOvertaken(lifecycle, pipeline.id, {
+						pipeline,
+						sentAt,
+						readOut: status === QueryStatus.pending,
+					});
 				} catch {
 					// The caller gets the failure from the mutation's own result.
 				}

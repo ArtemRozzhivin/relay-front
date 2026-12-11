@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 
 import {
+	isKnownJobType,
 	type Job,
 	JobErrorMessage,
 	JobPayloadView,
@@ -8,13 +9,13 @@ import {
 	JobResultSummary,
 	JobStatusAnnouncer,
 	JobStatusBadge,
+	jobTypeLabel,
 	resultSummary,
 } from '@/entities/job';
 
 import { H1, H2 } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY } from '../config';
-import { isKnownJobType, jobTitle } from '../lib';
 import { JobActions } from './job-actions';
 import { JobFacts } from './job-facts';
 
@@ -48,7 +49,7 @@ export function JobDetailsView({ job }: JobDetailsViewProps): JSX.Element {
 		<>
 			<header className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-3">
-					<H1>{jobTitle(job.type)}</H1>
+					<H1>{jobTypeLabel(job.type)}</H1>
 					<JobStatusBadge job={job} showDetail={false} />
 					<JobStatusAnnouncer key={job.id} job={job} />
 				</div>

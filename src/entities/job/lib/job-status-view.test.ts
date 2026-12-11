@@ -4,7 +4,7 @@ import { BADGE_TONES } from '@/shared/ui';
 
 import type { JobError } from '../model/job';
 import { JOB_STATUSES, type JobStatus } from '../model/job-status';
-import { isJobFinal, isStopping, jobStatusView } from './job-status-view';
+import { jobStatusView } from './job-status-view';
 
 type Input = Parameters<typeof jobStatusView>[0];
 
@@ -158,29 +158,5 @@ describe('jobStatusView — docs/relay/domain.md:70-84', () => {
 				expect(BADGE_TONES).toContain(tone);
 			}
 		}
-	});
-});
-
-describe('isJobFinal', () => {
-	it.each<[JobStatus, boolean]>([
-		['QUEUED', false],
-		['RUNNING', false],
-		['SUCCEEDED', true],
-		['DEAD_LETTERED', true],
-		['CANCELLED', true],
-	])('WHEN the status is %s THEN final is %s', (status, final) => {
-		expect(isJobFinal(status)).toBe(final);
-	});
-});
-
-describe('isStopping', () => {
-	it('WHEN no cancel was asked for THEN it is not stopping', () => {
-		expect(isStopping({ status: 'RUNNING', cancelRequested: false })).toBe(
-			false,
-		);
-	});
-
-	it('WHEN a running job has a cancel request THEN it is stopping', () => {
-		expect(isStopping({ status: 'RUNNING', cancelRequested: true })).toBe(true);
 	});
 });

@@ -1,26 +1,22 @@
 import type { JSX } from 'react';
 
-import {
-	attemptsLabel,
-	type Fact,
-	FactList,
-	isJobFinal,
-	type Job,
-} from '@/entities/job';
+import { attemptsLabel, isJobFinal, type Job } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDateTime, formatDuration, formatMoney } from '@/shared/lib';
-import { CopyableReference, TextLink } from '@/shared/ui';
+import { formatDuration, formatMoney } from '@/shared/lib';
+import {
+	CopyableReference,
+	DateTime,
+	type Fact,
+	FactList,
+	TextLink,
+} from '@/shared/ui';
 
 import { JOB_DETAILS_COPY, tokensLabel } from '../config';
 import { tookMs } from '../lib';
 
 // The fake model's nominal costs are fractions of a cent.
 const COST_FRACTION_DIGITS = 4;
-
-function DateTime({ iso }: { iso: string }): JSX.Element {
-	return <time dateTime={iso}>{formatDateTime(iso)}</time>;
-}
 
 function jobFacts(job: Job): Fact[] {
 	const facts: Fact[] = [

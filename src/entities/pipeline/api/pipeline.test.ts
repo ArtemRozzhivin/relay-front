@@ -5,11 +5,18 @@ import { describe, expect, it } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { api, countJobEvent, countSocketConnect } from '@/shared/api';
+import {
+	api,
+	clearAccessToken,
+	countJobEvent,
+	countSocketConnect,
+	setAccessToken,
+} from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import {
+	fakeAccessToken,
 	fakeUuid,
 	FIXTURE_TIMES,
 	pipeline,
@@ -179,6 +186,38 @@ describe('startPipeline: job events and the answer', () => {
 		expect(cachedPipeline(store, answered.id)).toStrictEqual(answered);
 		expect(read.seen).toHaveLength(0);
 	});
+
+	it('WHEN a read sent before a replayed answer lands after it THEN getPipeline keeps the answer, from one more read', async () => {
+		const store = makeStore();
+		const { answered, failed } = failedImport();
+		const { releases, held } = holdEach(1);
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(answered.id)}`,
+				async () => {
+					const answer = reads.length === 0 ? answered : failed;
+					reads.push(answer);
+					if (answer === answered) await held[0];
+					return ok(answer);
+				},
+			),
+		);
+		holdRequests('post', API_ROUTES.PIPELINES.CREATE, {
+			...failed,
+			replayed: true,
+		}).release();
+		read(store, answered.id);
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		await start(store);
+		await settle();
+		releases[0]();
+		await settle();
+
+		expect(cachedPipeline(store, answered.id)).toStrictEqual(failed);
+		expect(reads).toStrictEqual([answered, failed]);
+	});
 });
 
 describe('getPipeline: job events and a first read', () => {
@@ -287,5 +326,48 @@ describe('getPipeline: job events and a first read', () => {
 		await waitFor(() => expect(cached()).toStrictEqual(failed));
 		expect(reads).toStrictEqual([running, running, failed]);
 		expect(skipped).toStrictEqual([]);
+	});
+});
+
+describe('an answer that lands after the session changed', () => {
+	function signOut(store: Store) {
+		clearAccessToken();
+		store.dispatch(api.util.resetApiState());
+	}
+
+	it('WHEN the user signs out while a start is out THEN its answer writes nothing and reads nothing', async () => {
+		setAccessToken(fakeAccessToken());
+		const store = makeStore();
+		const { answer, answered } = failedImport();
+		const post = holdRequests('post', API_ROUTES.PIPELINES.CREATE, answer);
+		const reads = answerReads(answered.id, [answered]);
+
+		const started = start(store);
+		await waitFor(() => expect(post.seen).toHaveLength(1));
+		countJobEvent();
+		signOut(store);
+		post.release();
+		await started;
+		await settle();
+
+		expect(cachedPipeline(store, answered.id)).toBeUndefined();
+		expect(reads).toHaveLength(0);
+	});
+
+	it('WHEN the user signs out while an overtaken first read is out THEN no read follows it', async () => {
+		setAccessToken(fakeAccessToken());
+		const store = makeStore();
+		const { running } = runningAndFailed();
+		const reads = answerReads(running.id, [running], () => {
+			countJobEvent();
+			signOut(store);
+		});
+
+		read(store, running.id);
+		await waitFor(() => expect(reads).toHaveLength(1));
+		await settle();
+
+		expect(reads).toHaveLength(1);
+		expect(cachedPipeline(store, running.id)).toBeUndefined();
 	});
 });

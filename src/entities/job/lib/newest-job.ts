@@ -1,5 +1,5 @@
 import type { Job } from '../model/job';
-import { isJobFinal } from './job-status-view';
+import { isJobFinal } from '../model/job-status';
 
 type JobVersion = Pick<Job, 'status' | 'updatedAt'>;
 

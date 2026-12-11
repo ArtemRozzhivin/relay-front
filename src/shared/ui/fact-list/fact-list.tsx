@@ -1,7 +1,9 @@
 import type { JSX, ReactNode } from 'react';
 
 import { cn } from '@/shared/lib';
-import { Text } from '@/shared/ui';
+
+import { Skeleton } from '../skeleton';
+import { Text } from '../text';
 
 export type Fact = {
 	key: string;
@@ -10,10 +12,13 @@ export type Fact = {
 	wide?: boolean;
 };
 
-type FactListProps = {
+interface FactListProps {
 	facts: readonly Fact[];
 	className?: string;
-};
+}
+
+const FACT_GRID_CLASS_NAME =
+	'grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4';
 
 export function FactList({
 	facts,
@@ -22,12 +27,7 @@ export function FactList({
 	if (facts.length === 0) return null;
 
 	return (
-		<dl
-			className={cn(
-				'grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4',
-				className,
-			)}
-		>
+		<dl className={cn(FACT_GRID_CLASS_NAME, className)}>
 			{facts.map(({ key, label, value, wide = false }) => (
 				<div
 					key={key}
@@ -49,5 +49,23 @@ export function FactList({
 				</div>
 			))}
 		</dl>
+	);
+}
+
+interface FactListSkeletonProps {
+	count: number;
+	className?: string;
+}
+
+export function FactListSkeleton({
+	count,
+	className,
+}: FactListSkeletonProps): JSX.Element {
+	return (
+		<div className={cn(FACT_GRID_CLASS_NAME, className)}>
+			{Array.from({ length: count }, (_, index) => (
+				<Skeleton key={index} className="h-10" />
+			))}
+		</div>
 	);
 }

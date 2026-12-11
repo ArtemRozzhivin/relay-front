@@ -157,6 +157,7 @@ src/shared/
             #   CopyableReference (a request id or reference with its copy button), toast,
             #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
             #   destructive message box)
+            #   FactList and FactListSkeleton (labelled facts on a grid), DateTime (an instant as <time>)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound),

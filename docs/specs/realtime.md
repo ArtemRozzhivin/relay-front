@@ -281,12 +281,22 @@ rule the older answer would stay on screen for good, with no request to correct 
   `GET /jobs/:id` follows at once, unsubscribed, for the fields the event lacks (`startedAt`,
   `finishedAt`, `modelUsage`): R6 for a copy that no page subscribes to yet, since the page opens
   right after the answer and a final job sends nothing more. The copy shows meanwhile. Not when a
-  read of the job is already out: it began after the copy was written (R6 on why no `initiate` on
-  a pending entry).
+  read of the job started after the copy was written: it is out, and brings those fields itself
+  (R6 on why no `initiate` on a pending entry).
 - **Missed → one `GET`.** The same single read follows when the written copy is unfinished and the
   record can't have held every event of the job: the socket reconnected while the action was out
   (events sent while it was down are lost, and the connect's refetch ran before the copy existed),
   the action took a minute or more, or a final event was pushed out by the cap meanwhile.
+- **A read already out → one `GET`.** The same single read follows whenever a read of the job was
+  out as the answer landed (a page's first read, an R6 or connect refetch). That read may have been
+  answered before the action, and RTK would let it replace the copy: writing an answer into an
+  entry keeps the entry's `requestId`, and a read's answer is taken when its `requestId` matches.
+  The write leaves the entry fulfilled, so the new read isn't skipped, and its new `requestId`
+  makes RTK drop the older read's answer. The answer shows meanwhile.
+- **Another session → nothing.** An answer whose session ended while it was out (a sign-out, or a
+  refresh into another account) writes nothing and reads nothing: `resetApiState` aborts every
+  running request (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2232-2239`), so
+  the handler gets a failure. The same goes for a `startPipeline` answer and a pipeline's re-reads.
 - **Bounded.** At most 2000 jobs, above the largest burst the API sends at once (a bulk retry
   publishes one event per job, up to 1000: `relay-api/src/jobs/jobs.schema.ts:233`,
   `relay-api/src/jobs/api/jobs.service.ts:367`), each for a minute of `performance.now()`, which a
@@ -338,11 +348,16 @@ a comparison can't be fooled by a reset in between.
   keep moving during each read and the pipeline stays unfinished, at most 3 times; then R8 refreshes
   the copy on events as usual. Never after a failed read: events never retry one, which would poll a
   failing route once a window from every tab. Never for a final pipeline, so the finished rows of
-  the import history cost nothing. Never while a read of it is already out: that read began after
-  the counted events (R6 on why no `initiate` on a pending entry). A copy that has data when its
-  refetch is sent is R8's alone. _Why: an all-bad import fails its pipeline within milliseconds on
-  an idle worker (the import's dead letter enqueues the summary step, which writes `FAILED` before
-  its own `SUCCEEDED` event: `relay-api/src/jobs/engine/job-transition.service.ts:120-139`,
+  the import history cost nothing. Never while a read of it started after the copy landed: that
+  read began after the counted events (R6 on why no `initiate` on a pending entry). A read already
+  out as a `startPipeline` answer lands (a replayed start whose pipeline is open) may predate the
+  answer and would replace it, as for a job's answer
+  ([An event before the answer](#an-event-before-the-answer)), so one forced read follows the
+  answer whatever the counts and the status, and RTK drops the older read's answer; it counts as
+  one of the 3. A copy that has data when its refetch is sent is R8's alone. _Why: an all-bad
+  import fails its pipeline within milliseconds on an idle worker (the import's dead letter enqueues
+  the summary step, which writes `FAILED` before its own `SUCCEEDED` event:
+  `relay-api/src/jobs/engine/job-transition.service.ts:120-139`,
   `relay-api/src/jobs/handlers/pipeline-finalize/pipeline-finalize.handler.ts:54-57`), and a final
   pipeline sends nothing more. Why a read, not R1: a pipeline has no `updatedAt` to compare._
 - **A job.** Its events name it, so the record keeps them
@@ -457,7 +472,9 @@ jobs to make up for missed events (RT-14).
 - **Never:** `GET` a job because an event mentioned it, or poll a job. The exceptions are single
   reads: R6 for a job that turned final while mounted, and one per action answer that an event
   made final or that the record may have missed events for.
-- **Never:** start a read on an entry whose read is already out.
+- **Never:** start a read on an entry whose read is already out. Writing an action's answer into
+  the entry ends that read for RTK, so the one read that follows supersedes it
+  ([An event before the answer](#an-event-before-the-answer)).
 - **Never:** emit, join or send anything on the socket.
 - **Never:** give lists per-item tags, or invalidate `{Job,'LIST'}` outside the batcher in response to
   an event.

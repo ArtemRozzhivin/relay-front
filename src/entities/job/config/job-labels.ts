@@ -71,6 +71,20 @@ export const DEAD_LETTER_REASON_MEANINGS: Record<DeadLetterErrorCode, string> =
 export const IMPORT_MOSTLY_INVALID_HINT =
 	'Most of the first rows are invalid: this is probably the wrong file.';
 
+const CHARGE_REFERENCE_LABEL = 'Charge reference';
+
+export const JOB_PAYLOAD_LABELS = {
+	steps: 'Steps',
+	durationMs: 'Duration',
+	failureRate: 'Failure rate',
+	amountCents: 'Amount',
+	reference: CHARGE_REFERENCE_LABEL,
+	delayMs: 'Delay',
+	key: 'File key',
+	skus: 'Skus',
+	pipelineId: 'Pipeline',
+} as const;
+
 export const JOB_RESULT_LABELS = {
 	rows: 'Rows read',
 	imported: 'Imported',
@@ -84,5 +98,20 @@ export const JOB_RESULT_LABELS = {
 	withoutImage: 'Without image',
 	sleptMs: 'Slept',
 	charged: 'Charged',
-	reference: 'Charge reference',
+	reference: CHARGE_REFERENCE_LABEL,
 } as const;
+
+export const JOB_RESULT_COPY = {
+	invalidSamples: 'Sample bad rows',
+	invalidSamplesHint:
+		'Line numbers count the header as line 1, as a spreadsheet does.',
+	line: 'Line',
+	reason: 'Reason',
+	notFound: 'Skus not found',
+	deduplicated:
+		'Deduplicated: a retry found this payment already made, so it was charged exactly once.',
+	pipelineSummary: 'This step writes the pipeline’s summary.',
+	viewPipeline: 'View the pipeline',
+} as const;
+
+export const JOB_PROGRESS_LABEL = 'Progress';

@@ -54,7 +54,8 @@ elsewhere (another tab, a script).
 2. `POST /jobs/:id/cancel`, no body, no `Idempotency-Key`.
 3. `202` with the job as it now stands. That answer is the job from now on: the entity writes it
    into `getJob(id)`, unless the cached copy or an event that came before it is newer, and reads
-   the job once when the socket reconnected meanwhile and the job is unfinished
+   the job once when the socket reconnected meanwhile and the job is unfinished, or when a read of
+   it was already out, which could otherwise replace the answer
    ([`realtime.md`](realtime.md#an-event-before-the-answer)), and the button shows the newest of the
    job it was given, the answer and any refetch (by `updatedAt`), so a list row whose own data is
    older still updates at once.

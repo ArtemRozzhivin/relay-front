@@ -3,10 +3,9 @@ import type { JSX } from 'react';
 import { cn } from '@/shared/lib';
 import { Progress, Text } from '@/shared/ui';
 
+import { JOB_PROGRESS_LABEL } from '../config/job-labels';
 import { progressView } from '../lib';
 import type { Job } from '../model/job';
-
-const PROGRESS_LABEL = 'Progress';
 
 type JobProgressBarProps = {
 	job: Pick<Job, 'type' | 'status' | 'progress'>;
@@ -25,12 +24,12 @@ export function JobProgressBar({
 			{view.kind === 'determinate' ? (
 				<Progress
 					value={view.value}
-					aria-label={PROGRESS_LABEL}
+					aria-label={JOB_PROGRESS_LABEL}
 					aria-valuetext={view.label}
 				/>
 			) : null}
 			{view.kind === 'indeterminate' ? (
-				<Progress aria-label={PROGRESS_LABEL} aria-valuetext={view.label} />
+				<Progress aria-label={JOB_PROGRESS_LABEL} aria-valuetext={view.label} />
 			) : null}
 			<Text as="span" size="xs" variant="secondary" className="tabular-nums">
 				{view.label}
