@@ -39,7 +39,9 @@ src/entities/<entity>/api/index.ts   ← re-exports
   (`credentials`), refreshes and retries once on `401 UNAUTHORIZED`, and turns
   every failure into an error carrying the `requestId` (from the body, else the
   `X-Request-Id` header) and `retryAfterSeconds`. Don't repeat any of that in an
-  endpoint, and never create a second client.
+  endpoint, and never create a second client. A same-origin `fetch` outside it
+  (the session routes) reads those headers through `HTTP_HEADERS` and
+  `parseRetryAfter` from `@/shared/api`, never its own copy.
 - Always import `API_ROUTES` and `HTTP_METHODS` from `@/shared/config` — never a
   path string or a bare `'GET'`.
 - Import response/request types from the entity's own model: the specific
@@ -1013,7 +1015,7 @@ A component that reads nuqs or `useSearchParams` must render below
 src/shared/config/path-routes.ts      ← frontend routes  → ROUTING_PATH
 src/shared/config/api-routes.ts       ← Relay API routes → API_ROUTES
 src/shared/config/session-routes.ts   ← this app's own session handlers → SESSION_ROUTES
-src/shared/config/http.ts             ← HTTP_METHODS, HTTP_STATUS_CODES
+src/shared/config/http.ts             ← HTTP_METHODS, HTTP_STATUS_CODES, HTTP_HEADERS
 src/shared/config/api-error-codes.ts  ← API_ERROR_CODES (every error.code)
 src/shared/config/error-copy.ts       ← ERROR_COPY (error.code → user copy)
 src/shared/config/messages.ts         ← generic copy (network, unknown, rate limit…)

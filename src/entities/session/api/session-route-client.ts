@@ -1,6 +1,7 @@
-import { getRelayError } from '@/shared/api';
+import { getRelayError, parseRetryAfter } from '@/shared/api';
 import {
 	FETCH_QUERY_ERROR_STATUS,
+	HTTP_HEADERS,
 	HTTP_METHODS,
 	REFRESH_CLIENT_TIMEOUT_MS,
 	SESSION_ROUTES,
@@ -11,18 +12,7 @@ import type { RelayError, Result, SignedIn } from '@/shared/types';
 
 import type { SignInRequest } from '../model/sign-in';
 
-const REQUEST_ID_HEADER = 'X-Request-Id';
-const RETRY_AFTER_HEADER = 'Retry-After';
-
-// The handlers send Retry-After in whole seconds only.
-const DELTA_SECONDS = /^\d+$/;
-
 type Failure = { ok: false; error: RelayError };
-
-function parseRetryAfter(value: string | null): number | null {
-	const trimmed = value?.trim();
-	return trimmed && DELTA_SECONDS.test(trimmed) ? Number(trimmed) : null;
-}
 
 async function post(
 	path: string,
@@ -57,9 +47,9 @@ function failure(response: Response, data: unknown): Failure {
 		error: getRelayError({
 			status: response.status,
 			data,
-			requestId: response.headers.get(REQUEST_ID_HEADER),
+			requestId: response.headers.get(HTTP_HEADERS.REQUEST_ID),
 			retryAfterSeconds: parseRetryAfter(
-				response.headers.get(RETRY_AFTER_HEADER),
+				response.headers.get(HTTP_HEADERS.RETRY_AFTER),
 			),
 		}),
 	};

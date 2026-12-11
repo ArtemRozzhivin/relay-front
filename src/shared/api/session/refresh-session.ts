@@ -1,4 +1,5 @@
 import {
+	HTTP_METHODS,
 	HTTP_STATUS_CODES,
 	REFRESH_CLIENT_TIMEOUT_MS,
 	SESSION_ROUTES,
@@ -18,7 +19,7 @@ async function requestRefresh(): Promise<RefreshResult> {
 	try {
 		// The deadline frees the cross-tab lock if the request stalls.
 		response = await fetch(SESSION_ROUTES.REFRESH, {
-			method: 'POST',
+			method: HTTP_METHODS.POST,
 			signal: AbortSignal.timeout(REFRESH_CLIENT_TIMEOUT_MS),
 		});
 	} catch {

@@ -13,21 +13,20 @@ import {
 	API_ROUTES,
 	FETCH_QUERY_ERROR_STATUS,
 	getPublicApiBaseUrl,
+	HTTP_HEADERS,
 	HTTP_STATUS_CODES,
 	SESSION_ROUTES,
 } from '@/shared/config';
 import { isRecord, trimmedText } from '@/shared/lib';
 
 import { getRelayError, type RelayQueryError } from './api-error';
+import { parseRetryAfter } from './retry-after';
 import {
 	endSessionHere,
 	getAccessToken,
 	refreshSession,
 	waitForRefresh,
 } from './session';
-
-const REQUEST_ID_HEADER = 'X-Request-Id';
-const RETRY_AFTER_HEADER = 'Retry-After';
 
 const ROUTES_WITHOUT_BEARER: ReadonlySet<string> = new Set([
 	API_ROUTES.AUTH.LOGIN,
@@ -39,9 +38,6 @@ const ROUTES_WITHOUT_REAUTH: ReadonlySet<string> = new Set([
 	...ROUTES_WITHOUT_BEARER,
 	...Object.values(SESSION_ROUTES),
 ]);
-
-// The API sends Retry-After in whole seconds only.
-const DELTA_SECONDS = /^\d+$/;
 
 // Passed through extraOptions so the base query knows which token each send carried.
 const BEARER = Symbol('relay.bearer');
@@ -83,11 +79,6 @@ async function send(
 	return await fetchRelay(args, api, { ...extraOptions, [BEARER]: token });
 }
 
-function parseRetryAfter(value: string | null | undefined): number | null {
-	const trimmed = value?.trim();
-	return trimmed && DELTA_SECONDS.test(trimmed) ? Number(trimmed) : null;
-}
-
 function readBodyRequestId(error: FetchBaseQueryError): string | null {
 	const data: unknown = 'data' in error ? error.data : undefined;
 	return isRecord(data) ? trimmedText(data.requestId) : null;
@@ -101,9 +92,9 @@ function toRelayQueryError(
 		...error,
 		requestId:
 			readBodyRequestId(error) ??
-			trimmedText(response?.headers.get(REQUEST_ID_HEADER)),
+			trimmedText(response?.headers.get(HTTP_HEADERS.REQUEST_ID)),
 		retryAfterSeconds: parseRetryAfter(
-			response?.headers.get(RETRY_AFTER_HEADER),
+			response?.headers.get(HTTP_HEADERS.RETRY_AFTER),
 		),
 		// RTK dates no failure: a wait read after a remount must count from the answer, not the mount.
 		receivedAt: Date.now(),
