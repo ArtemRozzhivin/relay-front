@@ -15,3 +15,17 @@ export const FINAL_JOB_STATUSES = [
 ] as const satisfies readonly JobStatus[];
 
 export type FinalJobStatus = (typeof FINAL_JOB_STATUSES)[number];
+
+export function isJobFinal(status: JobStatus): status is FinalJobStatus {
+	return (FINAL_JOB_STATUSES as readonly JobStatus[]).includes(status);
+}
+
+export const UNFINISHED_JOB_STATUSES: readonly JobStatus[] =
+	JOB_STATUSES.filter((status) => !isJobFinal(status));
+
+export function isStopping(job: {
+	status: JobStatus;
+	cancelRequested: boolean;
+}): boolean {
+	return job.cancelRequested && !isJobFinal(job.status);
+}

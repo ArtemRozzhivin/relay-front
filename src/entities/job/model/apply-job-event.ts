@@ -4,11 +4,10 @@ import { type InvalidationTag, LIST_TAG_ID } from '@/shared/api';
 
 import { jobApi } from '../api/job';
 import { jobEventFields } from '../lib/job-event-fields';
-import { isJobFinal } from '../lib/job-status-view';
 import { isNewerJobCopy } from '../lib/newest-job';
 import { rememberEarlyJobEvent } from './early-job-events';
 import type { Job } from './job';
-import { JOB_STATUSES, type JobStatus } from './job-status';
+import { isJobFinal, JOB_STATUSES, type JobStatus } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
 import {
 	type JobCacheState,

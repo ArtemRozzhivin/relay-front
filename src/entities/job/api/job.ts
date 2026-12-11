@@ -16,7 +16,6 @@ import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
-import { isJobFinal } from '../lib/job-status-view';
 import { isNewerJobCopy } from '../lib/newest-job';
 import type { CancelJobResponse } from '../model/cancel-job';
 import {
@@ -35,6 +34,7 @@ import type {
 import type { GetJobResponse } from '../model/get-job';
 import type { GetJobsParams, GetJobsResponse } from '../model/get-jobs';
 import type { Job } from '../model/job';
+import { isJobFinal } from '../model/job-status';
 import type {
 	RetryDeadLettersFilter,
 	RetryDeadLettersRequest,

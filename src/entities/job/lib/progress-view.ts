@@ -1,7 +1,7 @@
 import { formatCount } from '@/shared/lib';
 
 import type { Job } from '../model/job';
-import { isJobFinal } from './job-status-view';
+import { isJobFinal } from '../model/job-status';
 
 export type ProgressView =
 	| { kind: 'none' }
