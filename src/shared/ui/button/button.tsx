@@ -10,7 +10,7 @@ const buttonVariants = cva(
 		variants: {
 			variant: {
 				solid:
-					'bg-(--btn-bg) text-(--btn-fg) hover:bg-(--btn-bg)/90 aria-expanded:bg-(--btn-bg) aria-expanded:text-(--btn-fg)',
+					'bg-(--btn-bg) text-(--btn-fg) hover:bg-(--btn-bg-hover) aria-expanded:bg-(--btn-bg) aria-expanded:text-(--btn-fg)',
 				outline:
 					'border border-(--btn-border) bg-(--btn-tint) text-(--btn-text) hover:bg-(--btn-tint-hover) hover:text-(--btn-text) aria-expanded:bg-(--btn-tint) aria-expanded:text-(--btn-text)',
 				ghost: 'text-(--btn-text) hover:bg-(--btn-muted)',

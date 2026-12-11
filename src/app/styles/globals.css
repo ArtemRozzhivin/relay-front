@@ -32,8 +32,9 @@
  * :root and .dark, from OKLCH to sRGB and asserts at least 4.5:1 (WCAG AA, small text). It also
  * asserts at least 3:1 (non-text) for the focus ring and the control edges (--control-border,
  * --destructive-text, --primary-text) on every surface they are drawn over, and that the controls
- * draw their invalid and checked edges with those tokens. A pair that fails changes only the L of its oklch(), never hue or chroma, and
- * is recorded here (R11).
+ * draw their invalid, checked and selected edges with those tokens. Each solid button colour must
+ * keep its label at 4.5:1 both at rest and hovered. A pair that fails changes only the L of its
+ * oklch(), never hue or chroma, and is recorded here (R11).
  *
  * Lightness adjustments: none. Every pair passes with the shades as published.
  */
@@ -294,6 +295,8 @@
  */
 [data-slot='button'] {
 	--btn-bg: var(--primary);
+	/* Darker, not thinner: a thinned fill turns lighter on a light page and drops white text under 4.5:1. */
+	--btn-bg-hover: color-mix(in oklch, var(--btn-bg) 90%, oklch(0 0 none));
 	--btn-fg: var(--primary-foreground);
 	--btn-border: var(--border);
 	--btn-text: var(--foreground);
