@@ -51,6 +51,18 @@ if (isBrowser) {
 		disconnect(): void {}
 	};
 
+	// jsdom has no matchMedia, which next-themes and sonner read. A test that needs a match stubs its own.
+	globalThis.matchMedia = (query: string): MediaQueryList => ({
+		matches: false,
+		media: query,
+		onchange: null,
+		addListener: () => {},
+		removeListener: () => {},
+		addEventListener: () => {},
+		removeEventListener: () => {},
+		dispatchEvent: () => false,
+	});
+
 	installSignalBridgingRequest();
 }
 

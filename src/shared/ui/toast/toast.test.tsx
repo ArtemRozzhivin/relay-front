@@ -1,20 +1,9 @@
 import { ThemeProvider } from 'next-themes';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Toaster } from './toast';
 import { toast } from './toast-function';
-
-beforeEach(() => {
-	vi.stubGlobal('matchMedia', (query: string) => ({
-		matches: false,
-		media: query,
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		addListener: () => {},
-		removeListener: () => {},
-	}));
-});
 
 afterEach(() => {
 	act(() => {
