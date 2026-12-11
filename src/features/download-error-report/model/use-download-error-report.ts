@@ -4,8 +4,15 @@ import { useCallback, useState } from 'react';
 
 import { useGetErrorReport } from '@/entities/job';
 
-import { API_ERROR_CODES } from '@/shared/config';
+import {
+	API_ERROR_CODES,
+	getPublicApiBaseUrl,
+	UNKNOWN_ERROR_MESSAGE,
+} from '@/shared/config';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
+import { toast } from '@/shared/ui';
+
+import { isAllowedReportUrl } from '../lib';
 
 const HANDLED_CODES: readonly string[] = [
 	API_ERROR_CODES.ERROR_REPORT_NOT_FOUND,
@@ -34,6 +41,11 @@ export function useDownloadErrorReport(
 				const result = await getErrorReport(jobId);
 				if (result === null) return;
 				if (result.ok) {
+					// A javascript: link would run in this origin, where the access token lives.
+					if (!isAllowedReportUrl(result.data.url, getPublicApiBaseUrl())) {
+						toast.error(UNKNOWN_ERROR_MESSAGE);
+						return;
+					}
 					// A navigation, not fetch(): the bucket serves it as a download and allows no cross-origin read.
 					window.location.assign(result.data.url);
 					return;

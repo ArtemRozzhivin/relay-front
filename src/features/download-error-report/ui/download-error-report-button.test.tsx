@@ -244,6 +244,49 @@ describe('DownloadErrorReportButton: failures', () => {
 		expect(assign).not.toHaveBeenCalled();
 	});
 
+	it("WHEN the local stack's S3 emulator signs a plain http link THEN it is followed, as the API is plain http on this machine too", async () => {
+		const user = userEvent.setup();
+		const assign = stubNavigation();
+		const imported = withBadRows();
+		const url =
+			'http://localhost:9000/relay-e2e/error-reports/report.csv?X-Amz-Signature=abc';
+		answerReport(imported, () => ok({ url, expiresAt: EXPIRES_AT }));
+		renderWithProviders(<DownloadErrorReportButton job={imported} />);
+
+		await user.click(
+			screen.getByRole('button', { name: 'Download error report' }),
+		);
+
+		await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(url));
+	});
+
+	it('WHEN the API answers a link that is not a web address THEN nothing navigates, the generic error is shown and the button can be tried again', async () => {
+		const user = userEvent.setup();
+		const assign = stubNavigation();
+		const error = vi.spyOn(toast, 'error');
+		const imported = withBadRows();
+		answerReport(imported, () =>
+			ok({ url: 'javascript:alert(document.domain)', expiresAt: EXPIRES_AT }),
+		);
+		renderWithProviders(<DownloadErrorReportButton job={imported} />);
+
+		await user.click(
+			screen.getByRole('button', { name: 'Download error report' }),
+		);
+
+		await waitFor(() =>
+			expect(error).toHaveBeenCalledExactlyOnceWith(
+				'Something went wrong. Please try again.',
+			),
+		);
+		expect(assign).not.toHaveBeenCalled();
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Download error report' }),
+			).toHaveAttribute('aria-disabled', 'false'),
+		);
+	});
+
 	it("WHEN the job isn't the account's THEN the not-found copy is shown", async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');

@@ -130,7 +130,8 @@ no report, so it has no button.
    the next click.
 3. `200 { url, expiresAt }` → `window.location.assign(url)`. S3 answers with the file
    (`import-errors.csv`) as a download, so the page stays where it is. The file is never
-   `fetch()`ed ([`integration.md` §4](../relay/integration.md#4-downloads-and-images)).
+   `fetch()`ed ([`integration.md` §4](../relay/integration.md#4-downloads-and-images)). A link
+   that isn't `https:` is not followed, except on a local stack (see Security & privacy).
 4. `404 ERROR_REPORT_NOT_FOUND` → the button is replaced by "The error report has expired
    (they're kept 7 days)." (a status message, no toast). Reports are deleted after 7 days.
 
@@ -216,6 +217,7 @@ the toast below.
 | The page unmounts while a request runs                                          | The request completes; the cache takes the answer; the toast still shows                                                  | The toast                                                                           |
 | No answer at all (offline, DNS, CORS) to a cancel or retry                      | One toast from the error middleware; the button is as before                                                              | "Can't reach Relay. Check your connection."                                         |
 | No answer at all to the error-report link                                       | `useGetErrorReport` toasts it itself (the middleware covers mutations only); the button is as before                      | "Can't reach Relay. Check your connection."                                         |
+| The error-report link isn't `https:` (and the API isn't plain http on loopback) | Nothing navigates; the button is as before                                                                                | "Something went wrong. Please try again."                                           |
 | The button unmounts while the error-report link is on its way (the user leaves) | RTK drops the unused request; `useGetErrorReport` settles with `null`, so nothing navigates or throws                     | Nothing                                                                             |
 | The job runs again (another tab, a script) while the retry dialog is open       | The dialog closes; if the job dead-letters again later, it stays closed until Retry is clicked again                      | The buttons, no dialog                                                              |
 | A `5xx` or an unknown code                                                      | The button is as before                                                                                                   | "Something went wrong. Reference: {requestId}"                                      |
@@ -230,6 +232,11 @@ the toast below.
 - The error-report link is a signed S3 link, valid 5 minutes. It is asked for on the click and
   used at once; it stays in the RTK Query cache only while its button is mounted and is never read
   from there again.
+- The link is followed only when it is `https:`, or plain `http:` while the API base URL is itself
+  plain `http:` on this machine (`localhost`, `127.0.0.1`, `[::1]`), where a local or e2e stack's
+  S3 emulator signs `http://localhost:9000/…` links. Anything else (a `javascript:` or `data:`
+  link would run in the dashboard's origin, next to the access token) is refused with the generic
+  error, and nothing navigates.
 - The report holds the rows the seller uploaded (as `import-errors.csv`). It goes to the user's
   own machine as a download; the dashboard never reads it.
 
