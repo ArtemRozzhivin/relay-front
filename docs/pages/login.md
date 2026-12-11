@@ -141,9 +141,9 @@ The browser tab reads "Sign in · Relay".
     countdown), `SERVICE_UNAVAILABLE` and no answer to their copy, `VALIDATION_FAILED` to the
     fields, and every other code, `FORBIDDEN` included, to the Reference copy.
   - The register link carries `next` only when `safeReturnPath` accepts it.
-  - No link here points at a dashboard route. One that is added needs `prefetch={false}`: a
-    prefetch made while signed out caches the proxy's redirect to `/login`, which could outlive the
-    sign-in.
+  - No link here points at a dashboard route. One that is added still takes `prefetch={false}`: the
+    proxy redirects only page loads, but a browser that sends no `Sec-Fetch-Mode` gets the redirect
+    on a prefetch too, and caching it while signed out could outlive the sign-in.
   - The error line is a `role="alert"` announced once when it appears; the countdown inside it is
     `aria-live="off"`, so a screen reader doesn't read every tick. The end of the wait is read from a
     `StatusAnnouncer` mounted with the form.
