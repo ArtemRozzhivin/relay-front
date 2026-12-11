@@ -179,6 +179,38 @@ describe('startPipeline: job events and the answer', () => {
 		expect(cachedPipeline(store, answered.id)).toStrictEqual(answered);
 		expect(read.seen).toHaveLength(0);
 	});
+
+	it('WHEN a read sent before a replayed answer lands after it THEN getPipeline keeps the answer, from one more read', async () => {
+		const store = makeStore();
+		const { answered, failed } = failedImport();
+		const { releases, held } = holdEach(1);
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(answered.id)}`,
+				async () => {
+					const answer = reads.length === 0 ? answered : failed;
+					reads.push(answer);
+					if (answer === answered) await held[0];
+					return ok(answer);
+				},
+			),
+		);
+		holdRequests('post', API_ROUTES.PIPELINES.CREATE, {
+			...failed,
+			replayed: true,
+		}).release();
+		read(store, answered.id);
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		await start(store);
+		await settle();
+		releases[0]();
+		await settle();
+
+		expect(cachedPipeline(store, answered.id)).toStrictEqual(failed);
+		expect(reads).toStrictEqual([answered, failed]);
+	});
 });
 
 describe('getPipeline: job events and a first read', () => {

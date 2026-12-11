@@ -364,6 +364,80 @@ describe('cancelJob and retryJob', () => {
 	});
 });
 
+describe('a read of the job that is out when the answer lands', () => {
+	const LATER = '2026-12-01T09:10:00.000Z';
+
+	// The first read is held and answers `first`; every later read answers `later` at once.
+	function holdFirstRead(id: string, first: Job, later: Job) {
+		const seen: Request[] = [];
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(id)}`, async ({ request }) => {
+				seen.push(request.clone());
+				if (seen.length > 1) return ok(later);
+				await held;
+				return ok(first);
+			}),
+		);
+		return { seen, release };
+	}
+
+	it('WHEN the first read lands after a retry answer THEN getJob keeps the answer, from one more read', async () => {
+		const store = makeStore();
+		const dead = job({ status: 'DEAD_LETTERED' });
+		const answer = job({
+			id: dead.id,
+			status: 'QUEUED',
+			attempts: 0,
+			createdAt: dead.createdAt,
+			updatedAt: LATER,
+		});
+		const reads = holdFirstRead(dead.id, dead, answer);
+		countRequests('post', API_ROUTES.JOBS.RETRY(dead.id), answer);
+		store.dispatch(jobApi.endpoints.getJob.initiate(dead.id));
+		await waitFor(() => expect(reads.seen).toHaveLength(1));
+
+		await store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id }));
+		await settle();
+		reads.release();
+		await settle();
+
+		expect(cachedJob(store, dead.id)).toStrictEqual(answer);
+		expect(reads.seen).toHaveLength(2);
+	});
+
+	it('WHEN a refetch lands after a cancel answer THEN getJob keeps the cancelled job, from one more read', async () => {
+		const store = makeStore();
+		const queued = job({ status: 'QUEUED' });
+		const cancelled = job({
+			id: queued.id,
+			status: 'CANCELLED',
+			createdAt: queued.createdAt,
+			updatedAt: LATER,
+		});
+		await store.dispatch(
+			jobApi.util.upsertQueryData('getJob', queued.id, queued),
+		);
+		const reads = holdFirstRead(queued.id, queued, cancelled);
+		countRequests('post', API_ROUTES.JOBS.CANCEL(queued.id), cancelled);
+		store.dispatch(
+			jobApi.endpoints.getJob.initiate(queued.id, { forceRefetch: true }),
+		);
+		await waitFor(() => expect(reads.seen).toHaveLength(1));
+
+		await store.dispatch(jobApi.endpoints.cancelJob.initiate(queued.id));
+		await settle();
+		reads.release();
+		await settle();
+
+		expect(cachedJob(store, queued.id)).toStrictEqual(cancelled);
+		expect(reads.seen).toHaveLength(2);
+	});
+});
+
 describe('a job event that lands before the answer', () => {
 	const LATER = '2026-12-01T09:00:09.000Z';
 

@@ -86,13 +86,16 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 	}
 
 	const answered = withoutReplayed(answer);
-	const cached = jobApi.endpoints.getJob.select(answered.id)(getState()).data;
+	const entry = jobApi.endpoints.getJob.select(answered.id)(getState());
+	const cached = entry.data;
 	// A socket event can land before the answer: the newer copy wins, as for events.
 	const newest =
 		cached && !isNewerJobCopy(answered, cached) ? cached : answered;
 	const job = withEarlyJobEvent(newest);
 	if (job === cached) return;
 
+	// The upsert keeps that read's requestId, so its older answer would replace this copy.
+	const readOut = entry.status === QueryStatus.pending;
 	await dispatch(jobApi.util.upsertQueryData('getJob', job.id, job));
 	// The event lacks finishedAt and modelUsage, and a final job sends no more events to bring them.
 	const fieldsMissing = isJobFinal(job.status) && !isJobFinal(newest.status);
@@ -101,8 +104,12 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 		!isJobFinal(job.status) &&
 		(reconnectedSince(sentAt) || earlyEventMayBeLost(recordAtSend));
 	const { status } = jobApi.endpoints.getJob.select(job.id)(getState());
-	// A read already out began after the upsert, and RTK miscounts an initiate it skips.
-	if ((fieldsMissing || eventsMissed) && status !== QueryStatus.pending) {
+	// A read sent since began after the upsert, and RTK miscounts an initiate it skips.
+	if (
+		(readOut || fieldsMissing || eventsMissed) &&
+		status !== QueryStatus.pending
+	) {
+		// Its new requestId makes RTK drop the answer of a read that was out before the upsert.
 		dispatch(
 			jobApi.endpoints.getJob.initiate(job.id, {
 				subscribe: false,
