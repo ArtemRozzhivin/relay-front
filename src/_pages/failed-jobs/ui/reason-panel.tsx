@@ -86,6 +86,7 @@ export function ReasonPanel({
 						items={jobs}
 						emptyState={emptyState}
 						hasMore={hasMore}
+						error={error}
 						isLoadingMore={isLoadingMore}
 						isRefreshing={isRefreshing}
 						onLoadMore={loadMore}

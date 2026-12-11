@@ -4,7 +4,9 @@ import type { JSX, ReactNode } from 'react';
 
 import type { Job } from '@/entities/job';
 
+import { rateLimitWait } from '@/shared/api';
 import { cn } from '@/shared/lib';
+import type { RelayError } from '@/shared/types';
 import { LoadMoreButton, Table, TableBody } from '@/shared/ui';
 
 import { DeadLetterRow } from './dead-letter-row';
@@ -19,6 +21,8 @@ export type DeadLettersTableProps = {
 	isLoadingMore?: boolean;
 	isRefreshing?: boolean;
 	onLoadMore?: () => void;
+	// Shown by the caller; a rate limit in it holds Load more until the wait ends.
+	error?: RelayError | null;
 	retryWarning?: (job: Job) => ReactNode | undefined;
 	showPipelineLink?: boolean;
 	label?: string;
@@ -32,6 +36,7 @@ export function DeadLettersTable({
 	isLoadingMore = false,
 	isRefreshing = false,
 	onLoadMore,
+	error = null,
 	retryWarning,
 	showPipelineLink = true,
 	label = TABLE_LABEL,
@@ -61,6 +66,8 @@ export function DeadLettersTable({
 					isRefreshing={isRefreshing}
 					onLoadMore={onLoadMore}
 					loadedCount={items.length}
+					retryAfterSeconds={rateLimitWait(error)}
+					requestId={error?.requestId}
 					className="self-center"
 				/>
 			) : null}

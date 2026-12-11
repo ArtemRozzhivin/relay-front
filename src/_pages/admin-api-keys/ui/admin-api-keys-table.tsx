@@ -196,6 +196,8 @@ export function AdminApiKeysTable({
 					isRefreshing={isRefreshing}
 					onLoadMore={onLoadMore}
 					loadedCount={apiKeys.length}
+					retryAfterSeconds={rateLimitWait(error)}
+					requestId={error?.requestId}
 					className="self-center"
 				/>
 			</div>

@@ -9,18 +9,24 @@ export function useRetryAfterWait(
 	answerId: string | null | undefined,
 ): number {
 	const { remaining, start, reset } = useRetryAfterCountdown();
-	// Keyed by the answer alone: the seconds left shrink between renders, a new 429 has a new id.
-	const waitKey =
+	const waitSeconds =
 		retryAfterSeconds != null && retryAfterSeconds > 0
-			? (answerId ?? '')
+			? Math.ceil(retryAfterSeconds)
 			: null;
+	// Keyed by the answer alone: the seconds left shrink between renders, a new 429 has a new id.
+	const waitKey = waitSeconds === null ? null : (answerId ?? '');
 	const [startedFor, setStartedFor] = useState<string | null>(null);
 
 	// Started while rendering, not in an effect, so the first paint already shows the wait.
 	if (startedFor !== waitKey) {
 		setStartedFor(waitKey);
-		if (waitKey === null) reset();
-		else start(retryAfterSeconds);
+		if (waitSeconds === null) {
+			reset();
+			return 0;
+		}
+		start(waitSeconds);
+		// The countdown's state lands on the next pass; a caller acting on the wait during render needs it now.
+		return waitSeconds;
 	}
 
 	return waitKey === null ? 0 : remaining;

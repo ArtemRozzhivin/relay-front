@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 
+import { getRelayError } from '@/shared/api';
 import { apiUrl, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { EmptyState, toast } from '@/shared/ui';
@@ -254,6 +255,37 @@ describe('DeadLettersTable: rows', () => {
 		expect(
 			screen.getByRole('table', { name: 'Failed batches' }),
 		).toBeInTheDocument();
+	});
+});
+
+describe('DeadLettersTable: Load more', () => {
+	it('WHEN the list was rate limited THEN Load more ignores presses until the wait ends', () => {
+		const onLoadMore = vi.fn();
+		const rateLimited = getRelayError({
+			status: 429,
+			data: {
+				success: false,
+				error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
+				requestId: '3f2b8c1e-9d4a-4e7b-8f60-2a1c5d9e7b34',
+			},
+			retryAfterSeconds: 30,
+			receivedAt: Date.now(),
+		});
+		renderWithProviders(
+			<DeadLettersTable
+				items={[deadBatch()]}
+				emptyState={NOTHING_FAILED}
+				hasMore
+				onLoadMore={onLoadMore}
+				error={rateLimited}
+			/>,
+		);
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+
+		fireEvent.click(loadMore);
+
+		expect(loadMore).toHaveAttribute('aria-disabled', 'true');
+		expect(onLoadMore).not.toHaveBeenCalled();
 	});
 });
 

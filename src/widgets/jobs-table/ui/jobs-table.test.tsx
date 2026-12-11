@@ -521,30 +521,47 @@ describe('JobsTable', () => {
 		expect(calls).toBe(2);
 	});
 
-	it('WHEN Load more answers 429 with Retry-After THEN the rows stay and the wait counts down under them with Retry disabled (X-429-01)', async () => {
+	it('WHEN Load more answers 429 with Retry-After THEN the rows stay, the wait counts down under them, and neither Retry nor Load more sends anything until it ends (X-429-01)', async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let nextPageAsks = 0;
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) =>
-				new URL(request.url).searchParams.has('cursor')
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				if (!new URL(request.url).searchParams.has('cursor')) {
+					return ok(page([job()], 'c1'));
+				}
+				nextPageAsks += 1;
+				return nextPageAsks === 1
 					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 							headers: { 'Retry-After': '45' },
 						})
-					: ok(page([job()], 'c1')),
-			),
+					: ok(page([job({ type: 'CHARGE' })]));
+			}),
 		);
 		renderTable();
 		await screen.findByText('Mock job');
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
 
-		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+		fireEvent.click(loadMore);
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('Too many requests — try again in 45 s.');
 		expect(
 			within(alert).getByRole('button', { name: 'Retry' }),
 		).toHaveAttribute('aria-disabled', 'true');
+		expect(loadMore).toHaveAttribute('aria-disabled', 'true');
 		expect(screen.getByText('Mock job')).toBeInTheDocument();
 
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 44 s.');
+		fireEvent.click(loadMore);
+		await act(() => Promise.resolve());
+		expect(nextPageAsks).toBe(1);
+
+		act(() => vi.advanceTimersByTime(44_000));
+		expect(loadMore).toHaveAttribute('aria-disabled', 'false');
+		fireEvent.click(loadMore);
+
+		expect(await screen.findByText('Charge')).toBeInTheDocument();
+		expect(nextPageAsks).toBe(2);
 	});
 });

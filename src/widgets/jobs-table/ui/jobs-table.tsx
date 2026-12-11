@@ -121,6 +121,8 @@ export function JobsTable({
 						isRefreshing={isRefreshing}
 						onLoadMore={loadMore}
 						loadedCount={jobs.length}
+						retryAfterSeconds={rateLimitWait(error)}
+						requestId={error?.requestId}
 						className="self-center"
 					/>
 				) : null}

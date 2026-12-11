@@ -404,6 +404,11 @@ is a plain array and a plain query. Scaffold one with
   a `fetchNextPage()` while the loaded pages are being asked again (a socket
   invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
   made then once the refresh settles.
+- Pass the list's rate limit too, as for `ErrorState`:
+  `retryAfterSeconds={rateLimitWait(error)}` and `requestId={error?.requestId}`.
+  `LoadMoreButton` then ignores presses until the wait ends (a press would only
+  restart it), drops a press queued behind a refresh that ended in one, and reads
+  out "You can try again now." when it is over.
 
 ### Template
 

@@ -104,6 +104,8 @@ export function ProductsPage(): JSX.Element {
 					isRefreshing={isRefreshing}
 					onLoadMore={loadMore}
 					loadedCount={products.length}
+					retryAfterSeconds={rateLimitWait(error)}
+					requestId={error?.requestId}
 					className="self-center"
 				/>
 			</div>

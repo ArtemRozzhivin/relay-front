@@ -74,6 +74,8 @@ function ImportList(): JSX.Element {
 				isRefreshing={isRefreshing}
 				onLoadMore={loadMore}
 				loadedCount={jobs.length}
+				retryAfterSeconds={rateLimitWait(error)}
+				requestId={error?.requestId}
 				className="self-center"
 			/>
 		</div>
