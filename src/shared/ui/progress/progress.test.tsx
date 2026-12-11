@@ -51,15 +51,26 @@ describe('Progress', () => {
 		expect(indicator?.style.transform).toBe('');
 	});
 
-	it('WHEN value exceeds max THEN the bar is indeterminate and empty', () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
+	it('WHEN value exceeds max THEN the bar is full and reads as max', () => {
 		const { container } = render(
 			<Progress value={120} max={100} aria-label="Import progress" />,
 		);
 
 		const bar = screen.getByRole('progressbar');
-		expect(bar).not.toHaveAttribute('aria-valuenow');
-		expect(bar).toHaveAttribute('data-state', 'indeterminate');
+		expect(bar).toHaveAttribute('aria-valuenow', '100');
+		expect(bar).toHaveAttribute('data-state', 'complete');
+		expect(indicatorOf(container)?.style.transform).toBe('translateX(-0%)');
+	});
+
+	it('WHEN value is below 0 THEN the bar is empty and reads as 0', () => {
+		const { container } = render(
+			<Progress value={-5} aria-label="Import progress" />,
+		);
+
+		expect(screen.getByRole('progressbar')).toHaveAttribute(
+			'aria-valuenow',
+			'0',
+		);
 		expect(indicatorOf(container)?.style.transform).toBe('translateX(-100%)');
 	});
 });
