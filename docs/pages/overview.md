@@ -121,11 +121,13 @@ Every dashboard page sits in the same frame:
 
 - **Skip to content** — the first thing the keyboard reaches; hidden until focused, it jumps past
   the navigation and the header to the page itself.
-- **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
-  the overview, then one entry per screen, starting with Overview, Jobs and New import.
-  Entries meant for administrators appear only for an account with the Admin role. **Playground**
-  appears only in a dashboard built with test jobs on, never in production. On a screen too short
-  for every entry, the entries scroll on their own under the "Relay" name.
+- **Navigation** — on the left: the "Relay" name, which leads to the overview, then one entry per
+  screen, starting with Overview, Jobs and New import. Entries meant for administrators appear only
+  for an account with the Admin role. **Playground** appears only in a dashboard built with test
+  jobs on, never in production. On a screen too short for every entry, the entries scroll on their
+  own under the "Relay" name. On a narrow screen (under 768 px) the navigation is a bar across the
+  top: the "Relay" name and a **Menu** button, which shows the entries in a list below it; the list
+  closes once an entry is chosen or the page changes.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
   first time. When the header row doesn't fit (a phone, or a page zoomed in a lot), it wraps onto a
@@ -233,7 +235,11 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
 - **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`), filters entries by `roles`
   against the viewer's role, drops the `testJobTypesOnly` one (Playground) unless
   `TEST_JOB_TYPES_ENABLED` (`visibleNavItems`), and marks the active one with `aria-current` (`page`
-  on its own route, `true` below it; the longest matching `href` wins). `ConnectionBadge` reads
+  on its own route, `true` below it; the longest matching `href` wins). Below `md` its **Menu**
+  button (inside the `nav` landmark, `aria-expanded`/`aria-controls`) shows or hides the list; the
+  open state holds the path it was opened on, so a link click or any change of path closes it. From
+  `md` up the button is hidden, the list always shows, and it scrolls inside the sticky aside
+  (`min-h-0 flex-1 overflow-y-auto`) under the logo row. `ConnectionBadge` reads
   `selectSocketStatus` inside a `role="status"` region that stays mounted while empty. `UserMenu`
   reads `selectViewer` and signs out with `useSignOut` from `src/features/sign-out`, the same hook
   as `SignOutButton` (the account page). The hook's in-flight flag is module-level, read through
