@@ -1,19 +1,17 @@
 'use client';
 
-import type { Job } from '@/entities/job';
+import type { ImportRetryWarningKind } from '@/features/retry-job';
+
+import { isPipelineImport, type Job } from '@/entities/job';
 import { useGetPipeline } from '@/entities/pipeline';
 
-import { isPipelineImport } from '../lib';
-
-export type ImportRetryWarning = 'pipeline-failed' | 'pipeline-may-have-failed';
-
 interface UseImportRetryWarningReturn {
-	warning: ImportRetryWarning | null;
+	warning: ImportRetryWarningKind | null;
 	isKnown: boolean;
 }
 
 const known = (
-	warning: ImportRetryWarning | null,
+	warning: ImportRetryWarningKind | null,
 ): UseImportRetryWarningReturn => ({ warning, isKnown: true });
 
 export function useImportRetryWarning(job: Job): UseImportRetryWarningReturn {

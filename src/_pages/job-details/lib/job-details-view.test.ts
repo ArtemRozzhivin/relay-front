@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { job } from '@/__tests__/fixtures';
 
-import { isPipelineImport, jobTitle, tookMs } from './job-details-view';
-
-const PIPELINE_ID = '3f1e2d4c-5b6a-4798-8a9b-0c1d2e3f4a5b';
+import { jobTitle, tookMs } from './job-details-view';
 
 describe('tookMs', () => {
 	it('WHEN the job is final with a start and a finish THEN the span of its last attempt (JOB-04)', () => {
@@ -36,20 +34,6 @@ describe('tookMs', () => {
 				finishedAt: '2026-12-01T09:00:01.000Z',
 			}),
 		).toBeNull();
-	});
-});
-
-describe('isPipelineImport', () => {
-	it('WHEN an import belongs to a pipeline THEN true; an import alone or a batch THEN false (U13)', () => {
-		expect(
-			isPipelineImport({ type: 'import.csv', pipelineId: PIPELINE_ID }),
-		).toBe(true);
-		expect(isPipelineImport({ type: 'import.csv', pipelineId: null })).toBe(
-			false,
-		);
-		expect(
-			isPipelineImport({ type: 'ai.enrich', pipelineId: PIPELINE_ID }),
-		).toBe(false);
 	});
 });
 

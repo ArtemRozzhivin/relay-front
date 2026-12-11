@@ -9,12 +9,6 @@ export function jobTitle(type: Job['type']): string {
 	return isKnownJobType(type) ? JOB_TYPE_LABELS[type] : String(type);
 }
 
-export function isPipelineImport(
-	job: Pick<Job, 'type' | 'pipelineId'>,
-): boolean {
-	return job.type === 'import.csv' && job.pipelineId !== null;
-}
-
 export function tookMs(
 	job: Pick<Job, 'status' | 'startedAt' | 'finishedAt'>,
 ): number | null {

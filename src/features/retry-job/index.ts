@@ -1,2 +1,2 @@
-export { FINISHED_PIPELINE_BATCH_NOTE } from './config';
+export type { ImportRetryWarningKind } from './config';
 export * from './ui';

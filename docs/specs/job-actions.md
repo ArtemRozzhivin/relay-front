@@ -237,19 +237,21 @@ the toast below.
 - **Pages:** job details (`/jobs/[id]`), the pipeline page (its failed batches and import stage)
   and failed jobs (`/failed`) use these buttons; their page docs link here. Job details applies the
   two page rules in `src/_pages/job-details`: `JobActions` (no Cancel for `isPipelineImport`) and
-  `useImportRetryWarning` (the pipeline read and the warning).
+  `useImportRetryWarning` (the pipeline read, which picks the warning). Both pages render the
+  warning with `ImportRetryWarning` from `@/features/retry-job`; failed jobs passes the
+  conditional one for every pipeline import (`ui/reason-panel.tsx`).
 - **Code:**
   - `src/features/cancel-job` — `CancelJobButton`; `useCancelJobAction` (its stale codes and
     toasts); `cancelOutcome` and `hasSafePoint` choose the copy.
   - `src/features/retry-job` — `RetryJobButton` (with the optional `warning` dialog, `Modal` from
-    `@/shared/ui`); `useRetryJobAction`; `FINISHED_PIPELINE_BATCH_NOTE`.
+    `@/shared/ui`); `useRetryJobAction`; `ImportRetryWarning` and its two kinds, with their copy.
   - `src/features/download-error-report` — `DownloadErrorReportButton`; `useDownloadErrorReport`
     (the one-request guard from `useSingleFlight`, `@/shared/lib/hooks`).
   - From `@/entities/job`: `useJobAction`, which both action hooks build on: the one-request
     guard, the answer, the refetch after a stale refusal and the rate-limit wait. Also
-    `useCancelJob`, `useRetryJob`, `useGetErrorReport` and `useJob`;
-    `canCancel`, `isStopping`, `canRetry`, `canStartOver` and `canDownloadErrorReport`. Failures
-    other than the ones above are toasted by the entity hooks with the shared copy
+    `useCancelJob`, `useRetryJob`, `useGetErrorReport` and `useJob`; `canCancel`, `isStopping`,
+    `canRetry`, `canStartOver`, `canDownloadErrorReport` and `isPipelineImport`. Failures other
+    than the ones above are toasted by the entity hooks with the shared copy
     ([`docs/PATTERNS.md`](../PATTERNS.md#errors-inline-for-queries-toasts-for-mutations)).
 - **API:** [`POST /jobs/:id/cancel`](../relay/api.md#post-jobsidcancel),
   [`POST /jobs/:id/retry`](../relay/api.md#post-jobsidretry--re-drive-one-dead-letter),

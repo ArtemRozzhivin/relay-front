@@ -31,8 +31,4 @@ export const FAILED_JOBS_COPY = {
 	noMatchingFailedJobs: 'No failed jobs match these filters',
 	noMatchingFailedJobsDescription:
 		'Try another type or time, or clear the filters.',
-	importRetryWarning:
-		"If this import's pipeline failed, retrying saves the products but starts no batches.",
-	startNewImport: 'Start a new import',
-	startNewImportSuffix: ' instead.',
 } as const;
