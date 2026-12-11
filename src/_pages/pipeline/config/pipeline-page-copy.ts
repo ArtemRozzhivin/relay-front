@@ -11,7 +11,6 @@ export const PIPELINE_PAGE_COPY = {
 	created: 'Created',
 	finished: 'Finished',
 	reference: 'Reference',
-	copyReference: 'Copy reference',
 	importJob: 'Import',
 	viewImportJob: 'View import job',
 	stages: 'Stages',

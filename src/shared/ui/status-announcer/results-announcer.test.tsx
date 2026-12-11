@@ -53,4 +53,34 @@ describe('ResultsAnnouncer', () => {
 
 		expect(screen.getByRole('status')).toHaveTextContent('3 jobs shown.');
 	});
+	it('WHEN a cached query gives the message just read out THEN the region changes, so it is read out again', () => {
+		const { rerender } = render(
+			<ResultsAnnouncer query="a" message="20 jobs shown." />,
+		);
+		rerender(<ResultsAnnouncer query="b" message={null} />);
+		rerender(<ResultsAnnouncer query="b" message="20 jobs shown." />);
+		const status = screen.getByRole('status');
+		const changes = new MutationObserver(() => {});
+		changes.observe(status, {
+			childList: true,
+			subtree: true,
+			characterData: true,
+		});
+
+		rerender(<ResultsAnnouncer query="a" message="20 jobs shown." />);
+
+		expect(changes.takeRecords()).not.toHaveLength(0);
+		expect(status).toHaveTextContent('20 jobs shown.');
+		changes.disconnect();
+	});
+
+	it('WHEN the query goes back before the new results load THEN the cached results are read out', () => {
+		const { rerender } = render(<ResultsAnnouncer query="a" message={null} />);
+		rerender(<ResultsAnnouncer query="b" message="20 jobs shown." />);
+		rerender(<ResultsAnnouncer query="a" message={null} />);
+
+		rerender(<ResultsAnnouncer query="b" message="20 jobs shown." />);
+
+		expect(screen.getByRole('status')).toHaveTextContent('20 jobs shown.');
+	});
 });

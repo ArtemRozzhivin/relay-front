@@ -1,14 +1,14 @@
 'use client';
 
-import { type JSX, type RefObject, useLayoutEffect, useRef } from 'react';
+import type { JSX } from 'react';
 import { CircleAlert, SearchX } from 'lucide-react';
 
 import { rateLimitMessage } from '@/shared/config';
-import { cn } from '@/shared/lib';
-import { useRetryAfterWait } from '@/shared/lib/hooks';
+import { useFocusRescue, useRetryAfterWait } from '@/shared/lib/hooks';
 
 import { Button } from '../button';
-import { CopyButton } from '../copy-button';
+import { CopyableReference } from '../copyable-reference';
+import { StatePanel } from '../state-panel';
 import { Text } from '../text';
 
 interface ErrorStateBaseProps {
@@ -36,43 +36,6 @@ type ErrorStateProps = ErrorStateBaseProps &
 		  }
 	);
 
-function focusNearestAncestor(ancestors: readonly HTMLElement[]): void {
-	const active = document.activeElement;
-	if (active !== null && active !== document.body) return;
-
-	const target = ancestors.find((element) => element.isConnected);
-	if (target === undefined) return;
-	if (!target.hasAttribute('tabindex')) {
-		target.tabIndex = -1;
-		// Only for this landing: left on, any click on the region's text would focus it.
-		target.addEventListener('blur', () => target.removeAttribute('tabindex'), {
-			once: true,
-		});
-	}
-	target.focus({ preventScroll: true });
-}
-
-function useKeepFocusNearby(rootRef: RefObject<HTMLElement | null>): void {
-	useLayoutEffect(() => {
-		const root = rootRef.current;
-
-		return () => {
-			// A layout cleanup runs before React detaches the node, so focus is still inside it here.
-			if (root === null || !root.contains(document.activeElement)) return;
-
-			const ancestors: HTMLElement[] = [];
-			for (
-				let node = root.parentElement;
-				node !== null && node !== document.body;
-				node = node.parentElement
-			) {
-				ancestors.push(node);
-			}
-			queueMicrotask(() => focusNearestAncestor(ancestors));
-		};
-	}, [rootRef]);
-}
-
 export function ErrorState({
 	message,
 	title,
@@ -84,37 +47,24 @@ export function ErrorState({
 	retryLabel = 'Retry',
 	retryAfterSeconds,
 }: ErrorStateProps): JSX.Element {
-	const rootRef = useRef<HTMLDivElement>(null);
-	const referenceRef = useRef<HTMLElement>(null);
+	// Retry, or data that arrives, replaces it: focus stays in the region where the content comes.
+	const rescueFocus = useFocusRescue<HTMLDivElement>('region');
 	const waitLeft = useRetryAfterWait(retryAfterSeconds, requestId);
 	const isWaiting = waitLeft > 0;
 	const isNotFound = variant === 'not-found';
-	const Icon = isNotFound ? SearchX : CircleAlert;
-	useKeepFocusNearby(rootRef);
 
 	return (
-		<div
-			ref={rootRef}
+		<StatePanel
+			ref={rescueFocus}
 			data-slot="error-state"
 			data-variant={variant}
 			role={isNotFound ? undefined : 'alert'}
-			className={cn(
-				'flex flex-col items-center gap-3 px-6 py-10 text-center',
-				className,
-			)}
+			icon={isNotFound ? SearchX : CircleAlert}
+			tone={isNotFound ? 'muted' : 'destructive'}
+			title={title}
+			titleAs={titleAs}
+			className={className}
 		>
-			<Icon
-				aria-hidden="true"
-				className={cn(
-					'size-8',
-					isNotFound ? 'text-muted-foreground' : 'text-destructive-text',
-				)}
-			/>
-			{title ? (
-				<Text as={titleAs} size="md" className="font-medium">
-					{title}
-				</Text>
-			) : null}
 			<Text size="sm">
 				{retryAfterSeconds ? (
 					// Announced once when it appears, not on every tick of the countdown.
@@ -124,19 +74,9 @@ export function ErrorState({
 				)}
 			</Text>
 			{requestId ? (
-				<div className="flex items-center gap-1">
-					<Text as="span" size="xs" variant="secondary">
-						Reference:{' '}
-						<code ref={referenceRef} className="font-mono">
-							{requestId}
-						</code>
-					</Text>
-					<CopyButton
-						value={requestId}
-						targetRef={referenceRef}
-						label="Copy reference"
-					/>
-				</div>
+				<Text as="div" size="xs" variant="secondary">
+					<CopyableReference value={requestId} withPrefix />
+				</Text>
 			) : null}
 			{!isNotFound && onRetry ? (
 				<Button
@@ -148,11 +88,10 @@ export function ErrorState({
 					onClick={() => {
 						if (!isWaiting) onRetry();
 					}}
-					className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 				>
 					{retryLabel}
 				</Button>
 			) : null}
-		</div>
+		</StatePanel>
 	);
 }

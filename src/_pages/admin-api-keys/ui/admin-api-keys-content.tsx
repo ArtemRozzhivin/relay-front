@@ -85,6 +85,7 @@ export function AdminApiKeysContent(): JSX.Element {
 					hasMore={list.hasMore}
 					isLoading={list.isLoading}
 					isLoadingMore={list.isLoadingMore}
+					isRefreshing={list.isRefreshing}
 					error={list.error}
 					emptyState={
 						hasFilters ? (

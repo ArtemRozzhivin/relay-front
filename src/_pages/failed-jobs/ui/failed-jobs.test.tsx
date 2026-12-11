@@ -821,7 +821,7 @@ describe('FailedJobsPage: the list', () => {
 		expect(searches).toHaveLength(before);
 	});
 
-	it('WHEN the list is being asked again, as all through Retry all THEN Load more is disabled and a press asks nothing', async () => {
+	it('WHEN Load more is pressed while the list is being asked again, as all through Retry all THEN it is busy and asks the next page once, after the list is in', async () => {
 		answerBulkRetry();
 		let release: () => void = () => {};
 		const held = new Promise<void>((resolve) => {
@@ -854,16 +854,16 @@ describe('FailedJobsPage: the list', () => {
 			expect(loadMore).toHaveAttribute('aria-disabled', 'true'),
 		);
 		await user.click(loadMore);
-		expect(searches.filter((search) => search.includes('cursor'))).toHaveLength(
-			0,
-		);
+		await user.click(loadMore);
+		const cursors = () =>
+			searches.filter((search) => search.includes('cursor'));
+		expect(cursors()).toHaveLength(0);
 
 		release();
-		await waitFor(() =>
-			expect(
-				screen.getByRole('button', { name: 'Load more' }),
-			).not.toHaveAttribute('aria-disabled', 'true'),
-		);
+
+		await waitFor(() => expect(cursors()).toHaveLength(1));
+		await settle();
+		expect(cursors()).toHaveLength(1);
 	});
 
 	it('WHEN more rows remain and Load more is pressed THEN the next page is asked with the same filters, oldest first kept (FAIL-01)', async () => {

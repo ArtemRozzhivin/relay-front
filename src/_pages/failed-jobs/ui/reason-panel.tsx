@@ -42,7 +42,7 @@ export function ReasonPanel({
 		loadMore,
 		isLoading,
 		isLoadingMore,
-		isFetching,
+		isRefreshing,
 		error,
 		refetch,
 	} = useDeadLetters(filter);
@@ -86,8 +86,8 @@ export function ReasonPanel({
 						items={jobs}
 						emptyState={emptyState}
 						hasMore={hasMore}
-						// RTK drops a next-page request while the list is being asked again, as it is all through Retry all.
-						isLoadingMore={isLoadingMore || isFetching}
+						isLoadingMore={isLoadingMore}
+						isRefreshing={isRefreshing}
 						onLoadMore={loadMore}
 						retryWarning={importRetryWarning}
 					/>

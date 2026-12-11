@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useRef } from 'react';
+import type { JSX } from 'react';
 
 import { PipelineStatusBadge, useGetPipeline } from '@/entities/pipeline';
 
@@ -8,7 +8,7 @@ import { rateLimitWait } from '@/shared/api';
 import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
 import { useRetryAfterWait } from '@/shared/lib/hooks';
 import type { RelayError } from '@/shared/types';
-import { Button, CopyButton, Skeleton, Text } from '@/shared/ui';
+import { Button, CopyableReference, Skeleton, Text } from '@/shared/ui';
 
 import { IMPORT_HISTORY_COPY } from '../config';
 
@@ -21,7 +21,6 @@ function PipelineLookupError({
 	error,
 	onRetry,
 }: PipelineLookupErrorProps): JSX.Element {
-	const referenceRef = useRef<HTMLElement>(null);
 	const retryAfterSeconds = rateLimitWait(error);
 	const waitLeft = useRetryAfterWait(retryAfterSeconds, error.requestId);
 	const isWaiting = waitLeft > 0;
@@ -35,19 +34,9 @@ function PipelineLookupError({
 				{retryAfterSeconds ? rateLimitMessage(waitLeft) : error.message}
 			</Text>
 			{error.requestId ? (
-				<span className="flex items-center gap-1">
-					<Text as="span" size="xs" variant="secondary">
-						{IMPORT_HISTORY_COPY.reference}{' '}
-						<code ref={referenceRef} className="font-mono break-all">
-							{error.requestId}
-						</code>
-					</Text>
-					<CopyButton
-						value={error.requestId}
-						targetRef={referenceRef}
-						label={IMPORT_HISTORY_COPY.copyReference}
-					/>
-				</span>
+				<Text as="span" size="xs" variant="secondary">
+					<CopyableReference value={error.requestId} withPrefix />
+				</Text>
 			) : null}
 			{error.code === API_ERROR_CODES.PIPELINE_NOT_FOUND ? null : (
 				<Button

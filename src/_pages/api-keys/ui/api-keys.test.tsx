@@ -15,7 +15,7 @@ import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 
-import { apiKey } from '@/__tests__/fixtures';
+import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { ApiKeysPage } from './api-keys';
@@ -223,6 +223,62 @@ describe('ApiKeysPage', () => {
 		expect(list.calls()).toBe(2);
 		expect(newKeyButton()).toBeEnabled();
 		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+	});
+
+	it('WHEN the revoke is confirmed THEN focus goes back to Revoke and, once the reload removes it, on to "New key", never to the page', async () => {
+		const revokedNow = { ...ACTIVE, revokedAt: '2026-12-06T12:00:00.000Z' };
+		answerList([listing([ACTIVE]), listing([revokedNow])]);
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`, () =>
+				ok(revokedNow),
+			),
+		);
+		const { user } = renderPage();
+
+		await user.click(
+			await screen.findByRole('button', { name: 'Revoke Shop sync' }),
+		);
+		await user.click(
+			within(
+				screen.getByRole('dialog', { name: 'Revoke this API key?' }),
+			).getByRole('button', { name: 'Revoke key' }),
+		);
+
+		await waitFor(() =>
+			expect(within(rowOf('Shop sync')).getByText('Revoked')).toBeVisible(),
+		);
+		await waitFor(() => expect(newKeyButton()).toHaveFocus());
+	});
+
+	it('WHEN Done closes the new key\'s secret THEN focus lands on the new key\'s Revoke, since "New key" is disabled now, not on the page', async () => {
+		const created = apiKey({ name: 'Shop sync', scopes: ['read'] });
+		answerList([listing([REVOKED]), listing([created, REVOKED])]);
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.API_KEYS.CREATE}`, () =>
+				ok(createdApiKey(created), { status: HTTP_STATUS_CODES.CREATED }),
+			),
+		);
+		const { user } = renderPage();
+
+		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+		await user.click(newKeyButton());
+		const form = screen.getByRole('dialog', { name: 'New API key' });
+		await user.type(within(form).getByLabelText('Name'), 'Shop sync');
+		await user.click(within(form).getByRole('checkbox', { name: 'Read' }));
+		await user.click(within(form).getByRole('button', { name: 'Create key' }));
+		const secret = await screen.findByRole('dialog', {
+			name: 'Your new API key',
+		});
+		// The open dialog hides the page from the accessibility tree.
+		await screen.findByRole('cell', { name: 'Shop sync', hidden: true });
+		await user.click(within(secret).getByRole('button', { name: 'Done' }));
+
+		expect(newKeyButton()).toBeDisabled();
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Revoke Shop sync' }),
+			).toHaveFocus(),
+		);
 	});
 
 	it('WHEN the list fails THEN its error shows with the reference, and Retry loads the keys', async () => {

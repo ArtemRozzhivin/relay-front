@@ -350,10 +350,34 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		});
 
 		const checking = screen.getByRole('button', { name: 'Checking…' });
-		expect(checking).toBeDisabled();
+		expect(checking).toHaveAttribute('aria-disabled', 'true');
 		expect(checking).toHaveAttribute('aria-busy', 'true');
 		held.release();
 		await screen.findByRole('dialog');
+		expect(revoke.bodies()).toHaveLength(1);
+	});
+
+	it('WHEN the button reads Checking… THEN it keeps focus and ignores presses, and closing the dialog gives focus back to it', async () => {
+		const held = deferred();
+		const revoke = answerRevoke(async () => {
+			await held.promise;
+			return ok({ matched: 3, revoked: 0 });
+		});
+		const { user } = renderRevoke(BOB);
+
+		await user.click(trigger('Revoke the keys of bob@example.com…'));
+		const checking = screen.getByRole('button', { name: 'Checking…' });
+		// A disabled control loses focus in a browser, though jsdom keeps it there.
+		expect(checking).toBeEnabled();
+		expect(checking).toHaveFocus();
+		await user.click(checking);
+		held.release();
+		const dialog = await screen.findByRole('dialog');
+		await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+		await waitFor(() =>
+			expect(trigger('Revoke the keys of bob@example.com…')).toHaveFocus(),
+		);
 		expect(revoke.bodies()).toHaveLength(1);
 	});
 
@@ -677,7 +701,10 @@ describe('AdminRevokeApiKeys: refusals', () => {
 		expect(await screen.findByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 30 s.',
 		);
-		expect(trigger('Revoke the keys of bob@example.com…')).toBeDisabled();
+		expect(trigger('Revoke the keys of bob@example.com…')).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 

@@ -80,7 +80,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Result:** "Queued to run again." or "Queued to start over from the first row." (for an AI or
   image batch of a pipeline, also "If its pipeline has already finished, the products update but
   the pipeline's status and summary stay as they are."). The row's buttons go at once, and the job
-  leaves the list as the list reloads.
+  leaves the list as the list reloads. Focus stays on the button while it reads **Retrying…**
+  (closing the dialog gives it back), then moves to the nearest row left.
 - **Next:** open the job to follow it.
 - **Blocked when:** see the retry messages under States & messages.
 
@@ -88,14 +89,14 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 
 - **Starts from:** **Retry all**, above the list of the chosen tab.
 - **Goal:** send every failed job of this tab that matches the filters back to work.
-- **Steps:** press **Retry all**. It reads **Checking…** while Relay counts them, then a dialog asks
-  "Retry {n} failed jobs?" ("Retry 1 failed job?"): "Each job resumes where it stopped. Jobs that
-  fail from now on aren't included, and retried pipeline batches count against your limits, so
-  some may have to wait for running jobs to finish." Press **Start retrying**, or **Back** to send
-  nothing.
-- **Result:** the button reads **Retrying…** with "Retried {n} so far" under it while it works
-  through them, 500 at a time, then "Retried {n} failed jobs." That tab's number is asked again,
-  and the list reloads as the jobs leave it.
+- **Steps:** press **Retry all**. It reads **Checking…** while Relay counts them, keeping focus,
+  then a dialog asks "Retry {n} failed jobs?" ("Retry 1 failed job?"): "Each job resumes where it
+  stopped. Jobs that fail from now on aren't included, and retried pipeline batches count against
+  your limits, so some may have to wait for running jobs to finish." Press **Start retrying**, or
+  **Back** to send nothing.
+- **Result:** focus goes back to the button, which reads **Retrying…** with "Retried {n} so far"
+  under it while it works through them, 500 at a time, then "Retried {n} failed jobs." That tab's
+  number is asked again, and the list reloads as the jobs leave it.
 - **Next:** browse what's left, or open the retried jobs from the Jobs page.
 - **Blocked when:** the list of the tab is empty, can't be loaded, or a date is half typed or the
   dates aren't in order (**Retry all** can't be pressed). While it runs, the tabs, the filters,
@@ -146,7 +147,7 @@ count.
 | Loading             | the page opens, or a tab or filter changes                                                                                               | placeholder rows in the shape of the list; screen readers hear "Loading failed jobs…". **Retry all** can't be pressed yet                                                                                                                                                                |
 | Loading counts      | the page opens, or **Refresh counts** is pressed                                                                                         | a spinner beside each tab's name that has no number yet; a tab that has one keeps it until the new one arrives, and **Refresh counts** can't be pressed meanwhile                                                                                                                        |
 | Loading more        | **Load more** is pressed                                                                                                                 | a spinner in the button, which can't be pressed again until the jobs arrive                                                                                                                                                                                                              |
-| Refreshing the list | a job changes or Retry all is running, so the list is asked again                                                                        | **Load more** is greyed out until the list arrives                                                                                                                                                                                                                                       |
+| Refreshing the list | a job changes or Retry all is running, so the list is asked again                                                                        | **Load more** shows a spinner; a press meanwhile loads more as soon as the list is in                                                                                                                                                                                                    |
 | Empty               | nothing failed for any reason, and no filter is set                                                                                      | "No failed jobs" — "Jobs that fail for good show up here, grouped by why they failed."                                                                                                                                                                                                   |
 | Empty               | nothing failed for the chosen reason, and no filter is set                                                                               | "No failed jobs for this reason" — "Jobs that fail for this reason show up here."                                                                                                                                                                                                        |
 | Empty               | a filter is set and nothing in the chosen tab matches                                                                                    | "No failed jobs match these filters" — "Try another type or time, or clear the filters." and **Clear filters**                                                                                                                                                                           |

@@ -60,6 +60,7 @@ export function AdminRevokeApiKeys({
 	const isOpen = view.phase === 'confirming';
 	const isChecking = view.phase === 'checking';
 	const isWaiting = waitSeconds > 0;
+	const isUnavailable = isChecking || isWaiting;
 
 	return (
 		<div className={cn('flex flex-col items-start gap-2', className)}>
@@ -67,11 +68,12 @@ export function AdminRevokeApiKeys({
 				type="button"
 				variant="outline"
 				color="destructive"
-				disabled={isChecking || isWaiting}
+				// aria-disabled, not disabled: focus stays on it, so the dialog it opens can give it back.
+				aria-disabled={isUnavailable}
 				aria-busy={isChecking}
 				onClick={(event) => {
 					// A fast dry run can answer between the two clicks of a double click.
-					if (event.detail <= 1) void start();
+					if (!isUnavailable && event.detail <= 1) void start();
 				}}
 			>
 				{isChecking ? ADMIN_REVOKE_COPY.checking : triggerLabel(target)}

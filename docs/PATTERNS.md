@@ -392,9 +392,14 @@ is a plain array and a plain query. Scaffold one with
   `api.util.selectCachedArgsForQuery(state, endpoint)` lists the argument sets
   in the cache.
 - The shaped hook returns
-  `{ items, hasMore, loadMore, isLoading, isLoadingMore, error, refetch }`. The
-  UI shows "Load more" with `LoadMoreButton` (hidden when there is no next
-  page). No totals, page numbers or "showing 20 of N".
+  `{ items, hasMore, loadMore, isLoading, isLoadingMore, isRefreshing, error, refetch }`.
+  The UI shows "Load more" with `LoadMoreButton`, which takes `hasMore`,
+  `isLoadingMore`, `isRefreshing` and `onLoadMore={loadMore}` (hidden when
+  there is no next page). No totals, page numbers or "showing 20 of N".
+- `isRefreshing` (`isFetching && !isFetchingNextPage`) is required: RTK drops
+  a `fetchNextPage()` while the loaded pages are being asked again (a socket
+  invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
+  made then once the refresh settles.
 
 ### Template
 
@@ -442,6 +447,7 @@ export function useGetXs(args: GetXsArgs): UseGetXsReturn {
 		// currentData, not data: after an argument change the old argument's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
 			void refetch();
@@ -1070,6 +1076,29 @@ export const ROUTING_PATH = {
 	},
 } as const;
 ```
+
+---
+
+## Keeping focus on the page
+
+Focus that falls to `<body>` sends a screen reader back to the top of the page.
+One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
+
+- **A control that removes itself once used** (Retry on a row that stops
+  failing, Load more on the last page, Clear filters):
+  `ref={useFocusRescue<HTMLButtonElement>()}`. When it goes while focused,
+  focus lands on the nearest control around it, its own row or section first
+  (the one before it, else after), or else on the nearest region left.
+- **A panel that data replaces** (`ErrorState`): `useFocusRescue('region')`,
+  so focus stays on the region where the content arrives.
+- **A control that stays put while busy** (Load more, ErrorState's Retry, a
+  dialog's trigger that reads "Checking…"): `aria-disabled` and ignore presses
+  while pending, not `disabled`. A disabled control drops focus to the body,
+  and a dialog it opens then has nothing to give focus back to.
+- **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
+  control that opened them; if that is disabled or gone by then, to the
+  nearest control around it; if it leaves later (a refetch removes its row),
+  focus follows to its neighbour. A dialog needs no code of its own for this.
 
 ---
 

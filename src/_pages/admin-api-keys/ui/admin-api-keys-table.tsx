@@ -114,6 +114,7 @@ type AdminApiKeysTableProps = {
 	hasMore: boolean;
 	isLoading: boolean;
 	isLoadingMore: boolean;
+	isRefreshing: boolean;
 	error: RelayError | null;
 	emptyState: ReactNode;
 	onLoadMore: () => void;
@@ -126,6 +127,7 @@ export function AdminApiKeysTable({
 	hasMore,
 	isLoading,
 	isLoadingMore,
+	isRefreshing,
 	error,
 	emptyState,
 	onLoadMore,
@@ -189,8 +191,9 @@ export function AdminApiKeysTable({
 				</Table>
 				{errorState}
 				<LoadMoreButton
-					hasNextPage={hasMore}
-					isFetchingNextPage={isLoadingMore}
+					hasMore={hasMore}
+					isLoadingMore={isLoadingMore}
+					isRefreshing={isRefreshing}
 					onLoadMore={onLoadMore}
 					loadedCount={apiKeys.length}
 					className="self-center"

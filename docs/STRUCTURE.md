@@ -97,8 +97,6 @@ import { SignInForm } from '@/features/sign-in/ui/sign-in-form'; // ❌ (boundar
 
 `@/shared/api` re-exports its `session` and `realtime` parts: import them from `@/shared/api`, not from a deeper path.
 
-`package.json` declares `sideEffects`, so the bundler drops whatever a route doesn't use from a barrel. Only CSS, `src/app/**`, `src/shared/config/env.ts` and the test setup are kept for their side effects. A new module that must run just by being imported (one that registers something globally) needs its path in that list, or the production build drops it without an error.
-
 ## Cross-entity imports (`@x`)
 
 When two entities have a genuine business relationship, the **producer** exposes a narrow, per-consumer API under `@x/`. Relay has three:
@@ -153,33 +151,31 @@ src/app/
 src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
-            #   ErrorState, EmptyState, LoadMoreButton, CopyButton, toast
+            #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
+            #   CopyableReference (a request id or reference with its copy button), toast
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
-            #   (getRelayError, getErrorMessage, isCapError, isNotFound),
-            #   fetch-error-middleware;
+            #   (getRelayError, getErrorMessage, isCapError, isNotFound,
+            #   parseValidationDetails), fetch-error-middleware, optimistic-update;
             # session/: the in-memory token holder, refreshSession, withSessionLock,
             #   the cross-tab channel, sessionEnded;
             # realtime/: createRelaySocket, the socket-status slice, the
             #   invalidation batcher;
             # msw/: MSW server, default handlers and envelope helpers (tests only)
-  lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
-            #   guards (isRecord, isText, trimmedText: for reading unknown answers),
-            #   form (applyServerFieldErrors, parseValidationDetails),
-            #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
-            #   url (safeReturnPath), money (formatMoney), format-number
-            #   (formatCount), date (format-date, format-date-time,
-            #   format-relative-time, format-duration); all format in
-            #   DISPLAY_LOCALE (display-locale), with cached Intl formatters
+  lib/      # server-safe barrel: cn (utils), query (compactParams),
+            #   form (applyServerFieldErrors), validation/{email,password,uuid},
+            #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
+            #   date (format-date, format-relative-time, compare-date,
+            #   format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
-            #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
-            #   use-click-outside, use-debounced-callback, use-debounced-effect
+            #   use-focus-rescue, use-return-focus (focus that would fall to the
+            #   body), use-idempotency-key, use-retry-after-countdown,
+            #   use-retry-after-wait
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
-            #   AuthUser, SignedIn; the unions RelayErrorKind and AuthRole
-            #   are derived from the lists RELAY_ERROR_KINDS and AUTH_ROLES
+            #   AuthUser, SignedIn, form-mode
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
 

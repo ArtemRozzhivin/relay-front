@@ -1,16 +1,17 @@
 'use client';
 
-import { type JSX, useState } from 'react';
+import { type JSX, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 
-import { cn } from '@/shared/lib';
+import { useFocusRescue } from '@/shared/lib/hooks';
 
 import { Button } from '../button';
-import { useFocusRescue } from '../focus-rescue';
 
 interface LoadMoreButtonProps {
-	hasNextPage: boolean;
-	isFetchingNextPage: boolean;
+	hasMore: boolean;
+	isLoadingMore: boolean;
+	// The loaded pages are being asked again; RTK drops a next-page request until that settles.
+	isRefreshing: boolean;
 	onLoadMore: () => void;
 	// How many items the list holds: what a press added is read out from it.
 	loadedCount: number;
@@ -18,58 +19,78 @@ interface LoadMoreButtonProps {
 	className?: string;
 }
 
-function loadedMessage(added: number, hasNextPage: boolean): string {
+type Press = {
+	countAtPress: number;
+	// queued: waits for the refresh to settle; sent: for the page to start; loading: for it to come.
+	phase: 'queued' | 'sent' | 'loading';
+};
+
+function loadedMessage(added: number, hasMore: boolean): string {
+	if (added <= 0) return '';
 	const loaded = `Loaded ${added} more.`;
-	return hasNextPage ? loaded : `${loaded} Nothing more to load.`;
+	return hasMore ? loaded : `${loaded} Nothing more to load.`;
 }
 
 export function LoadMoreButton({
-	hasNextPage,
-	isFetchingNextPage,
+	hasMore,
+	isLoadingMore,
+	isRefreshing,
 	onLoadMore,
 	loadedCount,
 	label = 'Load more',
 	className,
 }: LoadMoreButtonProps): JSX.Element {
 	const rescueFocus = useFocusRescue<HTMLButtonElement>();
-	const [countAtPress, setCountAtPress] = useState<number | null>(null);
+	const [press, setPress] = useState<Press | null>(null);
+	const [replays, setReplays] = useState(0);
 	const [message, setMessage] = useState('');
+	const replayPress = useEffectEvent(onLoadMore);
 
-	if (
-		countAtPress !== null &&
-		!isFetchingNextPage &&
-		loadedCount !== countAtPress
-	) {
-		setCountAtPress(null);
-		setMessage(loadedMessage(loadedCount - countAtPress, hasNextPage));
+	if (press?.phase === 'queued' && !isRefreshing) {
+		setPress(hasMore ? { ...press, phase: 'sent' } : null);
+		if (hasMore) setReplays((count) => count + 1);
+	} else if (press?.phase === 'sent' && isLoadingMore) {
+		setPress({ ...press, phase: 'loading' });
+	} else if (press?.phase === 'loading' && !isLoadingMore) {
+		// Ends with the request, so a press that brought nothing never claims a later change.
+		setPress(null);
+		setMessage(loadedMessage(loadedCount - press.countAtPress, hasMore));
 	}
+
+	// Before paint, so the button doesn't flash idle between the refresh and the replayed press.
+	useLayoutEffect(() => {
+		if (replays > 0) replayPress();
+	}, [replays]);
+
+	const isBusy = isLoadingMore || isRefreshing || press?.phase === 'queued';
 
 	return (
 		<>
 			<span role="status" className="sr-only">
 				{message}
 			</span>
-			{hasNextPage ? (
+			{hasMore ? (
 				<Button
 					ref={rescueFocus}
 					type="button"
 					variant="outline"
-					aria-busy={isFetchingNextPage}
+					aria-busy={isBusy}
 					// aria-disabled, not disabled, so keyboard focus stays on it.
-					aria-disabled={isFetchingNextPage}
+					aria-disabled={isBusy}
 					onClick={() => {
-						if (isFetchingNextPage) return;
+						if (isLoadingMore || press?.phase === 'queued') return;
 						// Emptied first, so "Loaded 20 more." twice in a row is read out twice.
 						setMessage('');
-						setCountAtPress(loadedCount);
+						if (isRefreshing) {
+							setPress({ countAtPress: loadedCount, phase: 'queued' });
+							return;
+						}
+						setPress({ countAtPress: loadedCount, phase: 'sent' });
 						onLoadMore();
 					}}
-					className={cn(
-						'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-						className,
-					)}
+					className={className}
 				>
-					{isFetchingNextPage ? (
+					{isBusy ? (
 						<LoaderCircle
 							aria-hidden="true"
 							className="motion-safe:animate-spin"
