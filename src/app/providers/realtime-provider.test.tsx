@@ -99,7 +99,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function renderRealtime({
+// The runtime is imported after sign-in: wait for that import and the start it leads to.
+async function runtimeLoaded(): Promise<void> {
+	await act(() => vi.dynamicImportSettled());
+}
+
+async function renderRealtime({
 	store = makeStore(signedInState()),
 	strict = false,
 }: { store?: AppStore; strict?: boolean } = {}) {
@@ -110,6 +115,7 @@ function renderRealtime({
 		</RealtimeProvider>,
 		{ store, reactStrictMode: strict },
 	);
+	await runtimeLoaded();
 
 	return { dispatch, ...rendered };
 }
@@ -259,9 +265,9 @@ async function cacheJob(store: AppStore, cached: Job) {
 	);
 }
 
-describe('RealtimeProvider · lifecycle', () => {
-	it('WHEN signed in THEN one socket on /events, connect() once, connecting; the handshake sends the current token and nothing is emitted (RT-01, RT-16)', () => {
-		const { store } = renderRealtime();
+describe('RealtimeProvider · lifecycle', async () => {
+	it('WHEN signed in THEN one socket on /events, connect() once, connecting; the handshake sends the current token and nothing is emitted (RT-01, RT-16)', async () => {
+		const { store } = await renderRealtime();
 
 		expect(screen.getByText('Jobs')).toBeVisible();
 		expect(fakeSockets()).toHaveLength(1);
@@ -287,15 +293,45 @@ describe('RealtimeProvider · lifecycle', () => {
 					session: { ...initialSessionState, status: 'signed-out' },
 				}),
 		],
-	])('WHEN the session is %s THEN there is no socket', (_status, store) => {
-		const rendered = renderRealtime({ store: store() });
+	])(
+		'WHEN the session is %s THEN nothing connects: no socket, idle',
+		async (_status, store) => {
+			const rendered = await renderRealtime({ store: store() });
+
+			expect(fakeSockets()).toHaveLength(0);
+			expect(statusOf(rendered.store)).toBe('idle');
+		},
+	);
+
+	it('WHEN the session ends while the runtime is still loading THEN no socket opens, and the next sign-in opens exactly one', async () => {
+		const store = makeStore(signedInState());
+		renderWithProviders(
+			<RealtimeProvider>
+				<p>Jobs</p>
+			</RealtimeProvider>,
+			{ store },
+		);
+
+		act(() => {
+			store.dispatch(signedOut());
+		});
+		await runtimeLoaded();
 
 		expect(fakeSockets()).toHaveLength(0);
-		expect(statusOf(rendered.store)).toBe('idle');
+		expect(statusOf(store)).toBe('idle');
+
+		act(() => {
+			store.dispatch(signedIn(viewer()));
+		});
+		await runtimeLoaded();
+
+		expect(fakeSockets()).toHaveLength(1);
+		expect(lastFakeSocket().connect).toHaveBeenCalledTimes(1);
+		expect(statusOf(store)).toBe('connecting');
 	});
 
-	it('WHEN the session leaves signed-in THEN disconnect(), every listener removed from the socket and the Manager, idle (RT-13, SESSION-16)', () => {
-		const { store } = renderRealtime();
+	it('WHEN the session leaves signed-in THEN disconnect(), every listener removed from the socket and the Manager, idle (RT-13, SESSION-16)', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 
@@ -310,8 +346,8 @@ describe('RealtimeProvider · lifecycle', () => {
 		expect(statusOf(store)).toBe('idle');
 	});
 
-	it('WHEN the session leaves signed-in THEN the events kept for answers still on their way are forgotten', () => {
-		const { store } = renderRealtime();
+	it('WHEN the session leaves signed-in THEN the events kept for answers still on their way are forgotten', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		const [kept, dropped] = [job(), job()];
@@ -330,15 +366,16 @@ describe('RealtimeProvider · lifecycle', () => {
 		expect(withEarlyJobEvent(dropped)).toBe(dropped);
 	});
 
-	it('WHEN signed out, then signed in again in the same tab THEN a new socket each time (RT-17)', () => {
+	it('WHEN signed out, then signed in again in the same tab THEN a new socket each time (RT-17)', async () => {
 		const store = makeStore({
 			session: { ...initialSessionState, status: 'signed-out' },
 		});
-		renderRealtime({ store });
+		await renderRealtime({ store });
 
 		act(() => {
 			store.dispatch(signedIn(viewer()));
 		});
+		await runtimeLoaded();
 		const first = lastFakeSocket();
 		act(() => {
 			store.dispatch(signedOut());
@@ -346,6 +383,7 @@ describe('RealtimeProvider · lifecycle', () => {
 		act(() => {
 			store.dispatch(signedIn(viewer()));
 		});
+		await runtimeLoaded();
 		const second = lastFakeSocket();
 
 		expect(fakeSockets()).toHaveLength(2);
@@ -356,8 +394,8 @@ describe('RealtimeProvider · lifecycle', () => {
 		expect(statusOf(store)).toBe('connecting');
 	});
 
-	it('WHEN the provider unmounts THEN its socket is disconnected and the status is idle', () => {
-		const { store, unmount } = renderRealtime();
+	it('WHEN the provider unmounts THEN its socket is disconnected and the status is idle', async () => {
+		const { store, unmount } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 
@@ -367,29 +405,22 @@ describe('RealtimeProvider · lifecycle', () => {
 		expect(statusOf(store)).toBe('idle');
 	});
 
-	it('WHEN Strict Mode runs the effect twice THEN the first socket is disposed before the second connects: one active socket per tab', () => {
-		const { store } = renderRealtime({ strict: true });
-		const [first, second] = fakeSockets();
+	it("WHEN Strict Mode runs the effect twice THEN the first run's import is dropped: one socket per tab", async () => {
+		const { store } = await renderRealtime({ strict: true });
 
-		expect(fakeSockets()).toHaveLength(2);
-		expect(first.disconnect).toHaveBeenCalledTimes(1);
-		expect(first.disconnect.mock.invocationCallOrder[0]).toBeLessThan(
-			second.connect.mock.invocationCallOrder[0],
-		);
-		expect(first.active).toBe(false);
-		expect(first.eventNames()).toStrictEqual([]);
-		expect(first.io.eventNames()).toStrictEqual([]);
-		expect(second.active).toBe(true);
-		expect(second.disconnect).not.toHaveBeenCalled();
+		expect(fakeSockets()).toHaveLength(1);
+		const socket = lastFakeSocket();
+		expect(socket.connect).toHaveBeenCalledTimes(1);
+		expect(socket.active).toBe(true);
 
-		second.simulateConnect();
+		socket.simulateConnect();
 		expect(statusOf(store)).toBe('live');
 	});
 });
 
-describe('RealtimeProvider · the session changes mid-connect', () => {
-	it('WHEN the token is refreshed for the same user before the handshake THEN the socket stays and the handshake sends the new token', () => {
-		const { store } = renderRealtime();
+describe('RealtimeProvider · the session changes mid-connect', async () => {
+	it('WHEN the token is refreshed for the same user before the handshake THEN the socket stays and the handshake sends the new token', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		setAccessToken(REFRESHED_TOKEN);
@@ -404,8 +435,8 @@ describe('RealtimeProvider · the session changes mid-connect', () => {
 		expect(statusOf(store)).toBe('live');
 	});
 
-	it("WHEN a refresh answers another user mid-connect THEN that socket is disposed and a new one connects; the old one's late events change nothing", () => {
-		const { store, dispatch } = renderRealtime();
+	it("WHEN a refresh answers another user mid-connect THEN that socket is disposed and a new one connects; the old one's late events change nothing", async () => {
+		const { store, dispatch } = await renderRealtime();
 		const old = lastFakeSocket();
 
 		act(() => {
@@ -432,9 +463,9 @@ describe('RealtimeProvider · the session changes mid-connect', () => {
 	});
 });
 
-describe('RealtimeProvider · status (SHELL-02)', () => {
-	it('WHEN the socket connects THEN live; a drop while active → reconnecting; the reconnect → live', () => {
-		const { store } = renderRealtime();
+describe('RealtimeProvider · status (SHELL-02)', async () => {
+	it('WHEN the socket connects THEN live; a drop while active → reconnecting; the reconnect → live', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		socket.simulateConnect();
@@ -448,8 +479,8 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(statusOf(store)).toBe('live');
 	});
 
-	it('WHEN the first connection keeps failing THEN connecting until OFFLINE_AFTER_MS, then offline; a connect → live', () => {
-		const { store } = renderRealtime();
+	it('WHEN the first connection keeps failing THEN connecting until OFFLINE_AFTER_MS, then offline; a connect → live', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		socket.simulateTransportError();
@@ -465,8 +496,8 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(statusOf(store)).toBe('live');
 	});
 
-	it('WHEN the socket drops after being live THEN the 30 s are counted from the drop, not from its creation', () => {
-		const { store } = renderRealtime();
+	it('WHEN the socket drops after being live THEN the 30 s are counted from the drop, not from its creation', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		vi.advanceTimersByTime(10_000);
 		socket.simulateConnect();
@@ -480,8 +511,8 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(statusOf(store)).toBe('offline');
 	});
 
-	it('WHEN the Manager emits reconnect_attempt THEN the status is re-derived (offline → reconnecting); the same event on the socket changes nothing', () => {
-		const { store } = renderRealtime();
+	it('WHEN the Manager emits reconnect_attempt THEN the status is re-derived (offline → reconnecting); the same event on the socket changes nothing', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		setBrowserOnline(false);
@@ -496,8 +527,8 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(statusOf(store)).toBe('reconnecting');
 	});
 
-	it('WHEN the window goes offline THEN offline at once; online before the 30 s mark → connecting (never live) or reconnecting', () => {
-		const { store } = renderRealtime();
+	it('WHEN the window goes offline THEN offline at once; online before the 30 s mark → connecting (never live) or reconnecting', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		setBrowserOnline(false);
@@ -517,15 +548,15 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(statusOf(store)).toBe('reconnecting');
 	});
 
-	it('WHEN the browser is offline at sign-in THEN offline at once', () => {
+	it('WHEN the browser is offline at sign-in THEN offline at once', async () => {
 		setBrowserOnline(false);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 
 		expect(statusOf(store)).toBe('offline');
 	});
 
-	it('WHEN the Manager gives up (reconnect_failed) THEN offline', () => {
-		const { store } = renderRealtime();
+	it('WHEN the Manager gives up (reconnect_failed) THEN offline', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		socket.simulateDisconnect('transport close');
@@ -535,8 +566,8 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(statusOf(store)).toBe('offline');
 	});
 
-	it("WHEN the server drops the socket ('io server disconnect') THEN reconnecting, and connect() after SOCKET_UNAVAILABLE_RETRY_MS", () => {
-		const { store } = renderRealtime();
+	it("WHEN the server drops the socket ('io server disconnect') THEN reconnecting, and connect() after SOCKET_UNAVAILABLE_RETRY_MS", async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 
@@ -549,8 +580,8 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(socket.connect).toHaveBeenCalledTimes(2);
 	});
 
-	it('WHEN signed out during the wait after a server drop THEN the timer does not connect the disposed socket', () => {
-		const { store } = renderRealtime();
+	it('WHEN signed out during the wait after a server drop THEN the timer does not connect the disposed socket', async () => {
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		socket.simulateDisconnect('io server disconnect');
@@ -565,9 +596,9 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 	});
 });
 
-describe('RealtimeProvider · every connect refetches what is on screen (RT-04)', () => {
-	it('WHEN the socket connects, the first time and after a drop THEN one invalidateTags of Job, Pipeline and Product each time, the pending tags in it', () => {
-		const { dispatch } = renderRealtime();
+describe('RealtimeProvider · every connect refetches what is on screen (RT-04)', async () => {
+	it('WHEN the socket connects, the first time and after a drop THEN one invalidateTags of Job, Pipeline and Product each time, the pending tags in it', async () => {
+		const { dispatch } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		socket.simulateConnect();
@@ -594,7 +625,7 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 				return fail(429, 'TOO_MANY_REQUESTS', 'Too many requests');
 			}),
 		);
-		renderRealtime({ store });
+		await renderRealtime({ store });
 
 		lastFakeSocket().simulateConnect();
 		await vi.waitFor(() => expect(reads).toHaveLength(1));
@@ -605,10 +636,10 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 	});
 });
 
-describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
+describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", async () => {
 	it('WHEN the handshake is refused and the refresh answers a session THEN connect() again, and the handshake sends the new token', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		socket.simulateHandshakeRefused('unauthorized');
@@ -623,7 +654,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it('WHEN the refresh answers signed-out THEN the token is cleared, the session ends as expired, the socket is disconnected and idle', async () => {
 		answerRefresh(refreshSignedOut);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 
 		socket.simulateHandshakeRefused('unauthorized');
@@ -641,7 +672,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it('WHEN the refresh answers unavailable THEN connect() after SOCKET_UNAVAILABLE_RETRY_MS, not before, and the session stays', async () => {
 		answerRefresh(refreshUnavailable);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		socket.simulateDisconnect('transport close');
@@ -659,7 +690,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it('WHEN another connect_error arrives (xhr poll error) THEN no refresh and no connect(): the Manager retries on its own', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		renderRealtime();
+		await renderRealtime();
 		const socket = lastFakeSocket();
 
 		socket.simulateTransportError('xhr poll error');
@@ -671,7 +702,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it('WHEN the user signs out while the refresh runs THEN its session answer neither reconnects the old socket nor opens a new one', async () => {
 		const release = holdRefresh(refreshedSession);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateHandshakeRefused('unauthorized');
 
@@ -688,7 +719,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it('WHEN a refresh answers signed-out after a sign-out and a new sign-in THEN the new session and its socket are left alone', async () => {
 		const release = holdRefresh(refreshSignedOut);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const old = lastFakeSocket();
 		old.simulateHandshakeRefused('unauthorized');
 
@@ -699,6 +730,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 		act(() => {
 			store.dispatch(signedIn(viewer()));
 		});
+		await runtimeLoaded();
 		const fresh = lastFakeSocket();
 		release();
 		await waitForRefresh();
@@ -712,7 +744,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it("WHEN the refresh answers another account THEN the old socket is not reconnected: the new account's socket connects instead", async () => {
 		answerRefresh(refreshedSession);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const old = lastFakeSocket();
 		// What the session runtime does when a new token names another user.
 		const stop = subscribeAccessToken(() => {
@@ -734,7 +766,7 @@ describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 
 	it('WHEN signed out during the wait after an unavailable refresh THEN the disposed socket is not connected', async () => {
 		answerRefresh(refreshUnavailable);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateHandshakeRefused('unauthorized');
 		await waitForRefresh();
@@ -774,10 +806,10 @@ async function refuseHandshakes(
 const waitsBetween = (times: number[]) =>
 	times.slice(1).map((at, index) => at - times[index]);
 
-describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then backoff', () => {
+describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then backoff', async () => {
 	it('WHEN the handshake is refused again and again after a good refresh THEN one refresh per 15 s at most, and connect() waits 5, 10, 20, 40, 60, 60 s', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		renderRealtime();
+		await renderRealtime();
 		const socket = lastFakeSocket();
 		const start = Date.now();
 
@@ -800,7 +832,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 
 	it('WHEN a refusal comes just under 15 s after the refresh THEN no refresh; the next one, past 15 s, refreshes once more', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		renderRealtime();
+		await renderRealtime();
 		const socket = lastFakeSocket();
 		const start = Date.now();
 		socket.simulateHandshakeRefused('unauthorized');
@@ -827,7 +859,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 
 	it('WHEN the socket connects THEN the refresh limit and the backoff start over', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		renderRealtime();
+		await renderRealtime();
 		const socket = lastFakeSocket();
 		const start = Date.now();
 		expect(await refuseHandshakes(socket, 2, start)).toStrictEqual([0, 5_000]);
@@ -843,7 +875,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 
 	it('WHEN the refused handshake carried a token that a refresh has since replaced THEN connect() again with no refresh; the token counts as sent when the Manager opens', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		renderRealtime();
+		await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.io.fire('open');
 		setAccessToken(REFRESHED_TOKEN);
@@ -868,7 +900,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 
 	it('WHEN every refresh answers unavailable THEN connect() waits 5, 10, 20, 40, 60, 60 s and the refreshes stay one per 15 s at most', async () => {
 		const refreshes = answerRefresh(refreshUnavailable);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		const start = Date.now();
 
@@ -885,7 +917,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 
 	it('WHEN signed out during a backoff wait THEN neither connect() nor a refresh fires', async () => {
 		const refreshes = answerRefresh(refreshedSession);
-		const { store } = renderRealtime();
+		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateHandshakeRefused('unauthorized');
 		await waitForRefresh();
@@ -904,11 +936,11 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 	});
 });
 
-describe('RealtimeProvider · job.updated → reactions → one batcher', () => {
+describe('RealtimeProvider · job.updated → reactions → one batcher', async () => {
 	it('WHEN an event finishes a cached job THEN getJob is patched at once and its tags go out together after the window, never as a GET', async () => {
 		const store = makeStore(signedInState());
 		const running = job({ type: 'import.csv', status: 'RUNNING' });
-		const { dispatch } = renderRealtime({ store });
+		const { dispatch } = await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		await cacheJob(store, running);
@@ -937,7 +969,7 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 	it('WHEN a RUNNING pipeline is cached and events keep coming THEN { Pipeline, id } at most once a second (RT-11, PIPE-08, OVER-06)', async () => {
 		const store = makeStore(signedInState());
 		const running = pipeline({ status: 'RUNNING' });
-		const { dispatch } = renderRealtime({ store });
+		const { dispatch } = await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		const reads = await mountPipeline(store, running);
@@ -963,7 +995,7 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 		async (type, expected) => {
 			const store = makeStore(signedInState());
 			const running = job({ type, status: 'RUNNING' });
-			const { dispatch } = renderRealtime({ store });
+			const { dispatch } = await renderRealtime({ store });
 			const socket = lastFakeSocket();
 			socket.simulateConnect();
 			await cacheJob(store, running);
@@ -981,8 +1013,8 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 		},
 	);
 
-	it('WHEN the cache never held the job THEN a SUCCEEDED event still refetches the products (a pipeline batch)', () => {
-		const { dispatch } = renderRealtime();
+	it('WHEN the cache never held the job THEN a SUCCEEDED event still refetches the products (a pipeline batch)', async () => {
+		const { dispatch } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		dispatch.mockClear();
@@ -994,7 +1026,7 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 	});
 });
 
-describe('RealtimeProvider · list windows (L26, RT-15)', () => {
+describe('RealtimeProvider · list windows (L26, RT-15)', async () => {
 	it.each([
 		[0, INVALIDATION_BATCH_MS],
 		[1, INVALIDATION_BATCH_MS],
@@ -1003,7 +1035,7 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 		'WHEN %i job pages are loaded THEN { Job, LIST } goes out %i ms after the first event',
 		async (pageCount, windowMs) => {
 			const store = makeStore(signedInState());
-			const { dispatch } = renderRealtime({ store });
+			const { dispatch } = await renderRealtime({ store });
 			const socket = lastFakeSocket();
 			socket.simulateConnect();
 			if (pageCount > 0) {
@@ -1026,7 +1058,7 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 
 	it('WHEN 5 product pages are loaded THEN { Product, LIST } goes out 5 s after the first SUCCEEDED event', async () => {
 		const store = makeStore(signedInState());
-		const { dispatch } = renderRealtime({ store });
+		const { dispatch } = await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		await cacheProductList(store, 5);
@@ -1050,7 +1082,7 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 				return ok(job());
 			}),
 		);
-		const { dispatch } = renderRealtime({ store });
+		const { dispatch } = await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		await vi.waitFor(() => expect(reads).toHaveLength(3));
@@ -1075,7 +1107,7 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 	it('WHEN 100 SUCCEEDED events arrive over 10 s with 5 loaded product pages THEN at most 3 { Product, LIST } invalidations', async () => {
 		const store = makeStore(signedInState());
 		const reads = await mountProductList(store, 5);
-		const { dispatch } = renderRealtime({ store });
+		const { dispatch } = await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		await vi.waitFor(() => expect(reads).toHaveLength(5));
@@ -1157,10 +1189,10 @@ function failedImportPipeline() {
 const cachedPipelineStatus = (store: AppStore, id: string) =>
 	pipelineApi.endpoints.getPipeline.select(id)(store.getState()).data?.status;
 
-describe('RealtimeProvider · answers and reads that the socket overtook', () => {
+describe('RealtimeProvider · answers and reads that the socket overtook', async () => {
 	it('WHEN a pipeline read fails while events keep coming THEN it is not read again', async () => {
 		const store = makeStore(signedInState());
-		renderRealtime({ store });
+		await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		const missing = pipeline({ status: 'RUNNING' });
@@ -1187,7 +1219,7 @@ describe('RealtimeProvider · answers and reads that the socket overtook', () =>
 
 	it('WHEN events overtake the start’s answer and then its re-read, while the page mounts THEN one more read brings the failed pipeline', async () => {
 		const store = makeStore(signedInState());
-		renderRealtime({ store });
+		await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		const { answered, failed, importEvent, finalizeEvent } =
@@ -1235,7 +1267,7 @@ describe('RealtimeProvider · answers and reads that the socket overtook', () =>
 
 	it('WHEN the socket reconnects while a start is on its way THEN its answer shows and one read brings the pipeline as it now is', async () => {
 		const store = makeStore(signedInState());
-		renderRealtime({ store });
+		await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		const { answered, failed } = failedImportPipeline();
@@ -1269,7 +1301,7 @@ describe('RealtimeProvider · answers and reads that the socket overtook', () =>
 
 	it('WHEN the socket reconnects while a submit is on its way THEN one read brings the job its answer predates', async () => {
 		const store = makeStore(signedInState());
-		renderRealtime({ store });
+		await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		const queued = job({ type: 'MOCK', status: 'QUEUED' });

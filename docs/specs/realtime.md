@@ -40,8 +40,8 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
 
 ### 1. Lifecycle
 
-1. **The session becomes `signed-in`** → the realtime provider (`src/app/providers`, F3.4) creates
-   the socket with `createRelaySocket()` (F1.8):
+1. **The session becomes `signed-in`** → the realtime provider (`src/app/providers`, F3.4) loads
+   its runtime ([Provider](#provider)) and creates the socket with `createRelaySocket()` (F1.8):
    `io(NEXT_PUBLIC_API_URL + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) => cb({ token: getAccessToken() }), autoConnect: false })`.
    The namespace is `/events` (`relay-api/src/events/events.gateway.ts:27`); the path and
    transports stay the defaults (polling, then WebSocket) and `withCredentials` stays off (RT-01).
@@ -488,7 +488,7 @@ jobs to make up for missed events (RT-14).
 | A job retried in another tab while its details are open                                                   | R3 patches status, attempts, error, result, progress; `finishedAt` stays stale but isn't shown for a non-final status                                                                                                                                                                                             | Waiting, then Running                           |
 | An event with a status the client doesn't know                                                            | Nothing patched; `{Job,'LIST'}`                                                                                                                                                                                                                                                                                   | The refetched list                              |
 | Two tabs                                                                                                  | Two sockets, two batchers, budgets per tab ([Rate budget](#rate-budget))                                                                                                                                                                                                                                          | Both live                                       |
-| React Strict Mode runs the provider's effect twice                                                        | The cleanup disposes the first socket before the second connects: at most one connected socket per tab                                                                                                                                                                                                            | Nothing                                         |
+| React Strict Mode runs the provider's effect twice                                                        | The first run's cleanup cancels its start before the runtime has loaded: one socket per tab                                                                                                                                                                                                                       | Nothing                                         |
 | A hidden tab                                                                                              | Events keep patching the cache; browsers throttle timers, so windows end later, never earlier                                                                                                                                                                                                                     | Current data on return                          |
 | The failed-jobs counts (`countDeadLetters`)                                                               | They provide no tags, so neither events nor reconnects refresh them: "Refresh counts" does (U12)                                                                                                                                                                                                                  | Counts as of the last load                      |
 
@@ -538,7 +538,13 @@ Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
 **Files** (`src/app/providers/`):
 
 - `realtime-provider.tsx` — the client component `Provider.tsx` mounts inside `SessionGate`. One
-  effect, keyed on the store: `startRealtimeRuntime(store)`, whose return value is the cleanup.
+  effect, keyed on the store and on whether the session is `signed-in`. While it is, the effect
+  loads `realtime/realtime-runtime` with `import()` and calls `startRealtimeRuntime(store)`, whose
+  return value is the cleanup. So socket.io and the reactions are fetched only after sign-in, never
+  on the sign-in pages or the 404. A cleanup that runs before the import lands (a sign-out, an
+  unmount, Strict Mode's first run) cancels the start, so a tab never runs two runtimes. A new
+  sign-in in the same tab starts the runtime again; once started, the runtime follows the session
+  on its own, as below.
 - `realtime/realtime-runtime.ts` — follows the session. A **store subscriber** (not a React effect)
   computes the socket's owner: the viewer's id while `signed-in`, else `null`. When it changes it
   closes the current connection and, for a new owner, opens another. So the socket goes inside the
@@ -581,24 +587,26 @@ every listener it added (socket, Manager, window) by reference, `socket.disconne
 `socketClosed()` → `idle`. The listeners go before the disconnect, so
 our own `io client disconnect` never reaches the handlers.
 
-**Races handled:** a refresh that resolves after its connection closed (sign-out, another account,
-unmount) does nothing: no `connect()` on the old socket, no `sessionEnded` for a newer session; a
-retry timer is cleared on close; a disposed socket's late events reach no listener; React Strict
-Mode's second effect run finds the first socket already disconnected; a refusal of a token that a
-refresh has since replaced reconnects without spending another refresh.
+**Races handled:** a sign-out or an unmount while the runtime is still being imported starts
+nothing; a refresh that resolves after its connection closed (sign-out, another account, unmount)
+does nothing: no `connect()` on the old socket, no `sessionEnded` for a newer session; a retry
+timer is cleared on close; a disposed socket's late events reach no listener; React Strict Mode's
+first effect run is cancelled before its import lands, so only the second opens a socket; a
+refusal of a token that a refresh has since replaced reconnects without spending another refresh.
 
 **Tests:** `realtime-provider.test.tsx`, with `vi.mock('socket.io-client')` (the F1.9 fake socket
-and its Manager), fake `setTimeout`, `Date` and `performance`, a real store, and MSW for the
-refresh and the refetches. Lifecycle (signed-in → one socket and `connect()`, signed-out →
-`disconnect()` and no listeners left, a new sign-in → a new socket, unmount, Strict Mode); the
-session changing mid-connect (same user: same socket, new token at the handshake; another user:
-new socket, the old one's late events ignored); every status rule, including `reconnect_attempt`
-on the Manager vs the socket and the 30 s mark counted from the drop; one invalidation per
-`connect` with the pending tags in it; a `429` refetch not retried; `connect_error 'unauthorized'`
-with each refresh answer and its races; refused handshakes (eleven refusals after a good refresh
-→ refreshes at 0, 15, 35, 75 and 135 s and `connect()` waits of 5, 10, 20, 40, 60 and 60 s; the 15 s
-limit at its edge; a `connect` resetting the limit and the backoff; a stale token reconnecting
-without a refresh, and the token counted as sent at the Manager's `open`; `'unavailable'` answers
-backing off; a sign-out during a wait); the reactions and their windows; the two bursts (500 events
-in 5 s with 3 job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no `GET /jobs/:id`;
-100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`).
+and its Manager), fake `setTimeout`, `Date` and `performance`, a real store, and MSW for the refresh
+and the refetches. Lifecycle (nothing connects before sign-in; signed-in → one socket and
+`connect()`; a sign-out while the runtime loads → no socket, and one on the next sign-in; signed-out
+→ `disconnect()` and no listeners left; a new sign-in → a new socket; unmount; Strict Mode); the
+session changing mid-connect (same user: same socket, new token at the handshake; another user: new
+socket, the old one's late events ignored); every status rule, including `reconnect_attempt` on the
+Manager vs the socket and the 30 s mark counted from the drop; one invalidation per `connect` with
+the pending tags in it; a `429` refetch not retried; `connect_error 'unauthorized'` with each
+refresh answer and its races; refused handshakes (eleven refusals after a good refresh → refreshes
+at 0, 15, 35, 75 and 135 s and `connect()` waits of 5, 10, 20, 40, 60 and 60 s; the 15 s limit at
+its edge; a `connect` resetting the limit and the backoff; a stale token reconnecting without a
+refresh, and the token counted as sent at the Manager's `open`; `'unavailable'` answers backing off;
+a sign-out during a wait); the reactions and their windows; the two bursts (500 events in 5 s with 3
+job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no `GET /jobs/:id`; 100 `SUCCEEDED` in
+10 s with 5 product pages → at most 3 `{Product,'LIST'}`).
