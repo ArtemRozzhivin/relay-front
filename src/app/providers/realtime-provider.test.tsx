@@ -265,7 +265,7 @@ async function cacheJob(store: AppStore, cached: Job) {
 	);
 }
 
-describe('RealtimeProvider · lifecycle', async () => {
+describe('RealtimeProvider · lifecycle', () => {
 	it('WHEN signed in THEN one socket on /events, connect() once, connecting; the handshake sends the current token and nothing is emitted (RT-01, RT-16)', async () => {
 		const { store } = await renderRealtime();
 
@@ -430,7 +430,7 @@ describe('RealtimeProvider · lifecycle', async () => {
 	});
 });
 
-describe('RealtimeProvider · the session changes mid-connect', async () => {
+describe('RealtimeProvider · the session changes mid-connect', () => {
 	it('WHEN the token is refreshed for the same user before the handshake THEN the socket stays and the handshake sends the new token', async () => {
 		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
@@ -475,7 +475,7 @@ describe('RealtimeProvider · the session changes mid-connect', async () => {
 	});
 });
 
-describe('RealtimeProvider · status (SHELL-02)', async () => {
+describe('RealtimeProvider · status (SHELL-02)', () => {
 	it('WHEN the socket connects THEN live; a drop while active → reconnecting; the reconnect → live', async () => {
 		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
@@ -608,7 +608,7 @@ describe('RealtimeProvider · status (SHELL-02)', async () => {
 	});
 });
 
-describe('RealtimeProvider · every connect refetches what is on screen (RT-04)', async () => {
+describe('RealtimeProvider · every connect refetches what is on screen (RT-04)', () => {
 	it('WHEN the socket connects, the first time and after a drop THEN one invalidateTags of Job, Pipeline and Product each time, the pending tags in it', async () => {
 		const { dispatch } = await renderRealtime();
 		const socket = lastFakeSocket();
@@ -648,7 +648,7 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 	});
 });
 
-describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", async () => {
+describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
 	it('WHEN the handshake is refused and the refresh answers a session THEN connect() again, and the handshake sends the new token', async () => {
 		const refreshes = answerRefresh(refreshedSession);
 		const { store } = await renderRealtime();
@@ -818,7 +818,7 @@ async function refuseHandshakes(
 const waitsBetween = (times: number[]) =>
 	times.slice(1).map((at, index) => at - times[index]);
 
-describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then backoff', async () => {
+describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then backoff', () => {
 	it('WHEN the handshake is refused again and again after a good refresh THEN one refresh per 15 s at most, and connect() waits 5, 10, 20, 40, 60, 60 s', async () => {
 		const refreshes = answerRefresh(refreshedSession);
 		await renderRealtime();
@@ -948,7 +948,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 	});
 });
 
-describe('RealtimeProvider · job.updated → reactions → one batcher', async () => {
+describe('RealtimeProvider · job.updated → reactions → one batcher', () => {
 	it('WHEN an event finishes a cached job THEN getJob is patched at once and its tags go out together after the window, never as a GET', async () => {
 		const store = makeStore(signedInState());
 		const running = job({ type: 'import.csv', status: 'RUNNING' });
@@ -1038,7 +1038,7 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', async 
 	});
 });
 
-describe('RealtimeProvider · list windows (L26, RT-15)', async () => {
+describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 	it.each([
 		[0, INVALIDATION_BATCH_MS],
 		[1, INVALIDATION_BATCH_MS],
@@ -1201,7 +1201,7 @@ function failedImportPipeline() {
 const cachedPipelineStatus = (store: AppStore, id: string) =>
 	pipelineApi.endpoints.getPipeline.select(id)(store.getState()).data?.status;
 
-describe('RealtimeProvider · answers and reads that the socket overtook', async () => {
+describe('RealtimeProvider · answers and reads that the socket overtook', () => {
 	it('WHEN a pipeline read fails while events keep coming THEN it is not read again', async () => {
 		const store = makeStore(signedInState());
 		await renderRealtime({ store });
