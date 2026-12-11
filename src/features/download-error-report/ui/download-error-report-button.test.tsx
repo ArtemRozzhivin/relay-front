@@ -96,7 +96,9 @@ describe('DownloadErrorReportButton: downloading', () => {
 
 		await user.click(button);
 		await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-		await waitFor(() => expect(button).toBeEnabled());
+		await waitFor(() =>
+			expect(button).toHaveAttribute('aria-disabled', 'false'),
+		);
 		await user.click(button);
 		await waitFor(() => expect(assign).toHaveBeenCalledTimes(2));
 
@@ -107,7 +109,7 @@ describe('DownloadErrorReportButton: downloading', () => {
 		]);
 	});
 
-	it('WHEN the link is being fetched THEN the button is busy and disabled, and a double click asks once', async () => {
+	it('WHEN the link is being fetched THEN the button is busy and aria-disabled, and a double click asks once', async () => {
 		const user = userEvent.setup();
 		const assign = stubNavigation();
 		const imported = withBadRows();
@@ -138,7 +140,7 @@ describe('DownloadErrorReportButton: downloading', () => {
 		const preparing = screen.getByRole('button', {
 			name: 'Preparing download…',
 		});
-		expect(preparing).toBeDisabled();
+		expect(preparing).toHaveAttribute('aria-disabled', 'true');
 		expect(preparing).toHaveAttribute('aria-busy', 'true');
 		release();
 		await waitFor(() =>
@@ -147,6 +149,46 @@ describe('DownloadErrorReportButton: downloading', () => {
 			),
 		);
 		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN it is pressed from the keyboard THEN focus stays on it while it reads Preparing download…, which its status region reads out', async () => {
+		const user = userEvent.setup();
+		const assign = stubNavigation();
+		const imported = withBadRows();
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.ERROR_REPORT(imported.id)}`,
+				async () => {
+					await held;
+					return ok({
+						url: 'https://bucket.example.com/report.csv',
+						expiresAt: EXPIRES_AT,
+					});
+				},
+			),
+		);
+		renderWithProviders(<DownloadErrorReportButton job={imported} />);
+		const status = screen.getByRole('status');
+		await user.tab();
+
+		await user.keyboard('{Enter}');
+
+		const preparing = screen.getByRole('button', {
+			name: 'Preparing download…',
+		});
+		expect(preparing).toBeEnabled();
+		expect(preparing).toHaveFocus();
+		expect(status).toHaveTextContent('Preparing download…');
+		release();
+		await waitFor(() => expect(assign).toHaveBeenCalledOnce());
+		await waitFor(() => expect(status).toBeEmptyDOMElement());
+		expect(
+			screen.getByRole('button', { name: 'Download error report' }),
+		).toHaveFocus();
 	});
 });
 
@@ -197,7 +239,7 @@ describe('DownloadErrorReportButton: failures', () => {
 		await waitFor(() =>
 			expect(
 				screen.getByRole('button', { name: 'Download error report' }),
-			).toBeEnabled(),
+			).toHaveAttribute('aria-disabled', 'false'),
 		);
 		expect(assign).not.toHaveBeenCalled();
 	});
@@ -220,29 +262,33 @@ describe('DownloadErrorReportButton: failures', () => {
 		);
 	});
 
-	it('WHEN the download hits the rate limit THEN the wait copy is shown and the button is disabled for the wait', async () => {
+	it('WHEN the download hits the rate limit THEN the wait copy is shown, and the button keeps focus but asks for nothing for the wait', async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');
 		const imported = withBadRows();
-		answerReport(imported, () =>
+		const reads = answerReport(imported, () =>
 			fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests', {
 				headers: { 'Retry-After': '20' },
 			}),
 		);
 		renderWithProviders(<DownloadErrorReportButton job={imported} />);
-
-		await user.click(
-			screen.getByRole('button', { name: 'Download error report' }),
-		);
+		await user.tab();
+		await user.keyboard('{Enter}');
 
 		await waitFor(() =>
 			expect(error).toHaveBeenCalledExactlyOnceWith(
 				'Too many requests — try again in 20 s.',
 			),
 		);
-		expect(
-			screen.getByRole('button', { name: 'Download error report' }),
-		).toBeDisabled();
+		const button = screen.getByRole('button', {
+			name: 'Download error report',
+		});
+		expect(button).toHaveAttribute('aria-disabled', 'true');
+		expect(button).toBeEnabled();
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
+		await user.click(button);
+		expect(reads).toHaveLength(1);
 	});
 
 	it('WHEN the button unmounts while the link is on its way THEN nothing navigates and nothing throws', async () => {

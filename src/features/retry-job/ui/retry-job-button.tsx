@@ -6,7 +6,7 @@ import { canRetry, canStartOver, type Job } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, Modal, Text } from '@/shared/ui';
+import { Button, Modal, StatusAnnouncer, Text } from '@/shared/ui';
 
 import { RETRY_JOB_LABELS, RETRY_MODE_COPY, type RetryMode } from '../config';
 import { useRetryJobAction } from '../model';
@@ -92,6 +92,10 @@ export function RetryJobButton({
 					{contextText}
 				</Button>
 			) : null}
+			{/* Screen readers don't reliably re-read a focused button's new name, so a live region does. */}
+			<StatusAnnouncer
+				message={pendingMode ? RETRY_MODE_COPY[pendingMode].pending : ''}
+			/>
 			{warning ? (
 				<Modal
 					open={isConfirmOpen}

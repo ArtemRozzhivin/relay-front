@@ -145,6 +145,38 @@ describe('RetryJobButton: retrying', () => {
 		expect(searches).toStrictEqual(['']);
 	});
 
+	it('WHEN Start over is pressed from the keyboard THEN focus stays on it while it reads Starting over…, which a status region reads out', async () => {
+		const user = userEvent.setup();
+		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.RETRY(dead.id)}`, async () => {
+				await held;
+				return fail(500, 'INTERNAL_ERROR', 'Internal server error');
+			}),
+		);
+		vi.spyOn(toast, 'error');
+		renderWithProviders(<RetryJobButton job={dead} />);
+		const status = screen.getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+		await user.tab();
+		await user.tab();
+
+		await user.keyboard('{Enter}');
+
+		const startingOver = screen.getByRole('button', {
+			name: 'Starting over…',
+		});
+		expect(startingOver).toHaveFocus();
+		expect(status).toHaveTextContent('Starting over…');
+		release();
+		await waitFor(() => expect(status).toBeEmptyDOMElement());
+		expect(screen.getByRole('button', { name: 'Start over' })).toHaveFocus();
+	});
+
 	it('WHEN the retry is accepted THEN "Queued to run again." is shown and the buttons go, though the row passed in is still DEAD_LETTERED', async () => {
 		const user = userEvent.setup();
 		const success = vi.spyOn(toast, 'success');
@@ -396,18 +428,19 @@ describe('RetryJobButton: refusals', () => {
 		expect(reads).toHaveLength(0);
 	});
 
-	it('WHEN the retry hits the rate limit THEN the wait copy is shown and both buttons are disabled for the wait', async () => {
+	it('WHEN the retry hits the rate limit THEN the wait copy is shown, and both buttons are aria-disabled for the wait: Retry keeps focus and sends nothing', async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');
 		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });
-		answerRetry(dead, () =>
+		const searches = answerRetry(dead, () =>
 			fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests', {
 				headers: { 'Retry-After': '45' },
 			}),
 		);
 		renderWithProviders(<RetryJobButton job={dead} />);
+		await user.tab();
 
-		await user.click(screen.getByRole('button', { name: 'Retry' }));
+		await user.keyboard('{Enter}');
 
 		await waitFor(() =>
 			expect(error).toHaveBeenCalledExactlyOnceWith(
@@ -422,5 +455,10 @@ describe('RetryJobButton: refusals', () => {
 			'aria-disabled',
 			'true',
 		);
+		const retry = screen.getByRole('button', { name: 'Retry' });
+		expect(retry).toHaveFocus();
+		await user.keyboard('{Enter}');
+		await user.click(screen.getByRole('button', { name: 'Start over' }));
+		expect(searches).toHaveLength(1);
 	});
 });

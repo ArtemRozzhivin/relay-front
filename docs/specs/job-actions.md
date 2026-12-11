@@ -39,7 +39,7 @@ Covers JOB-06..12, JOB-18 (copy), JOB-19 (the warning's mechanism) and X-STATE-0
 
 `CancelJobButton` shows **Cancel** when the job is `QUEUED` or `RUNNING`, no cancel was requested,
 its effect isn't committed and it isn't a `pipeline.finalize` (`canCancel`). While a cancel is
-requested and the job isn't final, it shows **Stopping…**, disabled, in Cancel's place
+requested and the job isn't final, it shows **Stopping…**, `aria-disabled`, in Cancel's place
 (`isStopping`); a job whose effect is committed shows neither.
 
 **A pipeline's import has no Cancel** (U13). Cancelling it before it hands out its batches fails
@@ -49,8 +49,9 @@ render `CancelJobButton` for an `import.csv` with a `pipelineId`, and the pipeli
 offer it on its import stage. The status badge still shows **Stopping…** if a cancel was asked
 elsewhere (another tab, a script).
 
-1. The user clicks **Cancel**. The button turns **Stopping…**, disabled and `aria-busy`, until the
-   answer. A second click in the meantime sends nothing.
+1. The user clicks **Cancel**. The button turns **Stopping…**, `aria-disabled` and `aria-busy`,
+   until the answer, and a status region next to it reads "Stopping…" out. A second click in the
+   meantime sends nothing.
 2. `POST /jobs/:id/cancel`, no body, no `Idempotency-Key`.
 3. `202` with the job as it now stands. That answer is the job from now on: the entity writes it
    into `getJob(id)`, unless the cached copy or an event that came before it is newer, and reads
@@ -82,8 +83,9 @@ same in its own words (**Stopping…**, **Cancelled**, **Done**).
    - With a `warning`, a dialog opens first: title "Retry this job?" or "Start this import over?",
      the warning as its body, and **Back** / **Retry anyway** (or **Start over anyway**). Nothing is
      sent until the user confirms; **Back**, Escape or the close button send nothing.
-2. Both buttons are disabled until the answer, and the clicked one reads **Retrying…** or
-   **Starting over…** (`aria-busy`). A second click in the meantime sends nothing.
+2. Both buttons are `aria-disabled` until the answer, and the clicked one reads **Retrying…** or
+   **Starting over…** (`aria-busy`), which a status region next to them reads out. A second click
+   in the meantime sends nothing.
 3. `POST /jobs/:id/retry` to resume where the job stopped, or `POST /jobs/:id/retry?from=start` to
    start an import over from its first row. No body, no `Idempotency-Key`.
 4. `202` with the job back in `QUEUED`: `attempts: 0`, no error, result, progress, `startedAt` or
@@ -120,8 +122,9 @@ or failed, so a first click never goes out without the warning it should have ca
 `invalid > 0` (`canDownloadErrorReport`). An import dead-lettered as `IMPORT_MOSTLY_INVALID` has
 no report, so it has no button.
 
-1. The user clicks **Download error report**. The button reads **Preparing download…**, disabled
-   and `aria-busy`, until the answer. A second click in the meantime sends nothing.
+1. The user clicks **Download error report**. The button reads **Preparing download…**,
+   `aria-disabled` and `aria-busy`, until the answer, and the button's status region reads it out.
+   A second click in the meantime sends nothing.
 2. `GET /jobs/:id/error-report` — on **every** click. The link lasts 5 minutes, so none is kept for
    the next click.
 3. `200 { url, expiresAt }` → `window.location.assign(url)`. S3 answers with the file
@@ -134,26 +137,26 @@ no report, so it has no button.
 
 The job's own statuses and moves are in [`domain.md` §2](../relay/domain.md#2-jobs). The buttons:
 
-| From                | Event                                              | To                                               | Side effects                                                                                        |
-| ------------------- | -------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Cancel              | Click                                              | Stopping… (busy)                                 | `POST /jobs/:id/cancel`                                                                             |
-| Stopping… (busy)    | `202` (any answer above)                           | Per the answer table                             | Toast; `getJob(id)` takes the answer; `{Job,'LIST'}` and `{Pipeline,pipelineId}` refetch if mounted |
-| Stopping… (busy)    | `409 JOB_ALREADY_FINISHED` or `404 JOB_NOT_FOUND`  | Cancel, then gone once the refetch answers       | Toast; one `GET /jobs/:id`                                                                          |
-| Stopping… (busy)    | `409 JOB_NOT_CANCELLABLE`                          | Cancel                                           | Toast                                                                                               |
-| Stopping… (busy)    | `429 TOO_MANY_REQUESTS`                            | Cancel, disabled for `Retry-After`               | Toast with the wait                                                                                 |
-| Stopping…           | The job turns final (socket or refetch)            | Gone                                             | —                                                                                                   |
-| Retry / Start over  | Click, no warning                                  | Retrying… / Starting over… (busy)                | `POST /jobs/:id/retry[?from=start]`                                                                 |
-| Retry / Start over  | Click, with a warning                              | Dialog open                                      | —                                                                                                   |
-| Dialog open         | Back, Escape, close                                | Retry / Start over                               | —                                                                                                   |
-| Dialog open         | Retry anyway / Start over anyway                   | Retrying… / Starting over… (busy)                | `POST /jobs/:id/retry[?from=start]`                                                                 |
-| Retrying… (busy)    | `202`                                              | Gone                                             | Toast; `getJob(id)` takes the answer; lists and the pipeline refetch if mounted                     |
-| Retrying… (busy)    | `409 JOB_NOT_DEAD_LETTERED` or `404 JOB_NOT_FOUND` | Retry, then gone once the refetch answers        | Toast; one `GET /jobs/:id`                                                                          |
-| Retrying… (busy)    | `429 TOO_MANY_UNFINISHED_JOBS`                     | Retry                                            | Toast with the server's message                                                                     |
-| Retrying… (busy)    | `429 TOO_MANY_REQUESTS`                            | Retry and Start over, disabled for `Retry-After` | Toast with the wait                                                                                 |
-| Download            | Click                                              | Preparing download… (busy)                       | `GET /jobs/:id/error-report`                                                                        |
-| Preparing download… | `200`                                              | Download                                         | `window.location.assign(url)`                                                                       |
-| Preparing download… | `404 ERROR_REPORT_NOT_FOUND`                       | The expiry message                               | —                                                                                                   |
-| Preparing download… | `429 TOO_MANY_REQUESTS`                            | Download, disabled for `Retry-After`             | Toast with the wait                                                                                 |
+| From                | Event                                              | To                                                    | Side effects                                                                                        |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Cancel              | Click                                              | Stopping… (busy)                                      | `POST /jobs/:id/cancel`                                                                             |
+| Stopping… (busy)    | `202` (any answer above)                           | Per the answer table                                  | Toast; `getJob(id)` takes the answer; `{Job,'LIST'}` and `{Pipeline,pipelineId}` refetch if mounted |
+| Stopping… (busy)    | `409 JOB_ALREADY_FINISHED` or `404 JOB_NOT_FOUND`  | Cancel, then gone once the refetch answers            | Toast; one `GET /jobs/:id`                                                                          |
+| Stopping… (busy)    | `409 JOB_NOT_CANCELLABLE`                          | Cancel                                                | Toast                                                                                               |
+| Stopping… (busy)    | `429 TOO_MANY_REQUESTS`                            | Cancel, aria-disabled for `Retry-After`               | Toast with the wait                                                                                 |
+| Stopping…           | The job turns final (socket or refetch)            | Gone                                                  | —                                                                                                   |
+| Retry / Start over  | Click, no warning                                  | Retrying… / Starting over… (busy)                     | `POST /jobs/:id/retry[?from=start]`                                                                 |
+| Retry / Start over  | Click, with a warning                              | Dialog open                                           | —                                                                                                   |
+| Dialog open         | Back, Escape, close                                | Retry / Start over                                    | —                                                                                                   |
+| Dialog open         | Retry anyway / Start over anyway                   | Retrying… / Starting over… (busy)                     | `POST /jobs/:id/retry[?from=start]`                                                                 |
+| Retrying… (busy)    | `202`                                              | Gone                                                  | Toast; `getJob(id)` takes the answer; lists and the pipeline refetch if mounted                     |
+| Retrying… (busy)    | `409 JOB_NOT_DEAD_LETTERED` or `404 JOB_NOT_FOUND` | Retry, then gone once the refetch answers             | Toast; one `GET /jobs/:id`                                                                          |
+| Retrying… (busy)    | `429 TOO_MANY_UNFINISHED_JOBS`                     | Retry                                                 | Toast with the server's message                                                                     |
+| Retrying… (busy)    | `429 TOO_MANY_REQUESTS`                            | Retry and Start over, aria-disabled for `Retry-After` | Toast with the wait                                                                                 |
+| Download            | Click                                              | Preparing download… (busy)                            | `GET /jobs/:id/error-report`                                                                        |
+| Preparing download… | `200`                                              | Download                                              | `window.location.assign(url)`                                                                       |
+| Preparing download… | `404 ERROR_REPORT_NOT_FOUND`                       | The expiry message                                    | —                                                                                                   |
+| Preparing download… | `429 TOO_MANY_REQUESTS`                            | Download, aria-disabled for `Retry-After`             | Toast with the wait                                                                                 |
 
 Any other failure (a `5xx`, no answer at all) leaves the button as it was before the click, with
 the toast below.
@@ -175,11 +178,15 @@ the toast below.
   (it names the type and its cap); the buttons stay enabled and nothing is sent again by itself. A
   place frees when a job of that type finishes.
 - **A rate limit waits for the user.** `429 TOO_MANY_REQUESTS` shows "Too many requests — try again
-  in {n} s." ("{n} min" from 2 minutes) and disables the action that hit it until `Retry-After`
-  has passed; nothing is sent again by itself
+  in {n} s." ("{n} min" from 2 minutes) and blocks (`aria-disabled`) the action that hit it until
+  `Retry-After` has passed; nothing is sent again by itself
   ([`api.md` → Rate limits](../relay/api.md#rate-limits-and-429)).
-- One click, one request: each action ignores clicks while its request runs, before the disabled
-  state has even rendered.
+- One click, one request: each action ignores clicks while its request runs, before the busy
+  state has even rendered, and while a `429` wait runs.
+- **Focus stays on the button.** Busy or waiting, a button is `aria-disabled`, never `disabled`:
+  a disabled button drops keyboard focus to the page's body, and the retry dialog would then have
+  nothing to give focus back to. A focused button's new name isn't reliably read out, so the busy
+  label is also read from a status region mounted with the button.
 - **Never:** offer Cancel on a `pipeline.finalize`, on a final job (`SUCCEEDED`, `DEAD_LETTERED`,
   `CANCELLED`) or on a job whose effect is committed.
 - **Never:** offer Cancel on an `import.csv` that belongs to a pipeline (a page rule, above).
