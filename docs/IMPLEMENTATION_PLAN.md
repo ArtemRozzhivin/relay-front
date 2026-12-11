@@ -2048,6 +2048,16 @@ clear list of what deploying needs.
     prod bucket's CORS must name the dashboard's origin (the deploy template leaves `CORS_ORIGINS`
     empty, `relay-api/deploy/.env.example:20-22`; the live value can't be read from the repo);
     sign-ins share one address (M11).
+  - **Before the deploy, in code:** the U4 fix needs the dashboard's side too. `postAuth`
+    (`session-server/api/relay-auth.ts`) builds its headers from scratch and sends no client
+    address, so an API that trusts the dashboard's `X-Forwarded-For` still sees one address. Forward
+    the client address taken from the host proxy's own hop (never the raw incoming header, which would
+    let a script rotate fake addresses past the password-guessing limit), or add a per-client limit
+    in the three handlers keyed on that address. Which hop is trusted depends on U3.
+  - **Script CSP:** today's CSP has no `script-src` or `connect-src`. A nonce-based policy
+    (`node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`) makes every page
+    render per request and needs `proxy.ts` on `/login` and `/register`; `connect-src` must name the
+    API, the socket and the upload bucket's origins. Decide it with the hosting.
   - **Accept:** X-DEPLOY-01, 02.
 
 ### Done when (G10)
