@@ -1,4 +1,4 @@
-export * from './auth-role';
+export * from './auth';
 export * from './date';
 export * from './form';
 export * from './format-number';
@@ -6,7 +6,6 @@ export * from './guards';
 export * from './jwt';
 export * from './money';
 export * from './query';
-export * from './signed-in';
 export * from './url';
 export * from './utils';
 export * from './validation';

@@ -1,7 +1,7 @@
 import type { SignedIn } from '@/shared/types';
 
+import { isRecord, isText } from '../guards';
 import { isAuthRole } from './auth-role';
-import { isRecord, isText } from './guards';
 
 function isAuthUser(value: unknown): value is SignedIn['user'] {
 	return (

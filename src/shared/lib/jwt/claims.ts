@@ -1,6 +1,6 @@
 import type { AuthUser } from '@/shared/types';
 
-import { isAuthRole } from '../auth-role';
+import { isAuthRole } from '../auth';
 import { isText } from '../guards';
 import { decodeJwtPayload, type JwtPayload } from './decode-jwt-payload';
 

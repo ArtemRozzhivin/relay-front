@@ -683,7 +683,7 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
   - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `decodeJwtPayload`, `emailSchema`,
     `passwordSchema` (C9, F1.2); `jwt/claims.ts` — `authUserFromToken` (`{ id: sub, email, role }`,
     or `null` when a claim is missing or the role isn't `USER` or `ADMIN`) and `readNumericClaim`,
-    used by the browser's runtime and the refresh handler alike; `signed-in.ts` — `readSignedIn`,
+    used by the browser's runtime and the refresh handler alike; `auth/signed-in.ts` — `readSignedIn`,
     the one reader of a `{ accessToken, user }` body (the role checked with `isAuthRole`, the user
     kept as sent), used by `refreshSession`, the sign-in client and the login handler.
   - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
