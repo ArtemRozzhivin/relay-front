@@ -6,33 +6,28 @@ import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-import { selectRememberedEmail, useSignIn } from '@/entities/session';
-
 import {
-	API_ERROR_CODES,
-	rateLimitMessage,
-	VALIDATION_ERROR_MESSAGE,
-} from '@/shared/config';
-import { applyServerFieldErrors, safeReturnPath } from '@/shared/lib';
+	type Credentials,
+	credentialsDefaultValues,
+	credentialsFailureMessage,
+	credentialsSchema,
+	selectRememberedEmail,
+	useSignIn,
+} from '@/entities/session';
+
+import { rateLimitMessage } from '@/shared/config';
+import { safeReturnPath } from '@/shared/lib';
 import {
 	useFocusFirstInvalid,
 	useRetryAfterCountdown,
 } from '@/shared/lib/hooks';
 
 import { signInFailureMessage } from '../lib';
-import {
-	signInDefaultValues,
-	signInSchema,
-	type SignInValues,
-} from './sign-in.schema';
-
-// Any other path the API names has no field on screen, so it falls to the form-level message.
-const SERVER_FIELDS = { email: 'email', password: 'password' } as const;
 
 export interface UseSignInFormResult {
 	formRef: RefObject<HTMLFormElement | null>;
-	control: Control<SignInValues>;
-	errors: FieldErrors<SignInValues>;
+	control: Control<Credentials>;
+	errors: FieldErrors<Credentials>;
 	formError: string | null;
 	isAccountReady: boolean;
 	onSubmit: (event?: BaseSyntheticEvent) => void;
@@ -48,9 +43,12 @@ export function useSignInForm(next: string | null): UseSignInFormResult {
 		handleSubmit,
 		setError,
 		formState: { errors, isSubmitting, submitCount },
-	} = useForm<SignInValues>({
-		resolver: zodResolver(signInSchema),
-		defaultValues: { ...signInDefaultValues, email: rememberedEmail ?? '' },
+	} = useForm<Credentials>({
+		resolver: zodResolver(credentialsSchema),
+		defaultValues: {
+			...credentialsDefaultValues,
+			email: rememberedEmail ?? '',
+		},
 		mode: 'onTouched',
 		shouldFocusError: false,
 	});
@@ -67,27 +65,13 @@ export function useSignInForm(next: string | null): UseSignInFormResult {
 			router.replace(safeReturnPath(next));
 			return;
 		}
-
-		const { error } = result;
-		if (
-			error.code === API_ERROR_CODES.TOO_MANY_REQUESTS &&
-			error.retryAfterSeconds
-		) {
-			countdown.start(error.retryAfterSeconds);
-			return;
-		}
-		if (error.code === API_ERROR_CODES.VALIDATION_FAILED) {
-			const unplaced = applyServerFieldErrors(
+		setFormError(
+			credentialsFailureMessage(result.error, {
 				setError,
-				error.details,
-				SERVER_FIELDS,
-			);
-			if (unplaced.length > 0 || error.details.length === 0) {
-				setFormError(VALIDATION_ERROR_MESSAGE);
-			}
-			return;
-		}
-		setFormError(signInFailureMessage(error));
+				startWait: countdown.start,
+				otherwise: signInFailureMessage,
+			}),
+		);
 	});
 
 	const onSubmit = (event?: BaseSyntheticEvent): void => {

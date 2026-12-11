@@ -654,7 +654,9 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
   - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
     `api/session-route-client.ts` (`requestSignIn`, `requestSignOut`),
     `model/use-{sign-in,register,end-session}.ts` (`useSignIn`, `useRegister`, `useEndSession`)
-    (F2.2).
+    (F2.2); `model/credentials.ts`: `credentialsSchema`, the one email-and-password shape behind
+    both forms and both requests, and `credentialsFailureMessage`, the failures both forms show
+    alike (a `429` wait, `VALIDATION_FAILED` under the fields).
   - `src/features/session-server` — the handlers' logic (F2.1, ADR 0002);
     `app/api/session/{login,refresh,logout}/route.ts`; `proxy.ts` at the repo root.
   - `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx` and

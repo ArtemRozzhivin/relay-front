@@ -791,7 +791,9 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - Shared schemas live in `@/shared/lib`: `emailSchema` (trimmed and lower-cased,
   because the API doesn't lower-case emails) and `passwordSchema` (8 or more
   characters). Reuse them instead of repeating rules inline, and replace Zod's
-  English default messages with our own copy.
+  English default messages with our own copy. Forms with the same fields share
+  one schema: sign-in and register both use `credentialsSchema` from
+  `@/entities/session`, which also types their requests.
 - Mirror the API's own limits in the schema (an 8-character password, a name of
   1–100 characters…: [`docs/relay/api.md`](relay/api.md)), so most mistakes never
   reach it.

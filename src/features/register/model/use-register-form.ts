@@ -5,28 +5,22 @@ import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-import { useRegister } from '@/entities/session';
-
 import {
-	API_ERROR_CODES,
-	rateLimitMessage,
-	VALIDATION_ERROR_MESSAGE,
-} from '@/shared/config';
-import { applyServerFieldErrors, safeReturnPath } from '@/shared/lib';
+	type Credentials,
+	credentialsDefaultValues,
+	credentialsFailureMessage,
+	credentialsSchema,
+	useRegister,
+} from '@/entities/session';
+
+import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
+import { safeReturnPath } from '@/shared/lib';
 import {
 	useFocusFirstInvalid,
 	useRetryAfterCountdown,
 } from '@/shared/lib/hooks';
 
 import { registerFailureMessage } from '../lib';
-import {
-	registerDefaultValues,
-	registerSchema,
-	type RegisterValues,
-} from './register.schema';
-
-// Any other path the API names has no field on screen, so it falls to the form-level message.
-const SERVER_FIELDS = { email: 'email', password: 'password' } as const;
 
 export type UseRegisterFormOptions = {
 	next: string | null;
@@ -35,8 +29,8 @@ export type UseRegisterFormOptions = {
 
 export interface UseRegisterFormResult {
 	formRef: RefObject<HTMLFormElement | null>;
-	control: Control<RegisterValues>;
-	errors: FieldErrors<RegisterValues>;
+	control: Control<Credentials>;
+	errors: FieldErrors<Credentials>;
 	formError: string | null;
 	isEmailTaken: boolean;
 	onSubmit: (event?: BaseSyntheticEvent) => void;
@@ -54,9 +48,9 @@ export function useRegisterForm({
 		handleSubmit,
 		setError,
 		formState: { errors, isSubmitting, submitCount },
-	} = useForm<RegisterValues>({
-		resolver: zodResolver(registerSchema),
-		defaultValues: registerDefaultValues,
+	} = useForm<Credentials>({
+		resolver: zodResolver(credentialsSchema),
+		defaultValues: credentialsDefaultValues,
 		mode: 'onTouched',
 		shouldFocusError: false,
 	});
@@ -82,26 +76,14 @@ export function useRegisterForm({
 		}
 
 		const { error } = result;
-		if (
-			error.code === API_ERROR_CODES.TOO_MANY_REQUESTS &&
-			error.retryAfterSeconds
-		) {
-			countdown.start(error.retryAfterSeconds);
-			return;
-		}
-		if (error.code === API_ERROR_CODES.VALIDATION_FAILED) {
-			const unplaced = applyServerFieldErrors(
-				setError,
-				error.details,
-				SERVER_FIELDS,
-			);
-			if (unplaced.length > 0 || error.details.length === 0) {
-				setFormError(VALIDATION_ERROR_MESSAGE);
-			}
-			return;
-		}
 		setIsEmailTaken(error.code === API_ERROR_CODES.EMAIL_ALREADY_REGISTERED);
-		setFormError(registerFailureMessage(error));
+		setFormError(
+			credentialsFailureMessage(error, {
+				setError,
+				startWait: countdown.start,
+				otherwise: registerFailureMessage,
+			}),
+		);
 	});
 
 	const onSubmit = (event?: BaseSyntheticEvent): void => {
