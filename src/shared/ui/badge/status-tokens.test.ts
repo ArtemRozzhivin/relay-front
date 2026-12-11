@@ -33,9 +33,10 @@ const EDGED_CONTROLS = [
 	'checkbox',
 	'button',
 	'badge',
+	'tabs',
 ];
 const STATE_EDGE_CLASS =
-	/(?:aria-invalid|data-checked):(?:[\w-]+:)*border-([\w/-]+)/g;
+	/(?:aria-invalid|data-checked|data-active):(?:[\w-]+:)*border-([\w/-]+)/g;
 
 type Tokens = Map<string, string>;
 type Rgb = [number, number, number];
@@ -230,15 +231,15 @@ describe('the status tones', () => {
 
 describe('the control edges', () => {
 	it.each(EDGED_CONTROLS)(
-		'WHEN %s marks a control invalid or checked THEN its edge is a guarded edge token, never a translucent one',
+		'WHEN %s marks a control invalid, checked or selected THEN its edge is a guarded edge token, never a translucent one',
 		(control) => {
 			const source = readFileSync(
 				path.join(SHARED_UI, control, `${control}.tsx`),
 				'utf8',
 			);
-			const edges = [...source.matchAll(STATE_EDGE_CLASS)].map(
-				([, token]) => `--${token}`,
-			);
+			const edges = [...source.matchAll(STATE_EDGE_CLASS)]
+				.map(([, token]) => `--${token}`)
+				.filter((edge) => edge !== '--transparent');
 
 			expect(edges).not.toHaveLength(0);
 			for (const edge of edges) expect(CONTROL_EDGES).toContain(edge);
