@@ -10,5 +10,6 @@ export type RelayError = {
 	details: string[];
 	requestId: string | null;
 	retryAfterSeconds: number | null;
+	receivedAt: number | null;
 	isCap: boolean;
 };

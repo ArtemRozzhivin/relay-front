@@ -106,6 +106,8 @@ function toRelayQueryError(
 		retryAfterSeconds: parseRetryAfter(
 			response?.headers.get(RETRY_AFTER_HEADER),
 		),
+		// RTK dates no failure: a wait read after a remount must count from the answer, not the mount.
+		receivedAt: Date.now(),
 	};
 }
 
@@ -136,6 +138,7 @@ function refreshUnavailable(
 			error: 'The session refresh got no usable answer',
 			requestId: null,
 			retryAfterSeconds: null,
+			receivedAt: Date.now(),
 		},
 		meta,
 	};

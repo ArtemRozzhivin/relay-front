@@ -48,6 +48,7 @@ const probeApi = api.injectEndpoints({
 					error: 'TypeError: Failed to fetch',
 					requestId: null,
 					retryAfterSeconds: null,
+					receivedAt: Date.now(),
 				},
 			}),
 		}),

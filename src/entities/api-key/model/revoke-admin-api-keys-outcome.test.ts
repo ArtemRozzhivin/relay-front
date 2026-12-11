@@ -16,6 +16,7 @@ const relayError = (
 	details: [],
 	requestId: null,
 	retryAfterSeconds: null,
+	receivedAt: null,
 	isCap: false,
 });
 

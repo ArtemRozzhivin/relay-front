@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	FRAMEWORK_ERROR_CODES,
 	NETWORK_ERROR_MESSAGE,
+	RATE_LIMIT_FALLBACK_MESSAGE,
 	UNKNOWN_ERROR_MESSAGE,
 	VALIDATION_ERROR_MESSAGE,
 } from '@/shared/config';
@@ -20,11 +21,13 @@ import {
 const REQUEST_ID = 'a71c09f4-5b7e-4f7a-9d1e-2c3b4a5d6e7f';
 const HEADER_REQUEST_ID = 'b7e2c1d0-0a9f-4e8d-8c7b-6a5f4e3d2c1b';
 
+const RECEIVED_AT = Date.UTC(2026, 11, 11, 9, 0, 0);
+
 function relayFail(
 	status: number,
 	error: { code: string; message: string; details?: string[] },
 	captured: Partial<
-		Pick<RelayQueryError, 'requestId' | 'retryAfterSeconds'>
+		Pick<RelayQueryError, 'requestId' | 'retryAfterSeconds' | 'receivedAt'>
 	> = {},
 ): RelayQueryError {
 	return {
@@ -32,6 +35,7 @@ function relayFail(
 		data: { success: false, error, requestId: REQUEST_ID },
 		requestId: captured.requestId ?? REQUEST_ID,
 		retryAfterSeconds: captured.retryAfterSeconds ?? null,
+		receivedAt: captured.receivedAt ?? Date.now(),
 	};
 }
 
@@ -52,6 +56,7 @@ describe('getRelayError — the envelope', () => {
 			},
 			requestId: HEADER_REQUEST_ID,
 			retryAfterSeconds: null,
+			receivedAt: RECEIVED_AT,
 		});
 
 		expect(result).toStrictEqual<RelayError>({
@@ -62,6 +67,7 @@ describe('getRelayError — the envelope', () => {
 			details: ['email: Invalid email address'],
 			requestId: REQUEST_ID,
 			retryAfterSeconds: null,
+			receivedAt: RECEIVED_AT,
 			isCap: false,
 		});
 	});
@@ -107,6 +113,7 @@ describe('getRelayError — the envelope', () => {
 			code: 'JOB_ALREADY_FINISHED',
 			requestId: REQUEST_ID,
 			retryAfterSeconds: null,
+			receivedAt: null,
 		});
 	});
 
@@ -135,6 +142,7 @@ describe('getRelayError — no answer, or not the envelope', () => {
 			details: [],
 			requestId: null,
 			retryAfterSeconds: null,
+			receivedAt: null,
 			isCap: false,
 		});
 	});
@@ -239,6 +247,16 @@ describe('429: rate limit or cap', () => {
 		);
 	});
 
+	it('WHEN a TOO_MANY_REQUESTS with Retry-After is read THEN its message names no wait, which would never count down', () => {
+		const error = relayFail(
+			429,
+			{ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
+			{ retryAfterSeconds: 60 },
+		);
+
+		expect(getRelayError(error).message).toBe(RATE_LIMIT_FALLBACK_MESSAGE);
+	});
+
 	it('WHEN a cap code comes with a Retry-After THEN it is still a cap', () => {
 		const error = relayFail(
 			429,
@@ -272,14 +290,56 @@ describe('429: rate limit or cap', () => {
 });
 
 describe('rateLimitWait', () => {
-	it('WHEN a TOO_MANY_REQUESTS came with Retry-After THEN its seconds are the wait', () => {
-		const error = relayFail(
-			429,
-			{ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
-			{ retryAfterSeconds: 45 },
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const rateLimited = (retryAfterSeconds: number) =>
+		getRelayError(
+			relayFail(
+				429,
+				{ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
+				{ retryAfterSeconds, receivedAt: RECEIVED_AT },
+			),
 		);
 
-		expect(rateLimitWait(getRelayError(error))).toBe(45);
+	it('WHEN a TOO_MANY_REQUESTS is read as it comes THEN its Retry-After is the wait', () => {
+		vi.useFakeTimers({ now: RECEIVED_AT });
+
+		expect(rateLimitWait(rateLimited(45))).toBe(45);
+	});
+
+	it('WHEN it is read 50 s into a 60 s wait THEN the wait is the 10 s left', () => {
+		vi.useFakeTimers({ now: RECEIVED_AT + 50_000 });
+
+		expect(rateLimitWait(rateLimited(60))).toBe(10);
+	});
+
+	it('WHEN it is read part-way through a second THEN that second still counts, so Retry never opens early', () => {
+		vi.useFakeTimers({ now: RECEIVED_AT + 50_400 });
+
+		expect(rateLimitWait(rateLimited(60))).toBe(10);
+	});
+
+	it('WHEN it is read once the wait is over THEN there is no wait', () => {
+		vi.useFakeTimers({ now: RECEIVED_AT + 60_000 });
+
+		expect(rateLimitWait(rateLimited(60))).toBeNull();
+	});
+
+	it('WHEN the error carries no time it came THEN the whole Retry-After is the wait', () => {
+		const undated = getRelayError({
+			status: 429,
+			data: {
+				success: false,
+				error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
+				requestId: REQUEST_ID,
+			},
+			retryAfterSeconds: 45,
+		});
+
+		expect(undated.receivedAt).toBeNull();
+		expect(rateLimitWait(undated)).toBe(45);
 	});
 
 	it('WHEN a TOO_MANY_REQUESTS came without Retry-After THEN there is no wait', () => {
