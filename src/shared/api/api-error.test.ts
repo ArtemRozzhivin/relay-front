@@ -213,7 +213,7 @@ describe('framework codes never show their message', () => {
 });
 
 describe('429: rate limit or cap', () => {
-	it('WHEN a 429 has no Retry-After THEN it is a cap', () => {
+	it('WHEN a 429 carries a cap code THEN it is a cap', () => {
 		const error = relayFail(429, {
 			code: 'TOO_MANY_RUNNING_PIPELINES',
 			message: 'A pipeline is already running',
@@ -237,6 +237,25 @@ describe('429: rate limit or cap', () => {
 		expect(getErrorMessage(error)).toBe(
 			'Too many requests — try again in 58 min.',
 		);
+	});
+
+	it('WHEN a cap code comes with a Retry-After THEN it is still a cap', () => {
+		const error = relayFail(
+			429,
+			{ code: 'TOO_MANY_UPLOADS', message: 'Too many uploads' },
+			{ retryAfterSeconds: 30 },
+		);
+
+		expect(isCapError(error)).toBe(true);
+	});
+
+	it("WHEN a 429 carries a code the dashboard doesn't know THEN it is no cap", () => {
+		const error = relayFail(429, {
+			code: 'BRAND_NEW_LIMIT',
+			message: 'Slow down',
+		});
+
+		expect(isCapError(error)).toBe(false);
 	});
 
 	it('WHEN a TOO_MANY_REQUESTS came without a readable Retry-After THEN it is still the rate limit, not a cap', () => {

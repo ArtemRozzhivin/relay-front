@@ -6,6 +6,7 @@ import {
 	FETCH_QUERY_ERROR_STATUS,
 	getErrorCopy,
 	HTTP_STATUS_CODES,
+	isCapErrorCode,
 	NETWORK_ERROR_MESSAGE,
 	referenceErrorMessage,
 	resolveErrorCopy,
@@ -140,11 +141,7 @@ function apiError(
 		details: error.details ?? [],
 		requestId,
 		retryAfterSeconds,
-		// Caps answer 429 without Retry-After; TOO_MANY_REQUESTS is the rate limit even without one.
-		isCap:
-			status === HTTP_STATUS_CODES.TOO_MANY_REQUESTS &&
-			retryAfterSeconds === null &&
-			error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS,
+		isCap: isCapErrorCode(error.code),
 	};
 }
 
