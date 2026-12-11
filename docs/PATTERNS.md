@@ -1065,6 +1065,29 @@ export const ROUTING_PATH = {
 
 ---
 
+## Keeping focus on the page
+
+Focus that falls to `<body>` sends a screen reader back to the top of the page.
+One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
+
+- **A control that removes itself once used** (Retry on a row that stops
+  failing, Load more on the last page, Clear filters):
+  `ref={useFocusRescue<HTMLButtonElement>()}`. When it goes while focused,
+  focus lands on the nearest control around it, its own row or section first
+  (the one before it, else after), or else on the nearest region left.
+- **A panel that data replaces** (`ErrorState`): `useFocusRescue('region')`,
+  so focus stays on the region where the content arrives.
+- **A control that stays put while busy** (Load more, ErrorState's Retry, a
+  dialog's trigger that reads "Checking…"): `aria-disabled` and ignore presses
+  while pending, not `disabled`. A disabled control drops focus to the body,
+  and a dialog it opens then has nothing to give focus back to.
+- **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
+  control that opened them; if that is disabled or gone by then, to the
+  nearest control around it; if it leaves later (a refetch removes its row),
+  focus follows to its neighbour. A dialog needs no code of its own for this.
+
+---
+
 ## Styling & Typography
 
 _Authoritative home for the styling and typography conventions. CLAUDE.md and the `fsd` skill carry one-line summaries that point here._

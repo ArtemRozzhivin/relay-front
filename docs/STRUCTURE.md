@@ -167,7 +167,9 @@ src/shared/
             #   date (format-date, format-relative-time, compare-date,
             #   format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
-            #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait
+            #   use-focus-rescue, use-return-focus (focus that would fall to the
+            #   body), use-idempotency-key, use-retry-after-countdown,
+            #   use-retry-after-wait
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status

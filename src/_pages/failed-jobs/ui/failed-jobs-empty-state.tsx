@@ -3,7 +3,8 @@
 import type { JSX } from 'react';
 import { SearchX } from 'lucide-react';
 
-import { Button, EmptyState, useFocusRescue } from '@/shared/ui';
+import { useFocusRescue } from '@/shared/lib/hooks';
+import { Button, EmptyState } from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 

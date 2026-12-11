@@ -5,7 +5,8 @@ import { type JSX, type ReactNode, useState } from 'react';
 import { canRetry, canStartOver, type Job } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { Button, Modal, Text, useFocusRescue } from '@/shared/ui';
+import { useFocusRescue } from '@/shared/lib/hooks';
+import { Button, Modal, Text } from '@/shared/ui';
 
 import { RETRY_JOB_LABELS, RETRY_MODE_COPY, type RetryMode } from '../config';
 import { useRetryJobAction } from '../model';

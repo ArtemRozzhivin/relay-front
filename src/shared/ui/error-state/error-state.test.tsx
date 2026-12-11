@@ -9,6 +9,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useFocusRescue } from '@/shared/lib/hooks';
+
 import { ErrorState } from './error-state';
 
 const REQUEST_ID = '3f2b8c1e-9d4a-4e7b-8f60-2a1c5d9e7b34';
@@ -34,6 +36,24 @@ function RetriedRegion(): JSX.Element {
 			) : (
 				<p>Loading jobs…</p>
 			)}
+		</section>
+	);
+}
+
+function FailedPageWithLoadMore({ failed }: { failed: boolean }): JSX.Element {
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+
+	return (
+		<section aria-label="Jobs">
+			<a href="#row">Last row</a>
+			{failed ? (
+				<>
+					<ErrorState message="Something went wrong." onRetry={() => {}} />
+					<button ref={rescueFocus} type="button">
+						Load more
+					</button>
+				</>
+			) : null}
 		</section>
 	);
 }
@@ -239,6 +259,36 @@ describe('ErrorState', () => {
 		await act(() => Promise.resolve());
 
 		expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus();
+		expect(screen.getByRole('region', { name: 'Jobs' })).not.toHaveAttribute(
+			'tabindex',
+		);
+	});
+
+	it('WHEN an error state and a rescued control go together with focus on the error’s Retry THEN only the error state moves it, to the region that held it', async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<FailedPageWithLoadMore failed />);
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+		rerender(<FailedPageWithLoadMore failed={false} />);
+
+		const region = screen.getByRole('region', { name: 'Jobs' });
+		await waitFor(() => expect(region).toHaveFocus());
+		await act(() => Promise.resolve());
+		expect(region).toHaveFocus();
+	});
+
+	it('WHEN they go together with focus on the rescued control THEN only it moves focus, to the control before it', async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<FailedPageWithLoadMore failed />);
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		rerender(<FailedPageWithLoadMore failed={false} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole('link', { name: 'Last row' })).toHaveFocus(),
+		);
+		await act(() => Promise.resolve());
+		expect(screen.getByRole('link', { name: 'Last row' })).toHaveFocus();
 		expect(screen.getByRole('region', { name: 'Jobs' })).not.toHaveAttribute(
 			'tabindex',
 		);

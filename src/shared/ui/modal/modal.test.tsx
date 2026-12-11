@@ -43,6 +43,56 @@ function Dialog({ removeOpenerOnClose = false }): JSX.Element {
 	);
 }
 
+type ConfirmRowProps = {
+	disableOnConfirm?: boolean;
+	shown?: boolean;
+};
+
+function ConfirmRow({
+	disableOnConfirm = false,
+	shown = true,
+}: ConfirmRowProps): JSX.Element {
+	const [open, setOpen] = useState(false);
+	const [confirmed, setConfirmed] = useState(false);
+
+	return (
+		<ul>
+			<li>
+				{shown ? (
+					<Button
+						type="button"
+						disabled={disableOnConfirm && confirmed}
+						onClick={() => setOpen(true)}
+					>
+						Revoke
+					</Button>
+				) : null}
+				<Modal
+					open={open}
+					onClose={() => setOpen(false)}
+					title="Revoke this key?"
+					footer={
+						<Button
+							type="button"
+							onClick={() => {
+								setOpen(false);
+								setConfirmed(true);
+							}}
+						>
+							Revoke key
+						</Button>
+					}
+				>
+					Its scripts stop working.
+				</Modal>
+			</li>
+			<li>
+				<a href="#next">Next row</a>
+			</li>
+		</ul>
+	);
+}
+
 describe('Modal', () => {
 	it('WHEN a dialog opened by a button is closed with Escape THEN focus returns to that button', async () => {
 		const user = userEvent.setup();
@@ -82,5 +132,33 @@ describe('Modal', () => {
 		expect(
 			screen.queryByRole('button', { name: 'Revoke' }),
 		).not.toBeInTheDocument();
+	});
+	it('WHEN the button that opened a dialog is disabled once it closes THEN focus lands on the nearest control around it, not on the page', async () => {
+		const user = userEvent.setup();
+		render(<ConfirmRow disableOnConfirm />);
+
+		await user.click(screen.getByRole('button', { name: 'Revoke' }));
+		await user.click(await screen.findByRole('button', { name: 'Revoke key' }));
+
+		await waitFor(() =>
+			expect(screen.getByRole('link', { name: 'Next row' })).toHaveFocus(),
+		);
+		expect(screen.getByRole('button', { name: 'Revoke' })).toBeDisabled();
+	});
+
+	it('WHEN the button focus went back to leaves the page later, as a reload removes it THEN focus follows to the nearest control left', async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<ConfirmRow />);
+		await user.click(screen.getByRole('button', { name: 'Revoke' }));
+		await user.click(await screen.findByRole('button', { name: 'Revoke key' }));
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Revoke' })).toHaveFocus(),
+		);
+
+		rerender(<ConfirmRow shown={false} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole('link', { name: 'Next row' })).toHaveFocus(),
+		);
 	});
 });

@@ -5,6 +5,7 @@ import { type JSX, useId, useState } from 'react';
 import type { AdminApiKeyStatus } from '@/entities/api-key';
 
 import { cn, emailSchema } from '@/shared/lib';
+import { useFocusRescue } from '@/shared/lib/hooks';
 import {
 	Button,
 	Input,
@@ -15,7 +16,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Text,
-	useFocusRescue,
 } from '@/shared/ui';
 
 import {

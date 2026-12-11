@@ -5,14 +5,10 @@ import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 
 import { cn } from '@/shared/lib';
+import { useReturnFocus } from '@/shared/lib/hooks';
 
 import { Button } from '../button';
 import { MODAL_SIZE_CLASSES } from './constants';
-import {
-	captureFocusOrigin,
-	type FocusOrigin,
-	returnFocus,
-} from './return-focus';
 import type { ModalSize } from './types';
 
 export interface ModalProps {
@@ -49,14 +45,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
 		const sizeClassName = size
 			? MODAL_SIZE_CLASSES[size]
 			: MODAL_SIZE_CLASSES.md;
-		const focusOrigin = React.useRef<FocusOrigin | null>(null);
-		const wasOpen = React.useRef(false);
-
-		// Runs before Radix focuses the dialog; the flag stops Strict Mode's re-run capturing the dialog.
-		React.useLayoutEffect(() => {
-			if (open && !wasOpen.current) focusOrigin.current = captureFocusOrigin();
-			wasOpen.current = open;
-		}, [open]);
+		const returnFocus = useReturnFocus(open);
 
 		return (
 			<DialogPrimitive.Root
@@ -72,7 +61,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
 						// Radix returns focus only to a DialogPrimitive.Trigger, which this controlled modal has none of.
 						onCloseAutoFocus={(event) => {
 							event.preventDefault();
-							if (focusOrigin.current) returnFocus(focusOrigin.current);
+							returnFocus();
 						}}
 						onInteractOutside={
 							dismissOnOutsideClick

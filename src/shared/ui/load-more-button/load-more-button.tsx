@@ -4,9 +4,9 @@ import { type JSX, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 
 import { cn } from '@/shared/lib';
+import { useFocusRescue } from '@/shared/lib/hooks';
 
 import { Button } from '../button';
-import { useFocusRescue } from '../focus-rescue';
 
 interface LoadMoreButtonProps {
 	hasNextPage: boolean;

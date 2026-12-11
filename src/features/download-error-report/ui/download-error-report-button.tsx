@@ -6,7 +6,8 @@ import { Download } from 'lucide-react';
 import { canDownloadErrorReport, type Job } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { Button, Text, useFocusRescue } from '@/shared/ui';
+import { useFocusRescue } from '@/shared/lib/hooks';
+import { Button, Text } from '@/shared/ui';
 
 import { DOWNLOAD_ERROR_REPORT_COPY } from '../config';
 import { useDownloadErrorReport } from '../model';

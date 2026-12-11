@@ -9,6 +9,7 @@ import {
 } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
+import { useFocusRescue } from '@/shared/lib/hooks';
 import {
 	Button,
 	Input,
@@ -19,7 +20,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Text,
-	useFocusRescue,
 } from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
