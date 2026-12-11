@@ -1,20 +1,24 @@
 import type { ComponentType } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	INCOMPLETE_SIGN_OUT_MESSAGE,
 	IncompleteSignOutNotice,
+	SignOutButton,
 } from '@/features/sign-out';
 import {
 	INCOMPLETE_SIGN_OUT_KEY,
 	recordSignOutOutcome,
 } from '@/features/sign-out/model/incomplete-sign-out';
 
-import { ROUTING_PATH } from '@/shared/config';
+import { setAccessToken } from '@/shared/api';
+import { server, sessionUrl } from '@/shared/api/msw';
+import { ROUTING_PATH, SESSION_ROUTES } from '@/shared/config';
 
-import { viewer } from '@/__tests__/fixtures';
+import { fakeAccessToken, viewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { AppShell, type AppShellProps } from './app-shell';
@@ -25,6 +29,21 @@ vi.mock('next/navigation', () => ({
 }));
 
 const COOKIE_KEPT = { cookieCleared: false, revoked: false };
+
+function answerLogoutSlowly(): void {
+	setAccessToken(fakeAccessToken());
+	server.use(
+		http.post(`${sessionUrl}${SESSION_ROUTES.LOGOUT}`, async () => {
+			await delay(50);
+			return new HttpResponse(null, { status: 204 });
+		}),
+	);
+}
+
+const signOutAnnouncer = () =>
+	screen
+		.getAllByRole('status')
+		.find((region) => !screen.getByRole('banner').contains(region));
 
 function renderShell(Shell: ComponentType<AppShellProps> = AppShell) {
 	return renderWithProviders(
@@ -64,9 +83,9 @@ describe('AppShell', () => {
 			'aria-current',
 			'page',
 		);
-		expect(screen.getByRole('banner')).toContainElement(
-			screen.getByRole('status'),
-		);
+		expect(
+			within(screen.getByRole('banner')).getByRole('status'),
+		).toBeInTheDocument();
 		expect(screen.getByRole('banner')).toContainElement(
 			screen.getByRole('button', { name: 'seller@example.com' }),
 		);
@@ -135,6 +154,44 @@ describe('AppShell', () => {
 		expect(
 			screen.getByRole('link', { name: 'Relay' }).parentElement,
 		).toHaveClass('shrink-0');
+	});
+
+	it('WHEN "Sign out (all devices)" is chosen in the user menu THEN "Signing out…" is read out from a live region outside the menu, which the open menu leaves exposed', async () => {
+		answerLogoutSlowly();
+		const user = userEvent.setup();
+		renderShell();
+		const region = signOutAnnouncer();
+		expect(region).toBeEmptyDOMElement();
+		await user.click(screen.getByRole('button', { name: viewer().email }));
+		await screen.findByRole('menu');
+
+		await user.click(
+			screen.getByRole('menuitem', { name: 'Sign out (all devices)' }),
+		);
+
+		await waitFor(() => expect(region).toHaveTextContent('Signing out…'));
+		expect(screen.getAllByRole('status')).toContain(region);
+		expect(screen.getByRole('menu')).not.toContainElement(region ?? null);
+		await waitFor(() => expect(region).toBeEmptyDOMElement());
+	});
+
+	it('WHEN the sign-out starts from a button on the page THEN the same region reads "Signing out…"', async () => {
+		answerLogoutSlowly();
+		const user = userEvent.setup();
+		renderWithProviders(
+			<AppShell>
+				<SignOutButton />
+			</AppShell>,
+			{ preloadedState: signedInState() },
+		);
+		const region = signOutAnnouncer();
+
+		await user.click(
+			screen.getByRole('button', { name: 'Sign out (all devices)' }),
+		);
+
+		await waitFor(() => expect(region).toHaveTextContent('Signing out…'));
+		await waitFor(() => expect(region).toBeEmptyDOMElement());
 	});
 
 	it('WHEN the keyboard enters the page THEN the first stop is "Skip to content", which leads to a focusable wrapper around the page', async () => {

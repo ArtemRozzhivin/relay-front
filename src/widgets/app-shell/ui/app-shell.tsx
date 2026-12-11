@@ -8,6 +8,7 @@ import { Container, Text, ThemeToggle } from '@/shared/ui';
 
 import { AppNav } from './app-nav';
 import { ConnectionBadge } from './connection-badge';
+import { SignOutAnnouncer } from './sign-out-announcer';
 import { UserMenu } from './user-menu';
 
 const CONTENT_ID = 'main-content';
@@ -44,6 +45,8 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 					<ThemeToggle />
 					<UserMenu />
 				</header>
+				{/* One for every sign-out control in the tab: a control's own "Signing out…" isn't read out. */}
+				<SignOutAnnouncer />
 				<Container>
 					<IncompleteSignOutNotice className="mt-6" />
 				</Container>
