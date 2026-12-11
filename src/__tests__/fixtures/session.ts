@@ -6,7 +6,7 @@ import { FIXTURE_EMAIL, FIXTURE_TIMES, FIXTURE_USER_ID } from './ids';
 
 export type RelayUser = AuthUser & { createdAt: string; updatedAt: string };
 
-export type RelayLogin = {
+export type LoginAnswer = {
 	user: RelayUser;
 	accessToken: string;
 	refreshToken: string;
@@ -24,6 +24,13 @@ const ACCESS_TOKEN_SECONDS = 900;
 
 const base64Url = (text: string): string =>
 	btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+const fakeJwt = (payload: object): string =>
+	[
+		base64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
+		base64Url(JSON.stringify(payload)),
+		'fake-signature',
+	].join('.');
 
 export function viewer(fixture: Partial<Viewer> = {}): Viewer {
 	return {
@@ -49,11 +56,7 @@ export function fakeAccessToken(claims: Partial<FakeTokenClaims> = {}): string {
 		...claims,
 	};
 
-	return [
-		base64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
-		base64Url(JSON.stringify(payload)),
-		'fake-signature',
-	].join('.');
+	return fakeJwt(payload);
 }
 
 export function signedInAnswer(user: Viewer = viewer()): SignedIn {
@@ -78,7 +81,7 @@ export function relayUser(fixture: Partial<RelayUser> = {}): RelayUser {
 	};
 }
 
-export function relayLogin(user: RelayUser = relayUser()): RelayLogin {
+export function loginAnswer(user: RelayUser = relayUser()): LoginAnswer {
 	return {
 		user,
 		accessToken: fakeAccessToken({
@@ -86,8 +89,6 @@ export function relayLogin(user: RelayUser = relayUser()): RelayLogin {
 			email: user.email,
 			role: user.role,
 		}),
-		refreshToken: `${base64Url('{"alg":"HS256","typ":"JWT"}')}.${base64Url(
-			JSON.stringify({ sub: user.id, jti: 'fake-refresh' }),
-		)}.fake-signature`,
+		refreshToken: fakeJwt({ sub: user.id, jti: 'fake-refresh' }),
 	};
 }
