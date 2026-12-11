@@ -1018,6 +1018,7 @@ src/shared/config/api-error-codes.ts  ← API_ERROR_CODES (every error.code)
 src/shared/config/error-copy.ts       ← ERROR_COPY (error.code → user copy)
 src/shared/config/messages.ts         ← generic copy (network, unknown, rate limit…)
 src/shared/config/realtime.ts         ← timing constants (batch windows, refresh lead…)
+src/shared/config/session-timeouts.ts ← the session handlers' API timeout and the browser deadlines above it
 ```
 
 All are re-exported from `@/shared/config`, which is server-safe.
@@ -1045,7 +1046,8 @@ All are re-exported from `@/shared/config`, which is server-safe.
   (`API_ERROR_CODES`) rather than on the status alone: two different `429`s need
   different handling ([`docs/relay/api.md` §1](relay/api.md#rate-limits-and-429)).
 - User-facing error copy lives only in `ERROR_COPY` and `messages.ts`; a timing
-  constant only in `realtime.ts`.
+  constant only in `realtime.ts`, except the session's deadlines: they live in
+  `session-timeouts.ts`, derived from the handlers' API timeout they must outlast.
 - Never hardcode URL strings in components, hooks, or API files — always reference
   `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
 

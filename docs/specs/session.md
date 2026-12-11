@@ -228,9 +228,9 @@ of [§6](#6-one-refresh-at-a-time-in-every-tab):
 
 Then go to `/login`. Steps 2–6 run even when step 1 fails or never answers: this browser is signed
 out either way (SESSION-16). The logout request has its own deadline, `SIGN_OUT_CLIENT_TIMEOUT_MS`
-(45 s, three times the refresh deadline): the handler may call the API three times in a row
-(logout, refresh, logout, 10 s each), and a request cut short never reads its `Set-Cookie`, so the
-cookie would survive the sign-out. The token is read inside the lock, so a refresh that just
+(35 s: three handler calls to the API, 10 s each, plus 5 s): the handler may call the API three
+times in a row (logout, refresh, logout), and a request cut short never reads its `Set-Cookie`, so
+the cookie would survive the sign-out. The token is read inside the lock, so a refresh that just
 finished lends its new token. If the lock itself can't be had (the lock manager rejects), the same
 steps run without it, the logout call included: revoking without the lock is a smaller risk than
 leaving the cookie live.
@@ -326,9 +326,12 @@ This repo's own API, under `/app/api/session/`. Each route file only re-exports 
   `403 FORBIDDEN`, no API call (SESSION-06).
   Browsers send `Origin` on every `POST`, so refusing a missing one costs the app nothing.
 - API calls: `fetch` to `NEXT_PUBLIC_API_URL` + the `/auth/*` path, `Content-Type:
-application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the value lives in the
-  slice's `config`). _Why 10 s: long enough for an Argon2 check under load, short enough that a hung
-  API doesn't hold the `relay-refresh` lock, and every tab with it._
+application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`). The value,
+  `RELAY_AUTH_TIMEOUT_MS`, lives in `src/shared/config/session-timeouts.ts` with the browser
+  deadlines derived from it: each is the handler's worst case plus 5 s, so a responsive handler
+  always answers before the browser gives up (a test fails if one drops below). _Why 10 s: long
+  enough for an Argon2 check under load, short enough that a hung API doesn't hold the
+  `relay-refresh` lock, and every tab with it._
 - What an API error becomes is in each handler's own table, not shared: Login passes a Relay
   envelope through unchanged (status, body, and `Retry-After` when present: SESSION-02); Refresh
   passes `401` and `429` through and answers `503` for anything else; Logout passes no error on
@@ -638,7 +641,10 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
 - **Code:**
   - `src/shared/types` — `AuthUser`, `SignedIn` (C1, F1.2); server-safe, so the handlers use them.
   - `src/shared/config/session-routes.ts` — `SESSION_ROUTES` (C2, F1.1, L12);
-    `src/shared/config/realtime.ts` — `PROACTIVE_REFRESH_LEAD_MS`, `REFRESH_RETRY_MS` (C3, F1.1), `REFRESH_CLIENT_TIMEOUT_MS` (F1.7), `SIGN_OUT_CLIENT_TIMEOUT_MS` (F2.2).
+    `src/shared/config/realtime.ts` — `PROACTIVE_REFRESH_LEAD_MS`, `REFRESH_RETRY_MS` (C3, F1.1);
+    `src/shared/config/session-timeouts.ts` — the handlers' `RELAY_AUTH_TIMEOUT_MS` (10 s) and the
+    browser deadlines derived from it, `REFRESH_CLIENT_TIMEOUT_MS` (15 s, sign-in, refresh and
+    register) and `SIGN_OUT_CLIENT_TIMEOUT_MS` (35 s).
   - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
     `sessionEnded`, `RefreshResult` (C7, F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
@@ -675,7 +681,7 @@ leave open.
 | `src/features/session-server/model/handle-*.ts`   | The four functions above                                                                                                                                                                                                                              |
 | `src/features/session-server/api/relay-auth.ts`   | `relayLogin`, `relayRefresh`, `relayLogout`: `fetch` to `NEXT_PUBLIC_API_URL` + `API_ROUTES.AUTH.*`, aborted by `AbortSignal.timeout(10 s)`; each answers `success`, `failure` (an API error envelope, its status and `Retry-After`) or `unavailable` |
 | `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (its role checked with `isAuthRole` from `@/shared/lib`), the response builders                                     |
-| `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `RELAY_AUTH_TIMEOUT_MS` (10 000), `LOGIN_BODY_MAX_BYTES` (60 000)                                                                                               |
+| `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `LOGIN_BODY_MAX_BYTES` (60 000). `RELAY_AUTH_TIMEOUT_MS` (10 000) is in `@/shared/config`, beside the browser deadlines that must outlast it                    |
 
 **Where the build differs from the tables above** (both from the F2.1 security review):
 
