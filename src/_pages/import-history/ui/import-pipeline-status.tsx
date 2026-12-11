@@ -59,7 +59,6 @@ function PipelineLookupError({
 					onClick={() => {
 						if (!isWaiting) onRetry();
 					}}
-					className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 				>
 					{IMPORT_HISTORY_COPY.retry}
 				</Button>

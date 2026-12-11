@@ -119,7 +119,6 @@ export function AdminRevokeApiKeysForm({
 					// Not disabled: Enter or a press on a wrong phrase must reach validation and show why.
 					aria-disabled={!canConfirm}
 					aria-busy={isSending}
-					className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 				>
 					{submitLabel(sending, matched)}
 				</Button>
