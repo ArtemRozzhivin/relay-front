@@ -40,7 +40,7 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 - `NEXT_PUBLIC_API_URL` names the API (required, L4); the handlers call it from the server, the
   browser for register and every other route.
 - The app is served from `http://localhost` or over HTTPS. Web Locks and the `Secure` cookie need a
-  secure context (`docs/relay/integration.md:86-87`); without locks, see the L9 fallback below.
+  secure context ([`integration.md` §1](../relay/integration.md#1-session), step 2); without locks, see the L9 fallback below.
 - The browser accepts first-party cookies.
 - For sign-in, the account exists (register first). Register itself needs nothing.
 
@@ -66,7 +66,7 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 
 1. Same field rules as sign-in. The browser calls API `POST /auth/register` directly through the base
    query: there is no handler, because register returns no tokens, and calling it from the browser
-   counts each user's own address against its 5-an-hour limit (`docs/relay/integration.md:50-51`).
+   counts each user's own address against its 5-an-hour limit ([`integration.md` §1](../relay/integration.md#1-session), step 1, rate limits).
    The request has the sign-in deadline, `REFRESH_CLIENT_TIMEOUT_MS` (15 s), as the endpoint's
    `timeout`: `fetchBaseQuery` sets none, and a hung API would leave the form disabled for good. No
    answer by then is a `TIMEOUT_ERROR`, which reads as no answer (step 4).
@@ -339,7 +339,7 @@ application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the va
   `{ success: false, error: { code, message }, requestId: crypto.randomUUID() }` (L6, DC11). Their
   `message` is for logs; the UI picks copy by `code`.
 - Success bodies are bare `{ accessToken, user }` (`SignedIn` from `@/shared/types`), as
-  `docs/relay/integration.md:43-44` has them. The refresh token never appears in a body, in a header
+  [`integration.md` §1](../relay/integration.md#1-session) has them (step 1, bodies). The refresh token never appears in a body, in a header
   other than `Set-Cookie`, or in a log.
 - Cookies are read from `request.cookies` and written on the response's `cookies`, never through
   `cookies()` from `next/headers` (it throws outside a request scope, as in tests: F0.5).
@@ -556,7 +556,7 @@ the feature that shows it.
 | A dead cookie (revoked or expired) on a dashboard URL                                                                                | The proxy lets it through; start-up gets `'signed-out'`; the handler cleared the cookie, so the next visit is redirected by the proxy                                                                                                                                                                         | The loader, then the sign-in page                                                                  |
 | `next=//evil.com`, `next=/\evil.com`, `next=/%09/evil.com`, `next=https://evil.com`, `next=/api/session/logout`, `next=/.//evil.com` | `safeReturnPath` gives `/`                                                                                                                                                                                                                                                                                    | The overview after sign-in                                                                         |
 | `Origin` missing or foreign on a handler                                                                                             | `403 FORBIDDEN`, no API call. The app's own pages never trigger it                                                                                                                                                                                                                                            | Sign-in: "Something went wrong. Reference: {requestId}"                                            |
-| A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS (`docs/relay/integration.md:298`)                                                                                                                                                             | The sign-in page after every reload                                                                |
+| A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS ([`integration.md` §5](../relay/integration.md#5-deployment))                                                                                                                                 | The sign-in page after every reload                                                                |
 | A production build (`npm run start`) opened in Safari at `http://localhost`                                                          | Safari refuses the `Secure` `__Host-relay_rt` cookie on plain HTTP even on `localhost`: signed in until the next reload. Check a production build in Chrome or Firefox, or over HTTPS                                                                                                                         | The sign-in page after every reload                                                                |
 | The browser blocks cookies                                                                                                           | Sign-in works until the next reload; the refresh handler then finds no cookie                                                                                                                                                                                                                                 | The sign-in page after a reload                                                                    |
 | Back button after sign-out                                                                                                           | `RequireSession` sends the user to `/login`; the API cache was reset, so no data of the old session shows                                                                                                                                                                                                     | The sign-in page                                                                                   |
@@ -578,7 +578,7 @@ the feature that shows it.
 - **Logging.** The handlers never log a request body (it holds the password), a token or a cookie;
   an error is logged with its code and `requestId` only. No `console.log` in session code.
 - **Rate limits.** The API counts sign-in (10 a minute) and refresh (60 a minute) per address
-  (`relay-api/src/auth/auth.controller.ts:31-32, 57-59`; tracker:
+  (`relay-api/src/auth/auth.controller.ts:31-32, 61-63`; tracker:
   `relay-api/src/common/rate-limit/rate-limit.ts:36-38`). Through the handlers that address is the
   Next server's, shared by every user once deployed (M11, U4); one start-up refresh per tab keeps
   the cost down. Register is called from the browser, so it counts each user's own address
@@ -598,12 +598,12 @@ the feature that shows it.
 - **Open redirects.** Only paths `safeReturnPath` accepts are followed ([Return paths](#return-paths)).
 - `rememberedEmail` lives in the store's memory only and is cleared by the next sign-in.
 
-API facts this spec relies on, each opened in `relay-api` (no change under `src/` since
-`3b0a7de`, the commit `docs/relay/api.md:4` names):
+API facts this spec relies on, each opened in `relay-api` at `b6d0d8d` (`main`, 2026-12-11), the
+commit the line numbers below point into:
 
 - Login answers `{ user, accessToken, refreshToken }`, the user without its password hash
   (`relay-api/src/auth/auth.service.ts:38-49`): `id`, `email`, `role`, `createdAt`, `updatedAt`
-  (`relay-api/prisma/schema.prisma:16-22`). Register answers the user and no tokens
+  (`relay-api/prisma/schema.prisma:16-23`). Register answers the user and no tokens
   (`relay-api/src/auth/auth.service.ts:52-73`).
 - Login and register bodies are strict `{ email, password }`, the password 8 or more characters, the
   email lower-cased by the schema (`relay-api/src/common/validation/email.ts`), so M6 is closed.
@@ -614,15 +614,15 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
   gone (after the old token is spent), and returns no user (`relay-api/src/auth/auth.service.ts:75-94`).
 - The refresh JWT carries `sub`, `jti` and `exp` (`relay-api/src/auth/token.service.ts:27-36`); the
   access token `sub`, `email`, `role`, `iat`, `exp` (`relay-api/src/auth/auth.types.ts:3-9`), with
-  default lifetimes of 15 minutes and 30 days (`relay-api/src/config/env.schema.ts:101-102`).
+  default lifetimes of 15 minutes and 30 days (`relay-api/src/config/env.schema.ts:102-103`).
 - A missing, bad or expired access token is `401` with code `UNAUTHORIZED`
   (`relay-api/src/auth/guards/jwt-auth.guard.ts:32-34, 50-52`, mapped at
   `relay-api/src/common/filters/domain-exception.filter.ts:96-113`). The guard is global
-  (`relay-api/src/app.module.ts:75-81`), so logout, which isn't `@Public`, needs one
-  (`relay-api/src/auth/auth.controller.ts:71-78`).
+  (`relay-api/src/app.module.ts:71-77`), so logout, which isn't `@Public`, needs one
+  (`relay-api/src/auth/auth.controller.ts:75-82`).
 - The user, role included, comes from the access token's payload, not the database
   (`relay-api/src/auth/guards/jwt-auth.guard.ts:41-49`), and the roles guard reads that role
-  (`relay-api/src/auth/guards/roles.guard.ts:22-25`, run last: `relay-api/src/app.module.ts:92-97`).
+  (`relay-api/src/auth/guards/roles.guard.ts:22-25`, run last: `relay-api/src/app.module.ts:88-93`).
 - Every error is an envelope with a top-level `requestId`
   (`relay-api/src/common/filters/domain-exception.filter.ts:45-55`); a rate-limited answer carries
   `Retry-After` (`relay-api/node_modules/@nestjs/throttler/dist/throttler.guard.js:130`).
@@ -714,7 +714,7 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   `success: true` envelope) goes straight to "clear, `204`"; any other answer
   (`403 API_KEY_NOT_ALLOWED`, `429`, `5xx`, not an envelope, none) to "clear,
   `200 { revoked: false }`", and so does an unexpected error in the API calls. The API answers its
-  logout only after it revoked every token (`relay-api/src/auth/auth.controller.ts:71-78`), so that
+  logout only after it revoked every token (`relay-api/src/auth/auth.controller.ts:75-82`), so that
   answer is the only proof of revocation.
 - **The cookie's `Max-Age`** is left out when `exp` is unreadable **or** already past by the Next
   server's clock (a clock far ahead of the API's): `Max-Age=0` would delete the cookie the API just
