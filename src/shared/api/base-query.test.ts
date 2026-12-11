@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { configureStore, createReducer } from '@reduxjs/toolkit';
-import type { BaseQueryApi } from '@reduxjs/toolkit/query';
+import type { BaseQueryApi, FetchArgs } from '@reduxjs/toolkit/query';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,15 @@ function fakeApi(
 		type: 'query',
 	};
 }
+
+const MOCK_JOB = { type: 'MOCK', payload: { durationMs: 100 } };
+
+const submitMockJob = (): FetchArgs => ({
+	url: API_ROUTES.JOBS.CREATE,
+	method: 'POST',
+	body: MOCK_JOB,
+	headers: { 'Idempotency-Key': 'e5d4c3b2-a1f0-4e9d-8c7b-6a5f4e3d2c1b' },
+});
 
 const ok = (data: unknown, status = 200) =>
 	HttpResponse.json({ success: true, data, requestId: REQUEST_ID }, { status });
@@ -222,14 +231,10 @@ describe('baseQuery — headers', () => {
 			}),
 		);
 
-		await baseQuery(
-			{ url: API_ROUTES.JOBS.CREATE, method: 'POST', body: { type: 'MOCK' } },
-			fakeApi(),
-			{},
-		);
+		await baseQuery(submitMockJob(), fakeApi(), {});
 
 		expect(contentType).toBe('application/json');
-		expect(body).toStrictEqual({ type: 'MOCK' });
+		expect(body).toStrictEqual(MOCK_JOB);
 	});
 
 	it('WHEN the request has no body THEN no Content-Type and no credentials are sent', async () => {
@@ -309,11 +314,7 @@ describe('baseQuery — errors', () => {
 		);
 
 		const sentAt = Date.now();
-		const result = await baseQuery(
-			{ url: API_ROUTES.JOBS.CREATE, method: 'POST', body: { type: 'MOCK' } },
-			fakeApi(),
-			{},
-		);
+		const result = await baseQuery(submitMockJob(), fakeApi(), {});
 
 		expect(result.error?.retryAfterSeconds).toBe(42);
 		expect(result.error?.receivedAt).toBeGreaterThanOrEqual(sentAt);
@@ -337,11 +338,7 @@ describe('baseQuery — errors', () => {
 			),
 		);
 
-		const result = await baseQuery(
-			{ url: API_ROUTES.JOBS.CREATE, method: 'POST', body: { type: 'MOCK' } },
-			fakeApi(),
-			{},
-		);
+		const result = await baseQuery(submitMockJob(), fakeApi(), {});
 
 		expect(result.error?.retryAfterSeconds).toBeNull();
 		expect(getRelayError(result.error)).toMatchObject({
