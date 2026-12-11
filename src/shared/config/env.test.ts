@@ -73,4 +73,33 @@ describe('NEXT_PUBLIC_API_URL', () => {
 			'http://api.example.com',
 		);
 	});
+
+	it.each([
+		['development', 'http://localhost:3000/'],
+		['production', 'https://api.example.com/'],
+	])(
+		'WHEN a %s build names an origin with a trailing slash (%j) THEN it is accepted',
+		async (nodeEnv, url) => {
+			expect(await loadApiUrl(nodeEnv, url)).toBe(url);
+		},
+	);
+
+	it.each([
+		['development', 'http://localhost:3000/relay'],
+		['production', 'https://host.example.com/relay/'],
+		['development', 'http://localhost:3000/?tenant=a'],
+		['development', 'http://localhost:3000/#events'],
+	])(
+		'WHEN a %s build names an API URL with a path, query or fragment (%j) THEN the env is refused, saying the socket needs an origin',
+		async (nodeEnv, url) => {
+			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			await expect(loadApiUrl(nodeEnv, url)).rejects.toThrow(
+				'Invalid environment variables',
+			);
+			expect(JSON.stringify(logged.mock.calls)).toContain(
+				'socket.io reads a path as its namespace',
+			);
+		},
+	);
 });

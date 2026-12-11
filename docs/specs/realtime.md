@@ -45,6 +45,9 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
    `io(NEXT_PUBLIC_API_URL + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) => cb({ token: getAccessToken() }), autoConnect: false })`.
    The namespace is `/events` (`relay-api/src/events/events.gateway.ts:27`); the path and
    transports stay the defaults (polling, then WebSocket) and `withCredentials` stays off (RT-01).
+   socket.io reads a path in the URL as the namespace, so `src/shared/config/env.ts` takes only an
+   origin for `NEXT_PUBLIC_API_URL`: an API under a prefix would get "Invalid namespace" and stay
+   Offline.
    `auth` is a function, so every handshake reads the **current** token, the one after a refresh
    included (RT-02; socket.io-client calls it on every open,
    `node_modules/socket.io-client/build/esm/socket.js:405-414`).
