@@ -2,7 +2,7 @@
 
 import { type JSX, type ReactNode, useId } from 'react';
 
-import { type Fact, FactList, formatCount } from '@/entities/job';
+import { type Fact, FactList } from '@/entities/job';
 import type {
 	Pipeline,
 	PipelineEnrichSummary,
@@ -11,7 +11,7 @@ import type {
 	PipelineSummary as PipelineSummaryData,
 } from '@/entities/pipeline';
 
-import { formatMoney } from '@/shared/lib';
+import { formatCount, formatMoney } from '@/shared/lib';
 import {
 	Card,
 	CardContent,

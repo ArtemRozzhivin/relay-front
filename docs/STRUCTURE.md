@@ -166,9 +166,10 @@ src/shared/
   lib/      # server-safe barrel: cn (utils), query (compactParams),
             #   form (applyServerFieldErrors, parseValidationDetails),
             #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
-            #   url (safeReturnPath), money (formatMoney), format-number,
-            #   date (format-date, format-date-time, format-relative-time,
-            #   format-duration), rtk
+            #   url (safeReturnPath), money (formatMoney), format-number
+            #   (formatCount), date (format-date, format-date-time,
+            #   format-relative-time, format-duration), rtk; all format in
+            #   DISPLAY_LOCALE (display-locale), with cached Intl formatters
             # hooks/: client-only, imported from @/shared/lib/hooks —
             #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
             #   use-click-outside, use-debounced-callback, use-debounced-effect

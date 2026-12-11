@@ -1,9 +1,7 @@
-const COUNT_FORMAT = new Intl.NumberFormat('en-US');
-
-const count = (value: number): string => COUNT_FORMAT.format(value);
+import { formatCount } from '@/shared/lib';
 
 const failedJobs = (value: number): string =>
-	`${count(value)} failed ${value === 1 ? 'job' : 'jobs'}`;
+	`${formatCount(value)} failed ${value === 1 ? 'job' : 'jobs'}`;
 
 export const REDRIVE_COPY = {
 	retryAll: 'Retry all',
@@ -21,13 +19,13 @@ export const confirmTitle = (remaining: number): string =>
 	`Retry ${failedJobs(remaining)}?`;
 
 export const progressMessage = (redriven: number): string =>
-	`Retried ${count(redriven)} so far`;
+	`Retried ${formatCount(redriven)} so far`;
 
 export const stoppedMessage = (redriven: number): string =>
-	`Stopped. Retried ${count(redriven)} so far.`;
+	`Stopped. Retried ${formatCount(redriven)} so far.`;
 
 export const doneMessage = (redriven: number): string =>
 	`Retried ${failedJobs(redriven)}.`;
 
 export const capsFullMessage = (remaining: number): string =>
-	`${count(remaining)} more can be retried once running jobs finish.`;
+	`${formatCount(remaining)} more can be retried once running jobs finish.`;

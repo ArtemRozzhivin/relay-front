@@ -2,10 +2,10 @@
 
 import type { JSX, ReactNode } from 'react';
 
-import { formatCount, type GetJobsFilters, useJobs } from '@/entities/job';
+import { type GetJobsFilters, useJobs } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import { cn } from '@/shared/lib';
+import { cn, formatCount } from '@/shared/lib';
 import {
 	ErrorState,
 	LoadMoreButton,

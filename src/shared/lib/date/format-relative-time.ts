@@ -1,4 +1,6 @@
-const relativeTimeFormatter = new Intl.RelativeTimeFormat('en-US', {
+import { DISPLAY_LOCALE } from '../display-locale';
+
+const relativeTimeFormatter = new Intl.RelativeTimeFormat(DISPLAY_LOCALE, {
 	numeric: 'auto',
 });
 

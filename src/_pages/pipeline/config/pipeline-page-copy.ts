@@ -1,4 +1,4 @@
-import { formatCount } from '@/entities/job';
+import { formatCount } from '@/shared/lib';
 
 import type { FailedBatchType } from './scan-limits';
 

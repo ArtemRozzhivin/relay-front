@@ -1,7 +1,4 @@
-const COUNT_FORMAT = new Intl.NumberFormat('en-US');
-
-export const formatCount = (value: number): string =>
-	COUNT_FORMAT.format(value);
+import { formatCount } from '@/shared/lib';
 
 export function failedJobsShown(count: number, hasMore: boolean): string {
 	if (count === 0) return 'No failed jobs to show.';

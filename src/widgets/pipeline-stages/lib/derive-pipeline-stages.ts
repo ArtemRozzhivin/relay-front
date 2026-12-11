@@ -1,6 +1,5 @@
 import {
 	deadLetterReason,
-	formatCount,
 	type Job,
 	JOB_STATUSES,
 	JOB_TYPE_LABELS,
@@ -18,6 +17,7 @@ import {
 	pipelineStatusView,
 } from '@/entities/pipeline';
 
+import { formatCount } from '@/shared/lib';
 import type { BadgeTone } from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config/pipeline-stages-copy';

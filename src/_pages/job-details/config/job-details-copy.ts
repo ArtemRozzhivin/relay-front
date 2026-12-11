@@ -1,4 +1,4 @@
-const COUNT_FORMAT = new Intl.NumberFormat('en-US');
+import { formatCount } from '@/shared/lib';
 
 export const JOB_DETAILS_COPY = {
 	allJobs: 'All jobs',
@@ -27,4 +27,4 @@ export const JOB_DETAILS_COPY = {
 } as const;
 
 export const tokensLabel = (tokensIn: number, tokensOut: number): string =>
-	`${COUNT_FORMAT.format(tokensIn)} in · ${COUNT_FORMAT.format(tokensOut)} out`;
+	`${formatCount(tokensIn)} in · ${formatCount(tokensOut)} out`;

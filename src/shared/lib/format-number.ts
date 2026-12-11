@@ -1,9 +1,7 @@
-export function toNumber(value: unknown): number | null {
-	if (typeof value === 'number' && Number.isFinite(value)) return value;
+import { DISPLAY_LOCALE } from './display-locale';
 
-	if (typeof value === 'string' && value.trim() !== '') {
-		const parsed = Number(value);
-		if (Number.isFinite(parsed)) return parsed;
-	}
-	return null;
+const COUNT_FORMAT = new Intl.NumberFormat(DISPLAY_LOCALE);
+
+export function formatCount(value: number): string {
+	return COUNT_FORMAT.format(value);
 }

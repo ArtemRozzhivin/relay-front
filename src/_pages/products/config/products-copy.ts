@@ -1,19 +1,19 @@
+import { formatCount } from '@/shared/lib';
+
 // The API's maximum: a refetch costs one request per loaded page against the route's 300 a minute.
 export const PRODUCTS_PAGE_SIZE = 100;
 
 // Links last an hour, so one that fails again within a minute of a refetch is broken, not expired.
 export const IMAGE_EXPIRY_REFETCH_GAP_MS = 60_000;
 
-const COUNT_FORMAT = new Intl.NumberFormat('en-US');
-
 const loadedProducts = (count: number): string =>
-	`${COUNT_FORMAT.format(count)} loaded ${count === 1 ? 'product' : 'products'}`;
+	`${formatCount(count)} loaded ${count === 1 ? 'product' : 'products'}`;
 
 export const filterLabel = (loaded: number): string =>
 	`Filter the ${loadedProducts(loaded)}`;
 
 export const filterMatches = (shown: number, loaded: number): string =>
-	`${COUNT_FORMAT.format(shown)} of the ${loadedProducts(loaded)} ${shown === 1 ? 'matches' : 'match'}.`;
+	`${formatCount(shown)} of the ${loadedProducts(loaded)} ${shown === 1 ? 'matches' : 'match'}.`;
 
 export const noMatchingProducts = (query: string): string =>
 	`No loaded product matches “${query}”`;
