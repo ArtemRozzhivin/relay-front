@@ -102,12 +102,12 @@ Each gate is passed, and its demo shown, on the branch of the PR that completes 
 | C8  | Socket event → cache contract: socket factory, status slice, invalidation batcher, the rules in `realtime.md`                                                                 | `src/shared/api/realtime/**`; `docs/specs/realtime.md` except its Implementation section (F3.4 writes that)                                  | F1.6, F1.8       |
 | C9  | Form and URL helpers: `applyServerFieldErrors`, `useIdempotencyKey`, `useRetryAfterCountdown`, schemas, `safeReturnPath`, formatters                                          | `src/shared/lib/{form,validation,url,date,money,jwt}/**`, `src/shared/lib/hooks/**`                                                          | F1.2             |
 | C10 | Test harness: envelope MSW helpers, fixture factories, `renderWithProviders` options, polyfills, a socket.io mock                                                             | `src/__tests__/**`, `src/shared/api/msw/**`                                                                                                  | F1.9             |
-| C11 | App wiring: reducers, `makeStore(preloadedState)`, the provider tree with four pass-through slots                                                                             | `src/app/store/**`, `src/app/providers/{Provider.tsx,index.ts}`                                                                              | F1.10            |
+| C11 | App wiring: reducers, `makeStore(preloadedState)`, the provider tree with four pass-through slots                                                                             | `src/app/store/**`, `src/app/providers/{app-provider.tsx,index.ts}`                                                                          | F1.10            |
 | C12 | Generators and conventions                                                                                                                                                    | `plop/**`, `plopfile.mjs`, `docs/{PATTERNS,STRUCTURE}.md`, `.claude/**`, `CLAUDE.md`, `eslint.config.mjs`                                    | F1.11, F1.12     |
 
 The four slots (`session-gate.tsx`, `require-session.tsx`, `redirect-if-signed-in.tsx`,
 `realtime-provider.tsx`) render `children` unchanged until F2.3 and F3.4 fill them. They exist so
-`Provider.tsx` is never edited after G1.
+`app-provider.tsx` is never edited after G1.
 
 C5 freezes only the files F1.4 and F1.5 write. New `model/*.ts` files, `model/index.ts`, `api/**`
 and `ui/**` in an entity belong to the owning lane in the [hotspot table](#hotspot-ownership);
@@ -201,7 +201,7 @@ applied by the lead alone. "→" is a hand-over once the earlier task is checked
 | `src/shared/lib/**` (`hooks/` and `index.ts` included)                                                              | F0.4 (`phone.ts` removal) → F1.2              | Frozen. `npx plop hook` edits `hooks/index.ts`, so it is a CCR                                                                                             |
 | `src/shared/ui/**`, `src/app/styles/globals.css`                                                                    | F0.3 → F1.3                                   | Frozen. `npx plop shared-ui` and `npx shadcn add` are CCRs                                                                                                 |
 | `src/__tests__/**`, `src/shared/api/msw/**`                                                                         | F0.5 (spikes, deleted) → F1.9                 | Frozen. Tests use `server.use(...)`; a lane may **add** `src/__tests__/fixtures/<new>.ts` and import it by path (`fixtures/index.ts` is the lead's)        |
-| `src/app/store/**`, `src/app/providers/{Provider.tsx,index.ts}`                                                     | F0.4 (marker) → F1.10                         | Frozen                                                                                                                                                     |
+| `src/app/store/**`, `src/app/providers/{app-provider.tsx,index.ts}`                                                 | F0.4 (marker) → F1.10                         | Frozen                                                                                                                                                     |
 | `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx`                                        | F1.10 (slots) → F2.3                          | Lane A                                                                                                                                                     |
 | `src/app/providers/realtime-provider.tsx`, `src/app/providers/realtime/**`                                          | F1.10 (slot) → F3.4                           | Lane R                                                                                                                                                     |
 | `src/entities/job/**`                                                                                               | F1.4 → F3.1 → F3.3; `ui/**` F3.2 in parallel  | `api/job.ts` and `model/index.ts` serial within lane J (plop rewrites them)                                                                                |
@@ -390,7 +390,7 @@ and long commands get a timeout.
 Run a task alone when it writes a path in another in-flight task's write set; runs a generator
 whose edits fall outside its own write set; changes `package.json` or any lint/test/build config;
 applies a breaking CCR; or is a gate. A task editing `plop/**` or `plopfile.mjs` runs while no
-generator runs. Changes to `Provider.tsx`, `root-reducer.ts` or `docs/relay/**` serialise only
+generator runs. Changes to `app-provider.tsx`, `root-reducer.ts` or `docs/relay/**` serialise only
 against tasks that read them; F1.10, F1.11 and F1.13 are exempt inside W1. A branch is rebased, or
 merged into, only in its own worktree with nothing in flight there. Everything else may run in parallel.
 
@@ -806,7 +806,7 @@ X-PROC-01
       entry. One invalidation (or `refetch()`) of a 3-page list costs 3 sequential requests, re-chained
       from the first page with no duplicates; the old pages stay until all succeed, and a failure
       keeps them. `maxPages` is ruled out: it drops the newest page and needs a backward cursor.
-      Socket-driven list invalidations stay debounced: each costs one request per loaded page.
+      Socket-driven list invalidations stay batched: each costs one request per loaded page.
     - **C4 (F1.2):** `fetchBaseQuery` drops `undefined` params but sends `null` as `cursor=null`;
       `compactParams` drops `null`, `undefined` and `''`. F0.4 deleted `src/shared/lib/validation/`
       (it held only `phone.ts`): F1.2 recreates it and re-adds its export to `src/shared/lib/index.ts`.
@@ -1181,7 +1181,7 @@ dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra
 
 - [x] **F1.10 · App wiring skeleton** · lane S · deps F1.5, F1.8 · W1d · ⚠ owns `src/app/**`
   - **Files:** `src/app/store/{store,root-reducer,index,redux-hooks}.ts`,
-    `src/app/providers/{Provider.tsx,index.ts,session-gate.tsx,realtime-provider.tsx,require-session.tsx,redirect-if-signed-in.tsx}`.
+    `src/app/providers/{app-provider.tsx,index.ts,session-gate.tsx,realtime-provider.tsx,require-session.tsx,redirect-if-signed-in.tsx}`.
   - **Build:** `session` and `socketStatus` registered beside `api`, `// plop:reducer` kept;
     `makeStore(preloadedState?)`; tree `ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
 ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRenderer` and `Toaster`
