@@ -25,8 +25,8 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 			>
 				Skip to content
 			</a>
-			<aside className="border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-r md:border-b-0">
-				<div className="flex h-14 items-center px-5">
+			<aside className="border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:border-r md:border-b-0">
+				<div className="flex h-14 shrink-0 items-center px-5">
 					<Link
 						href={ROUTING_PATH.HOME}
 						className="rounded-md focus-visible:outline-sidebar-ring"
@@ -36,7 +36,7 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 						</Text>
 					</Link>
 				</div>
-				<AppNav className="overflow-x-auto px-3 pb-3" />
+				<AppNav className="overflow-x-auto px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain" />
 			</aside>
 			<div className="flex min-w-0 flex-1 flex-col">
 				<header className="flex min-h-14 flex-wrap items-center justify-end-safe gap-3 border-b border-border px-6 py-2">

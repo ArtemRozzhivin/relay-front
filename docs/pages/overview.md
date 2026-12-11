@@ -124,7 +124,8 @@ Every dashboard page sits in the same frame:
 - **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
   the overview, then one entry per screen, starting with Overview, Jobs and New import.
   Entries meant for administrators appear only for an account with the Admin role. **Playground**
-  appears only in a dashboard built with test jobs on, never in production.
+  appears only in a dashboard built with test jobs on, never in production. On a screen too short
+  for every entry, the entries scroll on their own under the "Relay" name.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
   first time. When the header row doesn't fit (a phone, or a page zoomed in a lot), it wraps onto a

@@ -115,6 +115,28 @@ describe('AppShell', () => {
 		expect(header).not.toHaveClass('h-14', 'justify-end');
 	});
 
+	it('WHEN the sidebar is taller than a short screen THEN its links scroll inside it, under a logo row that stays put', () => {
+		renderShell();
+
+		const nav = screen.getByRole('navigation', { name: 'Main' });
+		const sidebar = nav.parentElement;
+		expect(sidebar).toHaveClass(
+			'md:sticky',
+			'md:h-screen',
+			'md:flex',
+			'md:flex-col',
+		);
+		expect(nav).toHaveClass(
+			'md:min-h-0',
+			'md:flex-1',
+			'md:overflow-y-auto',
+			'md:overscroll-contain',
+		);
+		expect(
+			screen.getByRole('link', { name: 'Relay' }).parentElement,
+		).toHaveClass('shrink-0');
+	});
+
 	it('WHEN the keyboard enters the page THEN the first stop is "Skip to content", which leads to a focusable wrapper around the page', async () => {
 		const user = userEvent.setup();
 		renderShell();
