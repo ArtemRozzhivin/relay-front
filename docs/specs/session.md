@@ -311,7 +311,17 @@ path>`, no message (the user did it themselves).
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
   `router.replace('/login?next=' + encodeURIComponent(pathname + search))` (SHELL-07).
 - **`RedirectIfSignedIn`** (`/login`, `/register`): status `signed-in` →
-  `router.replace(safeReturnPath(next))` (AUTH-11).
+  `router.replace(safeReturnPath(next))` (AUTH-11). When it mounts already signed in and `next` is
+  a safe return path (`safeReturnPath(next) === next`), it first calls `refreshSession()` once:
+  `'signed-out'` ends the session (`endSessionHere`, `expired`), so the form shows with "Your
+  session has ended. Please sign in again." and nothing is replaced; a session or `'unavailable'`
+  goes on to `next`. A status that turns `signed-in` on the page (a sign-in), no `next`, or an
+  unsafe one replaces at once. _Why: the proxy sends a tab there with a `next` when the request
+  carried no cookie, which a tab signed in from memory can meet (a sign-out of all devices whose
+  refresh `401` cleared the cookie in another tab, cleared site data, a refused cookie). Replacing
+  to `next` would be sent straight back with the same `next`, the effect would never run again,
+  and the loader would stay until the next refresh or a reload. A page load of `/login?next=…`
+  with a live cookie pays one more refresh for it._
 - The real check is the start-up refresh: a cookie that exists but is dead passes the proxy and is
   caught in [§3](#3-start-up-every-page-load-once-per-tab). The refresh handler clears it, so the
   next visit is redirected by the proxy.
@@ -577,6 +587,7 @@ the feature that shows it.
 | The API's access-token lifetime is two minutes or less                                                                               | Refresh half the lifetime after receipt instead of 60 s before its end                                                                                                                                                                                                                                        | Nothing                                                                                            |
 | The browser's clock is off from the API's, ahead or behind, by any amount                                                            | No effect: timers and "still valid" count the token's lifetime from its receipt on this clock, and never compare `exp` with it. One refresh per lifetime, as usual                                                                                                                                            | Nothing                                                                                            |
 | A dead cookie (revoked or expired) on a dashboard URL                                                                                | The proxy lets it through; start-up gets `'signed-out'`; the handler cleared the cookie, so the next visit is redirected by the proxy                                                                                                                                                                         | The loader, then the sign-in page                                                                  |
+| A tab signed in from memory, its cookie gone, is sent by the proxy to `/login?next=…`                                                | `RedirectIfSignedIn` mounts signed in with that `next` and refreshes once: no cookie → `401` → `'signed-out'` → `sessionEnded({ reason: 'expired' })`. It never replaces back to `next`                                                                                                                       | The loader, then "Your session has ended. Please sign in again."                                   |
 | `next=//evil.com`, `next=/\evil.com`, `next=/%09/evil.com`, `next=https://evil.com`, `next=/api/session/logout`, `next=/.//evil.com` | `safeReturnPath` gives `/`                                                                                                                                                                                                                                                                                    | The overview after sign-in                                                                         |
 | `Origin` missing or foreign on a handler                                                                                             | `403 FORBIDDEN`, no API call. The app's own pages never trigger it                                                                                                                                                                                                                                            | Sign-in: "Something went wrong. Reference: {requestId}"                                            |
 | A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS (`docs/relay/integration.md:298`)                                                                                                                                                             | The sign-in page after every reload                                                                |
@@ -822,7 +833,7 @@ Built by F2.3, in `src/app/providers/`:
 | `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
 | `session/startup-unavailable.tsx`    | The full page: `ErrorState` with `NETWORK_ERROR_MESSAGE` and **Retry**                                                                                                                        |
 | `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace('/login?next=' + encodeURIComponent(pathname + search))`, read from `window.location` at that moment     |
-| `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |
+| `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, a refresh first if it mounted signed in with a safe `next`. Used by `app/(auth)/layout.tsx` |
 | `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `Provider.tsx`                     |
 
 **No children on the server.** `SessionGate` renders `PageLoading` during SSR and static
@@ -906,7 +917,9 @@ after the session ended, a gate mounted after the token changed refreshes that t
 `lifetime − 60 s` after it mounted; the start-up guard sends one request and keeps the user without
 the token, after a retry too; a modal open under `RequireSession` closes when the session ends;
 `RequireSession`'s encoded `next`, also after the start-up refresh answers `401`;
-`RedirectIfSignedIn` to a safe `next`, to `/` for unsafe ones, and after a sign-in on the page.
+`RedirectIfSignedIn` to a safe `next`, to `/` for unsafe ones, and after a sign-in on the page;
+mounted signed in with a safe `next`, one refresh first: a session or `503` → `next`, `401` → the
+form, `expired`, the holder empty and no redirect.
 
 ## Open questions
 
