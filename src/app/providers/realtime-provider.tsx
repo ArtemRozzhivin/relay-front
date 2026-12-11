@@ -6,6 +6,12 @@ import { useAppSelector, useAppStore } from '@/app/store';
 
 import { selectSessionStatus } from '@/entities/session';
 
+import {
+	socketClosed,
+	socketCreated,
+	socketReconnectFailed,
+} from '@/shared/api';
+
 export type RealtimeProviderProps = { children: ReactNode };
 
 export function RealtimeProvider({
@@ -26,6 +32,13 @@ export function RealtimeProvider({
 			({ startRealtimeRuntime }) => {
 				// Ended or unmounted meanwhile: a late start would add a second runtime and socket.
 				if (!cancelled) stop = startRealtimeRuntime(store);
+			},
+			() => {
+				if (cancelled) return;
+				// No chunk, no socket: show Offline rather than no badge at all.
+				store.dispatch(socketCreated());
+				store.dispatch(socketReconnectFailed());
+				stop = () => store.dispatch(socketClosed());
 			},
 		);
 

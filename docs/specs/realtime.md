@@ -556,7 +556,8 @@ Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
   on the sign-in pages or the 404. A cleanup that runs before the import lands (a sign-out, an
   unmount, Strict Mode's first run) cancels the start, so a tab never runs two runtimes. A new
   sign-in in the same tab starts the runtime again; once started, the runtime follows the session
-  on its own, as below.
+  on its own, as below. If the chunk fails to load, the status is `offline` (the badge reads Offline) until the
+  session ends; a reload or the next sign-in tries again.
 - `realtime/realtime-runtime.ts` — follows the session. A **store subscriber** (not a React effect)
   computes the socket's owner: the viewer's id while `signed-in`, else `null`. When it changes it
   closes the current connection and, for a new owner, opens another. So the socket goes inside the
