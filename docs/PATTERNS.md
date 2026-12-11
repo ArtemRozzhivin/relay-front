@@ -814,7 +814,10 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
   `handledCodes`, call `start(error.retryAfterSeconds)` on
   `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
-  `aria-disabled` while `isBlocked` and show `remaining`. Never resubmit on a timer.
+  `aria-disabled` while `isBlocked` and show `remaining`. Mount a
+  `<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />` with
+  the form, so the end of the wait is read out; one per countdown, not per form.
+  Never resubmit on a timer.
 - **A form that starts work** (`POST /jobs`, `POST /pipelines`) holds
   `useIdempotencyKey()` (`@/shared/lib/hooks`): `get()` returns the same key
   until `reset()`, so a retried submit reuses it. Call `reset()` after success,

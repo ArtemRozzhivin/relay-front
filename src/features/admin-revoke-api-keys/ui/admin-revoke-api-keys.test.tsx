@@ -85,6 +85,18 @@ const confirmButton = (dialog: HTMLElement) =>
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
+const answerRevoke429 = (retryAfterSeconds: number) =>
+	answerRevoke((body) =>
+		body.dryRun
+			? ok({ matched: 3, revoked: 0 })
+			: fail(
+					HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+					'TOO_MANY_REQUESTS',
+					'Too many requests; retry after the seconds in Retry-After',
+					{ headers: { 'Retry-After': String(retryAfterSeconds) } },
+				),
+	);
+
 const OUTCOME_UNKNOWN =
 	"It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking.";
 
@@ -392,7 +404,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		expect(revoke.bodies()).toHaveLength(1);
 	});
 
-	it('WHEN the confirm is pressed twice before it re-renders THEN one revoke is sent, and it reads Revoking… meanwhile', async () => {
+	it('WHEN the confirm is pressed twice before it re-renders THEN one revoke is sent, and it reads Revoking… and refuses a further press or Enter meanwhile', async () => {
 		const held = deferred();
 		const revoke = answerRevoke(async (body) => {
 			if (!body.dryRun) await held.promise;
@@ -409,14 +421,42 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 			button.click();
 		});
 
-		await waitFor(() =>
-			expect(
-				within(dialog).getByRole('button', { name: 'Revoking…' }),
-			).toBeDisabled(),
-		);
+		const revoking = await within(dialog).findByRole('button', {
+			name: 'Revoking…',
+		});
+		expect(revoking).toHaveAttribute('aria-disabled', 'true');
+		await user.click(revoking);
+		await user.keyboard('{Enter}');
 		held.release();
 		await screen.findByText('Revoked 3 keys of bob@example.com.');
 		expect(revoke.revokes()).toHaveLength(1);
+	});
+
+	it('WHEN a revoke pressed from the keyboard is under way and then fails THEN the confirm is never disabled, so focus stays on it', async () => {
+		const held = deferred();
+		answerRevoke(async (body) => {
+			if (body.dryRun) return ok({ matched: 3, revoked: 0 });
+			await held.promise;
+			return fail(HTTP_STATUS_CODES.FORBIDDEN, 'FORBIDDEN', 'Forbidden');
+		});
+		const { user } = renderRevoke(BOB);
+		const dialog = await openConfirm(user);
+
+		within(dialog).getByRole('button', { name: 'Cancel' }).focus();
+		await user.tab();
+		const button = confirmButton(dialog);
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
+
+		const revoking = await within(dialog).findByRole('button', {
+			name: 'Revoking…',
+		});
+		expect(revoking).toBeEnabled();
+		expect(revoking).toHaveFocus();
+		held.release();
+		await within(dialog).findByRole('alert');
+		expect(button).toBeEnabled();
+		expect(button).toHaveFocus();
 	});
 
 	it('WHEN the revoke is running THEN Escape and Cancel leave the dialog open', async () => {
@@ -708,17 +748,8 @@ describe('AdminRevokeApiKeys: refusals', () => {
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the revoke hits the rate limit THEN the dialog shows the wait in minutes from 2 minutes and the confirm is disabled', async () => {
-		answerRevoke((body) =>
-			body.dryRun
-				? ok({ matched: 3, revoked: 0 })
-				: fail(
-						HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
-						'TOO_MANY_REQUESTS',
-						'Too many requests; retry after the seconds in Retry-After',
-						{ headers: { 'Retry-After': '150' } },
-					),
-		);
+	it('WHEN the revoke hits the rate limit THEN the dialog shows the wait in minutes from 2 minutes and the confirm refuses a press or Enter', async () => {
+		const revoke = answerRevoke429(150);
 		const { user } = renderRevoke(BOB);
 		const dialog = await openConfirm(user);
 
@@ -727,8 +758,57 @@ describe('AdminRevokeApiKeys: refusals', () => {
 		expect(await within(dialog).findByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 3 min.',
 		);
-		expect(confirmButton(dialog)).toBeDisabled();
+		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'true');
+		await user.click(confirmButton(dialog));
+		await user.keyboard('{Enter}');
+		await settle();
+		expect(revoke.revokes()).toHaveLength(1);
 		expect(dialog).not.toHaveTextContent(OUTCOME_UNKNOWN);
+	});
+
+	it('WHEN the phrase is made wrong during a wait THEN a press on the confirm is ignored, so focus stays on it', async () => {
+		const revoke = answerRevoke((body) =>
+			body.dryRun
+				? ok({ matched: 57, revoked: 0 })
+				: fail(
+						HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+						'TOO_MANY_REQUESTS',
+						'Too many requests; retry after the seconds in Retry-After',
+						{ headers: { 'Retry-After': '30' } },
+					),
+		);
+		const { user } = renderRevoke(EVERYONE);
+		const dialog = await openConfirm(user);
+		const phrase = within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`);
+		await user.type(phrase, PHRASE);
+		await user.click(confirmButton(dialog));
+		await within(dialog).findByRole('timer');
+
+		await user.type(phrase, '{Backspace}');
+		await user.click(confirmButton(dialog));
+		await settle();
+
+		expect(confirmButton(dialog)).toHaveFocus();
+		expect(revoke.revokes()).toHaveLength(1);
+	});
+
+	it('WHEN the revoke\'s wait ends THEN the confirm takes presses again and "You can try again now." is read out in the dialog, from a region there from the start', async () => {
+		vi.useRealTimers();
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		vi.setSystemTime(new Date(NOW));
+		answerRevoke429(2);
+		const { user } = renderRevoke(BOB);
+		const dialog = await openConfirm(user);
+		const status = within(dialog).getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+
+		await user.click(confirmButton(dialog));
+		await within(dialog).findByRole('timer');
+		expect(status).toBeEmptyDOMElement();
+
+		act(() => vi.advanceTimersByTime(2000));
+		expect(status).toHaveTextContent('You can try again now.');
+		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN a 429 comes without Retry-After THEN the short-wait copy shows', async () => {

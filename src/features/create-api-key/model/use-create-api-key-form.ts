@@ -1,6 +1,6 @@
 'use client';
 
-import { type RefObject, useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -43,7 +43,7 @@ interface UseCreateApiKeyFormResult {
 	control: Control<CreateApiKeyValues>;
 	errors: FieldErrors<CreateApiKeyValues>;
 	formError: string | null;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
 	isBlocked: boolean;
 }
@@ -56,7 +56,7 @@ export function useCreateApiKeyForm({
 		control,
 		handleSubmit,
 		setError,
-		formState: { errors, submitCount },
+		formState: { errors, isSubmitting, submitCount },
 	} = useForm<CreateApiKeyValues>({
 		resolver: zodResolver(createApiKeySchema),
 		defaultValues: createApiKeyDefaultValues,
@@ -70,7 +70,7 @@ export function useCreateApiKeyForm({
 	});
 	const { refetch: refetchKeys } = useGetApiKeys();
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submit = handleSubmit(async (values) => {
 		setFormError(null);
 		const result = await createApiKey(values);
 
@@ -105,6 +105,12 @@ export function useCreateApiKeyForm({
 				return;
 		}
 	});
+
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// The button is aria-disabled, not disabled, so a press while busy or blocked still lands here.
+		if (isSubmitting || rateLimit.isBlocked) event?.preventDefault();
+		else void submit(event);
+	};
 
 	return {
 		formRef,

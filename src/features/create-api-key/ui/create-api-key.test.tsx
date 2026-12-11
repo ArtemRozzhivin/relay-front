@@ -1,7 +1,13 @@
 import type { JSX } from 'react';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { http } from 'msw';
+import { delay, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type ApiKey, useGetApiKeys } from '@/entities/api-key';
@@ -113,6 +119,7 @@ async function createKey(user: UserEvent): Promise<HTMLElement> {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe('CreateApiKey', () => {
@@ -489,9 +496,11 @@ describe('CreateApiKey', () => {
 		expect(await within(form).findByRole('alert')).toHaveTextContent(
 			'Too many requests — try again in 60 min.',
 		);
-		expect(
-			within(form).getByRole('button', { name: 'Create key' }),
-		).toBeDisabled();
+		const button = within(form).getByRole('button', { name: 'Create key' });
+		expect(button).toHaveAttribute('aria-disabled', 'true');
+		await user.click(button);
+		await user.keyboard('{Enter}');
+		fireEvent.submit(button);
 		expect(toastError).not.toHaveBeenCalled();
 
 		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
@@ -562,7 +571,65 @@ describe('CreateApiKey', () => {
 		);
 	});
 
-	it('WHEN the create is in flight THEN the send button is disabled, so a second press sends nothing', async () => {
+	it('WHEN a 429 wait ends THEN the button takes presses again and "You can try again now." is read out from a region there from the start', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		answerList([[]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_REQUESTS',
+				'Too Many Requests',
+				{ headers: { 'Retry-After': '2' } },
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		const status = within(form).getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+		await within(form).findByRole('alert');
+		expect(status).toBeEmptyDOMElement();
+
+		act(() => vi.advanceTimersByTime(2000));
+		expect(status).toHaveTextContent('You can try again now.');
+		expect(
+			within(form).getByRole('button', { name: 'Create key' }),
+		).toHaveAttribute('aria-disabled', 'false');
+	});
+
+	it('WHEN a create pressed from the keyboard is under way and then fails THEN the button is never disabled, so focus stays on it', async () => {
+		answerList([[]]);
+		answerCreate(async () => {
+			await delay(30);
+			return fail(
+				HTTP_STATUS_CODES.FORBIDDEN,
+				'API_KEYS_DISABLED',
+				'API keys are turned off on this server',
+			);
+		});
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await user.type(within(form).getByLabelText('Name'), 'Shop sync');
+		await user.click(within(form).getByRole('checkbox', { name: 'Read' }));
+		within(form).getByRole('button', { name: 'Cancel' }).focus();
+		await user.tab();
+		const button = within(form).getByRole('button', { name: 'Create key' });
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
+
+		const pending = await within(form).findByRole('button', {
+			name: 'Creating…',
+		});
+		expect(pending).toBeEnabled();
+		expect(pending).toHaveFocus();
+		await within(form).findByRole('alert');
+		expect(button).toBeEnabled();
+		expect(button).toHaveFocus();
+	});
+
+	it('WHEN the create is in flight THEN the button refuses presses: a second click or Enter sends nothing', async () => {
 		answerList([[], [CREATED_AS_LISTED]]);
 		let release!: () => void;
 		const answered = new Promise<void>((resolve) => {
@@ -580,8 +647,10 @@ describe('CreateApiKey', () => {
 		const sending = await within(form).findByRole('button', {
 			name: 'Creating…',
 		});
-		expect(sending).toBeDisabled();
+		expect(sending).toHaveAttribute('aria-disabled', 'true');
 		await user.click(sending);
+		await user.keyboard('{Enter}');
+		fireEvent.submit(sending);
 
 		release();
 		await screen.findByRole('dialog', { name: 'Your new API key' });
