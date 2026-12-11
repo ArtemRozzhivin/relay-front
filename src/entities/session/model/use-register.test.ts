@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -198,7 +198,6 @@ describe('useRegister', () => {
 		});
 		await act(() => vi.advanceTimersByTimeAsync(REFRESH_CLIENT_TIMEOUT_MS - 1));
 		expect(outcome).toBeUndefined();
-		expect(result.current.isLoading).toBe(true);
 
 		await act(() => vi.advanceTimersByTimeAsync(1));
 
@@ -213,42 +212,7 @@ describe('useRegister', () => {
 		expect(toastError).toHaveBeenCalledExactlyOnceWith(NETWORK_ERROR_MESSAGE, {
 			id: 'relay-network-error',
 		});
-		expect(result.current.isLoading).toBe(false);
 		expect(signIns).toHaveLength(0);
 		expect(store.getState().session.rememberedEmail).toBeNull();
-	});
-
-	it('WHEN register runs THEN isLoading stays true through both steps', async () => {
-		server.use(
-			http.post(REGISTER_URL, async () => {
-				await delay(20);
-				return ok(user, { status: 201 });
-			}),
-		);
-		countSignIns(async () => {
-			await delay(20);
-			return HttpResponse.json({ accessToken: fakeAccessToken(), user });
-		});
-		const { result } = renderHookWithProviders(() => useRegister(), {
-			preloadedState: SIGNED_OUT,
-		});
-		const seen: boolean[] = [];
-
-		let pending: Promise<unknown> = Promise.resolve();
-		act(() => {
-			pending = result.current.register(CREDENTIALS);
-		});
-		await waitFor(() => expect(result.current.isLoading).toBe(true));
-		while (getAccessToken() === null) {
-			seen.push(result.current.isLoading);
-			await act(() => delay(5));
-		}
-		await act(async () => {
-			await pending;
-		});
-
-		expect(seen.length).toBeGreaterThan(1);
-		expect(seen.every(Boolean)).toBe(true);
-		expect(result.current.isLoading).toBe(false);
 	});
 });

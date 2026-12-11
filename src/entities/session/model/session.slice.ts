@@ -87,9 +87,6 @@ export const selectSession = (state: WithSessionState): SessionState =>
 export const selectSessionStatus = (state: WithSessionState): SessionStatus =>
 	state.session.status;
 
-export const selectIsSignedIn = (state: WithSessionState): boolean =>
-	state.session.status === 'signed-in';
-
 export const selectViewer = (state: WithSessionState): Viewer | null =>
 	state.session.viewer;
 

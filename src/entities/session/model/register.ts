@@ -1,8 +1,4 @@
-import type {
-	ApiErrorResponse,
-	ApiSuccessResponse,
-	AuthUser,
-} from '@/shared/types';
+import type { ApiSuccessResponse, AuthUser } from '@/shared/types';
 
 export type RegisterRequest = {
 	email: string;
@@ -15,4 +11,3 @@ export type RegisteredUser = AuthUser & {
 };
 
 export type RegisterResponse = ApiSuccessResponse<RegisteredUser>;
-export type RegisterErrorResponse = ApiErrorResponse;

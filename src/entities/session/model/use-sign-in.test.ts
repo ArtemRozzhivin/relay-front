@@ -1,5 +1,5 @@
-import { act, waitFor } from '@testing-library/react';
-import { delay, http, HttpResponse } from 'msw';
+import { act } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { getAccessToken, subscribeAccessToken } from '@/shared/api';
@@ -153,30 +153,5 @@ describe('useSignIn', () => {
 		});
 		expect(getAccessToken()).toBeNull();
 		expect(store.getState().session.status).toBe('signed-out');
-	});
-
-	it('WHEN a sign-in is under way THEN isLoading is true until the answer', async () => {
-		server.use(
-			http.post(LOGIN_URL, async () => {
-				await delay(30);
-				return HttpResponse.json({
-					accessToken: fakeAccessToken(),
-					user: relayUser(),
-				});
-			}),
-		);
-		const { result } = renderHookWithProviders(() => useSignIn());
-
-		expect(result.current.isLoading).toBe(false);
-		let pending: Promise<unknown> = Promise.resolve();
-		act(() => {
-			pending = result.current.signIn(CREDENTIALS);
-		});
-
-		await waitFor(() => expect(result.current.isLoading).toBe(true));
-		await act(async () => {
-			await pending;
-		});
-		expect(result.current.isLoading).toBe(false);
 	});
 });

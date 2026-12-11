@@ -4,7 +4,6 @@ export type AccessTokenListener = (token: string | null) => void;
 
 type Held = {
 	token: string;
-	exp: number | null;
 	lifetimeMs: number | null;
 };
 
@@ -19,7 +18,7 @@ function describe(token: string): Held {
 	const lifetimeMs =
 		exp !== null && iat !== null && exp > iat ? (exp - iat) * 1000 : null;
 
-	return { token, exp, lifetimeMs };
+	return { token, lifetimeMs };
 }
 
 function notify(token: string | null): void {
@@ -65,11 +64,6 @@ export function subscribeAccessToken(
 	return () => {
 		listeners.delete(listener);
 	};
-}
-
-/** On the API's clock: never compare it with Date.now(). */
-export function getAccessTokenExp(): number | null {
-	return held?.exp ?? null;
 }
 
 export function getAccessTokenLifetimeMs(): number | null {

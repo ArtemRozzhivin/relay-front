@@ -1,10 +1,8 @@
 import { createAction, type Dispatch } from '@reduxjs/toolkit';
 
-import type { AuthUser, SignedIn } from '@/shared/types';
+import type { SignedIn } from '@/shared/types';
 
 import { clearAccessToken } from './access-token';
-
-export type { AuthUser, SignedIn };
 
 export type RefreshResult = SignedIn | 'signed-out' | 'unavailable';
 

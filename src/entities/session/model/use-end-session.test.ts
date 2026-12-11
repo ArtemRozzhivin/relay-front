@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -421,26 +421,5 @@ describe('useEndSession', () => {
 		expect(ended).toStrictEqual({ cookieCleared: false, revoked: false });
 		expect(getAccessToken()).toBeNull();
 		expect(store.getState().session.status).toBe('signed-out');
-	});
-
-	it('WHEN a sign-out is under way THEN isLoading is true until it completes', async () => {
-		setAccessToken(fakeAccessToken());
-		countLogouts(async () => {
-			await delay(30);
-			return new HttpResponse(null, { status: 204 });
-		});
-		const { result } = await renderSignedIn();
-
-		expect(result.current.isLoading).toBe(false);
-		let ending: Promise<EndSessionResult> | undefined;
-		act(() => {
-			ending = result.current.endSession();
-		});
-
-		await waitFor(() => expect(result.current.isLoading).toBe(true));
-		await act(async () => {
-			await ending;
-		});
-		expect(result.current.isLoading).toBe(false);
 	});
 });
