@@ -1,5 +1,4 @@
 import type { JSX } from 'react';
-import Link from 'next/link';
 
 import { ROUTING_PATH } from '@/shared/config';
 import { cn } from '@/shared/lib';
@@ -11,6 +10,7 @@ import {
 	TableHeader,
 	TableRow,
 	Text,
+	TextLink,
 } from '@/shared/ui';
 
 import { resultSummary } from '../lib';
@@ -109,12 +109,9 @@ export function JobResultSummary({
 			{pipelineId !== null ? (
 				<Text>
 					{RESULT_COPY.pipelineSummary}{' '}
-					<Link
-						href={ROUTING_PATH.PIPELINE_DETAILS(pipelineId)}
-						className="font-medium text-primary-text underline underline-offset-4"
-					>
+					<TextLink href={ROUTING_PATH.PIPELINE_DETAILS(pipelineId)}>
 						{RESULT_COPY.viewPipeline}
-					</Link>
+					</TextLink>
 				</Text>
 			) : null}
 		</div>

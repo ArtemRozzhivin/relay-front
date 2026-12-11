@@ -15,4 +15,16 @@ describe('TextLink', () => {
 		expect(link).toHaveAttribute('href', '/register?next=%2Fjobs');
 		expect(link).toHaveClass('underline', 'text-primary-text', 'ml-1');
 	});
+
+	it('WHEN underline is hover THEN the link is underlined only on hover', () => {
+		render(
+			<TextLink href="/jobs/1" underline="hover">
+				Open the job
+			</TextLink>,
+		);
+
+		const link = screen.getByRole('link', { name: 'Open the job' });
+		expect(link).toHaveClass('hover:underline', 'text-primary-text');
+		expect(link).not.toHaveClass('underline');
+	});
 });

@@ -1,10 +1,9 @@
 import type { JSX, ReactNode } from 'react';
-import Link from 'next/link';
 
 import type { Job } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Text } from '@/shared/ui';
+import { Text, TextLink } from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 
@@ -12,12 +11,9 @@ function ImportRetryWarning(): JSX.Element {
 	return (
 		<Text>
 			{FAILED_JOBS_COPY.importRetryWarning}{' '}
-			<Link
-				href={ROUTING_PATH.IMPORTS.NEW}
-				className="font-medium text-primary-text underline underline-offset-4"
-			>
+			<TextLink href={ROUTING_PATH.IMPORTS.NEW}>
 				{FAILED_JOBS_COPY.startNewImport}
-			</Link>
+			</TextLink>
 			{FAILED_JOBS_COPY.startNewImportSuffix}
 		</Text>
 	);

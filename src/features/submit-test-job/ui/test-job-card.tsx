@@ -71,7 +71,7 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 						<Button
 							type="submit"
 							className="self-start"
-							disabled={pending !== null || isBlocked}
+							aria-disabled={pending !== null || isBlocked}
 							aria-busy={pending === 'submit'}
 							aria-describedby={isBlocked ? waitId : undefined}
 							onClick={(event) => {

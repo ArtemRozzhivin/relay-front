@@ -1,7 +1,6 @@
 'use client';
 
 import type { JSX } from 'react';
-import Link from 'next/link';
 
 import { type Job, JobStatusBadge } from '@/entities/job';
 
@@ -11,6 +10,7 @@ import {
 	TableCell,
 	TableRow,
 	Text,
+	TextLink,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
@@ -19,9 +19,6 @@ import {
 import { IMPORT_HISTORY_COPY } from '../config';
 import { importCounts, importFileName } from '../lib';
 import { ImportPipelineStatus } from './import-pipeline-status';
-
-const LINK_CLASS_NAME =
-	'font-medium text-primary-text underline-offset-4 hover:underline';
 
 function CreatedAt({ iso }: { iso: string }): JSX.Element {
 	return (
@@ -93,21 +90,18 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 			<TableCell>
 				<Text as="span">
 					{pipelineId === null ? (
-						<Link
-							href={ROUTING_PATH.JOB_DETAILS(job.id)}
-							className={LINK_CLASS_NAME}
-						>
+						<TextLink href={ROUTING_PATH.JOB_DETAILS(job.id)} underline="hover">
 							{IMPORT_HISTORY_COPY.viewJob}
 							{rowName}
-						</Link>
+						</TextLink>
 					) : (
-						<Link
+						<TextLink
 							href={ROUTING_PATH.PIPELINE_DETAILS(pipelineId)}
-							className={LINK_CLASS_NAME}
+							underline="hover"
 						>
 							{IMPORT_HISTORY_COPY.viewPipeline}
 							{rowName}
-						</Link>
+						</TextLink>
 					)}
 				</Text>
 			</TableCell>

@@ -6,7 +6,7 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { applyJobEvent, type SubmittedJob } from '@/entities/job';
@@ -249,7 +249,7 @@ describe('SubmitTestJob: double submit', () => {
 		return { sent, release };
 	}
 
-	it('WHEN the submit button is double-clicked before the answer THEN one POST is sent, the button busy meanwhile', async () => {
+	it('WHEN the submit button is double-clicked before the answer THEN one POST is sent, and the busy button refuses a further press or Enter', async () => {
 		const { sent, release } = holdSubmits();
 		const { user } = renderPlayground();
 
@@ -258,8 +258,11 @@ describe('SubmitTestJob: double submit', () => {
 		const busy = within(mockCard()).getByRole('button', {
 			name: 'Submitting…',
 		});
-		expect(busy).toBeDisabled();
+		expect(busy).toHaveAttribute('aria-disabled', 'true');
 		expect(busy).toHaveAttribute('aria-busy', 'true');
+		await user.click(busy);
+		await user.keyboard('{Enter}');
+		fireEvent.submit(busy);
 		release();
 		await within(mockCard()).findByText('Job submitted.');
 		expect(sent).toHaveLength(1);
@@ -277,6 +280,40 @@ describe('SubmitTestJob: double submit', () => {
 
 		expect(sent).toHaveLength(1);
 	});
+
+	it.each([
+		['mock job', mockCard, 'Submit mock job'],
+		['charge', chargeCard, 'Submit charge'],
+	])(
+		'WHEN a %s submit pressed from the keyboard is under way and then fails THEN the button is never disabled, so focus stays on it',
+		async (_label, card, name) => {
+			answerSubmits(async () => {
+				await delay(30);
+				return fail(
+					HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+					'INTERNAL_ERROR',
+					'Internal server error',
+				);
+			});
+			const { user } = renderPlayground();
+			await replaceValue(user, chargeCard(), 'Reference', 'order-1042');
+
+			within(card()).getByLabelText('Max attempts').focus();
+			await user.tab();
+			const button = within(card()).getByRole('button', { name });
+			expect(button).toHaveFocus();
+			await user.keyboard('{Enter}');
+
+			const pending = await within(card()).findByRole('button', {
+				name: 'Submitting…',
+			});
+			expect(pending).toBeEnabled();
+			expect(pending).toHaveFocus();
+			await within(card()).findByRole('alert');
+			expect(button).toBeEnabled();
+			expect(button).toHaveFocus();
+		},
+	);
 
 	it('WHEN the form is submitted again in the same tick THEN one POST is sent', async () => {
 		const { sent, release } = holdSubmits();
@@ -443,7 +480,7 @@ describe('SubmitTestJob: the ranges', () => {
 });
 
 describe('SubmitTestJob: the rate limit', () => {
-	it('WHEN the API answers 429 with Retry-After THEN the wait shows and both submit buttons stay disabled until it ends', async () => {
+	it('WHEN the API answers 429 with Retry-After THEN the wait shows and both submit buttons refuse presses until it ends', async () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
 		const sent = answerSubmits(() =>
 			fail(
@@ -463,21 +500,48 @@ describe('SubmitTestJob: the rate limit', () => {
 		expect(within(chargeCard()).getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 30 s.',
 		);
-		expect(submitMock()).toBeDisabled();
-		expect(submitCharge()).toBeDisabled();
+		expect(submitMock()).toHaveAttribute('aria-disabled', 'true');
+		expect(submitCharge()).toHaveAttribute('aria-disabled', 'true');
 		expect(within(mockCard()).queryByRole('alert')).not.toBeInTheDocument();
+		await user.click(submitMock());
+		await user.keyboard('{Enter}');
+		await replaceValue(user, chargeCard(), 'Reference', 'order-1042');
+		await user.click(submitCharge());
 
 		act(() => vi.advanceTimersByTime(29_000));
 		expect(within(mockCard()).getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 1 s.',
 		);
-		expect(submitMock()).toBeDisabled();
+		expect(submitMock()).toHaveAttribute('aria-disabled', 'true');
 
 		act(() => vi.advanceTimersByTime(1000));
-		expect(submitMock()).toBeEnabled();
-		expect(submitCharge()).toBeEnabled();
+		expect(submitMock()).toHaveAttribute('aria-disabled', 'false');
+		expect(submitCharge()).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
 		expect(sent).toHaveLength(1);
+	});
+
+	it('WHEN the shared 429 wait ends THEN "You can try again now." is read out once, from a region there from the start', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		answerSubmits(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_REQUESTS',
+				'Too many requests; retry after the seconds in Retry-After',
+				{ headers: { 'Retry-After': '2' } },
+			),
+		);
+		const { user } = renderPlayground();
+		const status = screen.getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+
+		await user.click(submitMock());
+		await within(mockCard()).findByRole('timer');
+		expect(status).toBeEmptyDOMElement();
+
+		act(() => vi.advanceTimersByTime(2000));
+		expect(screen.getByRole('status')).toBe(status);
+		expect(status).toHaveTextContent('You can try again now.');
 	});
 
 	it('WHEN a 429 comes without Retry-After THEN the short-wait copy shows and the button stays usable', async () => {
@@ -495,7 +559,7 @@ describe('SubmitTestJob: the rate limit', () => {
 		expect(await within(mockCard()).findByRole('alert')).toHaveTextContent(
 			'Too many requests — try again shortly.',
 		);
-		expect(submitMock()).toBeEnabled();
+		expect(submitMock()).toHaveAttribute('aria-disabled', 'false');
 	});
 });
 

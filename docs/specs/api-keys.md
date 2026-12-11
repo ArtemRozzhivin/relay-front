@@ -62,8 +62,9 @@ characters or fewer.", "Choose at least one scope.".
 ### 3. Create
 
 1. "Create key" sends `POST /api-keys` `{ name, scopes }` (the name trimmed, scopes in the order
-   `read`, `write`) through `useCreateApiKey`. The button reads "Creating…" and is disabled until
-   the answer, so one press makes one request. No `Idempotency-Key`: the route takes none.
+   `read`, `write`) through `useCreateApiKey`. The button reads "Creating…" and is `aria-disabled`
+   until the answer, and the form ignores a press or an Enter meanwhile, so one press makes one
+   request and keyboard focus stays on the button. No `Idempotency-Key`: the route takes none.
 2. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
    key list, which refetches and now shows the new key, without its secret.
 3. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
@@ -95,9 +96,10 @@ the old secret. Reloading or leaving the page while the secret shows has the sam
 `POST /api-keys` allows 10 an hour per account, and the request over the limit blocks the route for
 a full hour ([`api.md`](../relay/api.md#rate-limits-and-429), AD1). A `429 TOO_MANY_REQUESTS` with
 `Retry-After` starts a countdown owned by the "New key" control, not by the dialog, so it outlives
-closing the dialog: the form's button and "New key" stay disabled, and the wait shows in seconds
-under 120 s and in whole minutes from there. It is never retried on a timer. A reload forgets the
-countdown; the next try gets the remaining block from the API.
+closing the dialog: the form's button ignores presses (`aria-disabled`, so it keeps focus) and
+"New key" stays disabled, and the wait shows in seconds under 120 s and in whole minutes from there.
+When it ends with the form open, "You can try again now." is read out. It is never retried on a
+timer. A reload forgets the countdown; the next try gets the remaining block from the API.
 
 ### 7. Revoke
 
@@ -128,7 +130,7 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Can create                 | "New key"                                        | Form open               | —                                                                    |
 | Form open                  | "Create key", 201                                | Secret shown            | List invalidated and refetched; the new key's id kept by the parent  |
 | Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy in the form or a toast; `TOO_MANY_API_KEYS` also refetches list |
-| Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited | Countdown starts; form and "New key" disabled until it ends          |
+| Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited | Countdown starts; form and "New key" refuse presses until it ends    |
 | Form open / Secret shown   | Done, close, `Escape` (outside click: form only) | Closed                  | The dialog unmounts; the secret is gone                              |
 | Closed, list not refetched | refetch lands with the new key                   | Can't create            | Hint "Revoke your current key to create a new one."                  |
 | Key active                 | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
@@ -141,8 +143,8 @@ fail from the revoke until they get the new secret. The page explains it beside 
 - "New key" is enabled only after the list has loaded and shows no unrevoked key, and not while
   this tab's new key is missing from the list or a rate-limit wait runs.
 - Revoking always asks for confirmation first.
-- Every create and revoke is one press, one request: both buttons are disabled while their request
-  runs, and nothing is retried automatically.
+- Every create and revoke is one press, one request: both buttons refuse presses while their
+  request runs, and nothing is retried automatically.
 - **Never:** store the secret — not in the Redux store, the RTK Query cache (the create runs
   untracked and refetches the list instead of upserting the answer), web storage, a cookie or the
   URL.
@@ -180,11 +182,11 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | `400 VALIDATION_FAILED`                                                          | Each `details` entry under its field (`name`, `scopes`, `scopes.N` → scopes); the rest above the buttons, or "Some fields aren't valid." when none came; not toasted | The API's message under the field; e.g. "must not contain a NUL character"                   |
 | `403 API_KEYS_DISABLED`                                                          | In the form, not toasted; the list stays and isn't refetched; listing and revoking still work; "New key" stays enabled (M10)                                         | "API keys are turned off on this server."                                                    |
 | `429 TOO_MANY_API_KEYS` (another tab made a key this list doesn't show)          | In the form, not toasted; the list refetches, so "New key" turns disabled                                                                                            | "Revoke your current key to create a new one."                                               |
-| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)   | Countdown; form and "New key" disabled; never retried                                                                                                                | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                        |
+| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)   | Countdown; form and "New key" refuse presses; never retried                                                                                                          | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                        |
 | `429 TOO_MANY_REQUESTS` without `Retry-After`                                    | In the form; nothing disabled                                                                                                                                        | "Too many requests — try again shortly."                                                     |
 | Create, any other error                                                          | Toast from the entity hook; form stays open                                                                                                                          | "Something went wrong. Reference: {requestId}"                                               |
 | Create, no answer                                                                | One toast from the error middleware; form stays open. If the key was made, the next create answers `TOO_MANY_API_KEYS` (above)                                       | "Can't reach Relay. Check your connection."                                                  |
-| Double press on "Create key" / "Revoke key"                                      | The button is disabled from the first press until the answer                                                                                                         | "Creating…" / "Revoking…"                                                                    |
+| Double press on "Create key" / "Revoke key"                                      | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                    |
 | Dialog closed before the list refetch lands                                      | "New key" stays disabled: the parent waits for the new key's id in the list                                                                                          | The hint about revoking                                                                      |
 | The list refetch after a create fails                                            | The list keeps its last data; "New key" stays disabled (the safe side) until a later fetch shows the key                                                             | The page's list error state                                                                  |
 | Secret dialog closed by mistake (`Escape`, the close button), reload, navigation | The secret is gone for good; the key stays active                                                                                                                    | Revoke it and create a new one                                                               |
@@ -293,18 +295,19 @@ revokes every key in the system, the admin's own included. What the API does is 
    that uses one fails until its owner makes a new key. You can't undo this." plus the field "Type
    “revoke every key” to confirm". A click outside doesn't close the dialog; Cancel and `Escape` do,
    sending nothing.
-5. **The typed phrase** (every account only). "Revoke {n} keys" stays disabled until the field,
-   trimmed, equals `revoke every key` (case-sensitive). Submitting anyway (`Enter`) runs the form's
-   Zod check, which fails with "Type “revoke every key” exactly as shown.", and the run's `confirm`
-   checks the phrase again before it sends anything.
+5. **The typed phrase** (every account only). "Revoke {n} keys" stays `aria-disabled` until the
+   field, trimmed, equals `revoke every key` (case-sensitive). Submitting anyway (`Enter`) runs the
+   form's Zod check, which fails with "Type “revoke every key” exactly as shown.", and the run's
+   `confirm` checks the phrase again before it sends anything.
 6. **Freshness.** On "Revoke {n} keys", a count older than 60 s (`COUNT_FRESH_MS`), or one followed
    by a failed revoke, is **checked again first**: a dry run with the snapshot's target, never a
    revoke. Its answer replaces `matched` and the time, the dialog shows "Keys may have changed since
    the first count, so it was checked again. Check the number, then revoke.", and the user presses
    again. A new count of 0 closes the dialog as in step 3.
 7. **Revoke.** Otherwise it sends `{ email, dryRun: false }` or `{ dryRun: false }` **from the
-   snapshot**, reading "Revoking…" (disabled; Cancel and `Escape` wait for the answer). The API
-   answers `{ matched, revoked }` (equal: the keys it revoked).
+   snapshot**, reading "Revoking…" (`aria-disabled`, so it keeps focus, and a press or an `Enter`
+   is ignored; Cancel and `Escape` wait for the answer). The API answers `{ matched, revoked }`
+   (equal: the keys it revoked).
 8. **Done.** The dialog closes; "Revoked {revoked} keys of {email}." or "Revoked {revoked} keys
    across every account." shows under the trigger, with "The check counted {matched}: keys changed
    in between." when the real number differs from the dialog's. The answer invalidates
@@ -346,7 +349,7 @@ revokes every key in the system, the admin's own included. What the API does is 
 - The real revoke sends the target of the count it confirms, never the page's current filter. A
   count belongs to one target: when the target changes, any open confirmation closes.
 - One press, one request: a ref guards the dry run and the confirm against a second press before
-  the busy state renders, the buttons are disabled while their request runs, and the trigger
+  the busy state renders, the buttons ignore presses while their request runs, and the trigger
   ignores the second click of a double click and does nothing while a confirmation is open.
 - Nothing is retried on its own: no timer, no loop.
 - No `Idempotency-Key`: the route takes none (X-IDEM-01). Repeating a revoke is harmless anyway:
@@ -374,7 +377,7 @@ revokes every key in the system, the admin's own included. What the API does is 
 | A `USER` opens `/admin/api-keys`                                             | The list query isn't mounted; no request is made                                                                                                    | "You don't have access to this page."                                                                                                                                                                             |
 | The token says `ADMIN`, the API answers `403` on the list                    | The whole content is replaced; no rows, filters or revoke                                                                                           | "You don't have access to this page."                                                                                                                                                                             |
 | `403 FORBIDDEN` on the dry run / the revoke                                  | Not toasted; under the trigger / in the dialog, which stays open                                                                                    | "You don't have access to this page."                                                                                                                                                                             |
-| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 a minute)                     | Countdown; trigger and confirm disabled until it ends; never retried                                                                                | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                                                                                                                                             |
+| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 a minute)                     | Countdown; trigger and confirm ignore presses until it ends, then "You can try again now." is read out in an open dialog; never retried             | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                                                                                                                                             |
 | `429` without `Retry-After`                                                  | Shown; nothing disabled                                                                                                                             | "Too many requests — try again shortly."                                                                                                                                                                          |
 | `400 VALIDATION_FAILED` (an email the API refuses)                           | Shown; nothing revoked                                                                                                                              | "Some fields aren't valid."                                                                                                                                                                                       |
 | Any other error on the dry run                                               | Toast from the entity hook; back to idle                                                                                                            | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |

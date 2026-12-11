@@ -11,8 +11,16 @@ import {
 	type CreatedApiKey,
 } from '@/entities/api-key';
 
+import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
 import type { RetryAfterCountdown } from '@/shared/lib/hooks';
-import { Button, Checkbox, Input, Label, Text } from '@/shared/ui';
+import {
+	Button,
+	Checkbox,
+	Input,
+	Label,
+	StatusAnnouncer,
+	Text,
+} from '@/shared/ui';
 
 import { useCreateApiKeyForm } from '../model';
 
@@ -142,7 +150,8 @@ export function CreateApiKeyForm({
 			/>
 			{formError ? (
 				<Text role="alert" size="sm" className="text-destructive-text">
-					{formError}
+					{/* Announced once when it appears, not on every tick of the countdown. */}
+					<span aria-live="off">{formError}</span>
 				</Text>
 			) : null}
 			<div className="flex justify-end gap-3">
@@ -154,10 +163,11 @@ export function CreateApiKeyForm({
 				>
 					Cancel
 				</Button>
-				<Button type="submit" disabled={isLoading || isBlocked}>
+				<Button type="submit" aria-disabled={isLoading || isBlocked}>
 					{isLoading ? 'Creating…' : 'Create key'}
 				</Button>
 			</div>
+			<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</form>
 	);
 }

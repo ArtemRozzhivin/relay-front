@@ -1,5 +1,4 @@
 import type { JSX } from 'react';
-import Link from 'next/link';
 
 import {
 	attemptsLabel,
@@ -11,7 +10,7 @@ import {
 
 import { ROUTING_PATH } from '@/shared/config';
 import { formatDateTime, formatDuration, formatMoney } from '@/shared/lib';
-import { CopyableReference } from '@/shared/ui';
+import { CopyableReference, TextLink } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY, tokensLabel } from '../config';
 import { tookMs } from '../lib';
@@ -86,12 +85,12 @@ function jobFacts(job: Job): Fact[] {
 			key: 'pipeline',
 			label: JOB_DETAILS_COPY.pipeline,
 			value: (
-				<Link
+				<TextLink
 					href={ROUTING_PATH.PIPELINE_DETAILS(job.pipelineId)}
-					className="font-medium text-primary-text underline-offset-4 hover:underline"
+					underline="hover"
 				>
 					{JOB_DETAILS_COPY.viewPipeline}
-				</Link>
+				</TextLink>
 			),
 		});
 	}
