@@ -4,9 +4,7 @@ import {
 	initialSessionState,
 	selectSessionStatus,
 	selectViewer,
-	type SessionState,
 	signedIn,
-	type Viewer,
 } from '@/entities/session';
 
 import {
@@ -18,19 +16,14 @@ import {
 import { NETWORK_ERROR_MESSAGE } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { viewer } from '@/__tests__/fixtures';
+import { signedInState } from '@/__tests__/test-utils';
+
 import { makeStore } from './store';
 
-const VIEWER: Viewer = {
-	id: '0f6b9a2e-6c1d-4e8f-9a0b-1c2d3e4f5a6b',
-	email: 'seller@example.com',
-	role: 'USER',
-};
+const VIEWER = viewer();
 
-const SIGNED_IN: SessionState = {
-	...initialSessionState,
-	status: 'signed-in',
-	viewer: VIEWER,
-};
+const SIGNED_IN = signedInState(VIEWER);
 
 const LIVE: SocketStatusState = { status: 'live' };
 
@@ -99,20 +92,17 @@ describe('makeStore — the root reducer', () => {
 
 describe('makeStore — preloaded state', () => {
 	it('WHEN a preloaded state is passed THEN the store starts from it', () => {
-		const state = makeStore({
-			session: SIGNED_IN,
-			socketStatus: LIVE,
-		}).getState();
+		const state = makeStore({ ...SIGNED_IN, socketStatus: LIVE }).getState();
 
-		expect(state.session).toStrictEqual(SIGNED_IN);
+		expect(state.session).toStrictEqual(SIGNED_IN.session);
 		expect(state.socketStatus).toStrictEqual(LIVE);
 		expect(state.api).toStrictEqual(api.reducer(undefined, { type: '@@INIT' }));
 	});
 
 	it('WHEN only the session is preloaded THEN the other reducers start from their initial states', () => {
-		const state = makeStore({ session: SIGNED_IN }).getState();
+		const state = makeStore(SIGNED_IN).getState();
 
-		expect(state.session).toStrictEqual(SIGNED_IN);
+		expect(state.session).toStrictEqual(SIGNED_IN.session);
 		expect(state.socketStatus).toStrictEqual(INITIAL_SOCKET_STATUS);
 	});
 

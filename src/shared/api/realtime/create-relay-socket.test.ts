@@ -1,77 +1,75 @@
-import { io } from 'socket.io-client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { clearAccessToken, setAccessToken } from '../session';
+import { API_ROUTES } from '@/shared/config';
+
+import {
+	fakeSockets,
+	io,
+	lastFakeSocket,
+} from '@/__tests__/mocks/socket-io-client';
+
+import { apiUrl } from '../msw';
+import { setAccessToken } from '../session';
 import { createRelaySocket, type RelaySocket } from './create-relay-socket';
 
-vi.mock('socket.io-client', () => ({
-	io: vi.fn(() => ({ connected: false })),
-}));
-
-type AuthOption = (cb: (data: object) => void) => void;
-
-function lastAuth(): AuthOption {
-	const options = vi.mocked(io).mock.lastCall?.[1];
-	if (typeof options?.auth !== 'function') {
-		throw new Error('io() was not given an auth function');
-	}
-	return options.auth as AuthOption;
-}
-
-function handshakeAuth(auth: AuthOption): object {
-	const cb = vi.fn();
-	auth(cb);
-	expect(cb).toHaveBeenCalledTimes(1);
-	return cb.mock.calls[0][0];
-}
-
-afterEach(() => {
-	vi.mocked(io).mockClear();
-	clearAccessToken();
-});
+vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'));
 
 describe('createRelaySocket', () => {
 	it("WHEN created THEN it opens the API's /events namespace with autoConnect off and the defaults otherwise", () => {
 		const socket = createRelaySocket();
 
 		expect(io).toHaveBeenCalledTimes(1);
-		expect(io).toHaveBeenCalledWith('http://localhost:3000/events', {
+		expect(socket).toBe(lastFakeSocket());
+		expect(lastFakeSocket().io.uri).toBe(apiUrl);
+		expect(lastFakeSocket().nsp).toBe(API_ROUTES.SOCKET.NAMESPACE);
+		expect(lastFakeSocket().io.opts).toStrictEqual({
 			auth: expect.any(Function),
 			autoConnect: false,
 		});
-		expect(socket).toBe(vi.mocked(io).mock.results[0].value);
+		expect(lastFakeSocket().active).toBe(false);
 	});
 
 	it('WHEN a handshake runs THEN auth sends the token held at that moment, without Bearer', () => {
 		setAccessToken('first-token');
-		createRelaySocket();
-		const auth = lastAuth();
+		createRelaySocket().connect();
 
-		expect(handshakeAuth(auth)).toEqual({ token: 'first-token' });
+		lastFakeSocket().simulateConnect();
+
+		expect(lastFakeSocket().handshakes).toStrictEqual([
+			{ token: 'first-token' },
+		]);
 	});
 
 	it('WHEN the token changes after the socket was created THEN the next handshake (a reconnect) sends the new one', () => {
 		setAccessToken('first-token');
-		createRelaySocket();
-		const auth = lastAuth();
-		expect(handshakeAuth(auth)).toEqual({ token: 'first-token' });
+		createRelaySocket().connect();
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
 
 		setAccessToken('refreshed-token');
+		socket.simulateDisconnect('transport close');
+		socket.simulateConnect();
 
-		expect(handshakeAuth(auth)).toEqual({ token: 'refreshed-token' });
+		expect(socket.handshakes).toStrictEqual([
+			{ token: 'first-token' },
+			{ token: 'refreshed-token' },
+		]);
 	});
 
 	it('WHEN no token is held THEN auth sends a null token (the API refuses it as unauthorized)', () => {
-		createRelaySocket();
+		createRelaySocket().connect();
 
-		expect(handshakeAuth(lastAuth())).toEqual({ token: null });
+		lastFakeSocket().simulateConnect();
+
+		expect(lastFakeSocket().handshakes).toStrictEqual([{ token: null }]);
 	});
 
 	it('WHEN called again (a new sign-in) THEN it asks io for another socket', () => {
-		createRelaySocket();
-		createRelaySocket();
+		const first = createRelaySocket();
+		const second = createRelaySocket();
 
-		expect(io).toHaveBeenCalledTimes(2);
+		expect(fakeSockets()).toStrictEqual([first, second]);
+		expect(second).not.toBe(first);
 	});
 
 	it('WHEN code calls socket.emit THEN it does not type-check: the client sends nothing (RT-16)', () => {
