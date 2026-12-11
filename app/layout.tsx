@@ -1,6 +1,6 @@
 import '@/app/styles/globals.css';
 
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 
@@ -11,9 +11,11 @@ const geistSans = Geist({
 	variable: '--font-geist-sans',
 });
 
+// Only secondary text (ids, SKUs) is mono, and its metric-matched fallback keeps the late swap still.
 const geistMono = Geist_Mono({
 	subsets: ['latin'],
 	variable: '--font-geist-mono',
+	preload: false,
 });
 
 export const metadata: Metadata = {
@@ -28,6 +30,7 @@ export default function RootLayout({
 	children: ReactNode;
 }>): ReactNode {
 	return (
+		// next-themes sets the theme class on <html> before React hydrates.
 		<html
 			lang="en"
 			suppressHydrationWarning

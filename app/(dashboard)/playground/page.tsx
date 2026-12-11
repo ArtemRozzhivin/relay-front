@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation';
 
 import { PlaygroundPage } from '@/_pages/playground';
 
-import { TEST_JOB_TYPES_ENABLED } from '@/shared/config';
+import { PAGE_TITLES, TEST_JOB_TYPES_ENABLED } from '@/shared/config';
 
-export const metadata: Metadata = { title: 'Playground' };
+export const metadata: Metadata = { title: PAGE_TITLES.PLAYGROUND };
 
 export default function Page(): JSX.Element {
 	if (!TEST_JOB_TYPES_ENABLED) {

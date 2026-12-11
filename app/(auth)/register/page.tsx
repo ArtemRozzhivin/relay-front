@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 
 import { RegisterPage } from '@/_pages/register';
 
-export const metadata: Metadata = { title: 'Create an account' };
+import { PAGE_TITLES } from '@/shared/config';
+
+export const metadata: Metadata = { title: PAGE_TITLES.REGISTER };
 
 export default function Page(): JSX.Element {
 	return <RegisterPage />;

@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 
 import { JobDetailsPage } from '@/_pages/job-details';
 
-export const metadata: Metadata = { title: 'Job details' };
+import { PAGE_TITLES } from '@/shared/config';
+
+export const metadata: Metadata = { title: PAGE_TITLES.JOB_DETAILS };
 
 export default async function Page({
 	params,

@@ -1042,6 +1042,7 @@ A component that reads nuqs or `useSearchParams` must render below
 
 ```
 src/shared/config/path-routes.ts      ← frontend routes  → ROUTING_PATH
+src/shared/config/page-titles.ts      ← each page's name, keyed like ROUTING_PATH → PAGE_TITLES
 src/shared/config/api-routes.ts       ← Relay API routes → API_ROUTES
 src/shared/config/session-routes.ts   ← this app's own session handlers → SESSION_ROUTES
 src/shared/config/http.ts             ← HTTP_METHODS, HTTP_STATUS_CODES, HTTP_HEADERS
@@ -1081,6 +1082,9 @@ All are re-exported from `@/shared/config`, which is server-safe.
   `session-timeouts.ts`, derived from the handlers' API timeout they must outlast.
 - Never hardcode URL strings in components, hooks, or API files — always reference
   `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
+- A page's name comes only from `PAGE_TITLES`: the route file's `metadata.title`, its
+  nav entry's label and any menu item that names it. Its type requires one title per
+  `ROUTING_PATH` key, so a new route without a name fails type-check.
 
 ### Template
 
