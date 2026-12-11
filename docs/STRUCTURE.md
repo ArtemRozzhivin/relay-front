@@ -173,7 +173,7 @@ src/shared/
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
-            #   AuthUser, SignedIn, form-mode
+            #   AuthUser, SignedIn
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
 
