@@ -1,8 +1,12 @@
-import { JSX } from 'react';
+'use client';
+
+import { type JSX, useEffect, useRef } from 'react';
 
 import { cn } from '@/shared/lib';
 
 import { Text } from '../text';
+
+const DEFAULT_LABEL = 'Loading';
 
 interface LoadingSpinnerProps {
 	size?: 'sm' | 'md' | 'lg';
@@ -28,30 +32,31 @@ export const LoadingSpinner = ({
 	variant = 'brand',
 	text,
 }: LoadingSpinnerProps): JSX.Element => {
+	const statusRef = useRef<HTMLSpanElement>(null);
+	const label = text ?? DEFAULT_LABEL;
+
+	useEffect(() => {
+		// Written after mount: a live region that appears with its text already inside isn't read out.
+		if (statusRef.current) statusRef.current.textContent = label;
+	}, [label]);
+
 	return (
 		<div className="flex flex-col items-center justify-center gap-3">
 			<div
+				data-slot="spinner"
+				aria-hidden="true"
 				className={cn(
 					'rounded-full border-4 border-muted motion-safe:animate-spin',
 					sizeClasses[size],
 					variantClasses[variant],
 				)}
-				role="status"
-				aria-label="Loading"
 			/>
-			{text && (
-				<Text size="sm" variant="secondary">
+			{text ? (
+				<Text size="sm" variant="secondary" aria-hidden="true">
 					{text}
 				</Text>
-			)}
-		</div>
-	);
-};
-
-export const LoadingPage = (): JSX.Element => {
-	return (
-		<div className="flex min-h-screen items-center justify-center bg-background">
-			<LoadingSpinner size="lg" text="Loading..." />
+			) : null}
+			<span ref={statusRef} role="status" className="sr-only" />
 		</div>
 	);
 };

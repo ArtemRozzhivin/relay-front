@@ -148,7 +148,7 @@ describe('SessionGate at start-up', () => {
 
 		renderGate();
 
-		expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible();
+		expect(screen.getByRole('status')).toHaveTextContent('Loading...');
 		expect(screen.queryByText('Overview')).not.toBeInTheDocument();
 		await waitFor(() => expect(requests).toHaveLength(1));
 		expect(screen.queryByText('Overview')).not.toBeInTheDocument();
