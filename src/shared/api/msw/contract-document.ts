@@ -5,11 +5,19 @@ import { isRecord } from '@/shared/lib';
 
 import relayOpenApi from './relay-openapi.json';
 
-type Schema = { [keyword: string]: unknown };
-type Parameter = { name: string; in: string; schema?: Schema };
-type ResponseObject = { content?: Record<string, { schema?: Schema }> };
+export type Schema = { [keyword: string]: unknown };
+export type Parameter = {
+	name: string;
+	in: string;
+	required?: boolean;
+	schema?: Schema;
+};
+type MediaTypes = Record<string, { schema?: Schema }>;
+export type ResponseObject = { content?: MediaTypes };
+export type RequestBodyObject = { required?: boolean; content: MediaTypes };
 type OperationObject = {
 	parameters?: Parameter[];
+	requestBody?: RequestBodyObject;
 	responses: Record<string, ResponseObject>;
 };
 type OpenApiDocument = {
@@ -18,11 +26,13 @@ type OpenApiDocument = {
 	components?: { schemas?: Record<string, Schema> };
 };
 
-type Operation = {
+export type Operation = {
 	name: string;
 	method: string;
 	pattern: RegExp;
 	pathParams: Parameter[];
+	parameters: Parameter[];
+	requestBody: RequestBodyObject | undefined;
 	responses: Record<string, ResponseObject>;
 };
 
@@ -50,10 +60,6 @@ const EXCLUSIVE_BOUNDS = [
 	['maximum', 'exclusiveMaximum'],
 ] as const;
 
-// Relay's pipes refuse a bad path with 400; guards (401, 403, 429), the body parser (413, 415) and a
-// crash (5xx) can answer before them. Anything else would come from a handler that never runs.
-const ANSWERS_TO_A_BAD_PATH = new Set([400, 401, 403, 413, 415, 429]);
-
 const components = document.components?.schemas ?? {};
 
 const operations: Operation[] = Object.entries(document.paths)
@@ -61,18 +67,22 @@ const operations: Operation[] = Object.entries(document.paths)
 		const shared = (pathItem.parameters as Parameter[] | undefined) ?? [];
 		return METHODS.filter((method) => method in pathItem).map((method) => {
 			const operation = pathItem[method] as OperationObject;
+			const name = `${method.toUpperCase()} ${template}`;
 			const parameters = [...shared, ...(operation.parameters ?? [])];
+			parameters.forEach((parameter) => assertReadable(name, parameter));
 			const pathParams = templateParams(template).map(
-				(name) =>
+				(param) =>
 					parameters.find(
-						(parameter) => parameter.in === 'path' && parameter.name === name,
-					) ?? { name, in: 'path' },
+						(parameter) => parameter.in === 'path' && parameter.name === param,
+					) ?? { name: param, in: 'path' },
 			);
 			return {
-				name: `${method.toUpperCase()} ${template}`,
+				name,
 				method: method.toUpperCase(),
 				pattern: templatePattern(template),
 				pathParams,
+				parameters,
+				requestBody: operation.requestBody,
 				responses: operation.responses,
 			};
 		});
@@ -85,101 +95,60 @@ addFormats(ajv);
 
 const validators = new WeakMap<object, ValidateFunction>();
 
-export async function findContractViolation(
-	request: Request,
-	url: URL,
-	response: Response,
-): Promise<string | null> {
-	const status = response.status;
-	const heading = `${request.method} ${url.pathname}${url.search} → ${status}`;
-	const violation = (...problems: string[]) =>
-		[heading, ...problems.map((problem) => `    ${problem}`)].join('\n');
-
+export function findOperation(
+	method: string,
+	pathname: string,
+): { operation: Operation } | { problem: string } {
 	const onPath = operations.filter((operation) =>
-		operation.pattern.test(url.pathname),
+		operation.pattern.test(pathname),
 	);
 	if (onPath.length === 0) {
-		return violation(`Relay publishes no route at ${url.pathname}`);
+		return { problem: `Relay publishes no route at ${pathname}` };
 	}
-	const operation = onPath.find(({ method }) => method === request.method);
+	const operation = onPath.find((candidate) => candidate.method === method);
 	if (operation === undefined) {
-		return violation(
-			`Relay publishes only ${onPath.map(({ name }) => name).join(', ')} here`,
-		);
+		return {
+			problem: `Relay publishes only ${onPath.map(({ name }) => name).join(', ')} here`,
+		};
 	}
+	return { operation };
+}
 
-	const documented =
-		operation.responses[String(status)] ??
-		operation.responses[`${String(status)[0]}XX`];
-	const success = status >= 200 && status < 300;
-	if (documented === undefined && success) {
-		const statuses = Object.keys(operation.responses).filter(
-			(key) => key !== 'default',
-		);
-		return violation(
-			`${operation.name} answers ${statuses.join(' or ')} on success, not ${status}`,
-		);
-	}
-	const answer = documented ?? operation.responses.default;
-	if (answer === undefined) {
-		return violation(`${operation.name} documents no ${status} answer`);
-	}
+export function pathParamProblems(
+	operation: Operation,
+	pathname: string,
+): string[] {
+	const values = operation.pattern.exec(pathname)?.slice(1) ?? [];
 
-	if (!ANSWERS_TO_A_BAD_PATH.has(status) && status < 500) {
-		const problems = pathParamProblems(operation, url.pathname);
-		if (problems.length > 0) {
-			return violation(
-				...problems,
-				`Relay answers 400 VALIDATION_FAILED to that path, never ${status}`,
-			);
-		}
-	}
-
-	const schema = answer.content?.['application/json']?.schema;
-	if (schema === undefined) return null;
-
-	if (!isJson(response.headers.get('content-type'))) {
-		return success
-			? violation(
-					`${operation.name} answers JSON on success, not a body of ${response.headers.get('content-type') ?? 'no type'}`,
-				)
-			: null;
-	}
-
-	const text = await response.text();
-	let body: unknown;
-	try {
-		body = JSON.parse(text);
-	} catch {
-		return violation(`the body isn't JSON: ${truncate(text)}`);
-	}
-
-	const validate = validatorFor(schema);
-	if (validate(body)) return null;
-
-	return violation(
-		`against ${operation.name}'s ${documented === undefined ? 'default' : status} schema:`,
-		...describeErrors(validate.errors ?? [], 'body'),
+	return operation.pathParams.flatMap((parameter, index) =>
+		parameterProblems(
+			parameter,
+			decodeURIComponent(values[index] ?? ''),
+			`path parameter ${parameter.name}`,
+		),
 	);
 }
 
-function pathParamProblems(operation: Operation, pathname: string): string[] {
-	const values = operation.pattern.exec(pathname)?.slice(1) ?? [];
-
-	return operation.pathParams.flatMap((parameter, index) => {
-		if (parameter.schema === undefined) return [];
-		const value = decodeURIComponent(values[index] ?? '');
-		const validate = validatorFor(parameter.schema);
-		return validate(value)
-			? []
-			: describeErrors(
-					validate.errors ?? [],
-					`path parameter ${parameter.name}`,
-				);
-	});
+export function parameterProblems(
+	parameter: Parameter,
+	value: unknown,
+	root: string,
+): string[] {
+	if (parameter.schema === undefined) return [];
+	const validate = validatorFor(parameter.schema);
+	return validate(value) ? [] : describeErrors(validate.errors ?? [], root);
 }
 
-function validatorFor(schema: Schema): ValidateFunction {
+export function resolveRef(schema: Schema): Schema {
+	if (typeof schema.$ref !== 'string') return schema;
+
+	const name = schema.$ref.replace(/^#\/components\/schemas\//, '');
+	const target = components[name];
+	if (target === undefined) throw new Error(`Unknown $ref ${schema.$ref}`);
+	return target;
+}
+
+export function validatorFor(schema: Schema): ValidateFunction {
 	const target = resolveRef(schema);
 	let validate = validators.get(target);
 	if (validate === undefined) {
@@ -189,13 +158,54 @@ function validatorFor(schema: Schema): ValidateFunction {
 	return validate;
 }
 
-function resolveRef(schema: Schema): Schema {
-	if (typeof schema.$ref !== 'string') return schema;
+export function describeErrors(errors: ErrorObject[], root: string): string[] {
+	const relevant = withoutRuledOutBranches(errors);
+	const failedFormat = new Set(
+		relevant
+			.filter(({ keyword }) => keyword === 'format')
+			.map(({ instancePath }) => instancePath),
+	);
+	const lines = relevant
+		.filter(
+			({ keyword, instancePath }) =>
+				keyword !== 'pattern' || !failedFormat.has(instancePath),
+		)
+		.map((error) => `${root}${error.instancePath} ${describeError(error)}`);
 
-	const name = schema.$ref.replace(/^#\/components\/schemas\//, '');
-	const target = components[name];
-	if (target === undefined) throw new Error(`Unknown $ref ${schema.$ref}`);
-	return target;
+	const shown = lines.slice(0, 10);
+	if (lines.length > shown.length) {
+		shown.push(`… and ${lines.length - shown.length} more`);
+	}
+	return shown;
+}
+
+export function violation(heading: string, problems: string[]): string {
+	return [heading, ...problems.map((problem) => `    ${problem}`)].join('\n');
+}
+
+export function isJson(contentType: string | null): boolean {
+	return (
+		contentType !== null &&
+		/^application\/([\w.-]+\+)?json\b/i.test(contentType)
+	);
+}
+
+export function truncate(text: string | undefined): string {
+	if (text === undefined) return 'undefined';
+	return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
+
+// Relay's query schemas are strict, so the check reads every query key as a named parameter.
+function assertReadable(operation: string, parameter: Parameter): void {
+	const type =
+		parameter.schema === undefined
+			? undefined
+			: resolveRef(parameter.schema).type;
+	if (parameter.in === 'query' && (type === 'object' || type === undefined)) {
+		throw new Error(
+			`${operation} takes a free-form query parameter ${parameter.name}, which the contract check doesn't read.`,
+		);
+	}
 }
 
 // OpenAPI 3.0 schemas are a dialect of JSON Schema draft 4/5: rewrite their own keywords to draft 7.
@@ -249,24 +259,39 @@ function toJsonSchema(schema: unknown, resolving: string[] = []): unknown {
 	return converted;
 }
 
-function describeErrors(errors: ErrorObject[], root: string): string[] {
-	const failedFormat = new Set(
-		errors
-			.filter(({ keyword }) => keyword === 'format')
-			.map(({ instancePath }) => instancePath),
-	);
-	const lines = errors
-		.filter(
-			({ keyword, instancePath }) =>
-				keyword !== 'pattern' || !failedFormat.has(instancePath),
-		)
-		.map((error) => `${root}${error.instancePath} ${describeError(error)}`);
+// A failed oneOf reports every branch; a branch whose own property enum (a type tag) fails isn't the
+// one the value meant.
+function withoutRuledOutBranches(errors: ErrorObject[]): ErrorObject[] {
+	let kept = errors;
+	for (const oneOf of errors.filter(({ keyword }) => keyword === 'oneOf')) {
+		const prefix = `${oneOf.schemaPath}/`;
+		const branchOf = (error: ErrorObject) =>
+			error.schemaPath.startsWith(prefix)
+				? error.schemaPath.slice(prefix.length).split('/')[0]
+				: null;
+		const isOwnProperty = ({ instancePath }: ErrorObject) =>
+			instancePath.startsWith(`${oneOf.instancePath}/`) &&
+			!instancePath.slice(oneOf.instancePath.length + 1).includes('/');
 
-	const shown = lines.slice(0, 10);
-	if (lines.length > shown.length) {
-		shown.push(`… and ${lines.length - shown.length} more`);
+		const ruledOut = new Set(
+			errors
+				.filter(
+					(error) =>
+						(error.keyword === 'enum' || error.keyword === 'const') &&
+						isOwnProperty(error),
+				)
+				.map(branchOf)
+				.filter((branch) => branch !== null),
+		);
+		const branches = (oneOf.schema as unknown[]).length;
+		if (branches - ruledOut.size !== 1) continue;
+
+		kept = kept.filter((error) => {
+			const branch = branchOf(error);
+			return error !== oneOf && (branch === null || !ruledOut.has(branch));
+		});
 	}
-	return shown;
+	return kept;
 }
 
 function describeError(error: ErrorObject): string {
@@ -289,13 +314,6 @@ function describeError(error: ErrorObject): string {
 	}
 }
 
-function isJson(contentType: string | null): boolean {
-	return (
-		contentType !== null &&
-		/^application\/([\w.-]+\+)?json\b/i.test(contentType)
-	);
-}
-
 function templateParams(template: string): string[] {
 	return [...template.matchAll(/\{([^}]+)\}/g)].map(([, name]) => name);
 }
@@ -310,9 +328,4 @@ function templatePattern(template: string): RegExp {
 		)
 		.join('');
 	return new RegExp(`^${source}$`);
-}
-
-function truncate(text: string | undefined): string {
-	if (text === undefined) return 'undefined';
-	return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
