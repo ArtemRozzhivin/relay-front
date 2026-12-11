@@ -14,7 +14,7 @@ import {
 
 import type { Role } from '@/entities/session';
 
-import { ROUTING_PATH } from '@/shared/config';
+import { PAGE_TITLES, ROUTING_PATH } from '@/shared/config';
 
 export type NavItem = {
 	label: string;
@@ -25,22 +25,42 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: readonly NavItem[] = [
-	{ label: 'Overview', href: ROUTING_PATH.HOME, icon: LayoutDashboard },
-	{ label: 'Jobs', href: ROUTING_PATH.JOBS, icon: ListChecks },
-	{ label: 'New import', href: ROUTING_PATH.IMPORTS.NEW, icon: Upload },
-	{ label: 'Imports', href: ROUTING_PATH.IMPORTS.ROOT, icon: History },
-	{ label: 'Failed jobs', href: ROUTING_PATH.FAILED_JOBS, icon: TriangleAlert },
-	{ label: 'Products', href: ROUTING_PATH.PRODUCTS, icon: Package },
+	{ label: PAGE_TITLES.HOME, href: ROUTING_PATH.HOME, icon: LayoutDashboard },
+	{ label: PAGE_TITLES.JOBS, href: ROUTING_PATH.JOBS, icon: ListChecks },
 	{
-		label: 'Playground',
+		label: PAGE_TITLES.IMPORTS.NEW,
+		href: ROUTING_PATH.IMPORTS.NEW,
+		icon: Upload,
+	},
+	{
+		label: PAGE_TITLES.IMPORTS.ROOT,
+		href: ROUTING_PATH.IMPORTS.ROOT,
+		icon: History,
+	},
+	{
+		label: PAGE_TITLES.FAILED_JOBS,
+		href: ROUTING_PATH.FAILED_JOBS,
+		icon: TriangleAlert,
+	},
+	{ label: PAGE_TITLES.PRODUCTS, href: ROUTING_PATH.PRODUCTS, icon: Package },
+	{
+		label: PAGE_TITLES.PLAYGROUND,
 		href: ROUTING_PATH.PLAYGROUND,
 		icon: FlaskConical,
 		testJobTypesOnly: true,
 	},
-	{ label: 'API keys', href: ROUTING_PATH.SETTINGS.API_KEYS, icon: KeyRound },
-	{ label: 'Account', href: ROUTING_PATH.SETTINGS.ROOT, icon: UserRound },
 	{
-		label: 'Admin · API keys',
+		label: PAGE_TITLES.SETTINGS.API_KEYS,
+		href: ROUTING_PATH.SETTINGS.API_KEYS,
+		icon: KeyRound,
+	},
+	{
+		label: PAGE_TITLES.SETTINGS.ROOT,
+		href: ROUTING_PATH.SETTINGS.ROOT,
+		icon: UserRound,
+	},
+	{
+		label: PAGE_TITLES.ADMIN.API_KEYS,
 		href: ROUTING_PATH.ADMIN.API_KEYS,
 		icon: Shield,
 		roles: ['ADMIN'],

@@ -14,7 +14,7 @@ import {
 
 import { ROLE_LABELS, selectViewer } from '@/entities/session';
 
-import { ROUTING_PATH } from '@/shared/config';
+import { PAGE_TITLES, ROUTING_PATH } from '@/shared/config';
 import {
 	Button,
 	DropdownMenu,
@@ -57,7 +57,7 @@ export function UserMenu(): JSX.Element | null {
 				<DropdownMenuItem asChild>
 					<Link href={ROUTING_PATH.SETTINGS.ROOT}>
 						<UserRound aria-hidden="true" />
-						Account
+						{PAGE_TITLES.SETTINGS.ROOT}
 					</Link>
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />

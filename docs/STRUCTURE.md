@@ -180,7 +180,7 @@ src/shared/
             #   error renders), use-focus-rescue, use-return-focus (focus that
             #   would fall to the body), use-idempotency-key, use-retry-after-countdown,
             #   use-retry-after-wait
-  config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
+  config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH), page-titles (PAGE_TITLES),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status,
             #   security-headers

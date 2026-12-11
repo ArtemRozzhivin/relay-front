@@ -232,14 +232,15 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   of the pipeline that job events overtook, and that is still unfinished, is read again, up to 3
   times ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).
   A remount within a minute reads the cache.
-- **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`), filters entries by `roles`
-  against the viewer's role, drops the `testJobTypesOnly` one (Playground) unless
-  `TEST_JOB_TYPES_ENABLED` (`visibleNavItems`), and marks the active one with `aria-current` (`page`
-  on its own route, `true` below it; the longest matching `href` wins). Below `md` its **Menu**
-  button (inside the `nav` landmark, `aria-expanded`/`aria-controls`) shows or hides the list; the
-  open state holds the path it was opened on, so a link click or any change of path closes it. From
-  `md` up the button is hidden, the list always shows, and it scrolls inside the sticky aside
-  (`min-h-0 flex-1 overflow-y-auto`) under the logo row. `ConnectionBadge` reads
+- **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`, and `PAGE_TITLES` for the
+  labels, the same names the route files' `metadata.title` and the user menu's Account entry use),
+  filters entries by `roles` against the viewer's role, drops the `testJobTypesOnly` one
+  (Playground) unless `TEST_JOB_TYPES_ENABLED` (`visibleNavItems`), and marks the active one with
+  `aria-current` (`page` on its own route, `true` below it; the longest matching `href` wins). Below
+  `md` its **Menu** button (inside the `nav` landmark, `aria-expanded`/`aria-controls`) shows or
+  hides the list; the open state holds the path it was opened on, so a link click or any change of
+  path closes it. From `md` up the button is hidden, the list always shows, and it scrolls inside
+  the sticky aside (`min-h-0 flex-1 overflow-y-auto`) under the logo row. `ConnectionBadge` reads
   `selectSocketStatus` inside a `role="status"` region that stays mounted while empty. `UserMenu`
   reads `selectViewer` and signs out with `useSignOut` from `src/features/sign-out`, the same hook
   as `SignOutButton` (the account page). The hook's in-flight flag is module-level, read through

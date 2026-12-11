@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 
 import { ProductsPage } from '@/_pages/products';
 
-export const metadata: Metadata = { title: 'Products' };
+import { PAGE_TITLES } from '@/shared/config';
+
+export const metadata: Metadata = { title: PAGE_TITLES.PRODUCTS };
 
 export default function Page(): JSX.Element {
 	return <ProductsPage />;
