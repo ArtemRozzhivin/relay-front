@@ -45,11 +45,13 @@ function Dialog({ removeOpenerOnClose = false }): JSX.Element {
 
 type ConfirmRowProps = {
 	disableOnConfirm?: boolean;
+	disabled?: boolean;
 	shown?: boolean;
 };
 
 function ConfirmRow({
 	disableOnConfirm = false,
+	disabled = false,
 	shown = true,
 }: ConfirmRowProps): JSX.Element {
 	const [open, setOpen] = useState(false);
@@ -61,7 +63,7 @@ function ConfirmRow({
 				{shown ? (
 					<Button
 						type="button"
-						disabled={disableOnConfirm && confirmed}
+						disabled={disabled || (disableOnConfirm && confirmed)}
 						onClick={() => setOpen(true)}
 					>
 						Revoke
@@ -156,6 +158,21 @@ describe('Modal', () => {
 		);
 
 		rerender(<ConfirmRow shown={false} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole('link', { name: 'Next row' })).toHaveFocus(),
+		);
+	});
+	it('WHEN the button focus went back to turns disabled later THEN focus moves to the nearest control, as a browser would drop it to the page', async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<ConfirmRow />);
+		await user.click(screen.getByRole('button', { name: 'Revoke' }));
+		await user.click(await screen.findByRole('button', { name: 'Revoke key' }));
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Revoke' })).toHaveFocus(),
+		);
+
+		rerender(<ConfirmRow disabled />);
 
 		await waitFor(() =>
 			expect(screen.getByRole('link', { name: 'Next row' })).toHaveFocus(),

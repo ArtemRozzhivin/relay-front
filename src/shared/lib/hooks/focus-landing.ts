@@ -91,15 +91,20 @@ export function land({ controls, regions }: Landings): void {
 }
 
 /**
- * Watches a focused element until the user moves on from it. If it leaves the page while it still
- * holds focus (a row a refetch removes), focus lands next to where it was instead of on the body.
+ * Watches a focused element until the user moves on from it. If it leaves the page or turns
+ * disabled while it still holds focus (a row a refetch removes, a Retry all whose list emptied),
+ * focus lands next to where it was instead of on the body.
  */
 export function keepFocusOnPage(element: HTMLElement): void {
-	const landings = landingsAround(element);
+	const landingsAtStart = landingsAround(element);
 	const observer = new MutationObserver(() => {
-		if (element.isConnected) return;
+		const isGone = !element.isConnected;
+		if (!isGone && !element.matches(':disabled')) return;
 		stop();
-		if (focusWasLost()) land(landings);
+		// A browser takes focus off a control that turns disabled only at its next rendering step.
+		if (focusWasLost() || document.activeElement === element) {
+			land(isGone ? landingsAtStart : landingsAround(element));
+		}
 	});
 	const onFocusOut = (event: FocusEvent): void => {
 		// Focus that fell to the body, as from a control disabled while pending, is still its own.
@@ -114,7 +119,11 @@ export function keepFocusOnPage(element: HTMLElement): void {
 		element.removeEventListener('click', onClick);
 	}
 
-	observer.observe(document.body, { childList: true, subtree: true });
+	observer.observe(document.body, {
+		childList: true,
+		subtree: true,
+		attributeFilter: ['disabled'],
+	});
 	element.addEventListener('focusout', onFocusOut);
 	element.addEventListener('click', onClick);
 }
