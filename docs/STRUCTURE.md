@@ -97,6 +97,8 @@ import { SignInForm } from '@/features/sign-in/ui/sign-in-form'; // ❌ (boundar
 
 `@/shared/api` re-exports its `session` and `realtime` parts: import them from `@/shared/api`, not from a deeper path.
 
+`package.json` declares `sideEffects`, so the bundler drops whatever a route doesn't use from a barrel. Only CSS, `src/app/**`, `src/shared/config/env.ts` and the test setup are kept for their side effects. A new module that must run just by being imported (one that registers something globally) needs its path in that list, or the production build drops it without an error.
+
 ## Cross-entity imports (`@x`)
 
 When two entities have a genuine business relationship, the **producer** exposes a narrow, per-consumer API under `@x/`. Relay has three:
