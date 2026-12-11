@@ -140,7 +140,8 @@ The browser tab reads "Sign in · Relay".
     mutation). The form maps `INVALID_CREDENTIALS`, `TOO_MANY_REQUESTS` (with `Retry-After` → the
     countdown), `SERVICE_UNAVAILABLE` and no answer to their copy, `VALIDATION_FAILED` to the
     fields, and every other code, `FORBIDDEN` included, to the Reference copy.
-  - The register link carries `next` only when `safeReturnPath` accepts it.
+  - The register link carries `next` only when `safeReturnPath` accepts it (`withSafeReturnPath`
+    from `@/shared/lib`, which the register page uses for its link back).
   - No link here points at a dashboard route. One that is added still takes `prefetch={false}`: the
     proxy redirects only page loads, but a browser that sends no `Sec-Fetch-Mode` gets the redirect
     on a prefetch too, and caching it while signed out could outlive the sign-in.

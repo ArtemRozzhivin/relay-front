@@ -165,7 +165,7 @@ src/shared/
             #   of every mocked answer against relay-openapi.json (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams),
             #   form (applyServerFieldErrors), validation/{email,password,uuid},
-            #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
+            #   jwt (decodeJwtPayload), url (safeReturnPath, withReturnPath), money (formatMoney),
             #   date (format-date, format-date-time, format-relative-time,
             #   compare-date, format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —

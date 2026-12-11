@@ -8,6 +8,7 @@ import { useAppSelector } from '@/app/store';
 import { selectSessionStatus, selectViewer } from '@/entities/session';
 
 import { ROUTING_PATH } from '@/shared/config';
+import { withReturnPath } from '@/shared/lib';
 import { PageLoading } from '@/shared/ui';
 
 export type RequireSessionProps = { children: ReactNode };
@@ -21,9 +22,7 @@ export function RequireSession({ children }: RequireSessionProps): ReactNode {
 		if (status !== 'signed-out') return;
 
 		const { pathname, search } = window.location;
-		router.replace(
-			`${ROUTING_PATH.LOGIN}?next=${encodeURIComponent(pathname + search)}`,
-		);
+		router.replace(withReturnPath(ROUTING_PATH.LOGIN, pathname + search));
 	}, [status, router]);
 
 	if (status !== 'signed-in') return <PageLoading className="min-h-screen" />;

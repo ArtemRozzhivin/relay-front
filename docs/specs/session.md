@@ -295,7 +295,7 @@ path>`, no message (the user did it themselves).
   `'/((?!login(?:/|$)|register(?:/|$)|api/|_next/|samples/|.*\\..*).*)'` — every path except
   `/login`, `/register`, `/api/*`, `/_next/*`, `/samples/*` and files.
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
-  `router.replace('/login?next=' + encodeURIComponent(pathname + search))` (SHELL-07).
+  `router.replace(withReturnPath('/login', pathname + search))` (SHELL-07).
 - **`RedirectIfSignedIn`** (`/login`, `/register`): status `signed-in` →
   `router.replace(safeReturnPath(next))` (AUTH-11).
 - The real check is the start-up refresh: a cookie that exists but is dead passes the proxy and is
@@ -306,6 +306,9 @@ path>`, no message (the user did it themselves).
 
 - `next` carries the path and query the user was sent away from: `proxy.ts` and `RequireSession` set
   it; the links between `/login` and `/register` keep it; the register flow passes it to `/login`.
+  Every such URL comes from `withReturnPath(path, returnPath)` (`@/shared/lib`, server-safe), whose
+  `RETURN_PATH_PARAM` is also the name the pages read; the links between the two pages use
+  `withSafeReturnPath`, which drops a `next` that `safeReturnPath` would refuse, or `/`.
 - After sign-in, and in `RedirectIfSignedIn`, the user goes to `safeReturnPath(next)` (C9). It
   returns `next` only when it is a same-origin relative path: it starts with exactly one `/`, the
   next character is neither `/` nor `\` (browsers read `/\host` as `//host`), it holds no control
@@ -646,8 +649,8 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
   - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
     `sessionEnded`, `RefreshResult` (C7, F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
-  - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `decodeJwtPayload`, `emailSchema`,
-    `passwordSchema` (C9, F1.2).
+  - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `withReturnPath`, `withSafeReturnPath`,
+    `decodeJwtPayload`, `emailSchema`, `passwordSchema` (C9, F1.2).
   - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
     `api/session-route-client.ts` (`requestSignIn`, `requestSignOut`),
     `model/use-{sign-in,register,end-session}.ts` (`useSignIn`, `useRegister`, `useEndSession`)
@@ -736,7 +739,7 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   and gains nothing: the cookie is host-only, so a rebound host never carries it. Opened at
   `127.0.0.1` the handlers pass, but the API's CORS allows only `http://localhost:3001`. Never ship
   `Referrer-Policy: no-referrer`: browsers then send `Origin: null` on same-origin `POST`s.
-- **The proxy** treats an empty cookie as absent, builds `next` with `encodeURIComponent`
+- **The proxy** treats an empty cookie as absent, builds `next` with `withReturnPath`
   (`/jobs?status=FAILED` → `/login?next=%2Fjobs%3Fstatus%3DFAILED`), and redirects `/` too
   (`next=%2F`). With the cookie it answers `NextResponse.next()` and writes nothing.
 
@@ -794,7 +797,7 @@ Built by F2.3, in `src/app/providers/`:
 | `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
 | `session/viewer-from-token.ts`       | `{ id: sub, email, role }` decoded from an access token, or `null` when a claim is missing or the role isn't `USER` or `ADMIN`                                                                |
 | `session/startup-unavailable.tsx`    | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                             |
-| `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace('/login?next=' + encodeURIComponent(pathname + search))`, read from `window.location` at that moment     |
+| `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                |
 | `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |
 | `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `Provider.tsx`                     |
 

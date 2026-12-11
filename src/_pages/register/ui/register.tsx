@@ -7,13 +7,12 @@ import { useQueryState } from 'nuqs';
 import { RegisterForm } from '@/features/register';
 
 import { ROUTING_PATH } from '@/shared/config';
+import { RETURN_PATH_PARAM, withSafeReturnPath } from '@/shared/lib';
 import { Card, CardContent, CardHeader, H1, Text } from '@/shared/ui';
 
-import { withNext } from '../lib';
-
 export function RegisterPage(): JSX.Element {
-	const [next] = useQueryState('next');
-	const signInHref = withNext(ROUTING_PATH.LOGIN, next);
+	const [next] = useQueryState(RETURN_PATH_PARAM);
+	const signInHref = withSafeReturnPath(ROUTING_PATH.LOGIN, next);
 
 	return (
 		<main className="flex min-h-screen items-center justify-center px-6 py-16">

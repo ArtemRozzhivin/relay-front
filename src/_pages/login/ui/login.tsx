@@ -11,12 +11,11 @@ import { IncompleteSignOutNotice } from '@/features/sign-out';
 import { selectSessionEndReason } from '@/entities/session';
 
 import { ROUTING_PATH, SESSION_ENDED_MESSAGE } from '@/shared/config';
+import { RETURN_PATH_PARAM, withSafeReturnPath } from '@/shared/lib';
 import { Card, CardContent, CardHeader, H1, Text } from '@/shared/ui';
 
-import { withNext } from '../lib';
-
 export function LoginPage(): JSX.Element {
-	const [next] = useQueryState('next');
+	const [next] = useQueryState(RETURN_PATH_PARAM);
 	const endReason = useSelector(selectSessionEndReason);
 
 	return (
@@ -37,7 +36,7 @@ export function LoginPage(): JSX.Element {
 					<Text variant="secondary">
 						No account yet?{' '}
 						<Link
-							href={withNext(ROUTING_PATH.REGISTER, next)}
+							href={withSafeReturnPath(ROUTING_PATH.REGISTER, next)}
 							className="font-medium text-primary-text underline underline-offset-4"
 						>
 							Create one

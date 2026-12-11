@@ -118,7 +118,8 @@ The browser tab reads "Create an account · Relay".
   through RTK Query (no handler, so each user's own address counts against the limit), then the
   sign-in through `/api/session/login`. On a failed sign-in step it has already dispatched
   `emailRemembered`, which Sign in reads. `next` comes from the URL through nuqs; the page builds
-  the `/login` link from it (dropped unless `safeReturnPath` accepts it) and passes it to the form.
+  the `/login` link from it with `withSafeReturnPath` (dropped unless `safeReturnPath` accepts it)
+  and passes it to the form.
 - **Spec:** [`docs/specs/session.md`](../specs/session.md) — §2 Register, Return paths, Copy.
 - **Gotchas:**
   - `useRegister` never toasts. Register is an RTK mutation, so a request with no answer gets one
