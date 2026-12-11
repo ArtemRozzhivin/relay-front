@@ -95,9 +95,10 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
      (no `createdAt`: M7); proactive refresh scheduled; the socket starts ([`realtime.md`](realtime.md)).
    - **`'signed-out'`** → `signedOut` with no reason: a dashboard route goes to `/login?next=…`,
      with no message (start-up can't tell "never signed in" from "session gone").
-   - **`'unavailable'`** → `startupUnavailable`: a full page "Can't reach Relay. Check your
-     connection." with **Retry**, which calls `refreshSession()` again. Never the sign-in page
-     (SESSION-14).
+   - **`'unavailable'`** → `startupUnavailable`: a full page with the H1 "Can't reach Relay" (also
+     the tab's title while it shows), "Can't reach Relay. Check your connection." and **Retry**,
+     which calls `refreshSession()` again. When that fails too, the page comes back with focus on
+     **Retry**. Never the sign-in page (SESSION-14).
 
 The gate wraps `/login` and `/register` too: with no cookie the refresh handler answers `401`
 without calling the API, so the form appears at once; with a live cookie the user is signed in and
@@ -500,7 +501,7 @@ the feature that shows it.
 | `/login`, after register's sign-in failed | `rememberedEmail` is set (`endReason` was cleared with it)               | "Your account is ready. Sign in to continue." (new; owned by the sign-in feature, F2.4)                                                                                                                 |
 | `/login`, after a session ended           | `endReason === 'expired'`                                                | "Your session has ended. Please sign in again."                                                                                                                                                         |
 | `/login`, after a sign-out in another tab | `endReason === 'signed-out-elsewhere'`                                   | nothing                                                                                                                                                                                                 |
-| Start-up                                  | `'unavailable'`                                                          | full page: "Can't reach Relay. Check your connection." and a **Retry** button                                                                                                                           |
+| Start-up                                  | `'unavailable'`                                                          | full page: the H1 and tab title "Can't reach Relay", "Can't reach Relay. Check your connection." and a **Retry** button                                                                                 |
 | Any query or action, signed in            | refresh `'unavailable'`, or no answer                                    | "Can't reach Relay. Check your connection."                                                                                                                                                             |
 | User menu, account page                   | the sign-out control                                                     | "Sign out (all devices)"                                                                                                                                                                                |
 | User menu, account page                   | beside it (DC15)                                                         | "Ends your session here and on every other device. Other devices are signed out within 15 minutes."                                                                                                     |
@@ -792,7 +793,7 @@ Built by F2.3, in `src/app/providers/`:
 | `session/session-runtime.ts`         | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
 | `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
 | `session/viewer-from-token.ts`       | `{ id: sub, email, role }` decoded from an access token, or `null` when a claim is missing or the role isn't `USER` or `ADMIN`                                                                |
-| `session/startup-unavailable.tsx`    | The full page: `ErrorState` with `NETWORK_ERROR_MESSAGE` and **Retry**                                                                                                                        |
+| `session/startup-unavailable.tsx`    | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                             |
 | `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace('/login?next=' + encodeURIComponent(pathname + search))`, read from `window.location` at that moment     |
 | `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |
 | `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `Provider.tsx`                     |
