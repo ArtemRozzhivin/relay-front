@@ -435,6 +435,34 @@ describe('RetryJobButton: refusals', () => {
 		expect(reads).toHaveLength(1);
 	});
 
+	it("WHEN a list row's retry answers 404 JOB_NOT_FOUND THEN its copy is shown and the job is read once, which finds nothing, so Retry stays", async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });
+		answerRetry(dead, () => fail(404, 'JOB_NOT_FOUND', 'Job not found'));
+		const reads: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(dead.id)}`, () => {
+				reads.push(dead.id);
+				return fail(404, 'JOB_NOT_FOUND', 'Job not found');
+			}),
+		);
+		renderWithProviders(<RetryJobButton job={dead} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+		await waitFor(() => expect(reads).toHaveLength(1));
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			"This job doesn't exist, or isn't yours.",
+		);
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retry' })).toHaveAttribute(
+				'aria-disabled',
+				'false',
+			),
+		);
+	});
+
 	it('WHEN the type is at its cap THEN the server message is shown, nothing waits on a timer and nothing is refetched', async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');
