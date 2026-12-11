@@ -67,7 +67,8 @@ and comes back to this page, filters included, after signing in.
 - **Goal:** see one job in full, or the pipeline it belongs to.
 - **Steps:** click the job's type, or anywhere else on its row, to open the job. Click **View
   pipeline** to open its pipeline instead.
-- **Result:** the job's page, or its pipeline's page, opens.
+- **Result:** the job's page, or its pipeline's page, opens. A Ctrl-, Cmd- or Shift-click, or a
+  middle click, anywhere on the row opens the job in a new tab and leaves the list as it was.
 - **Next:** —
 - **Blocked when:** selecting text in a row doesn't open the job.
 

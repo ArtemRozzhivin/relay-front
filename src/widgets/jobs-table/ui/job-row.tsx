@@ -42,8 +42,11 @@ type JobRowProps = {
 	job: Job;
 };
 
+const MIDDLE_BUTTON = 1;
+
 export function JobRow({ job }: JobRowProps): JSX.Element {
 	const jobLinkRef = useRef<HTMLAnchorElement>(null);
+	const href = ROUTING_PATH.JOB_DETAILS(job.id);
 
 	const openJob = (event: MouseEvent<HTMLTableRowElement>): void => {
 		// A link in the row navigates on its own, a modified click included.
@@ -52,17 +55,29 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 		}
 		// Dragging to select text in a row ends in a click too.
 		if (window.getSelection()?.isCollapsed === false) return;
+		// The link's click() carries no modifier, so it would replace the list in this tab.
+		if (
+			event.button === MIDDLE_BUTTON ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.shiftKey
+		) {
+			window.open(href, '_blank', 'noopener');
+			return;
+		}
 		jobLinkRef.current?.click();
 	};
 
 	return (
-		<TableRow className="cursor-pointer" onClick={openJob}>
+		<TableRow
+			className="cursor-pointer"
+			onClick={openJob}
+			onAuxClick={(event) => {
+				if (event.button === MIDDLE_BUTTON) openJob(event);
+			}}
+		>
 			<TableCell>
-				<TextLink
-					ref={jobLinkRef}
-					href={ROUTING_PATH.JOB_DETAILS(job.id)}
-					underline="hover"
-				>
+				<TextLink ref={jobLinkRef} href={href} underline="hover">
 					<JobTypeLabel type={job.type} className="text-primary-text" />
 				</TextLink>
 			</TableCell>

@@ -89,6 +89,7 @@ describe('JobsTable', () => {
 	afterEach(() => {
 		document.removeEventListener('click', stopNavigation);
 		vi.useRealTimers();
+		vi.restoreAllMocks();
 	});
 
 	it('WHEN a page loads THEN each row shows type, status, progress, attempts "n of m" and the relative created time (JOBS-02, X-TIME-01)', async () => {
@@ -198,6 +199,51 @@ describe('JobsTable', () => {
 		await user.click(within(row).getByText('1 of 5'));
 
 		expect(followed).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['Ctrl', { ctrlKey: true }],
+		['Cmd', { metaKey: true }],
+		['Shift', { shiftKey: true }],
+	])(
+		'WHEN a cell outside the links is %s-clicked THEN the job opens in a new tab and this tab keeps the list',
+		async (_, modifier) => {
+			const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+			const shown = job({ status: 'RUNNING' });
+			answerJobs({ first: { items: [shown], next: null } });
+			renderTable();
+			const row = await rowOf('Mock job');
+			const followed = clicksOn(
+				within(row).getByRole('link', { name: /^Mock job/ }),
+			);
+
+			fireEvent.click(within(row).getByText('1 of 5'), modifier);
+
+			expect(opened).toHaveBeenCalledExactlyOnceWith(
+				ROUTING_PATH.JOB_DETAILS(shown.id),
+				'_blank',
+				'noopener',
+			);
+			expect(followed).not.toHaveBeenCalled();
+		},
+	);
+
+	it('WHEN a cell outside the links is middle-clicked THEN the job opens in a new tab, and a right click opens nothing', async () => {
+		const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+		const shown = job({ status: 'RUNNING' });
+		answerJobs({ first: { items: [shown], next: null } });
+		renderTable();
+		const cell = within(await rowOf('Mock job')).getByText('1 of 5');
+
+		fireEvent(cell, new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+		expect(opened).not.toHaveBeenCalled();
+
+		fireEvent(cell, new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+		expect(opened).toHaveBeenCalledExactlyOnceWith(
+			ROUTING_PATH.JOB_DETAILS(shown.id),
+			'_blank',
+			'noopener',
+		);
 	});
 
 	it('WHEN the click ends a text selection in the row THEN the job is not opened', async () => {
