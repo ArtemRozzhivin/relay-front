@@ -224,8 +224,8 @@ while it has the keyboard focus, focus moves to the nearest control still on the
   nuqs: `errorCode` with the default `TERMINAL_FAILURE`, `type` from `pickableJobTypes()`, `from`,
   `to`); the date inputs
   keep a draft in `useDateRangeDraft`; the counts and their 429 wait are `useReasonCounts`. The
-  JOB-19 warning is `importRetryWarning` (`ui/import-retry-warning.tsx`), passed to the table as
-  `retryWarning`. Route file `app/(dashboard)/failed/page.tsx`.
+  JOB-19 warning is built in `ui/reason-panel.tsx` with `ImportRetryWarning` from
+  `@/features/retry-job` and passed to the table as `retryWarning`. Route file `app/(dashboard)/failed/page.tsx`.
 - **Data:** `useDeadLetters` → the `getDeadLetters` infinite query, `GET /jobs/dead-letters` with
   `errorCode`, `type`, `deadLetteredFrom`, `deadLetteredTo`, `cursor` (the API's default `limit`,
   20); it provides `{Job,'LIST'}`. Three `useCountDeadLetters({ errorCode })` → `countDeadLetters`,

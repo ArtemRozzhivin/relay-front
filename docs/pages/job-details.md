@@ -145,7 +145,7 @@ The browser tab reads "Job details · Relay".
 | Error              | too many requests                                                                           | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
 | Error              | Relay is unavailable, or doesn't answer at all                                              | "Can't reach Relay. Check your connection." and **Retry** (with the reference when Relay answered)                                                                                                                                                                  |
 | Error over the job | the job is on screen and reading it again fails                                             | the error, its reference and **Retry** above the job, which stays as it was last read                                                                                                                                                                               |
-| Busy               | an action's request runs                                                                    | **Stopping…**, **Retrying…**, **Starting over…** or **Preparing download…**; the buttons can't be pressed again                                                                                                                                                     |
+| Busy               | an action's request runs                                                                    | **Stopping…**, **Retrying…**, **Starting over…** or **Preparing download…**, also read out; the button keeps focus but can't be pressed again                                                                                                                       |
 | Success            | the job is stopped, or queued again                                                         | "Job cancelled.", "Stopping at the next safe point.", "This step can't stop midway, so it will finish first.", "Queued to run again." or "Queued to start over from the first row."                                                                                 |
 | Error              | the job finished before the stop arrived                                                    | "This job has already finished."; the buttons go once the job is read again                                                                                                                                                                                         |
 | Error              | the job was already retried elsewhere                                                       | "Only failed jobs can be retried."; the buttons go once the job is read again                                                                                                                                                                                       |
@@ -170,7 +170,8 @@ control still on the page.
 - The AI cost is an estimate at list price, and the page can't say which AI model did the work.
 - A job can't be stopped while it is the import of a pipeline: there is no way to stop a pipeline,
   and stopping its import early would fail the whole pipeline.
-- Neither **Cancel** nor **Start over** asks for confirmation, except the pipeline warning above.
+- Neither **Cancel** nor **Start over** asks for confirmation, except the pipeline warning above,
+  which screen readers hear as the dialog's description.
 
 ## For developers
 
