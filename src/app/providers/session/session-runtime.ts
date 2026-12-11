@@ -17,9 +17,9 @@ import {
 	subscribeSignedOutBroadcast,
 } from '@/shared/api';
 import { REFRESH_RETRY_MS } from '@/shared/config';
+import { authUserFromToken } from '@/shared/lib';
 
 import { proactiveRefreshDelay } from './proactive-refresh-delay';
-import { viewerFromToken } from './viewer-from-token';
 
 export type SessionRuntime = {
 	adoptHeldToken: () => void;
@@ -77,7 +77,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 			return;
 		}
 
-		const viewer = viewerFromToken(token);
+		const viewer = authUserFromToken(token);
 		const current = selectViewer(store.getState());
 		// A token we can't attribute may be another account's: its cache must not stay beside it.
 		if (

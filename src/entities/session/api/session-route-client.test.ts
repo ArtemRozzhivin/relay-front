@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('requestSignIn', () => {
-	it('WHEN the handler answers { accessToken, user } THEN ok with the token and the user, createdAt included', async () => {
+	it('WHEN the handler answers { accessToken, user } THEN ok with the token and the user as sent, createdAt included', async () => {
 		const user = relayUser();
 		const accessToken = fakeAccessToken();
 		server.use(
@@ -44,15 +44,7 @@ describe('requestSignIn', () => {
 
 		await expect(requestSignIn(CREDENTIALS)).resolves.toStrictEqual({
 			ok: true,
-			data: {
-				accessToken,
-				user: {
-					id: user.id,
-					email: user.email,
-					role: user.role,
-					createdAt: user.createdAt,
-				},
-			},
+			data: { accessToken, user },
 		});
 	});
 
@@ -177,6 +169,10 @@ describe('requestSignIn', () => {
 		[
 			'a user without a role',
 			{ accessToken: 'a.b.c', user: { id: 'x', email: 'y' } },
+		],
+		[
+			'a role Relay has no such thing as',
+			{ accessToken: 'a.b.c', user: { ...relayUser(), role: 'OWNER' } },
 		],
 	])(
 		'WHEN a 200 body has %s THEN an unknown error, never a session',

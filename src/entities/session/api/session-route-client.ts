@@ -6,7 +6,7 @@ import {
 	SESSION_ROUTES,
 	SIGN_OUT_CLIENT_TIMEOUT_MS,
 } from '@/shared/config';
-import { isRecord, isText } from '@/shared/lib';
+import { readSignedIn } from '@/shared/lib';
 import type { RelayError, Result, SignedIn } from '@/shared/types';
 
 import type { SignInRequest } from '../model/sign-in';
@@ -18,21 +18,6 @@ const RETRY_AFTER_HEADER = 'Retry-After';
 const DELTA_SECONDS = /^\d+$/;
 
 type Failure = { ok: false; error: RelayError };
-
-function readSignedIn(body: unknown): SignedIn | null {
-	if (!isRecord(body) || !isText(body.accessToken) || !isRecord(body.user)) {
-		return null;
-	}
-
-	const { id, email, role, createdAt } = body.user;
-	if (!isText(id) || !isText(email) || !isText(role)) return null;
-
-	const user = { id, email, role: role as SignedIn['user']['role'] };
-	return {
-		accessToken: body.accessToken,
-		user: isText(createdAt) ? { ...user, createdAt } : user,
-	};
-}
 
 function parseRetryAfter(value: string | null): number | null {
 	const trimmed = value?.trim();

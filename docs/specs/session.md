@@ -650,7 +650,11 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
     F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
   - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `decodeJwtPayload`, `emailSchema`,
-    `passwordSchema` (C9, F1.2).
+    `passwordSchema` (C9, F1.2); `jwt/claims.ts` — `authUserFromToken` (`{ id: sub, email, role }`,
+    or `null` when a claim is missing or the role isn't `USER` or `ADMIN`) and `readNumericClaim`,
+    used by the browser's runtime and the refresh handler alike; `signed-in.ts` — `readSignedIn`,
+    the one reader of a `{ accessToken, user }` body (the role checked with `isAuthRole`, the user
+    kept as sent), used by `refreshSession`, the sign-in client and the login handler.
   - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
     `api/session-route-client.ts` (`requestSignIn`, `requestSignOut`),
     `model/use-{sign-in,register,end-session}.ts` (`useSignIn`, `useRegister`, `useEndSession`)
@@ -681,7 +685,7 @@ leave open.
 | `src/features/session-server/index.ts`            | The public API: `handleLogin`, `handleRefresh`, `handleLogout`, `handleProxy`, each `(request: NextRequest) => NextResponse` (the first three async)                                                                                                  |
 | `src/features/session-server/model/handle-*.ts`   | The four functions above                                                                                                                                                                                                                              |
 | `src/features/session-server/api/relay-auth.ts`   | `relayLogin`, `relayRefresh`, `relayLogout`: `fetch` to `NEXT_PUBLIC_API_URL` + `API_ROUTES.AUTH.*`, aborted by `AbortSignal.timeout(10 s)`; each answers `success`, `failure` (an API error envelope, its status and `Retry-After`) or `unavailable` |
-| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (its role checked with `isAuthRole` from `@/shared/lib`), the response builders                                     |
+| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (`authUserFromToken` from `@/shared/lib`), the response builders                                                    |
 | `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `LOGIN_BODY_MAX_BYTES` (60 000). `RELAY_AUTH_TIMEOUT_MS` (10 000) is in `@/shared/config`, beside the browser deadlines that must outlast it                    |
 
 **Where the build differs from the tables above** (both from the F2.1 security review):
@@ -709,8 +713,9 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   none. They never send a cookie.
 - **Login.** A body that isn't a JSON object (an array, a string, `null`, an empty body) is
   `400 BAD_REQUEST` too. A `200` counts as "without the tokens" unless it holds non-empty
-  `accessToken` and `refreshToken` and a `user` with string `id` and `email` and a role of `USER` or
-  `ADMIN`; the `user` is then answered as sent (`createdAt` and `updatedAt` included).
+  `accessToken` and `refreshToken` and a `user` with non-empty `id` and `email`, a role of `USER`
+  or `ADMIN` and, when present, a non-empty `createdAt` (`readSignedIn`, the browser's own reader);
+  the `user` is then answered as sent (`createdAt` and `updatedAt` included).
 - **Refresh.** An empty cookie counts as absent. The `401` without an API call writes no
   `Set-Cookie`: clearing a cookie the request didn't carry could erase one another tab's sign-in has
   just set. A `200` without a `refreshToken` stores nothing and answers `503`; a `200` whose
@@ -795,7 +800,6 @@ Built by F2.3, in `src/app/providers/`:
 | `session/startup-refresh.ts`         | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                          |
 | `session/session-runtime.ts`         | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
 | `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
-| `session/viewer-from-token.ts`       | `{ id: sub, email, role }` decoded from an access token, or `null` when a claim is missing or the role isn't `USER` or `ADMIN`                                                                |
 | `session/startup-unavailable.tsx`    | The full page: `ErrorState` with `NETWORK_ERROR_MESSAGE` and **Retry**                                                                                                                        |
 | `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace('/login?next=' + encodeURIComponent(pathname + search))`, read from `window.location` at that moment     |
 | `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |

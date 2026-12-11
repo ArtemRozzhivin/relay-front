@@ -1,4 +1,4 @@
-import { decodeJwtPayload } from '@/shared/lib';
+import { decodeJwtPayload, readNumericClaim } from '@/shared/lib';
 
 export type AccessTokenListener = (token: string | null) => void;
 
@@ -12,18 +12,10 @@ type Held = {
 let held: Held | null = null;
 const listeners = new Set<AccessTokenListener>();
 
-const readClaim = (
-	payload: Readonly<Record<string, unknown>>,
-	name: string,
-) => {
-	const value = payload[name];
-	return typeof value === 'number' && Number.isFinite(value) ? value : null;
-};
-
 function describe(token: string): Held {
 	const payload = decodeJwtPayload(token);
-	const exp = payload ? readClaim(payload, 'exp') : null;
-	const iat = payload ? readClaim(payload, 'iat') : null;
+	const exp = payload ? readNumericClaim(payload, 'exp') : null;
+	const iat = payload ? readNumericClaim(payload, 'iat') : null;
 	const lifetimeMs =
 		exp !== null && iat !== null && exp > iat ? (exp - iat) * 1000 : null;
 

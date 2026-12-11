@@ -4,7 +4,7 @@ import {
 	HTTP_METHODS,
 	RELAY_AUTH_TIMEOUT_MS,
 } from '@/shared/config';
-import { isAuthRole, isRecord, isText } from '@/shared/lib';
+import { isRecord, isText, readSignedIn } from '@/shared/lib';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
 export type RelayAuthFailure = {
@@ -86,25 +86,10 @@ async function postAuth(
 }
 
 function readSession(data: unknown): RelaySession | null {
-	if (
-		!isRecord(data) ||
-		!isText(data.accessToken) ||
-		!isText(data.refreshToken) ||
-		!isRecord(data.user)
-	) {
-		return null;
-	}
+	const session = readSignedIn(data);
+	if (!session || !isRecord(data) || !isText(data.refreshToken)) return null;
 
-	const { user } = data;
-	if (!isText(user.id) || !isText(user.email) || !isAuthRole(user.role)) {
-		return null;
-	}
-
-	return {
-		accessToken: data.accessToken,
-		refreshToken: data.refreshToken,
-		user: user as SignedIn['user'],
-	};
+	return { ...session, refreshToken: data.refreshToken };
 }
 
 function readTokens(data: unknown): RelayTokens | null {

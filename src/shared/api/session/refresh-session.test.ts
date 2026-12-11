@@ -159,6 +159,14 @@ describe('refreshSession — answers', () => {
 		['no answer', () => HttpResponse.error()],
 		['a 200 without a token', () => HttpResponse.json({ user: USER })],
 		[
+			'a 200 whose user has a role Relay has no such thing as',
+			() =>
+				HttpResponse.json({
+					accessToken: NEW_TOKEN,
+					user: { ...USER, role: 'OWNER' },
+				}),
+		],
+		[
 			'a 200 that is not JSON',
 			() => new HttpResponse('<html>ok</html>', { status: 200 }),
 		],

@@ -6,6 +6,7 @@ export * from './guards';
 export * from './jwt';
 export * from './money';
 export * from './query';
+export * from './signed-in';
 export * from './url';
 export * from './utils';
 export * from './validation';
