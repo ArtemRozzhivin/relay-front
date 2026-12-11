@@ -2,11 +2,17 @@
 
 import type { JSX } from 'react';
 import { Controller } from 'react-hook-form';
-import Link from 'next/link';
 
 import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
 import { PASSWORD_MIN_LENGTH } from '@/shared/lib';
-import { Button, Input, Label, StatusAnnouncer, Text } from '@/shared/ui';
+import {
+	Button,
+	Input,
+	Label,
+	StatusAnnouncer,
+	Text,
+	TextLink,
+} from '@/shared/ui';
 
 import { useRegisterForm } from '../model';
 
@@ -107,12 +113,7 @@ export function RegisterForm({
 					{isEmailTaken ? (
 						<>
 							{' '}
-							<Link
-								href={signInHref}
-								className="font-medium text-primary-text underline underline-offset-4"
-							>
-								Sign in
-							</Link>
+							<TextLink href={signInHref}>Sign in</TextLink>
 						</>
 					) : null}
 				</Text>

@@ -4,7 +4,14 @@ import type { JSX } from 'react';
 import { Controller } from 'react-hook-form';
 
 import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
-import { Button, Input, Label, StatusAnnouncer, Text } from '@/shared/ui';
+import {
+	Button,
+	Input,
+	Label,
+	Notice,
+	StatusAnnouncer,
+	Text,
+} from '@/shared/ui';
 
 import { useSignInForm } from '../model';
 
@@ -35,9 +42,9 @@ export function SignInForm({ next }: SignInFormProps): JSX.Element {
 			className="flex flex-col gap-4"
 		>
 			{isAccountReady ? (
-				<div role="alert" className="rounded-lg bg-muted px-3 py-2">
-					<Text>Your account is ready. Sign in to continue.</Text>
-				</div>
+				<Notice role="alert">
+					Your account is ready. Sign in to continue.
+				</Notice>
 			) : null}
 			<Controller
 				name="email"
