@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, type MouseEvent, useRef } from 'react';
+import { type JSX, memo, type MouseEvent, useRef } from 'react';
 
 import {
 	AttemptsLabel,
@@ -25,7 +25,7 @@ type JobRowProps = {
 
 const MIDDLE_BUTTON = 1;
 
-export function JobRow({ job }: JobRowProps): JSX.Element {
+export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 	const jobLinkRef = useRef<HTMLAnchorElement>(null);
 	const href = ROUTING_PATH.JOB_DETAILS(job.id);
 	// The links' hidden text below says how long ago too.
@@ -96,4 +96,4 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 			</TableCell>
 		</TableRow>
 	);
-}
+});

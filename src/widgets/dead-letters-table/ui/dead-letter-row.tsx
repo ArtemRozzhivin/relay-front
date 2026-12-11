@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import { type JSX, memo, type ReactNode } from 'react';
 
 import { RetryJobButton } from '@/features/retry-job';
 
@@ -44,11 +44,12 @@ function FailureReason({ job }: { job: Job }): JSX.Element | null {
 
 type DeadLetterRowProps = {
 	job: Job;
-	retryWarning?: ReactNode;
+	// The function, not its element: a new element each render would defeat memo.
+	retryWarning?: (job: Job) => ReactNode | undefined;
 	showPipelineLink?: boolean;
 };
 
-export function DeadLetterRow({
+export const DeadLetterRow = memo(function DeadLetterRow({
 	job,
 	retryWarning,
 	showPipelineLink = true,
@@ -92,8 +93,12 @@ export function DeadLetterRow({
 				</TableCell>
 			) : null}
 			<TableCell className="align-top">
-				<RetryJobButton job={job} warning={retryWarning} context={rowName} />
+				<RetryJobButton
+					job={job}
+					warning={retryWarning?.(job)}
+					context={rowName}
+				/>
 			</TableCell>
 		</TableRow>
 	);
-}
+});

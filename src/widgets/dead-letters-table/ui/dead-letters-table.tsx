@@ -53,7 +53,7 @@ export function DeadLettersTable({
 						<DeadLetterRow
 							key={job.id}
 							job={job}
-							retryWarning={retryWarning?.(job)}
+							retryWarning={retryWarning}
 							showPipelineLink={showPipelineLink}
 						/>
 					))}

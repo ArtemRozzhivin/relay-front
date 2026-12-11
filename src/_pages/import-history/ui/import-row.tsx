@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX } from 'react';
+import { type JSX, memo } from 'react';
 
 import { type Job, JobStatusBadge } from '@/entities/job';
 
@@ -29,7 +29,9 @@ type ImportRowProps = {
 	job: Job;
 };
 
-export function ImportRow({ job }: ImportRowProps): JSX.Element {
+export const ImportRow = memo(function ImportRow({
+	job,
+}: ImportRowProps): JSX.Element {
 	// The links' hidden row name says how long ago it started.
 	useNow(RELATIVE_TIME_REFRESH_MS);
 	const fileName = importFileName(job);
@@ -93,4 +95,4 @@ export function ImportRow({ job }: ImportRowProps): JSX.Element {
 			</TableCell>
 		</TableRow>
 	);
-}
+});
