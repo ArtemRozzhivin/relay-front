@@ -3,13 +3,9 @@ import { isAuthRole, isRecord, isText } from '@/shared/lib';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
 import { RELAY_AUTH_TIMEOUT_MS } from '../config';
+import type { PassedThroughError } from '../lib';
 
-export type RelayAuthFailure = {
-	kind: 'failure';
-	status: number;
-	body: ApiErrorResponse;
-	retryAfter: string | null;
-};
+export type RelayAuthFailure = PassedThroughError & { kind: 'failure' };
 
 export type RelayAuthResult<TData> =
 	{ kind: 'success'; data: TData } | RelayAuthFailure | { kind: 'unavailable' };
