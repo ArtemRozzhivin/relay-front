@@ -129,6 +129,7 @@ export function RedriveButton({
 				open={view.phase === 'confirming'}
 				onClose={dismiss}
 				title={confirmTitle(shownRemaining)}
+				description={REDRIVE_COPY.confirmBody}
 				align="left"
 				footer={
 					<>
@@ -145,9 +146,7 @@ export function RedriveButton({
 						</Button>
 					</>
 				}
-			>
-				<Text>{REDRIVE_COPY.confirmBody}</Text>
-			</Modal>
+			/>
 		</div>
 	);
 }

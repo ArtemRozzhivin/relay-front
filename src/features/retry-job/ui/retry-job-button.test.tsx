@@ -12,6 +12,7 @@ import { toast } from '@/shared/ui';
 import { job, jobOfEachType } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
+import { ImportRetryWarning } from './import-retry-warning';
 import { RetryJobButton } from './retry-job-button';
 
 const LATER = '2026-12-01T09:00:06.000Z';
@@ -271,6 +272,33 @@ describe('RetryJobButton: the warning', () => {
 
 		await waitFor(() => expect(container).toBeEmptyDOMElement());
 		expect(searches).toStrictEqual(['']);
+	});
+
+	it('WHEN the warning dialog opens THEN the warning, link included, is its accessible description, read with its title', async () => {
+		const user = userEvent.setup();
+		const dead = job({
+			type: 'import.csv',
+			status: 'DEAD_LETTERED',
+			pipelineId: crypto.randomUUID(),
+		});
+		renderWithProviders(
+			<RetryJobButton
+				job={dead}
+				warning={<ImportRetryWarning kind="pipeline-failed" />}
+			/>,
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Start over' }));
+
+		const dialog = screen.getByRole('dialog', {
+			name: 'Start this import over?',
+		});
+		expect(dialog).toHaveAccessibleDescription(
+			"This import's pipeline failed, so retrying saves the products but starts no batches. Start a new import instead.",
+		);
+		expect(
+			within(dialog).getByRole('link', { name: 'Start a new import' }),
+		).toBeInTheDocument();
 	});
 
 	it('WHEN "Retry anyway" is confirmed THEN focus goes back to the button while it reads Retrying…, and once the buttons go, to the control before them', async () => {

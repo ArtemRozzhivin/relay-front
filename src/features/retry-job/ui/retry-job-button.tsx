@@ -6,13 +6,14 @@ import { canRetry, canStartOver, type Job } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, Modal, StatusAnnouncer, Text } from '@/shared/ui';
+import { Button, Modal, StatusAnnouncer } from '@/shared/ui';
 
 import { RETRY_JOB_LABELS, RETRY_MODE_COPY, type RetryMode } from '../config';
 import { useRetryJobAction } from '../model';
 
 type RetryJobButtonProps = {
 	job: Job;
+	// The dialog's description, read out with its title: text and inline elements only.
 	warning?: ReactNode;
 	// Read after the button's label ("Retry the Import job…") where many rows each have one.
 	context?: string;
@@ -101,6 +102,7 @@ export function RetryJobButton({
 					open={isConfirmOpen}
 					onClose={() => setIsConfirmOpen(false)}
 					title={RETRY_MODE_COPY[confirmMode].confirmTitle}
+					description={warning}
 					align="left"
 					footer={
 						<>
@@ -117,9 +119,7 @@ export function RetryJobButton({
 							</Button>
 						</>
 					}
-				>
-					{typeof warning === 'string' ? <Text>{warning}</Text> : warning}
-				</Modal>
+				/>
 			) : null}
 		</div>
 	);

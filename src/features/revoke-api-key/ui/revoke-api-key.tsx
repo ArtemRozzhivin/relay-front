@@ -44,6 +44,19 @@ export function RevokeApiKey({
 				open={isOpen}
 				onClose={close}
 				title="Revoke this API key?"
+				description={
+					<>
+						Anything using{' '}
+						<Text as="span" size="md" className="font-medium">
+							{apiKey.name}
+						</Text>{' '}
+						(
+						<Text as="span" size="md" className="font-mono">
+							{formatKeyPrefix(apiKey.prefix)}
+						</Text>
+						) stops working on its very next request. You can&apos;t undo this.
+					</>
+				}
 				align="left"
 				footer={
 					<>
@@ -65,19 +78,7 @@ export function RevokeApiKey({
 						</Button>
 					</>
 				}
-			>
-				<Text>
-					Anything using{' '}
-					<Text as="span" className="font-medium">
-						{apiKey.name}
-					</Text>{' '}
-					(
-					<Text as="span" className="font-mono">
-						{formatKeyPrefix(apiKey.prefix)}
-					</Text>
-					) stops working on its very next request. You can&apos;t undo this.
-				</Text>
-			</Modal>
+			/>
 		</>
 	);
 }

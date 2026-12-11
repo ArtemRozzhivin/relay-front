@@ -81,8 +81,9 @@ same in its own words (**Stopping…**, **Cancelled**, **Done**).
 1. The user clicks **Retry** or **Start over**.
    - Without a `warning`, the request goes at once.
    - With a `warning`, a dialog opens first: title "Retry this job?" or "Start this import over?",
-     the warning as its body, and **Back** / **Retry anyway** (or **Start over anyway**). Nothing is
-     sent until the user confirms; **Back**, Escape or the close button send nothing.
+     the warning as its description (`aria-describedby`, so a screen reader reads it with the
+     title), and **Back** / **Retry anyway** (or **Start over anyway**). Nothing is sent until the
+     user confirms; **Back**, Escape or the close button send nothing.
 2. Both buttons are `aria-disabled` until the answer, and the clicked one reads **Retrying…** or
    **Starting over…** (`aria-busy`), which a status region next to them reads out. A second click
    in the meantime sends nothing.

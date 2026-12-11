@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Text, TextLink } from '@/shared/ui';
+import { TextLink } from '@/shared/ui';
 
 import {
 	IMPORT_RETRY_WARNINGS,
@@ -16,13 +16,14 @@ type ImportRetryWarningProps = {
 export function ImportRetryWarning({
 	kind,
 }: ImportRetryWarningProps): JSX.Element {
+	// No wrapper: the retry dialog reads it as its description, inside its own paragraph.
 	return (
-		<Text>
+		<>
 			{IMPORT_RETRY_WARNINGS[kind]}{' '}
 			<TextLink href={ROUTING_PATH.IMPORTS.NEW}>
 				{START_NEW_IMPORT_COPY.link}
 			</TextLink>
 			{START_NEW_IMPORT_COPY.suffix}
-		</Text>
+		</>
 	);
 }

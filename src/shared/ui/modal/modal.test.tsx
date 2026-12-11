@@ -222,6 +222,46 @@ describe('Modal', () => {
 	});
 });
 
+describe('Modal description', () => {
+	it('WHEN a dialog has a description with a link in it THEN that is its accessible description, read with its title', () => {
+		render(
+			<Modal
+				open
+				onClose={() => {}}
+				title="Retry this job?"
+				description={
+					<>
+						Its pipeline failed. <a href="#new">Start a new import</a> instead.
+					</>
+				}
+			/>,
+		);
+
+		const dialog = screen.getByRole('dialog', { name: 'Retry this job?' });
+		expect(dialog).toHaveAccessibleDescription(
+			'Its pipeline failed. Start a new import instead.',
+		);
+		expect(
+			screen.getByRole('link', { name: 'Start a new import' }),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN a dialog has only a description THEN it renders no empty body under it', () => {
+		render(
+			<Modal
+				open
+				onClose={() => {}}
+				title="Revoke this key?"
+				description="Its scripts stop working."
+			/>,
+		);
+
+		const dialog = screen.getByRole('dialog');
+		expect(dialog).toHaveAccessibleDescription('Its scripts stop working.');
+		expect(dialog.children).toHaveLength(1);
+	});
+});
+
 describe('Modal motion', () => {
 	it('WHEN a dialog opens THEN it only fades and zooms in place, the zoom only where motion is allowed, over an unblurred dim', async () => {
 		render(

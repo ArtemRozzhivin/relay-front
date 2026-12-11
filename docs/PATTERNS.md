@@ -1143,6 +1143,11 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
   control that opened them; if that is disabled or gone by then, to the
   nearest control around it; if it leaves later (a refetch removes its row),
   focus follows to its neighbour. A dialog needs no code of its own for this.
+- **A confirm dialog's message** (what retrying or revoking does) goes in
+  `Modal`'s `description`, not its `children`: Radix links it to the dialog
+  with `aria-describedby`, so a screen reader reads it with the title when
+  focus lands on Close. It sits in a paragraph, so text and inline elements
+  only; `children` is for anything else, such as a form.
 
 ---
 
