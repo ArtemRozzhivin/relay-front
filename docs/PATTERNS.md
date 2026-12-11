@@ -1133,7 +1133,9 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **A control that stays put while busy** (Load more, ErrorState's Retry, a
   dialog's trigger that reads "Checking…", a form's submit button):
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
-  and a dialog it opens then has nothing to give focus back to.
+  and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
+  (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
+  while a wait blocks it, and `pending` names the task under way.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the
   nearest control around it; if it leaves later (a refetch removes its row),

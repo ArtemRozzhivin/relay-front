@@ -230,13 +230,15 @@ the toast below.
   two page rules in `src/_pages/job-details`: `JobActions` (no Cancel for `isPipelineImport`) and
   `useImportRetryWarning` (the pipeline read and the warning).
 - **Code:**
-  - `src/features/cancel-job` — `CancelJobButton`; `useCancelJobAction` (the one-request guard,
-    the answer, the refetch after a stale refusal, the rate-limit wait); `cancelOutcome` and
-    `hasSafePoint` choose the copy.
+  - `src/features/cancel-job` — `CancelJobButton`; `useCancelJobAction` (its stale codes and
+    toasts); `cancelOutcome` and `hasSafePoint` choose the copy.
   - `src/features/retry-job` — `RetryJobButton` (with the optional `warning` dialog, `Modal` from
     `@/shared/ui`); `useRetryJobAction`; `FINISHED_PIPELINE_BATCH_NOTE`.
-  - `src/features/download-error-report` — `DownloadErrorReportButton`; `useDownloadErrorReport`.
-  - From `@/entities/job`: `useCancelJob`, `useRetryJob`, `useGetErrorReport` and `useJob`;
+  - `src/features/download-error-report` — `DownloadErrorReportButton`; `useDownloadErrorReport`
+    (the one-request guard from `useSingleFlight`, `@/shared/lib/hooks`).
+  - From `@/entities/job`: `useJobAction`, which both action hooks build on: the one-request
+    guard, the answer, the refetch after a stale refusal and the rate-limit wait. Also
+    `useCancelJob`, `useRetryJob`, `useGetErrorReport` and `useJob`;
     `canCancel`, `isStopping`, `canRetry`, `canStartOver` and `canDownloadErrorReport`. Failures
     other than the ones above are toasted by the entity hooks with the shared copy
     ([`docs/PATTERNS.md`](../PATTERNS.md#errors-inline-for-queries-toasts-for-mutations)).
