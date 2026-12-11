@@ -155,7 +155,7 @@ src/shared/
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
             #   CopyableReference (a request id or reference with its copy button), toast,
-            #   TextLink (an underlined link in running text), Notice (a muted or
+            #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
             #   destructive message box)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
