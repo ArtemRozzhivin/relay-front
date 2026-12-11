@@ -35,7 +35,7 @@ export function SignInForm({ next }: SignInFormProps): JSX.Element {
 			className="flex flex-col gap-4"
 		>
 			{isAccountReady ? (
-				<div role="status" className="rounded-lg bg-muted px-3 py-2">
+				<div role="alert" className="rounded-lg bg-muted px-3 py-2">
 					<Text>Your account is ready. Sign in to continue.</Text>
 				</div>
 			) : null}

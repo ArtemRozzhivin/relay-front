@@ -144,6 +144,9 @@ The browser tab reads "Sign in · Relay".
   - No link here points at a dashboard route. One that is added still takes `prefetch={false}`: the
     proxy redirects only page loads, but a browser that sends no `Sec-Fetch-Mode` gets the redirect
     on a prefetch too, and caching it while signed out could outlive the sign-in.
+  - The session-ended and account-ready notices are `role="alert"`, like the sign-out warning: they
+    arrive already filled when the form replaces the loader, and a `role="status"` inserted that way
+    is not read out.
   - The error line is a `role="alert"` announced once when it appears; the countdown inside it is
     `aria-live="off"`, so a screen reader doesn't read every tick. The end of the wait is read from a
     `StatusAnnouncer` mounted with the form.

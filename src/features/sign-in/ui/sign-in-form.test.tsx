@@ -415,23 +415,21 @@ describe('SignInForm', () => {
 		expect(button).toHaveFocus();
 	});
 
-	it('WHEN an account was just registered THEN the email is prefilled and the account-ready notice shows', () => {
+	it('WHEN an account was just registered THEN the email is prefilled and the account-ready notice is an alert, read out as it appears', () => {
 		renderForm(null, { rememberedEmail: 'new.seller@example.com' });
 
 		expect(screen.getByLabelText('Email')).toHaveValue(
 			'new.seller@example.com',
 		);
-		expect(
-			screen.getByText('Your account is ready. Sign in to continue.'),
-		).toBeVisible();
+		expect(screen.getByRole('alert')).toHaveTextContent(
+			'Your account is ready. Sign in to continue.',
+		);
 	});
 
 	it('WHEN no email is remembered THEN the email is empty and there is no notice', () => {
 		renderForm();
 
 		expect(screen.getByLabelText('Email')).toHaveValue('');
-		expect(
-			screen.queryByText('Your account is ready. Sign in to continue.'),
-		).not.toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 });

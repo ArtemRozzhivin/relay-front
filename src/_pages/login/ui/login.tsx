@@ -29,7 +29,7 @@ export function LoginPage(): JSX.Element {
 				<CardContent className="flex flex-col gap-4">
 					<IncompleteSignOutNotice />
 					{endReason === 'expired' ? (
-						<div role="status" className="rounded-lg bg-muted px-3 py-2">
+						<div role="alert" className="rounded-lg bg-muted px-3 py-2">
 							<Text>{SESSION_ENDED_MESSAGE}</Text>
 						</div>
 					) : null}
