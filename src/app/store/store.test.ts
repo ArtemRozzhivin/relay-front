@@ -32,12 +32,9 @@ const SIGNED_IN: SessionState = {
 	viewer: VIEWER,
 };
 
-const LIVE: SocketStatusState = { status: 'live', since: 1_764_892_800_000 };
+const LIVE: SocketStatusState = { status: 'live' };
 
-const INITIAL_SOCKET_STATUS: SocketStatusState = {
-	status: 'idle',
-	since: null,
-};
+const INITIAL_SOCKET_STATUS: SocketStatusState = { status: 'idle' };
 
 const probeApi = api.injectEndpoints({
 	endpoints: (build) => ({

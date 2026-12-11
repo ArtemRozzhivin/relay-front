@@ -79,9 +79,8 @@ room from the verified token (`relay-api/src/events/events.gateway.ts:76-78`) (R
 
 ### 2. Connection states → the badge
 
-The status slice (`src/shared/api/realtime/socket-status.slice.ts`, F1.8) holds one of five states
-and `since`, when it last changed. The badge in the header (F2.6) shows a label for three of them
-(U9a, SHELL-02):
+The status slice (`src/shared/api/realtime/socket-status.slice.ts`, F1.8) holds one of five states.
+The badge in the header (F2.6) shows a label for three of them (U9a, SHELL-02):
 
 | State          | Badge             | Means                                                                                                               |
 | -------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------- |
