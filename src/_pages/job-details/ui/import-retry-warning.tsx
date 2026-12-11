@@ -1,8 +1,7 @@
 import type { JSX } from 'react';
-import Link from 'next/link';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Text } from '@/shared/ui';
+import { Text, TextLink } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY } from '../config';
 import type { ImportRetryWarning as ImportRetryWarningKind } from '../model';
@@ -22,12 +21,9 @@ export function ImportRetryWarning({
 	return (
 		<Text>
 			{WARNING_COPY[kind]}{' '}
-			<Link
-				href={ROUTING_PATH.IMPORTS.NEW}
-				className="font-medium text-primary-text underline underline-offset-4"
-			>
+			<TextLink href={ROUTING_PATH.IMPORTS.NEW}>
 				{JOB_DETAILS_COPY.startNewImport}
-			</Link>
+			</TextLink>
 			{JOB_DETAILS_COPY.startNewImportSuffix}
 		</Text>
 	);

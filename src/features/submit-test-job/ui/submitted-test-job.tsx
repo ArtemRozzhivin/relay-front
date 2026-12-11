@@ -1,7 +1,6 @@
 'use client';
 
 import { type JSX, type ReactNode, useId } from 'react';
-import Link from 'next/link';
 import { type LucideIcon, Repeat2, ShieldCheck } from 'lucide-react';
 
 import {
@@ -14,7 +13,7 @@ import {
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button, Text } from '@/shared/ui';
+import { Button, Text, TextLink } from '@/shared/ui';
 
 import { SUBMIT_TEST_JOB_COPY } from '../config';
 import type { TestJobAction, TestJobOutcome } from '../model';
@@ -76,12 +75,13 @@ export function SubmittedTestJob({
 				</Highlight>
 			) : null}
 			<div className="flex flex-col gap-1">
-				<Link
+				<TextLink
 					href={ROUTING_PATH.JOB_DETAILS(job.id)}
-					className="self-start font-medium text-primary-text underline-offset-4 hover:underline"
+					underline="hover"
+					className="self-start"
 				>
 					{SUBMIT_TEST_JOB_COPY.openJob}
-				</Link>
+				</TextLink>
 				<Text size="sm" variant="secondary">
 					{SUBMIT_TEST_JOB_COPY.openJobHint}
 				</Text>

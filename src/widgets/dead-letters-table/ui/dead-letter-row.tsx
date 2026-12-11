@@ -1,7 +1,6 @@
 'use client';
 
 import type { JSX, ReactNode } from 'react';
-import Link from 'next/link';
 
 import { RetryJobButton } from '@/features/retry-job';
 
@@ -19,15 +18,13 @@ import {
 	TableCell,
 	TableRow,
 	Text,
+	TextLink,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
-
-const LINK_CLASS_NAME =
-	'font-medium text-primary-text underline-offset-4 hover:underline';
 
 function FailureReason({ job }: { job: Job }): JSX.Element | null {
 	const { error } = job;
@@ -87,12 +84,9 @@ export function DeadLetterRow({
 	return (
 		<TableRow>
 			<TableCell className="align-top">
-				<Link
-					href={ROUTING_PATH.JOB_DETAILS(job.id)}
-					className={LINK_CLASS_NAME}
-				>
+				<TextLink href={ROUTING_PATH.JOB_DETAILS(job.id)} underline="hover">
 					<JobTypeLabel type={job.type} className="text-primary-text" />
-				</Link>
+				</TextLink>
 			</TableCell>
 			<TableCell className="max-w-md min-w-64 align-top whitespace-normal">
 				<FailureReason job={job} />
@@ -107,13 +101,13 @@ export function DeadLetterRow({
 				<TableCell className="align-top">
 					{job.pipelineId === null ? null : (
 						<Text as="span">
-							<Link
+							<TextLink
 								href={ROUTING_PATH.PIPELINE_DETAILS(job.pipelineId)}
-								className={LINK_CLASS_NAME}
+								underline="hover"
 							>
 								{VIEW_PIPELINE}
 								<span className="sr-only">{` for ${rowName}`}</span>
-							</Link>
+							</TextLink>
 						</Text>
 					)}
 				</TableCell>
