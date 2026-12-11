@@ -1,11 +1,12 @@
 import type { JSX } from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Job, useJob } from '@/entities/job';
 
+import { api } from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 import { toast } from '@/shared/ui';
@@ -302,6 +303,34 @@ describe('CancelJobButton: cancelling', () => {
 });
 
 describe('CancelJobButton: refusals', () => {
+	it('WHEN the session ends while the cancel is out THEN the aborted request toasts nothing', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const queued = job({ status: 'QUEUED' });
+		const posts: string[] = [];
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.CANCEL(queued.id)}`, () => {
+				posts.push(queued.id);
+				return new Promise<Response>(() => {});
+			}),
+		);
+		const { store } = renderWithProviders(<CancelJobButton job={queued} />);
+
+		await user.click(screen.getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(posts).toHaveLength(1));
+		act(() => {
+			store.dispatch(api.util.resetApiState());
+		});
+
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+				'aria-busy',
+				'false',
+			),
+		);
+		expect(error).not.toHaveBeenCalled();
+	});
+
 	it('WHEN the API answers 409 JOB_ALREADY_FINISHED THEN its copy is shown, the job is fetched once and the button goes', async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');

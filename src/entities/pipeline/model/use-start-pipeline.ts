@@ -2,9 +2,8 @@
 
 import { useCallback } from 'react';
 
-import { getErrorMessage, getRelayError } from '@/shared/api';
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import type { Result } from '@/shared/types';
-import { toast } from '@/shared/ui';
 
 import { useStartPipelineMutation } from '../api/pipeline';
 import type { StartedPipeline, StartPipelineArgs } from './start-pipeline';
@@ -31,9 +30,7 @@ export function useStartPipeline({
 				return { ok: true, data: await mutate(args).unwrap() };
 			} catch (caught) {
 				const error = getRelayError(caught);
-				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
-					toast.error(getErrorMessage(caught));
-				}
+				toastRequestFailure(error, { handledCodes });
 				return { ok: false, error };
 			}
 		},

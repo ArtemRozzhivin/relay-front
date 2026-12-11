@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 
+import { api } from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 import { toast } from '@/shared/ui';
@@ -193,6 +194,39 @@ describe('DownloadErrorReportButton: downloading', () => {
 });
 
 describe('DownloadErrorReportButton: failures', () => {
+	it('WHEN the session ends while the link is on its way THEN the aborted request toasts nothing and nothing navigates', async () => {
+		const user = userEvent.setup();
+		const assign = stubNavigation();
+		const error = vi.spyOn(toast, 'error');
+		const imported = withBadRows();
+		const reads: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.ERROR_REPORT(imported.id)}`, () => {
+				reads.push(imported.id);
+				return new Promise<Response>(() => {});
+			}),
+		);
+		const { store } = renderWithProviders(
+			<DownloadErrorReportButton job={imported} />,
+		);
+
+		await user.click(
+			screen.getByRole('button', { name: 'Download error report' }),
+		);
+		await waitFor(() => expect(reads).toHaveLength(1));
+		act(() => {
+			store.dispatch(api.util.resetApiState());
+		});
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Download error report' }),
+			).toHaveAttribute('aria-busy', 'false'),
+		);
+		expect(error).not.toHaveBeenCalled();
+		expect(assign).not.toHaveBeenCalled();
+	});
+
 	it('WHEN the report has expired THEN the expiry copy replaces the button in a status region that was there before it, with no toast and no navigation', async () => {
 		const user = userEvent.setup();
 		const assign = stubNavigation();

@@ -1,4 +1,9 @@
-export const RELAY_ERROR_KINDS = ['api', 'network', 'unknown'] as const;
+export const RELAY_ERROR_KINDS = [
+	'api',
+	'network',
+	'unknown',
+	'aborted',
+] as const;
 
 export type RelayErrorKind = (typeof RELAY_ERROR_KINDS)[number];
 

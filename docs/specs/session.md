@@ -240,7 +240,8 @@ without locks the per-tab queue of [§6](#6-one-refresh-at-a-time-in-every-tab):
    other devices may still be signed in ([the handlers](#logout)).
 2. Clear the token holder.
 3. Dispatch `signedOut` (no reason).
-4. `api.util.resetApiState()`.
+4. `api.util.resetApiState()`. It aborts every request still out; an aborted one is a
+   `kind: 'aborted'` failure, which no hook toasts (`toastRequestFailure`).
 5. The realtime provider sees the status leave `signed-in` and disconnects the socket (RT-13).
 6. Post `{ type: 'signed-out' }` on `BroadcastChannel('relay-auth')`.
 

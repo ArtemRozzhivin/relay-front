@@ -28,6 +28,7 @@ export type RelayQueryError = FetchBaseQueryError & {
 export const CLIENT_ERROR_CODES = {
 	NETWORK_ERROR: 'NETWORK_ERROR',
 	UNKNOWN_ERROR: 'UNKNOWN_ERROR',
+	ABORTED: 'ABORTED',
 } as const;
 
 export type ClientErrorCode =
@@ -120,6 +121,20 @@ function unknownError(
 	};
 }
 
+function abortedError(): RelayError {
+	return {
+		kind: 'aborted',
+		status: null,
+		code: CLIENT_ERROR_CODES.ABORTED,
+		message: UNKNOWN_ERROR_MESSAGE,
+		details: [],
+		requestId: null,
+		retryAfterSeconds: null,
+		receivedAt: null,
+		isCap: false,
+	};
+}
+
 function apiError(
 	status: number,
 	error: ApiError,
@@ -155,6 +170,8 @@ export function isRelayError(value: unknown): value is RelayError {
 export function getRelayError(e: unknown): RelayError {
 	if (isRelayError(e)) return e;
 	if (!isRecord(e)) return unknownError(null, null, null);
+	// What unwrap() rejects with once resetApiState has aborted the request.
+	if (e.name === 'AbortError') return abortedError();
 
 	const { status } = e;
 
