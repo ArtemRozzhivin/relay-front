@@ -168,7 +168,9 @@ the toast below.
   refetches the one job when the refusal says the screen is stale: `409 JOB_ALREADY_FINISHED`,
   `409 JOB_NOT_DEAD_LETTERED`, `404 JOB_NOT_FOUND`. It subscribes to `getJob(id)` only then (a
   table of rows must not send one `GET /jobs/:id` each on mount: they share one rate limit) and
-  forces the request even when the page already holds the job.
+  forces the request even when the page already holds the job, unless a read of it is already out
+  (the subscription's own first read, on a list row): that read is the refetch, and RTK would
+  count a skipped one as a read that ended ([`realtime.md`](realtime.md) R6).
 - **Caps are not timers.** `429 TOO_MANY_UNFINISHED_JOBS` shows the server's `error.message`
   (it names the type and its cap); the buttons stay enabled and nothing is sent again by itself. A
   place frees when a job of that type finishes.

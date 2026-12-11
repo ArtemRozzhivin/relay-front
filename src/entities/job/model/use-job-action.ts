@@ -1,14 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useStore } from 'react-redux';
+import { QueryStatus } from '@reduxjs/toolkit/query';
 
 import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
 import type { Result } from '@/shared/types';
 
+import { jobApi } from '../api/job';
 import { newestJob } from '../lib/newest-job';
 import type { Job } from './job';
 import { useJob } from './use-job';
+
+type GetJobState = Parameters<
+	ReturnType<typeof jobApi.endpoints.getJob.select>
+>[0];
 
 interface UseJobActionReturn<TAction extends string> {
 	job: Job;
@@ -22,9 +29,10 @@ interface UseJobActionReturn<TAction extends string> {
 
 /**
  * The rules a cancel or a retry share: one request at a time, none while a `429` wait runs, the
- * answer shown at once, and one forced `GET /jobs/:id` after a refusal in `staleCodes`. `job` is
- * the newest of the job passed in, the answer and that refetch. `run` resolves `undefined` when it
- * ignores a press. `staleCodes` must keep its identity between renders.
+ * answer shown at once, and one `GET /jobs/:id` after a refusal in `staleCodes`, forced unless a
+ * read of the job is already out. `job` is the newest of the job passed in, the answer and that
+ * read. `run` resolves `undefined` when it ignores a press. `staleCodes` must keep its identity
+ * between renders.
  */
 export function useJobAction<TAction extends string>(
 	job: Job,
@@ -39,11 +47,17 @@ export function useJobAction<TAction extends string>(
 	const { job: refetched, refetch } = useJob(
 		staleJobId === job.id ? job.id : null,
 	);
+	const store = useStore<GetJobState>();
 
 	// After the subscription starts: a job the page already holds must be fetched again, not reused.
 	useEffect(() => {
-		if (refetchRequests > 0) refetch();
-	}, [refetchRequests, refetch]);
+		if (refetchRequests === 0 || staleJobId === null) return;
+		const { status } = jobApi.endpoints.getJob.select(staleJobId)(
+			store.getState(),
+		);
+		// Not on a read already out, its own first one too: RTK counts a skipped refetch as an ended read.
+		if (status !== QueryStatus.pending) refetch();
+	}, [refetchRequests, staleJobId, store, refetch]);
 
 	const run = useCallback(
 		(action: TAction, send: () => Promise<Result<Job>>) =>
