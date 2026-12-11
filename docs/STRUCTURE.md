@@ -155,7 +155,7 @@ src/shared/
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound,
-            #   parseValidationDetails), fetch-error-middleware, optimistic-update;
+            #   parseValidationDetails), fetch-error-middleware;
             # session/: the in-memory token holder, refreshSession, withSessionLock,
             #   the cross-tab channel, sessionEnded;
             # realtime/: createRelaySocket, the socket-status slice, the
@@ -165,7 +165,7 @@ src/shared/
             #   form (applyServerFieldErrors), validation/{email,password,uuid},
             #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
             #   date (format-date, format-relative-time, compare-date,
-            #   format-duration), format-number, get-initials, rtk
+            #   format-duration), format-number, get-initials
             # hooks/: client-only, imported from @/shared/lib/hooks —
             #   use-idempotency-key, use-retry-after-countdown, use-click-outside,
             #   use-debounced-callback, use-debounced-effect

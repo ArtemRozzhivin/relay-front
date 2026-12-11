@@ -5,7 +5,6 @@ export * from './get-initials';
 export * from './jwt';
 export * from './money';
 export * from './query';
-export * from './rtk';
 export * from './url';
 export * from './utils';
 export * from './validation';
