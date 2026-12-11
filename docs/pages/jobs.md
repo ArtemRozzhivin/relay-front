@@ -143,10 +143,14 @@ shown, more to load.", "No jobs to show.").
 - **Data:** `useJobs` (`src/entities/job`) → the `getJobs` infinite query, `GET /jobs` with
   `status`, `type` and `cursor` (the API's default `limit`, 20). It provides `{Job,'LIST'}`. Each
   filter pair is its own cache entry, so a change starts from the first page. Nothing is written.
-- **Live rows (JOBS-04) come with F3.4.** This page has no socket code: the realtime provider
-  (`src/app/providers/realtime-provider.tsx`) runs `applyJobEvent`, which patches a row in place
-  when its status is unchanged and otherwise schedules `{Job,'LIST'}` through the invalidation
-  batcher (one window per loaded page). Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+- **Live rows (JOBS-04).** This page has no socket code: the realtime connection
+  (`src/app/providers/realtime/realtime-connection.ts`) runs `applyJobEvent`, which patches a row
+  in place when its status is unchanged and otherwise (a new status, or a job no loaded list holds)
+  schedules `{Job,'LIST'}` through the invalidation batcher. That tag's window is one second per
+  loaded page of every cached job list (each `getJobs` and `getDeadLetters` entry, added up), and
+  at least one second (`src/app/providers/realtime/invalidation-window.ts`,
+  `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
+  Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** none; the page has no multi-step or irreversible flow.
 - **Gotchas:**
   - The address holds the API's values, not the UI names: `/jobs?status=DEAD_LETTERED&type=import.csv`.

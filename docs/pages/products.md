@@ -183,9 +183,14 @@ A reason shows when the status is hovered or focused in the list, and written ou
   trailing refetch when the gap ends, and none runs if no call came. It awaits
   `useProducts().refetch`, whose promise settles once every loaded page is back or the refetch
   failed, and never rejects. Unmounting cancels a pending trailing refetch.
-- **Live refresh (PROD-11) comes with F3.4.** This page has no socket code: the realtime provider
-  runs `refreshProductsOnJobEvent` (R9), which schedules `{Product,'LIST'}` through the invalidation
-  batcher (one window per loaded page). Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+- **Live refresh (PROD-11).** This page has no socket code: the realtime connection
+  (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
+  which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
+  may write products (any type but Mock job and Charge, or a type the cache doesn't know). That
+  tag's window is one second per loaded page of every cached product list (each `getProducts`
+  entry, added up), and at least one second (`src/app/providers/realtime/invalidation-window.ts`,
+  `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
+  Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** none; the page writes nothing.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each
