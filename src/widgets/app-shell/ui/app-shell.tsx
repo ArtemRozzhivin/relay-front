@@ -39,7 +39,7 @@ export function AppShell({ children }: AppShellProps): JSX.Element {
 				<AppNav className="overflow-x-auto px-3 pb-3" />
 			</aside>
 			<div className="flex min-w-0 flex-1 flex-col">
-				<header className="flex h-14 items-center justify-end gap-3 border-b border-border px-6">
+				<header className="flex min-h-14 flex-wrap items-center justify-end-safe gap-3 border-b border-border px-6 py-2">
 					<ConnectionBadge />
 					<ThemeToggle />
 					<UserMenu />

@@ -38,7 +38,9 @@ export function UserMenu(): JSX.Element | null {
 			<DropdownMenuTrigger asChild>
 				<Button variant="outline" color="secondary" size="sm">
 					<CircleUser aria-hidden="true" />
-					<span className="max-w-48 truncate">{viewer.email}</span>
+					<span className="max-w-48 truncate max-sm:sr-only">
+						{viewer.email}
+					</span>
 					<ChevronDown aria-hidden="true" />
 				</Button>
 			</DropdownMenuTrigger>

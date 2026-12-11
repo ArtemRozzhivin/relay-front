@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +73,20 @@ describe('UserMenu', () => {
 		);
 		expect(signOutItem()).toHaveAccessibleDescription(
 			'Ends your session here and on every other device. Other devices are signed out within 15 minutes.',
+		);
+	});
+
+	it('WHEN the screen is narrower than sm THEN the trigger shows only its icons, and the email stays its name', () => {
+		const email = 'a.very.long.address.for.testing@example.com';
+		renderWithProviders(<UserMenu />, {
+			preloadedState: signedInState(viewer({ email })),
+		});
+
+		const trigger = screen.getByRole('button', { name: email });
+		expect(within(trigger).getByText(email)).toHaveClass(
+			'max-sm:sr-only',
+			'max-w-48',
+			'truncate',
 		);
 	});
 

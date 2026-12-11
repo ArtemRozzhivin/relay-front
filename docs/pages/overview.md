@@ -127,10 +127,12 @@ Every dashboard page sits in the same frame:
   appears only in a dashboard built with test jobs on, never in production.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
-  first time.
+  first time. When the header row doesn't fit (a phone, or a page zoomed in a lot), it wraps onto a
+  second line rather than pushing the badge off the screen.
 - **Theme toggle** — switches between the light and the dark look; screen readers hear it as "Dark
   theme", pressed or not.
-- **User menu** — the account's email; when opened, the email again with the role (User or Admin),
+- **User menu** — the account's email (on a phone-sized screen only an icon, which screen readers
+  still name with the email); when opened, the email again with the role (User or Admin),
   **Account**, and **Sign out (all devices)** with its explanation.
 - **Sign-out warning** — at the top of the page area, above the page, only when a sign-out in this
   tab couldn't finish and the tab came back signed in (for example, reloaded once the dashboard's

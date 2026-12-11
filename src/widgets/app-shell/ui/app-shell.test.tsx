@@ -107,6 +107,14 @@ describe('AppShell', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
+	it('WHEN the header holds more than one row fits THEN it wraps and grows, and never pushes its first item past the left edge', () => {
+		renderShell();
+
+		const header = screen.getByRole('banner');
+		expect(header).toHaveClass('flex-wrap', 'min-h-14', 'justify-end-safe');
+		expect(header).not.toHaveClass('h-14', 'justify-end');
+	});
+
 	it('WHEN the keyboard enters the page THEN the first stop is "Skip to content", which leads to a focusable wrapper around the page', async () => {
 		const user = userEvent.setup();
 		renderShell();
