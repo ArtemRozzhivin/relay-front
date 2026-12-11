@@ -65,6 +65,8 @@ A card titled "Create an account": the Email field, the Password field with the 
 characters.", the message of the last failed attempt, and the **Create account** button. Under the
 form, the "Already have an account? Sign in" link.
 
+The browser tab reads "Create an account · Relay".
+
 ## Fields, filters & statuses
 
 | Name     | Type  | Required | Rules / meaning                                                                                             |

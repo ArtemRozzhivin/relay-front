@@ -59,6 +59,8 @@ since" with the account's creation date when it is known, followed by the note a
 **Sign out** holds the **Sign out (all devices)** button with its explanation underneath. There is
 nothing to edit: no password, email or deletion controls.
 
+The browser tab reads "Account · Relay".
+
 ## Fields, filters & statuses
 
 | Name         | Type   | Required    | Rules / meaning                                                                                                                 |

@@ -28,14 +28,17 @@ this page after signing in.
 - **Steps:** read the list, 100 products at a time, sorted by SKU from A to Z; press **Load more**
   at the bottom for the next 100.
 - **Result:** the next products are added under the ones already shown. **Load more** disappears
-  once the last product is shown. Screen readers hear how many came ("Loaded 100 more."); when it
-  disappears, focus moves to the last row.
+  once the last product is shown. Screen readers hear how many came ("Loaded 100 more.", or "Loaded
+  {n} more. Nothing more to load." once the last came); when it disappears, focus moves to the last
+  row shown (its name, or its status when that has a reason), or to **Clear filter** when nothing
+  matches the filter.
 - **Next:** filter the loaded products, or open one.
 - **Blocked when:** —
 
 ### Filter the loaded products
 
-- **Starts from:** the filter above the list, labelled "Filter the {n} loaded products".
+- **Starts from:** the filter above the list, labelled "Filter the {n} loaded products", with "Only
+  the products loaded on this page are filtered. Load more to filter further." under it.
 - **Goal:** find a product among the ones already on the page.
 - **Steps:** type part of a SKU, a name, a category or a tag. Upper and lower case don't matter.
 - **Result:** only the loaded products that match stay in the list, and "{m} of the {n} loaded
@@ -50,8 +53,8 @@ this page after signing in.
 - **Starts from:** the "No loaded product matches “{text}”" message.
 - **Goal:** get back to every loaded product, or look further.
 - **Steps:** press **Clear filter**, or **Load more** to filter more products.
-- **Result:** the filter empties and every loaded product shows again; or more products are loaded
-  and filtered.
+- **Result:** the filter empties and every loaded product shows again, with keyboard focus back in
+  the filter; or more products are loaded and filtered.
 - **Next:** browse or filter again.
 - **Blocked when:** —
 
@@ -65,7 +68,8 @@ this page after signing in.
   (the full-size picture, in a new tab), its SKU, price, category and tags, image status,
   description, and the reason for anything that failed, written out. When the product failed or is
   pending, the dialog explains when it is tried again.
-- **Next:** close the dialog with its close button, Escape, or a click outside it.
+- **Next:** close the dialog with its close button, Escape, or a click outside it. When it was opened
+  from the product's name, keyboard focus goes back there.
 - **Blocked when:** selecting text in a row doesn't open the product.
 
 ### Import the first catalogue
@@ -88,6 +92,8 @@ how many products there are in total.
 While the page is open, the list reloads by itself within a few seconds whenever an import, an image
 batch or an AI batch finishes successfully; the more pages are loaded, the longer it waits between
 reloads. Thumbnails already on screen don't reload when the list does.
+
+The browser tab reads "Products · Relay".
 
 The notes, word for word:
 
@@ -179,8 +185,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
   failed, and never rejects. Unmounting cancels a pending trailing refetch.
 - **Live refresh (PROD-11) comes with F3.4.** This page has no socket code: the realtime provider
   runs `refreshProductsOnJobEvent` (R9), which schedules `{Product,'LIST'}` through the invalidation
-  batcher (one window per loaded page). On a branch without F3.4 the list changes only on a reload,
-  **Load more**, **Retry** or an expired image. Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+  batcher (one window per loaded page). Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** none; the page writes nothing.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each

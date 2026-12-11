@@ -1127,9 +1127,9 @@ The harness (C10), all from `@/__tests__/test-utils` unless named:
 | The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
 | `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
 
-After each test the setup resets the handlers, the token holder, the in-flight refresh, the socket
-mock and every `vi.stubGlobal`, so stub globals per test. A request no handler answers fails the
-test even when the code catches the error.
+After each test the setup resets the handlers, the token holder, the in-flight refresh, the job
+events kept for a job not yet cached, the socket mock and every `vi.stubGlobal`, so stub globals
+per test. A request no handler answers fails the test even when the code catches the error.
 
 Every answer MSW gives to a Relay API request is also checked against Relay's OpenAPI document,
 kept in `src/shared/api/msw/relay-openapi.json`: the route and method must be published, a success

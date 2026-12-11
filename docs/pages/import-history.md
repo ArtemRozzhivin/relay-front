@@ -29,7 +29,8 @@ this page after signing in.
   older ones.
 - **Result:** the older imports are added under the ones already shown, each with its status.
   **Load more** disappears once the oldest import is shown. Screen readers hear how many came
-  ("Loaded 20 more."); when it disappears, focus moves to the last row.
+  ("Loaded 20 more.", or "Loaded {n} more. Nothing more to load." once the oldest came); when it
+  disappears, focus moves to the last row's **View pipeline** or **View job**.
 - **Next:** open an import's pipeline or job.
 - **Blocked when:** —
 
@@ -75,6 +76,8 @@ there are in total.
 Nothing loads by itself except live news: when an import changes status or a new one starts, the
 list reloads within a few seconds, as on Jobs, and a running pipeline's status is asked for again
 while its jobs report progress. Older imports load only on **Load more**.
+
+The browser tab reads "Imports · Relay".
 
 ## Fields, filters & statuses
 
@@ -143,7 +146,9 @@ names its import for them ("View pipeline for products.csv, started 3 minutes ag
 - **Live updates:** the page has no socket code. The realtime provider's R5 refetches
   `{Job,'LIST'}` (every loaded page) when a job changes status, R8 refetches each cached unfinished
   pipeline on any job event, and every connect invalidates `Job`, `Pipeline` and `Product`
-  ([`docs/specs/realtime.md`](../specs/realtime.md)).
+  ([`docs/specs/realtime.md`](../specs/realtime.md)). A row's first pipeline read that job events
+  or a reconnect overtook is read again while the pipeline is unfinished, up to 3 times
+  (`rereadWhileOvertaken` in `src/entities/pipeline/api/pipeline.ts`); a final pipeline never is.
 - **Spec:** none; the page only reads.
 - **Gotchas:**
   - The pipeline GETs happen only for mounted rows, so the N+1 stays bounded by the loaded rows.

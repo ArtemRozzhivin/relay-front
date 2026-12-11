@@ -30,7 +30,7 @@ Conventions used below:
 ## Progress
 
 - [ ] **F0** · Bootstrap, spikes and Task 0 — serial · G0
-- [ ] **F1** · Contract freeze — G1, after which the shared files are frozen
+- [x] **F1** · Contract freeze — G1, after which the shared files are frozen
 - [ ] **F2** · Session and app shell (build step 1) — G2, the first demo against the API
 - [ ] **F3** · Realtime, jobs list, job details (step 2) — G3
 - [ ] **F4** · New import → pipeline page (step 3) — G4
@@ -519,6 +519,17 @@ F3.7 alone, so PR29 stacks on PR23 (job actions) and PR27 builds on it once PR22
 F4.2 left PR26 (2026-12-07): the products page, the overview and the new-import page all need the
 current-pipeline lookup, so it ships alone first (PR26a) and none of them stacks on PR25's import flow.
 
+What shipped after PR36 (2026-12-09 to 12-10), all merged:
+
+- **PR37** as #52 (`test(e2e): add playwright journeys against the real api`) and #54 (the suite in CI).
+- **PR38** as #50 (page states) and #53 (accessibility).
+- **Outside the map:**
+  - #49: every mocked answer checked against the API's OpenAPI.
+  - #51: `NEXT_PUBLIC_TEST_JOB_TYPES`, after the API put MOCK and CHARGE behind `TEST_JOB_TYPES`.
+  - #55: job and pipeline events that land before an answer or a first read; found by e2e in Firefox.
+  - #56 and #57: two flaky tests.
+- **PR39** is `docs/handover`. **PR40** stays parked on U3, U4.
+
 _Why the freeze is ten PRs (PR05–PR14):_ each holds one or two contracts a reviewer can read on its
 own; a single freeze PR would be the project's largest diff. _Why F3.4 is its own PR:_ it is the
 only task joining lanes J, P, C and A, so PR22 sits above the three entity PRs whose reactions it
@@ -832,14 +843,17 @@ X-PROC-01
     - **Lead:** `next build` type-checks `src/__tests__` too and holds a lockfile: never two builds in
       one worktree at once.
 
-- [ ] **F0.6a · API source stamp and route diff** · lead · deps — · W0, any time (read-only, no stack)
+- [x] **F0.6a · API source stamp and route diff** · lead · deps — · W0, any time (read-only, no stack)
   - `git -C ../relay-api log -1 --format=%h`, `git -C ../relay-api diff --stat 3b0a7de HEAD -- src`
     and the same diff without `-- src` (it shows deploy changes:
     [Deployment facts](#deployment-facts)), for the stamp at `docs/relay/api.md:4` (F1.13).
   - Diff the routes in `relay-api/src/**/*.controller.ts` against api.md's route list.
   - **Accept:** any difference → the discrepancy protocol, folded into F1.13.
+  - **Superseded (2026-12-10):** the route diff is now continuous. `src/shared/api/msw/relay-openapi.json`
+    is the API's own `/docs/openapi.json`, every mocked answer in the unit tests is checked against
+    it (#49), and `npm run contract:update` refreshes it.
 
-- [ ] **F0.6 · Ground truth against the running API** · lead · deps F0.2 · runs beside F0.3–F0.5 (writes nothing in the repo) · needs the user's API stack · the one F0 task that may stay open past G0; G1 needs it (or the waiver in G1)
+- [x] **F0.6 · Ground truth against the running API** · lead · deps F0.2 · runs beside F0.3–F0.5 (writes nothing in the repo) · needs the user's API stack · the one F0 task that may stay open past G0; G1 needs it (or the waiver in G1)
   - `curl -s localhost:3000/health`; the CORS preflight; a real `GET /jobs` with
     `Origin: http://localhost:3001` shows `Access-Control-Expose-Headers` with `X-Request-Id` and
     `Retry-After` (`relay-api/src/configure-app.ts:49`).
@@ -855,14 +869,18 @@ X-PROC-01
     If refused, tell the user now (IMPORT-20, R2). Not blocking before G4.
   - **Accept:** IMPORT-20 (early); R1, R2 answered. Any difference → the discrepancy protocol; F1.13
     folds it in before G1.
+  - **Superseded (2026-12-10):** the contract check (#49) holds the answers' shapes against the API's
+    OpenAPI document, and the e2e suite (#52, #54) drives the real stack in three browsers, the
+    browser's CORS and the bucket upload included. The bucket CORS answer came on 2026-12-05 (the
+    preflight from `:3001` answers 200).
 
 ### Done when (G0)
 
-- [ ] Task 0 items 1–5, 8, 9, 11–13, 15, 16 ticked in `docs/relay/README.md` by the lead (6, 7, 10,
+- [x] Task 0 items 1–5, 8, 9, 11–13, 15, 16 ticked in `docs/relay/README.md` by the lead (6, 7, 10,
       14 at G1)
-- [ ] The four checks pass on the whole tree; `npm run build` passes with `.env.local`
-- [ ] Spikes S1–S3 answered and recorded; the `@x` question answered
-- [ ] **Demo:** `npm run dev` serves `:3001`; the F0.6a route diff is empty or queued for F1.13; if
+- [x] The four checks pass on the whole tree; `npm run build` passes with `.env.local`
+- [x] Spikes S1–S3 answered and recorded; the `@x` question answered
+- [x] **Demo:** `npm run dev` serves `:3001`; the F0.6a route diff is empty or queued for F1.13; if
       the stack is up, the CORS preflight passes or the user has been told what to set; the bucket
       CORS answer is known, or the user has been told it is pending (it must be known by G4)
 
@@ -1392,7 +1410,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
 
 ### Done when (G2)
 
-- [ ] Gate checks pass; login, register and overview are in the docs index
+- [x] Gate checks pass; login, register and overview are in the docs index
 - [ ] **Demo:** register a new address → signed in, the menu shows email and role · reload → loader,
       still signed in, one `/api/session/refresh` · two tabs reloaded together → neither signed out ·
       sign out in one tab → the other goes to `/login` · wrong password → the exact copy · `/jobs`
@@ -1545,7 +1563,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 
 ### Done when (G3)
 
-- [ ] Gate checks pass; jobs and job-details in the index; `job-actions.md` and `realtime.md` match
+- [x] Gate checks pass; jobs and job-details in the index; `job-actions.md` and `realtime.md` match
       the code
 - [ ] **Demo** (`TOKEN` from a `curl` login of the same account): `POST /jobs` a MOCK
       (`durationMs: 20000, steps: 10`) → the row appears on `/jobs` within about a second and
@@ -1688,9 +1706,10 @@ Gate **G4**.
   - **Docs:** `docs/pages/pipeline.md` (PDOC-07, `partial`; specs pipeline, job-actions), with the
     AI cost left out when the scan can't reach the pipeline's start under Known limitations.
 
-- [ ] **F4.9 · Demo kit** (U16: yes, 2026-12-04) · lane P · deps F4.8 · W5 · ⚠ `cypress/fixtures/**`
-  - **Files:** `docs/demo.md`, `cypress/fixtures/demo/{catalog,fix}.csv`.
-  - **Needs the user:** the **local** worker started with `FAKE_LLM_DIRECTIVES=true`
+- [ ] **F4.9 · Demo kit** (U16: yes, 2026-12-04) · lane P · deps F4.8 · W5 · ⚠ `docs/demo/**`
+  - **Files:** `docs/demo.md`, `docs/demo/{catalog,fix}.csv`.
+  - **Needs the user:** the **local** worker started with `LLM_PROVIDER=fake FAKE_LLM_DIRECTIVES=true`
+    (the directive works only on the fake model, which also keeps the run off the real key)
     (`relay-api/src/config/env.schema.ts:92-94` marks it test-only). The user sets it; the lead asks
     before the run and never edits `relay-api` or its `.env`.
   - **Build:** the three-minute script, run on that worker: `catalog.csv`
@@ -1705,10 +1724,13 @@ Gate **G4**.
     without it.
   - **Accept:** demo value for G4 (no requirement ID). Returns a README line linking `docs/demo.md`;
     the lead adds it (`README.md` is lead-owned).
+  - **Status (2026-12-10):** `catalog.csv` (100 `DEMO-` products, `[llm:down]` on one) and `fix.csv`
+    are drafted on `docs/demo-kit`, not committed. The run waits for the user's worker restarted with
+    the two variables above and an OK for a throwaway rehearsal account.
 
 ### Done when (G4)
 
-- [ ] Gate checks pass; new-import and pipeline in the index; `csv-import.md` and `pipeline.md` match
+- [x] Gate checks pass; new-import and pipeline in the index; `csv-import.md` and `pipeline.md` match
       the code
 - [ ] **Demo:** the sample, "Import and enrich" → the pipeline page, stages move live to Completed ·
       a semicolon CSV is refused before any `POST /uploads` · a second "Import and enrich" while one
@@ -1767,7 +1789,7 @@ the caps and the 10-a-minute bulk limit.
 
 ### Done when (G5)
 
-- [ ] Gate checks pass; failed-jobs in the index
+- [x] Gate checks pass; failed-jobs in the index
 - [ ] **Demo:** three MOCKs `{ durationMs: 60000, steps: 2, failureRate: 1 }` with `maxAttempts: 1`
       (each run fails at step 2, about 60 s in; the default 10 ms would put a retried job back on
       the list at once) → `/failed` shows them under "Gave up after retries", count 3 · Retry one →
@@ -1827,7 +1849,7 @@ paging through everything.
 
 ### Done when (G6)
 
-- [ ] Gate checks pass; products in the index
+- [x] Gate checks pass; products in the index
 - [ ] **Demo:** after G4, `/products` lists products in sku order with thumbnails, categories, tags ·
       another import → "Processing", then rows refresh live · thumbnails don't flash on refetch ·
       Load more appends · no `<img src>` points at a seller's `imageUrl`
@@ -1884,7 +1906,7 @@ with "Sign out (all devices)".
 
 ### Done when (G7)
 
-- [ ] Gate checks pass; api-keys and account in the index
+- [x] Gate checks pass; api-keys and account in the index
 - [ ] **Demo:** create a key, Copy works, the dialog warns · close → secret gone, "New key" disabled ·
       `curl -H "Authorization: Bearer <secret>" :3000/jobs?limit=1` → 200 · revoke → the same `curl`
       → 401 · `/settings` shows email and role; sign-out works
@@ -1912,7 +1934,7 @@ quick actions.
 
 ### Done when (G8)
 
-- [ ] Gate checks pass; overview doc updated in the index
+- [x] Gate checks pass; overview doc updated in the index
 - [ ] **Demo:** during an import `/` shows the running pipeline live and activity fills · the failed
       count matches `/failed` · a brand-new account shows every empty state and no zero-filled cards
 
@@ -1968,7 +1990,7 @@ below it ([Branch model](#branch-model)).
 
 ### Done when (G9)
 
-- [ ] Gate checks pass; each built page in the index with its nav entry merged
+- [x] Gate checks pass; each built page in the index with its nav entry merged
 - [ ] **Demo:** a MOCK with `failureRate: 0.5` shows retries · the same CHARGE twice is deduplicated ·
       import history lists the G4 imports · admin (promoted account): dry run, then revoke by
       email
@@ -1985,30 +2007,32 @@ clear list of what deploying needs.
 
 ### Tasks
 
-- [ ] **F10.1 · Cypress e2e against the real API** · lane T · deps G5 (G7 for keys) · W6 · ⚠ `cypress/**`
-  - **Files:** `cypress/e2e/{session,jobs,failed,api-keys,import}.cy.ts`, `cypress/support/**`,
-    `cypress.config.ts`, `.gitignore` (`cypress.env.json`), README e2e section, `.env.example` (a
-    commented block naming the `CYPRESS_*` variables and saying they are exported in the shell or put
-    in `cypress.env.json`: Cypress doesn't read `.env.local`).
-  - **Build:** a `signIn` command via `cy.request('POST', '/api/session/login', …)` with
-    `headers: { Origin: Cypress.config('baseUrl') }` and a why-comment (`cy.request` is sent from
-    Node with no `Origin`, which F2.1 refuses), once per spec with
-    `testIsolation: false` (no `cy.session()`: refresh tokens are single-use, R4); credentials from
-    `CYPRESS_RELAY_EMAIL` / `CYPRESS_RELAY_PASSWORD`; API setup with the access token;
-    `import.cy.ts` only when `CYPRESS_RUN_IMPORT=1` (spends slips); `cy.intercept` only to force rare
-    failures.
-  - **Accept:** X-TEST-01 (e2e); U6.
-  - **Docs:** README: API stack, the account, env, optional `RATE_LIMITS=false` (the user's choice).
-  - **Verify:** `npx cypress run` with the stack up, by the lead.
+- [x] **F10.1 · Playwright e2e against the real API** · lane T · deps G5 (G7 for keys) · W6 · ⚠ `e2e/**`
+  - **Changed (2026-12-09):** Playwright instead of Cypress, to run Firefox and WebKit as well as
+    Chromium ([ADR 0006](adr/0006-playwright-for-e2e.md)). Shipped as #52 (the journeys and the axe
+    audit) and #54 (the suite in GitHub Actions against a Relay stack built from `relay-api`).
+  - **Files:** `playwright.config.ts`, `e2e/*.spec.ts`, `e2e/support/**`, `e2e/stack/**`,
+    `.github/workflows/e2e.yml`, the README e2e section, the `E2E_*` block in `.env.example`.
+  - **Build:** a fresh account per test (`POST /auth/register`), signed in through
+    `/api/session/login` with an `Origin` header; no shared storage state (refresh tokens are
+    single-use, R4); `page.route` only for rare failures; the import journey only with
+    `E2E_RUN_IMPORT=1` (it spends upload slips); axe (WCAG 2.2 AA) on every screen in both themes,
+    in Chromium.
+  - **Accept:** X-TEST-01 (e2e); U6 (a fresh account per test; `RATE_LIMITS=false` on the local API).
+  - **Verify:** `npm run e2e` with the stack up (the API with `RATE_LIMITS=false` and
+    `TEST_JOB_TYPES=true`, the worker with `LLM_PROVIDER=fake`); CI runs it on every pull request
+    and on `main`.
 
-- [ ] **F10.2 · States and accessibility sweep** · lead + micro-tasks · deps G8 · W6
+- [x] **F10.2 · States and accessibility sweep** · lead + micro-tasks · deps G8 · W6
   - **Build:** per page, loading / empty / error with reference / not-found / 429 against its page doc;
     keyboard-only paths (sign-in, filters, Load more, drop zone, modals, tabs); visible focus;
     labels; badges never colour-only; both themes. Each finding → a micro-task in the owning slice,
     committed on PR38's branch as its own `fix(<scope>)` commit.
+  - **Shipped (2026-12-10)** as two PRs: #50 (states, S-01..S-09) and #53 (accessibility, 23
+    findings), with axe in the e2e suite holding every screen at zero WCAG 2.2 AA violations.
   - **Accept:** X-A11Y-01, X-STATE-01..04, X-STYLE-01.
 
-- [ ] **F10.3 · Docs sweep and notes for the user** · lead · deps F10.1, F10.2
+- [x] **F10.3 · Docs sweep and notes for the user** · lead · deps F10.1, F10.2
   - **Build:** page docs match pages, index complete; Task 0 all ticked; README and
     `docs/SCRIPTS.md` current; `CLAUDE.md` reflects final conventions; ADR index; CCR log closed;
     every PR in the [PR map](#pr-map) merged, open for review, or parked with its reason; one
@@ -2028,11 +2052,30 @@ clear list of what deploying needs.
 
 ### Done when (G10)
 
-- [ ] Gate checks and `npm run build` pass; `npx cypress run` passes against the local stack
+- [x] Gate checks and `npm run build` pass; `npm run e2e` passes against the local stack and in CI
+      (on `main`, 2026-12-10: 109 passed in Chromium, Firefox and WebKit)
 - [ ] Every ID in the [coverage index](#requirement-coverage-index) is met, or marked rejected
       (with its L#) or blocked; every page doc is `real` or `partial` with its
       limitations
-- [ ] The user has the notes and the open decisions; F10.4 is done or explicitly parked
+- [x] The user has the notes and the open decisions; F10.4 is done or explicitly parked (parked on
+      U3, U4)
+
+### Demos: what e2e covers and what is checked by hand
+
+Each gate's demo stays unticked until someone runs its manual part. The e2e suite repeats the rest on
+every pull request, in Chromium, Firefox and WebKit, against a real Relay stack.
+
+| Gate | In e2e (`e2e/*.spec.ts`)                                                                                                                                                                                                                                           | Not in e2e: check by hand                                                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G2   | `session`: register → signed in, the menu's email and role · reload stays signed in · sign-out in one tab → the other on `/login` · the wrong-password copy · `/jobs` signed out → sign-in and back · Relay unreachable → Retry recovers · sign out of all devices | two tabs reloaded together · one `/api/session/refresh` per reload · `relay_rt` is `HttpOnly` and `localStorage` empty                                                       |
+| G3   | `jobs`: a MOCK sent through the API appears and reaches Done live · details follow it to Done · Cancel → Cancelled · Retry runs a failed job again · the connection drops → Reconnecting… → Live with the missed jobs                                              | "Attempt n of 3" with Retrying between · `/jobs?status=DEAD_LETTERED` survives a reload · `/jobs/not-a-uuid` → not found                                                     |
+| G4   | `import` (`E2E_RUN_IMPORT=1`): the sample with "Import and enrich" → stages Completed live, products with thumbnails, listed on Imports and the overview · a mostly-bad import fails, Start over queues it again                                                   | a semicolon CSV refused before upload · a second import disabled while one runs · "Import only" report download · the worker stopped 40 s mid-pipeline · the demo kit (F4.9) |
+| G5   | `failed`: mocks that fail for good grouped under their reason with the count · Retry one → it leaves the list · Retry all → every failed job of the tab retried                                                                                                    | a date window survives a reload · no repeated dry runs on filter changes                                                                                                     |
+| G6   | `import`: products with thumbnails after an import                                                                                                                                                                                                                 | sku order · "Processing" then a live refresh on another import · no thumbnail flash · Load more · no `<img>` at a seller's `imageUrl`                                        |
+| G7   | `api-keys`: the secret once, Copy, gone on close · a script calls Relay with the key and its job shows · a revoked key refused                                                                                                                                     | "New key" disabled while a key is active · `/settings` email, role and sign-out                                                                                              |
+| G8   | `overview`: recent activity and the failed count, live, no pipeline yet · `import`: the overview lists the import                                                                                                                                                  | the running pipeline live during an import · a brand-new account's empty states                                                                                              |
+| G9   | `playground`: a failing MOCK through its retry to Failed · the same request again → the same job · a CHARGE sent twice charges once · `admin` (CI's promoted account): a USER refused; filter by email and revoke                                                  | a MOCK with `failureRate: 0.5` showing retries · the admin dry run's count                                                                                                   |
+| All  | `a11y`: axe, WCAG 2.2 AA, every screen in both themes: no violation                                                                                                                                                                                                | VoiceOver on the announcers · focus rings and borders in both themes · 320 px width · Safari scrolling                                                                       |
 
 ---
 
@@ -2288,18 +2331,35 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md:677-683`
 
 The lead appends a row for each accepted CCR.
 
-| CCR        | Date       | Contract / file          | Change                                                                                                                                                                     | Requested by | Consumers told              |
-| ---------- | ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------- |
-| CCR-W1a-1  | 2026-12-04 | C1 `shared/types`        | `Result<T>` is `{ ok, data } \| { ok, error }`; `RelayError.code` always a string (`NETWORK_ERROR`, `UNKNOWN_ERROR` for non-API kinds); `getErrorMessage` options optional | F1.11        | F1.2, F1.12 (briefs)        |
-| CCR-W1a-2  | 2026-12-04 | C3 `api.md` caps row     | Cap copy per code (domain.md §8); a place frees on job/pipeline finish, key revoke, or a slip turning 24 h old                                                             | F1.1         | F1.13 (applied by the lead) |
-| CCR-W1a-3  | 2026-12-04 | C9 `safeReturnPath`      | Also refuses `/\\host` and control characters                                                                                                                              | F1.6         | F1.2, F2.3, F2.4            |
-| CCR-W1a-4  | 2026-12-04 | C9 `shared/lib/utils.ts` | `cn` knows the `text-body-*` sizes (`extendTailwindMerge`)                                                                                                                 | F1.3         | F1.2                        |
-| CCR-W1a-5  | 2026-12-04 | C7 re-auth               | Remember the request's token; the resend's answer is final; the L9 per-tab queue                                                                                           | F1.6         | F1.7                        |
-| CCR-W1a-6  | 2026-12-04 | C8 batcher               | `flush(extraTags?)`, one dispatch; F3.4's connect uses it                                                                                                                  | F1.6         | F1.8, F3.4                  |
-| CCR-W1a-7  | 2026-12-04 | F2.1 handlers            | Refresh without a cookie → 401 `INVALID_REFRESH_TOKEN`; Login with no answer → 503                                                                                         | F1.13        | F2.1                        |
-| CCR-W1a-8  | 2026-12-04 | L1 lint guard            | The `session-server` override ignores its test files (they need `@/shared/api/msw`)                                                                                        | F1.11        | F1.11, F2.1                 |
-| CCR-W1a-9  | 2026-12-04 | F2.3 proactive refresh   | Timed from receipt over `exp − iat`, a half-life floor; never `exp` vs the browser clock                                                                                   | F1.6         | F2.3                        |
-| CCR-W1a-10 | 2026-12-04 | F3.5                     | `ROUTING_PATH.JOB_DETAILS(id)`, the name F1.1 froze                                                                                                                        | F1.1         | F3.5                        |
+| CCR        | Date       | Contract / file                            | Change                                                                                                                                                                     | Requested by | Consumers told              |
+| ---------- | ---------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------- |
+| CCR-W1a-1  | 2026-12-04 | C1 `shared/types`                          | `Result<T>` is `{ ok, data } \| { ok, error }`; `RelayError.code` always a string (`NETWORK_ERROR`, `UNKNOWN_ERROR` for non-API kinds); `getErrorMessage` options optional | F1.11        | F1.2, F1.12 (briefs)        |
+| CCR-W1a-2  | 2026-12-04 | C3 `api.md` caps row                       | Cap copy per code (domain.md §8); a place frees on job/pipeline finish, key revoke, or a slip turning 24 h old                                                             | F1.1         | F1.13 (applied by the lead) |
+| CCR-W1a-3  | 2026-12-04 | C9 `safeReturnPath`                        | Also refuses `/\\host` and control characters                                                                                                                              | F1.6         | F1.2, F2.3, F2.4            |
+| CCR-W1a-4  | 2026-12-04 | C9 `shared/lib/utils.ts`                   | `cn` knows the `text-body-*` sizes (`extendTailwindMerge`)                                                                                                                 | F1.3         | F1.2                        |
+| CCR-W1a-5  | 2026-12-04 | C7 re-auth                                 | Remember the request's token; the resend's answer is final; the L9 per-tab queue                                                                                           | F1.6         | F1.7                        |
+| CCR-W1a-6  | 2026-12-04 | C8 batcher                                 | `flush(extraTags?)`, one dispatch; F3.4's connect uses it                                                                                                                  | F1.6         | F1.8, F3.4                  |
+| CCR-W1a-7  | 2026-12-04 | F2.1 handlers                              | Refresh without a cookie → 401 `INVALID_REFRESH_TOKEN`; Login with no answer → 503                                                                                         | F1.13        | F2.1                        |
+| CCR-W1a-8  | 2026-12-04 | L1 lint guard                              | The `session-server` override ignores its test files (they need `@/shared/api/msw`)                                                                                        | F1.11        | F1.11, F2.1                 |
+| CCR-W1a-9  | 2026-12-04 | F2.3 proactive refresh                     | Timed from receipt over `exp − iat`, a half-life floor; never `exp` vs the browser clock                                                                                   | F1.6         | F2.3                        |
+| CCR-W1a-10 | 2026-12-04 | F3.5                                       | `ROUTING_PATH.JOB_DETAILS(id)`, the name F1.1 froze                                                                                                                        | F1.1         | F3.5                        |
+| CCR-5      | 2026-12-04 | C9 `public-api-url.ts`                     | Drops the dead `''` fallback                                                                                                                                               |
+| CCR-F1.7-1 | 2026-12-05 | `shared/config/realtime.ts`                | `REFRESH_CLIENT_TIMEOUT_MS` (15 s) and `AbortSignal.timeout` on the refresh fetch; `session.md` §6                                                                         |
+| CCR-F2.2-2 | 2026-12-06 | `email.ts`                                 | **Not applied:** waits for relay-api's own email rule to change                                                                                                            |
+| CCR-F7.1   | 2026-12-06 | the store's DevTools                       | **Deferred:** an `actionSanitizer` hiding a new key's secret from Redux DevTools (security review)                                                                         |
+| CCR-F6.3   | 2026-12-07 | `ProductThumbnail`                         | A size prop, so the product modal shows the medium and large images                                                                                                        |
+| CCR-F7.4   | 2026-12-07 | `ROLE_LABELS`                              | Moved to `entities/session`                                                                                                                                                |
+| CCR-2      | 2026-12-07 | `session.md` §7                            | The revoked-session copy and where it shows (`/login`)                                                                                                                     |
+| CCR-F5.2   | 2026-12-07 | `dead-letter-redrive.md`, `job-actions.md` | The redrive decisions and `onRunningChange`; the list warning note                                                                                                         |
+| CCR-F2-2   | 2026-12-07 | shell tests                                | Reworked for the new session gate                                                                                                                                          |
+| CCR-F6.3b  | 2026-12-08 | `useProducts`                              | `refetch` returns a Promise, dropping the page's second subscription                                                                                                       |
+| CCR-C8     | 2026-12-08 | C8, `realtime.md`                          | The socket's refresh at most once per 15 s per connection, backing off 5 → 60 s, skipped when the token changed since the handshake                                        |
+| CCR-F9.3   | 2026-12-08 | nav items                                  | The admin entry, shown to `ADMIN` only                                                                                                                                     |
+| CCR-F8.1   | 2026-12-08 | `useCurrentPipeline`                       | Also returns the import job                                                                                                                                                |
+| CCR-S1     | 2026-12-09 | `@/shared/lib/hooks`                       | Exports the 429 wait hook the pages share                                                                                                                                  |
+| CCR-S3     | 2026-12-09 | `RelayError`                               | **Deferred:** `receivedAt`, so a remount doesn't restart a cached 429's wait                                                                                               |
+
+Closed at F10.3 (2026-12-10). Open from it: CCR-F2.2-2, CCR-F7.1 and CCR-S3, in the notes for the user.
 
 ---
 
