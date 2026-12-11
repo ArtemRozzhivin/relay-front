@@ -8,7 +8,8 @@ Query cache or turned into batched refetches. It is complex because delivery is 
 of order, the event says neither which type of job it is nor which pipeline it belongs to, and
 every refetch spends a per-route rate limit that all of the account's tabs share.
 
-The socket is a hint and `GET` is the truth (`docs/relay/README.md:92-93`). What the API sends is in
+The socket is a hint and `GET` is the truth (rule 8 of
+[`docs/relay/README.md`](../relay/README.md#rules-that-hold-everywhere)). What the API sends is in
 [`integration.md` §2](../relay/integration.md#2-realtime); this spec is the contract four lanes
 code against (L23): the transport (F1.8), the job merge (F3.3), the pipeline and product reactions
 (F4.1, F6.1) and the provider (F3.4). Why the socket is treated as a cache hint:
@@ -32,7 +33,7 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
 
 - The session is `signed-in` and the token holder has an access token ([`session.md`](session.md)).
 - `NEXT_PUBLIC_API_URL` names the API; the socket connects there directly, never through a Next
-  rewrite (`docs/relay/integration.md:168-171`).
+  rewrite ([`integration.md` §2](../relay/integration.md#2-realtime), "What the dashboard does").
 - The API's `CORS_ORIGINS` holds the dashboard's origin: it applies to socket.io's polling requests,
   which is how a connection starts (`relay-api/src/configure-app.ts:53, 58-77`).
 
@@ -40,11 +41,14 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
 
 ### 1. Lifecycle
 
-1. **The session becomes `signed-in`** → the realtime provider (`src/app/providers`, F3.4) creates
-   the socket with `createRelaySocket()` (F1.8):
+1. **The session becomes `signed-in`** → the realtime provider (`src/app/providers`, F3.4) loads
+   its runtime ([Provider](#provider)) and creates the socket with `createRelaySocket()` (F1.8):
    `io(NEXT_PUBLIC_API_URL + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) => cb({ token: getAccessToken() }), autoConnect: false })`.
    The namespace is `/events` (`relay-api/src/events/events.gateway.ts:27`); the path and
    transports stay the defaults (polling, then WebSocket) and `withCredentials` stays off (RT-01).
+   socket.io reads a path in the URL as the namespace, so `src/shared/config/env.ts` takes only an
+   origin for `NEXT_PUBLIC_API_URL`: an API under a prefix would get "Invalid namespace" and stay
+   Offline.
    `auth` is a function, so every handshake reads the **current** token, the one after a refresh
    included (RT-02; socket.io-client calls it on every open,
    `node_modules/socket.io-client/build/esm/socket.js:405-414`).
@@ -79,9 +83,8 @@ room from the verified token (`relay-api/src/events/events.gateway.ts:76-78`) (R
 
 ### 2. Connection states → the badge
 
-The status slice (`src/shared/api/realtime/socket-status.slice.ts`, F1.8) holds one of five states
-and `since`, when it last changed. The badge in the header (F2.6) shows a label for three of them
-(U9a, SHELL-02):
+The status slice (`src/shared/api/realtime/socket-status.slice.ts`, F1.8) holds one of five states.
+The badge in the header (F2.6) shows a label for three of them (U9a, SHELL-02):
 
 | State          | Badge             | Means                                                                                                               |
 | -------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -102,20 +105,21 @@ the 30 s mark.
 socket.io-client 4.8 emits connection events on two objects. `reconnect_*` fire **only on the
 Manager** (`socket.io`), never on the socket: a listener on the socket for them never runs.
 
-| Event               | Emitted on            | When                                                                                                                                                                                                                                                                                                 | Effect                                                                                   |
-| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `connect`           | socket                | The handshake was accepted (first and every reconnect)                                                                                                                                                                                                                                               | `live`; `flush(['Job','Pipeline','Product'])`, one invalidation                          |
-| `disconnect`        | socket                | The connection dropped. With `socket.active` true (`transport close`, `ping timeout`, …) the Manager reconnects by itself (`socket.js:155-174`)                                                                                                                                                      | `reconnecting`                                                                           |
-| `disconnect`        | socket                | Reason `io server disconnect`: the server dropped the socket; it won't reconnect by itself (`socket.js:612-615`). The API does so only for a connection that reached the gateway without a user (`relay-api/src/events/events.gateway.ts:67-74`), which its handshake check prevents; handled anyway | `reconnecting`; the provider calls `connect()` after `SOCKET_UNAVAILABLE_RETRY_MS` (5 s) |
-| `disconnect`        | socket                | Reason `io client disconnect`: our own `disconnect()` on sign-out, emitted only if the socket was connected (`socket.js:647-658`)                                                                                                                                                                    | none: the provider has already set `idle` and removed its listeners                      |
-| `connect_error`     | socket                | The handshake was refused, or the transport failed while not connected                                                                                                                                                                                                                               | [§4](#4-connect_error)                                                                   |
-| `reconnect_attempt` | Manager (`socket.io`) | Before each retry (`manager.js:333`)                                                                                                                                                                                                                                                                 | re-derive (`reconnecting`, or `connecting` before the first `connect`)                   |
-| `reconnect_error`   | Manager               | A retry failed (`manager.js:341`)                                                                                                                                                                                                                                                                    | none: the 30 s mark decides `offline`                                                    |
-| `reconnect_failed`  | Manager               | Out of attempts (`manager.js:322-325`). With the defaults, never: attempts are unlimited, backoff 1 s to 5 s with ±50 % jitter (`manager.js:22-25`)                                                                                                                                                  | `offline` (a fallback only)                                                              |
-| `reconnect`         | Manager               | The transport reopened (`manager.js:365`). The namespace handshake comes after it and may still be refused                                                                                                                                                                                           | none: only the socket's `connect` means `live`                                           |
+| Event               | Emitted on            | When                                                                                                                                                                                                                                                                                                 | Effect                                                                                       |
+| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `connect`           | socket                | The handshake was accepted (first and every reconnect)                                                                                                                                                                                                                                               | `live`; `flush(['Job','Pipeline','Product'])`, one invalidation                              |
+| `disconnect`        | socket                | The connection dropped. With `socket.active` true (`transport close`, `ping timeout`, …) the Manager reconnects by itself (`socket.js:155-174`)                                                                                                                                                      | `reconnecting`                                                                               |
+| `disconnect`        | socket                | Reason `io server disconnect`: the server dropped the socket; it won't reconnect by itself (`socket.js:612-615`). The API does so only for a connection that reached the gateway without a user (`relay-api/src/events/events.gateway.ts:67-74`), which its handshake check prevents; handled anyway | `reconnecting`; the provider calls `connect()` after the backoff (§4: 5 s, doubling to 60 s) |
+| `disconnect`        | socket                | Reason `io client disconnect`: our own `disconnect()` on sign-out, emitted only if the socket was connected (`socket.js:647-658`)                                                                                                                                                                    | none: the provider has already set `idle` and removed its listeners                          |
+| `connect_error`     | socket                | The handshake was refused, or the transport failed while not connected                                                                                                                                                                                                                               | [§4](#4-connect_error)                                                                       |
+| `reconnect_attempt` | Manager (`socket.io`) | Before each retry (`manager.js:333`)                                                                                                                                                                                                                                                                 | re-derive (`reconnecting`, or `connecting` before the first `connect`)                       |
+| `reconnect_error`   | Manager               | A retry failed (`manager.js:341`)                                                                                                                                                                                                                                                                    | re-derive (the 30 s mark decides `offline`)                                                  |
+| `reconnect_failed`  | Manager               | Out of attempts (`manager.js:322-325`). With the defaults, never: attempts are unlimited, backoff 1 s to 5 s with ±50 % jitter (`manager.js:22-25`)                                                                                                                                                  | `offline` (a fallback only)                                                                  |
+| `reconnect`         | Manager               | The transport reopened (`manager.js:365`). The namespace handshake comes after it and may still be refused                                                                                                                                                                                           | none: only the socket's `connect` means `live`                                               |
 
 Paths are under `node_modules/socket.io-client/build/esm/` (4.8.4, the version installed; the
-server runs 4.8 too, `relay-api/package.json:66`, `docs/relay/integration.md:128`).
+server runs 4.8 too, `relay-api/package.json:66`,
+[`integration.md` §2](../relay/integration.md#2-realtime)).
 
 ### 4. `connect_error`
 
@@ -136,10 +140,14 @@ server runs 4.8 too, `relay-api/package.json:66`, `docs/relay/integration.md:128
      - **`'signed-out'`** → clear the token and `sessionEnded({ reason: 'expired' })`; the
        session's change of status then tears the socket down ([§1](#1-lifecycle) step 6).
      - **`'unavailable'`** → `socket.connect()` after the backoff.
-  4. **The backoff** waits `SOCKET_UNAVAILABLE_RETRY_MS` (5 s), then doubles each time (10 s,
-     20 s, 40 s) up to 60 s (`src/app/providers/realtime/config.ts`). Every `connect` resets the
-     backoff and the 15 s limit. So a handshake that keeps being refused costs a refresh at most
-     every 15 s, and about one a minute once the backoff reaches 60 s.
+  4. **The backoff** waits `SOCKET_UNAVAILABLE_RETRY_MS` (5 s), then multiplies by
+     `SOCKET_RETRY_FACTOR` (2) each time (10 s, 20 s, 40 s) up to `SOCKET_RETRY_MAX_MS` (60 s), all
+     in `src/shared/config/realtime.ts`. A connection that stays up for `SOCKET_STABLE_AFTER_MS`
+     (10 s) resets the backoff and the 15 s limit when it drops; one dropped sooner leaves both as
+     they were. So a handshake that keeps being refused costs a refresh at most every 15 s, and
+     about one a minute once the backoff reaches 60 s; and a server that accepts the socket and
+     drops it at once is retried after 5, 10, 20, 40 s, then every 60 s, each `connect`
+     refetching what is on screen once, never in a loop every 5 s.
 - **Any other message** (`xhr poll error`, `websocket error`, `timeout`; an origin missing from the
   API's `CORS_ORIGINS` looks like this too): the Manager keeps retrying with backoff
   (`socket.js:435-438`, `manager.js:318-355`). The provider does nothing but re-derive the state.
@@ -197,7 +205,7 @@ The connection status ([§2](#2-connection-states--the-badge) for the labels):
 | `idle`                                  | the session becomes `signed-in`                                                         | `connecting`                     | socket and batcher created; listeners on the socket and the Manager; `connect()`; 30 s mark starts                            |
 | `connecting`, `reconnecting`, `offline` | socket `connect`                                                                        | `live`                           | 30 s mark cleared; `flush(['Job','Pipeline','Product'])`: one invalidation                                                    |
 | `live`                                  | socket `disconnect` with `socket.active`                                                | `reconnecting`                   | 30 s mark starts                                                                                                              |
-| `live`                                  | socket `disconnect`, `io server disconnect`                                             | `reconnecting`                   | 30 s mark starts; `connect()` after 5 s                                                                                       |
+| `live`                                  | socket `disconnect`, `io server disconnect`                                             | `reconnecting`                   | 30 s mark starts; `connect()` after the backoff ([§4](#4-connect_error))                                                      |
 | `connecting`, `reconnecting`            | `connect_error 'unauthorized'`                                                          | unchanged                        | [§4](#4-connect_error): `connect()` now, a refresh (at most one per 15 s), `connect()` after the backoff, or the session ends |
 | `connecting`, `reconnecting`            | another `connect_error`, `reconnect_attempt`, `reconnect_error`                         | unchanged (re-derived)           | none                                                                                                                          |
 | `connecting`, `reconnecting`            | the 30 s mark, `navigator.onLine === false`, the window's `offline`, `reconnect_failed` | `offline`                        | none                                                                                                                          |
@@ -219,7 +227,8 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
   each sends the event built from the row its own write returned
   (`relay-api/src/jobs/api/jobs.service.ts:416-421`,
   `relay-api/src/jobs/engine/job-context.factory.ts:322-325`), so events can arrive out of order
-  (`docs/relay/integration.md:160-162`); `updatedAt` has millisecond precision on the wire
+  ([`integration.md` §2](../relay/integration.md#2-realtime)); `updatedAt` has millisecond
+  precision on the wire
   (`relay-api/src/jobs/events/job-events.ts:33`), so two writes can tie._
 - **R2 · Absent means null.** A copy takes `status`, `attempts`, `updatedAt`,
   `result: e.result ?? null`, `error: e.error ?? null`, `progress: e.progress ?? null` and
@@ -297,9 +306,10 @@ count under any type → `{Pipeline,id}` (RT-11, PIPE-08, M9). _Why any event: t
 pipeline, and an account runs one pipeline at a time (a start counts the `RUNNING` pipelines after
 creating its own, `RUNNING` by default, and refuses more than one:
 `relay-api/src/jobs/api/pipelines.service.ts:84-93`, `relay-api/prisma/schema.prisma:137`;
-`docs/relay/domain.md:207`). Why the counts: a batch retried after its pipeline finished moves the
-counts but not the status or summary (`docs/relay/domain.md:144-145`), since only a job's first
-finish moves its pipeline on (`relay-api/src/jobs/engine/job-transition.service.ts:101-103, 112-125`);
+[`domain.md` §4](../relay/domain.md#4-pipelines)). Why the counts: a batch retried after its
+pipeline finished moves the counts but not the status or summary
+([`domain.md`, "Retrying a failed job"](../relay/domain.md#retrying-a-failed-job)), since only a
+job's first finish moves its pipeline on (`relay-api/src/jobs/engine/job-transition.service.ts:101-103, 112-125`);
 the API counts them live from the jobs on every `GET`
 (`relay-api/src/jobs/api/pipelines.service.ts:193-206`)._
 
@@ -313,7 +323,7 @@ copy yet refresh nothing: see
 
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
 it turns final again, so `finishedAt` and "Took" are shown only for a final status
-(`docs/relay/domain.md:80-81`).
+([`domain.md`, "Statuses"](../relay/domain.md#statuses)).
 
 #### What an answer or a first read can miss
 
@@ -341,9 +351,9 @@ a comparison can't be fooled by a reset in between.
 
 ### Tag contract
 
-Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`; tag types
-`['Job','Pipeline','Product','ApiKey']` (F1.2). The endpoints (F3.1, F4.1, F6.1, F7.1) provide and
-invalidate exactly these:
+Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_TAG_ID` from
+`@/shared/api` so the batcher's windows below find it; tag types `['Job','Pipeline','Product','ApiKey']`
+(F1.2). The endpoints (F3.1, F4.1, F6.1, F7.1) provide and invalidate exactly these:
 
 | Endpoint                                                  | Provides                                    | Invalidates or writes                                                                          |
 | --------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -366,7 +376,8 @@ invalidate exactly these:
 
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab
-(`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`; `docs/relay/api.md:141-158`)._
+(`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`;
+[`api.md`, "Rate limits and 429"](../relay/api.md#rate-limits-and-429))._
 
 Mutation invalidations apply only on success: a refused submit, cancel or retry invalidates nothing,
 since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list page.
@@ -466,12 +477,12 @@ jobs to make up for missed events (RT-14).
 | The token expires while connected                                                                         | Nothing: the API checks the token only at the handshake (`relay-api/src/events/events.gateway.ts:41-65`); events keep coming                                                                                                                                                                                      | Live                                            |
 | A proactive refresh while connected                                                                       | The socket isn't touched; `auth()` gives the new token to the next handshake                                                                                                                                                                                                                                      | Live                                            |
 | `connect_error 'unauthorized'`, then the refresh answers `'unavailable'`                                  | `connect()` after the backoff (5 s, 10 s, 20 s, 40 s, then every 60 s), again through the same path if refused again; a refusal less than 15 s after the last refresh reconnects without refreshing                                                                                                               | Reconnecting…, Offline after 30 s               |
-| The handshake is refused again right after a good refresh (a gateway that rejects a freshly minted token) | No second refresh within 15 s: `connect()` after the backoff, a refresh again only past 15 s; a `connect` resets both                                                                                                                                                                                             | Reconnecting…, Offline after 30 s               |
+| The handshake is refused again right after a good refresh (a gateway that rejects a freshly minted token) | No second refresh within 15 s: `connect()` after the backoff, a refresh again only past 15 s; a connection that stays up for 10 s resets both                                                                                                                                                                     | Reconnecting…, Offline after 30 s               |
 | A handshake refused with a token that a refresh has already replaced (the wake-up race)                   | `connect()` at once with the new token, no refresh                                                                                                                                                                                                                                                                | Reconnecting…, then Live                        |
 | The API's `CORS_ORIGINS` lacks the dashboard's origin                                                     | Every attempt fails as `connect_error` (`xhr poll error`); the Manager keeps retrying. HTTP calls fail too; the demo preflight catches it (R1)                                                                                                                                                                    | Nothing for 30 s, then Offline                  |
-| The API ever runs more than one instance behind a balancer without sticky sessions                        | socket.io's polling requests land on different instances, which don't know the session: a `connect_error` other than `'unauthorized'`, or a `disconnect`, retried by the Manager. Not the case today (one instance); the fix, `transports: ['websocket']`, comes when `docs/relay/integration.md:315-316` says so | Reconnecting… or Offline                        |
+| The API ever runs more than one instance behind a balancer without sticky sessions                        | socket.io's polling requests land on different instances, which don't know the session: a `connect_error` other than `'unauthorized'`, or a `disconnect`, retried by the Manager. Not the case today (one instance); the fix, `transports: ['websocket']`, comes only when `docs/relay/integration.md` §5 says so | Reconnecting… or Offline                        |
 | The first connection fails                                                                                | `connecting` until the 30 s mark, then `offline`                                                                                                                                                                                                                                                                  | Nothing, then Offline                           |
-| The server drops the socket (`io server disconnect`)                                                      | `reconnecting`; the provider calls `connect()` after 5 s                                                                                                                                                                                                                                                          | Reconnecting…, then Live                        |
+| The server drops the socket (`io server disconnect`)                                                      | `reconnecting`; the provider calls `connect()` after the backoff: 5 s after a connection that lasted 10 s. A server that keeps dropping the socket within 10 s of accepting it gets 5, 10, 20, 40 s, then 60 s: one refetch per connect, never one every 5 s                                                      | Reconnecting…, then Live                        |
 | Sign-out in this tab                                                                                      | `dispose()` drops pending tags; the events kept for answers are forgotten; `disconnect()`; `idle`. Events between `resetApiState` and the disconnect find an empty cache: R7 schedules `{Job,'LIST'}`, which `dispose()` drops                                                                                    | No badge                                        |
 | Signed out on another device                                                                              | This tab's socket stays connected until its own session ends (its next refresh gets `401`, at most the access token's life)                                                                                                                                                                                       | Live, then the sign-in page within 15 minutes   |
 | A bulk retry re-drives 500 jobs, or a pipeline of 5 000 products runs                                     | Hundreds of events: `{Job,'LIST'}` once per window, each unfinished pipeline once a second, products once per window; no GET per job                                                                                                                                                                              | Lists and stages move in steps of a few seconds |
@@ -488,7 +499,7 @@ jobs to make up for missed events (RT-14).
 | A job retried in another tab while its details are open                                                   | R3 patches status, attempts, error, result, progress; `finishedAt` stays stale but isn't shown for a non-final status                                                                                                                                                                                             | Waiting, then Running                           |
 | An event with a status the client doesn't know                                                            | Nothing patched; `{Job,'LIST'}`                                                                                                                                                                                                                                                                                   | The refetched list                              |
 | Two tabs                                                                                                  | Two sockets, two batchers, budgets per tab ([Rate budget](#rate-budget))                                                                                                                                                                                                                                          | Both live                                       |
-| React Strict Mode runs the provider's effect twice                                                        | The cleanup disposes the first socket before the second connects: at most one connected socket per tab                                                                                                                                                                                                            | Nothing                                         |
+| React Strict Mode runs the provider's effect twice                                                        | The first run's cleanup cancels its start before the runtime has loaded: one socket per tab                                                                                                                                                                                                                       | Nothing                                         |
 | A hidden tab                                                                                              | Events keep patching the cache; browsers throttle timers, so windows end later, never earlier                                                                                                                                                                                                                     | Current data on return                          |
 | The failed-jobs counts (`countDeadLetters`)                                                               | They provide no tags, so neither events nor reconnects refresh them: "Refresh counts" does (U12)                                                                                                                                                                                                                  | Counts as of the last load                      |
 
@@ -510,9 +521,10 @@ jobs to make up for missed events (RT-14).
 
 ## Implementation
 
-- **Pages:** `docs/pages/jobs.md` (F3.6), `job-details.md` (F3.9), `pipeline.md` (F4.8),
-  `products.md` (F6.3), `overview.md` → App shell's connection badge (F2.7) and the live cards
-  (F8.1). Each links this spec from "For developers".
+- **Pages:** `docs/pages/jobs.md` (F3.6), `job-details.md` (F3.9), `products.md` (F6.3),
+  `import-history.md`, `playground.md`, `overview.md` → App shell's connection badge (F2.7) and
+  the live cards (F8.1). Each links this spec from "For developers". `pipeline.md` (F4.8) links
+  the [pipeline spec](pipeline.md) instead, whose live behaviour follows R8.
 - **Code:**
   - `src/shared/config/realtime.ts` — the timing constants (C3, F1.1).
   - `src/shared/api/realtime/{create-relay-socket,socket-status.slice,invalidation-batcher,index}.ts`
@@ -537,8 +549,15 @@ Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
 
 **Files** (`src/app/providers/`):
 
-- `realtime-provider.tsx` — the client component `Provider.tsx` mounts inside `SessionGate`. One
-  effect, keyed on the store: `startRealtimeRuntime(store)`, whose return value is the cleanup.
+- `realtime-provider.tsx` — the client component `app-provider.tsx` mounts inside `SessionGate`. One
+  effect, keyed on the store and on whether the session is `signed-in`. While it is, the effect
+  loads `realtime/realtime-runtime` with `import()` and calls `startRealtimeRuntime(store)`, whose
+  return value is the cleanup. So socket.io and the reactions are fetched only after sign-in, never
+  on the sign-in pages or the 404. A cleanup that runs before the import lands (a sign-out, an
+  unmount, Strict Mode's first run) cancels the start, so a tab never runs two runtimes. A new
+  sign-in in the same tab starts the runtime again; once started, the runtime follows the session
+  on its own, as below. If the chunk fails to load, the status is `offline` (the badge reads Offline) until the
+  session ends; a reload or the next sign-in tries again.
 - `realtime/realtime-runtime.ts` — follows the session. A **store subscriber** (not a React effect)
   computes the socket's owner: the viewer's id while `signed-in`, else `null`. When it changes it
   closes the current connection and, for a new owner, opens another. So the socket goes inside the
@@ -551,8 +570,6 @@ Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
 - `realtime/invalidation-window.ts` — `windowFor` (L26): `{Job,'LIST'}` from
   `selectLoadedJobListPages`, `{Product,'LIST'}` from `selectLoadedProductPages`, read from the
   store when the tag becomes pending; every other tag `INVALIDATION_BATCH_MS`.
-- `realtime/config.ts` — the provider's retry backoff: `SOCKET_RETRY_FIRST_MS`
-  (`SOCKET_UNAVAILABLE_RETRY_MS`, 5 s), `SOCKET_RETRY_FACTOR` (2), `SOCKET_RETRY_MAX_MS` (60 s).
 
 **Opening a connection:** `createRelaySocket()` (typed with `job.updated` only, so nothing can be
 emitted), one `createInvalidationBatcher({ dispatch: store.dispatch, windowFor })`, the listeners,
@@ -561,8 +578,8 @@ and `connect()`. Every `connect()` the provider makes records the held token as 
 
 | Listener on                                    | Does                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| socket `connect`                               | clears the mark and any retry timer; resets the backoff and the refresh limit; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product'])`                                                                                                                                                               |
-| socket `disconnect`                            | if it was live, starts a new 30 s mark from now; `socketDisconnected(conditions)`; if `!socket.active` (`io server disconnect`), `connect()` after the backoff (5 s, since a `connect` reset it)                                                                                                                |
+| socket `connect`                               | clears the mark and any retry timer; notes when it connected; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product'])`                                                                                                                                                                                |
+| socket `disconnect`                            | if it was live: resets the backoff and the refresh limit when it had been up for `SOCKET_STABLE_AFTER_MS` (10 s), and starts a new 30 s mark from now; `socketDisconnected(conditions)`; if `!socket.active` (`io server disconnect`), `connect()` after the backoff                                            |
 | socket `connect_error`                         | re-derive; `'unauthorized'` → [§4](#4-connect_error): token changed since sent → `connect()`; under 15 s since this socket's last refresh → `connect()` after the backoff; else `refreshSession()` → `connect()` / `clearAccessToken()` + `sessionEnded({ reason: 'expired' })` / `connect()` after the backoff |
 | socket `job.updated`                           | `selectCachedJobType` first, then `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`; the union → `batcher.schedule`                                                                                                                                                                    |
 | Manager `open`                                 | records the held token as the one the handshake sends (the socket's own `open` listener, which calls `auth()`, runs right after)                                                                                                                                                                                |
@@ -578,27 +595,31 @@ has passed. The mark is a timer started when the socket is created and again whe
 **Closing** (`close()`, idempotent): mark the connection closed, `batcher.dispose()`, forget the
 events kept for answers (`forgetEarlyJobEvents()`), clear the mark and the retry timer, remove
 every listener it added (socket, Manager, window) by reference, `socket.disconnect()`, then
-`socketClosed()` → `idle`. The listeners go before the disconnect, so
-our own `io client disconnect` never reaches the handlers.
+`socketClosed()` → `idle`. Each listener is added through a helper that records its removal, so
+`close()` runs that record and can't miss one. The listeners go before the disconnect, so our own
+`io client disconnect` never reaches the handlers.
 
-**Races handled:** a refresh that resolves after its connection closed (sign-out, another account,
-unmount) does nothing: no `connect()` on the old socket, no `sessionEnded` for a newer session; a
-retry timer is cleared on close; a disposed socket's late events reach no listener; React Strict
-Mode's second effect run finds the first socket already disconnected; a refusal of a token that a
-refresh has since replaced reconnects without spending another refresh.
+**Races handled:** a sign-out or an unmount while the runtime is still being imported starts
+nothing; a refresh that resolves after its connection closed (sign-out, another account, unmount)
+does nothing: no `connect()` on the old socket, no `sessionEnded` for a newer session; a retry
+timer is cleared on close; a disposed socket's late events reach no listener; React Strict Mode's
+first effect run is cancelled before its import lands, so only the second opens a socket; a
+refusal of a token that a refresh has since replaced reconnects without spending another refresh.
 
 **Tests:** `realtime-provider.test.tsx`, with `vi.mock('socket.io-client')` (the F1.9 fake socket
-and its Manager), fake `setTimeout`, `Date` and `performance`, a real store, and MSW for the
-refresh and the refetches. Lifecycle (signed-in → one socket and `connect()`, signed-out →
-`disconnect()` and no listeners left, a new sign-in → a new socket, unmount, Strict Mode); the
-session changing mid-connect (same user: same socket, new token at the handshake; another user:
-new socket, the old one's late events ignored); every status rule, including `reconnect_attempt`
-on the Manager vs the socket and the 30 s mark counted from the drop; one invalidation per
-`connect` with the pending tags in it; a `429` refetch not retried; `connect_error 'unauthorized'`
-with each refresh answer and its races; refused handshakes (eleven refusals after a good refresh
-→ refreshes at 0, 15, 35, 75 and 135 s and `connect()` waits of 5, 10, 20, 40, 60 and 60 s; the 15 s
-limit at its edge; a `connect` resetting the limit and the backoff; a stale token reconnecting
-without a refresh, and the token counted as sent at the Manager's `open`; `'unavailable'` answers
-backing off; a sign-out during a wait); the reactions and their windows; the two bursts (500 events
-in 5 s with 3 job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no `GET /jobs/:id`;
-100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`).
+and its Manager), fake `setTimeout`, `Date` and `performance`, a real store, and MSW for the refresh
+and the refetches. Lifecycle (nothing connects before sign-in; signed-in → one socket and
+`connect()`; a sign-out while the runtime loads → no socket, and one on the next sign-in; signed-out
+→ `disconnect()` and no listeners left; a new sign-in → a new socket; unmount; Strict Mode); the
+session changing mid-connect (same user: same socket, new token at the handshake; another user: new
+socket, the old one's late events ignored); every status rule, including `reconnect_attempt` on the
+Manager vs the socket and the 30 s mark counted from the drop; one invalidation per `connect` with
+the pending tags in it; a `429` refetch not retried; `connect_error 'unauthorized'` with each
+refresh answer and its races; refused handshakes (eleven refusals after a good refresh → refreshes
+at 0, 15, 35, 75 and 135 s and `connect()` waits of 5, 10, 20, 40, 60 and 60 s; the 15 s limit at
+its edge; a connection that stayed up for 10 s resetting the limit and the backoff, and one dropped
+sooner leaving both; server drops right after each connect waiting 5, 10, 20, 40, 60 and 60 s; a
+stale token reconnecting without a refresh, and the token counted as sent at the Manager's `open`;
+`'unavailable'` answers backing off; a sign-out during a wait); the reactions and their windows; the
+two bursts (500 events in 5 s with 3 job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no
+`GET /jobs/:id`; 100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`).

@@ -226,9 +226,10 @@ sequenceDiagram
 
 Entry points: the user menu and the account page, both labelled "Sign out (all devices)" with the
 explanation in [Copy](#copy) (AUTH-12, DC15). One sign-out runs at a time per tab: while it runs,
-every sign-out control reads "Signing out…", is disabled and ignores clicks. _Why: a second one
-would wait on the lock, then send a token-less logout after the first had cleared the cookie, and
-its `200 { revoked: false }` would show a warning that isn't true._
+every sign-out control reads "Signing out…", is disabled and ignores clicks, and one live region in
+the app shell reads "Signing out…" out once. _Why: a second one would wait on the lock, then send a
+token-less logout after the first had cleared the cookie, and its `200 { revoked: false }` would
+show a warning that isn't true._
 
 Inside the same `relay-refresh` lock (L7), waiting for it at most `SIGN_OUT_LOCK_WAIT_MS` (15 s), or
 without locks the per-tab queue of [§6](#6-one-refresh-at-a-time-in-every-tab):
@@ -876,7 +877,7 @@ Built by F2.3, in `src/app/providers/`:
 
 | File                                 | What it does                                                                                                                                                                                  |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session-gate.tsx`                   | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. Private to `Provider.tsx`          |
+| `session-gate.tsx`                   | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. Private to `app-provider.tsx`      |
 | `session/use-session-runtime.ts`     | Starts the runtime on mount, stops it on unmount; settles the start-up answer into the slice; `retry` for the Retry button                                                                    |
 | `session/startup-refresh.ts`         | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                          |
 | `session/session-runtime.ts`         | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
@@ -884,7 +885,7 @@ Built by F2.3, in `src/app/providers/`:
 | `session/startup-unavailable.tsx`    | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                             |
 | `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                |
 | `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))` at once, with no refresh, `next` read with nuqs. Used by `app/(auth)/layout.tsx`             |
-| `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `Provider.tsx`                     |
+| `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `app-provider.tsx`                 |
 
 **No children on the server.** `SessionGate` renders `PageLoading` during SSR and static
 prerendering, and on the client until the start-up refresh has settled: its phase starts as

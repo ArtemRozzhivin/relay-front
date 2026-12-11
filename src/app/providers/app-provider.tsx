@@ -1,6 +1,6 @@
 'use client';
 
-import { JSX, ReactNode, useState } from 'react';
+import { type JSX, type ReactNode, useState } from 'react';
 import { Provider } from 'react-redux';
 import { usePathname } from 'next/navigation';
 import { ThemeProvider } from 'next-themes';

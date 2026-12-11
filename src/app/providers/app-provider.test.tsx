@@ -13,7 +13,7 @@ import { toast, useModal } from '@/shared/ui';
 
 import { viewer } from '@/__tests__/fixtures';
 
-import { AppProvider } from './Provider';
+import { AppProvider } from './app-provider';
 import { RequireSession } from './require-session';
 
 const gate = vi.hoisted(() => ({ open: true }));
@@ -83,24 +83,9 @@ function Throws(): never {
 beforeEach(() => {
 	gate.open = true;
 	route.pathname = '/';
-	// jsdom has no matchMedia, which next-themes and sonner read.
-	vi.stubGlobal(
-		'matchMedia',
-		vi.fn((query: string) => ({
-			matches: false,
-			media: query,
-			onchange: null,
-			addListener: vi.fn(),
-			removeListener: vi.fn(),
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-			dispatchEvent: vi.fn(),
-		})),
-	);
 });
 
 afterEach(() => {
-	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	act(() => toast.dismiss());
 });

@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 
 import { PipelinePage } from '@/_pages/pipeline';
 
-export const metadata: Metadata = { title: 'Pipeline' };
+import { PAGE_TITLES } from '@/shared/config';
+
+export const metadata: Metadata = { title: PAGE_TITLES.PIPELINE_DETAILS };
 
 export default async function Page({
 	params,

@@ -121,16 +121,21 @@ Every dashboard page sits in the same frame:
 
 - **Skip to content** — the first thing the keyboard reaches; hidden until focused, it jumps past
   the navigation and the header to the page itself.
-- **Navigation** — on the left (across the top on narrow screens): the "Relay" name, which leads to
-  the overview, then one entry per screen, starting with Overview, Jobs and New import.
-  Entries meant for administrators appear only for an account with the Admin role. **Playground**
-  appears only in a dashboard built with test jobs on, never in production.
+- **Navigation** — on the left: the "Relay" name, which leads to the overview, then one entry per
+  screen, starting with Overview, Jobs and New import. Entries meant for administrators appear only
+  for an account with the Admin role. **Playground** appears only in a dashboard built with test
+  jobs on, never in production. On a screen too short for every entry, the entries scroll on their
+  own under the "Relay" name. On a narrow screen (under 768 px) the navigation is a bar across the
+  top: the "Relay" name and a **Menu** button, which shows the entries in a list below it; the list
+  closes once an entry is chosen or the page changes.
 - **Connection badge** — at the top right, how the live updates are doing: **Live**,
   **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
-  first time.
+  first time. When the header row doesn't fit (a phone, or a page zoomed in a lot), it wraps onto a
+  second line rather than pushing the badge off the screen.
 - **Theme toggle** — switches between the light and the dark look; screen readers hear it as "Dark
   theme", pressed or not.
-- **User menu** — the account's email; when opened, the email again with the role (User or Admin),
+- **User menu** — the account's email (on a phone-sized screen only an icon, which screen readers
+  still name with the email); when opened, the email again with the role (User or Admin),
   **Account**, and **Sign out (all devices)** with its explanation.
 - **Sign-out warning** — at the top of the page area, above the page, only when a sign-out in this
   tab couldn't finish and the tab came back signed in (for example, reloaded once the dashboard's
@@ -173,7 +178,7 @@ Each card has its own states; one card's error or loading never hides another ca
 | Loading                      | any dashboard page opens or is reloaded, until the session is known                                                                                        | "Loading..." with a spinner over the whole page                                                                                                                                                                                                                                                                                                                                                                           |
 | Error                        | the page opens and Relay, or the dashboard's own server, doesn't answer                                                                                    | a full page headed "Can't reach Relay" (the tab reads the same): "Can't reach Relay. Check your connection." with a **Retry** button, which tries again and, if that fails too, comes back with focus on **Retry**; never the Sign in page                                                                                                                                                                                |
 | Signed out                   | no session, or it has ended                                                                                                                                | "Loading..." briefly, then Sign in; after signing in, back to the page that was asked for                                                                                                                                                                                                                                                                                                                                 |
-| Signing out                  | from choosing **Sign out (all devices)** until it is done: at most 45 s, after any session renewal or sign-out already running in another tab has finished | the menu stays open and the entry reads "Signing out…", disabled, as does every other sign-out button in the tab; then Sign in                                                                                                                                                                                                                                                                                            |
+| Signing out                  | from choosing **Sign out (all devices)** until it is done: at most 35 s, after any session renewal or sign-out already running in another tab has finished | the menu stays open and the entry reads "Signing out…", disabled, as does every other sign-out button in the tab; screen readers hear "Signing out…" once; then Sign in                                                                                                                                                                                                                                                   |
 | Sign-out not finished        | this browser signed out, but the dashboard's own server didn't confirm it                                                                                  | Sign in, with "We couldn't finish signing you out on this device. Reconnect and sign out again." If a reload signs the tab back in, the same warning shows above the dashboard page instead. Once either way                                                                                                                                                                                                              |
 | Other devices not signed out | this browser signed out, but Relay didn't confirm that the other devices were                                                                              | Sign in, with "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them." Once                                                                                                                                                                                                                                                                                         |
 | Signed out elsewhere         | the user signed out in another tab of this browser                                                                                                         | Sign in, with no message                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -227,16 +232,25 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   of the pipeline that job events overtook, and that is still unfinished, is read again, up to 3
   times ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).
   A remount within a minute reads the cache.
-- **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`), filters entries by `roles`
-  against the viewer's role, drops the `testJobTypesOnly` one (Playground) unless
-  `TEST_JOB_TYPES_ENABLED` (`visibleNavItems`), and marks the active one with `aria-current` (`page`
-  on its own route, `true` below it; the longest matching `href` wins). `ConnectionBadge` reads
+- **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`, and `PAGE_TITLES` for the
+  labels, the same names the route files' `metadata.title` and the user menu's Account entry use),
+  filters entries by `roles` against the viewer's role, drops the `testJobTypesOnly` one
+  (Playground) unless `TEST_JOB_TYPES_ENABLED` (`visibleNavItems`), and marks the active one with
+  `aria-current` (`page` on its own route, `true` below it; the longest matching `href` wins). Below
+  `md` its **Menu** button (inside the `nav` landmark, `aria-expanded`/`aria-controls`) shows or
+  hides the list; the open state holds the path it was opened on, so a link click or any change of
+  path closes it. From `md` up the button is hidden, the list always shows, and it scrolls inside
+  the sticky aside (`min-h-0 flex-1 overflow-y-auto`) under the logo row. `ConnectionBadge` reads
   `selectSocketStatus` inside a `role="status"` region that stays mounted while empty. `UserMenu`
   reads `selectViewer` and signs out with `useSignOut` from `src/features/sign-out`, the same hook
   as `SignOutButton` (the account page). The hook's in-flight flag is module-level, read through
   `useSyncExternalStore`: one sign-out per tab, and every control shows "Signing out…" while it
-  runs. `AppShell` renders `IncompleteSignOutNotice` in a `Container` between the header and the
-  page; with nothing pending it renders nothing.
+  runs. `AppShell` renders `SignOutAnnouncer` outside the header: a `StatusAnnouncer` that reads
+  "Signing out…" for any sign-out control in the tab, since a control's own renamed label isn't
+  read out. `StatusAnnouncer` carries `aria-live` as well as `role="status"`, because Radix's modal
+  menu `aria-hidden`s everything but `[aria-live]` while it is open. `AppShell` also renders
+  `IncompleteSignOutNotice` in a `Container` between the header and the page; with nothing pending
+  it renders nothing.
 - **Shell data:** the shell reads the session and socket-status slices. Sign-out: `useEndSession`
   (`src/entities/session`) → `POST /api/session/logout`, then `router.replace('/login')`. When it
   resolves `{ cookieCleared: false }` ("We couldn't finish signing you out on this device…") or

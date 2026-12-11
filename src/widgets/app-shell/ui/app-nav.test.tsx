@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ROUTING_PATH } from '@/shared/config';
 
@@ -33,10 +34,17 @@ const ADMIN_KEYS = 'Admin · API keys';
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' });
 const link = (name: string) => within(nav()).getByRole('link', { name });
+const menuButton = () => within(nav()).getByRole('button', { name: 'Menu' });
+const list = () => within(nav()).getByRole('list');
 const currentLinks = () =>
 	within(nav())
 		.getAllByRole('link')
 		.filter((element) => element.hasAttribute('aria-current'));
+
+// After React's root listener, so a link sees the click as the browser would; jsdom can't navigate.
+const stopNavigation = (event: Event): void => {
+	event.preventDefault();
+};
 
 afterEach(() => {
 	navigation.pathname = '/';
@@ -201,5 +209,64 @@ describe('AppNav', () => {
 
 		expect(link(ADMIN_KEYS)).toHaveAttribute('aria-current', 'page');
 		expect(currentLinks()).toStrictEqual([link(ADMIN_KEYS)]);
+	});
+
+	describe('below md, behind the Menu button', () => {
+		beforeEach(() => {
+			document.addEventListener('click', stopNavigation);
+		});
+
+		afterEach(() => {
+			document.removeEventListener('click', stopNavigation);
+		});
+
+		it('WHEN rendered THEN the list is collapsed below md and shown from md up, and the button, inside the landmark, says so and points at it', () => {
+			renderNav('/');
+
+			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
+			expect(menuButton()).toHaveAttribute('aria-controls', list().id);
+			expect(menuButton()).toHaveClass('md:hidden');
+			expect(list()).toHaveClass('hidden', 'md:flex', 'flex-col');
+		});
+
+		it('WHEN the button is pressed with Enter THEN the list opens; WHEN pressed again with Space THEN it closes', async () => {
+			const user = userEvent.setup();
+			renderNav('/');
+
+			menuButton().focus();
+			await user.keyboard('{Enter}');
+
+			expect(menuButton()).toHaveAttribute('aria-expanded', 'true');
+			expect(list()).toHaveClass('flex');
+			expect(list()).not.toHaveClass('hidden');
+
+			await user.keyboard(' ');
+
+			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
+			expect(list()).toHaveClass('hidden');
+		});
+
+		it('WHEN an entry is chosen from the open list THEN it closes', async () => {
+			const user = userEvent.setup();
+			renderNav('/');
+			await user.click(menuButton());
+
+			await user.click(link('Jobs'));
+
+			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
+			expect(list()).toHaveClass('hidden');
+		});
+
+		it('WHEN the page changes while the list is open (Back, Forward, a link elsewhere) THEN it closes', async () => {
+			const user = userEvent.setup();
+			const { rerender } = renderNav('/');
+			await user.click(menuButton());
+
+			navigation.pathname = ROUTING_PATH.JOBS;
+			rerender(<AppNav />);
+
+			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
+			expect(list()).toHaveClass('hidden');
+		});
 	});
 });

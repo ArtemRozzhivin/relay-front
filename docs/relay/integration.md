@@ -203,45 +203,46 @@ type JobUpdated = {
   WebSocket).
 - Pass `auth` as a **function**, so every reconnect sends the current token. A fixed object fails
   the first reconnect after 15 minutes, and socket.io-client doesn't retry a refused handshake.
-
-```ts
-const socket = io(`${apiUrl}/events`, {
-	auth: (cb) => cb({ token: getAccessToken() }),
-});
-socket.on('connect', () => api.util.invalidateTags([...whatIsOnScreen])); // missed events
-socket.on('connect_error', async (err) => {
-	if (err.message !== 'unauthorized') return; // socket.io keeps retrying other errors
-	const result = await refreshSession();
-	if (result === 'signed-out') signOut();
-	else if (result === 'unavailable') setTimeout(() => socket.connect(), 5_000);
-	else socket.connect(); // auth() now reads the new token
-});
-socket.on('job.updated', applyJobEvent);
-```
-
+- **Connecting**, as the realtime provider in `src/app/providers` does it. Every listener, timer
+  and race is in [`docs/specs/realtime.md`](../specs/realtime.md)
+  ([§1](../specs/realtime.md#1-lifecycle), [§4](../specs/realtime.md#4-connect_error)): keep the
+  details there, not here.
+  - **On every `connect`** (the first and each reconnect), refetch what is on screen: events sent
+    while disconnected are gone. It goes through the batcher's `flush`, as one invalidation with
+    the tags already pending; a separate `invalidateTags` beside it would refetch every list twice.
+  - **A refused handshake** (`connect_error` with `message === 'unauthorized'`): socket.io-client
+    never retries one. If a refresh has replaced the token since the handshake read it, connect
+    again at once. Otherwise refresh the session, at most once per 15 s per socket, and connect
+    with the new token. A refresh that answers `'signed-out'` ends the session in this tab as
+    expired (clear the token, `sessionEnded`), with no sign-out request. After an `'unavailable'`
+    answer, or a refusal within 15 s of the last refresh, wait before connecting again: 5 s,
+    doubling up to 60 s. A connection that stays up 10 s resets the backoff and the 15 s limit, so a server that keeps dropping the socket at once can't drive a refetch every 5 s.
+  - Other `connect_error`s and dropped connections the Manager retries itself, except a drop by
+    the server (`io server disconnect`): the provider connects again after the same backoff.
 - **`applyJobEvent`** merges into the RTK Query cache:
   - Ignore the event if the cached job's `updatedAt` is newer.
   - Merge with **absent = null**: `result: e.result ?? null`, `error: e.error ?? null`,
     `progress: e.progress ?? null`, `cancelRequested: e.cancelRequested ?? false`. A retry clears a
     job's error; the event says so by leaving `error` out.
   - Patch the job in `getJob(id)` (`api.util.updateQueryData`). In cached list pages, patch it in
-    place only when its status didn't change; when it did, invalidate the lists instead (debounced),
+    place only when its status didn't change; when it did, invalidate the lists instead (batched),
     since a page filtered by status or the dead-letter list may no longer include it, or now should.
   - When the status turns final, refetch that job: the event has no `finishedAt` or `modelUsage`.
   - A job the cache doesn't hold yet (new, or a pipeline's batch): invalidate the jobs lists,
-    debounced. Don't `GET` each unknown job: a pipeline's batches would spend the rate limit.
+    batched. Don't `GET` each unknown job: a pipeline's batches would spend the rate limit.
   - **Pipelines:** the event doesn't say which pipeline a job belongs to. An account runs one
     pipeline at a time, so while a pipeline on screen is `RUNNING`, refetch it on **any** event,
-    **debounced to about once a second**: a pipeline of 5 000 products fires hundreds of events.
+    **at most once a second**: a pipeline of 5 000 products fires hundreds of events.
   - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
-    debounced. (The event doesn't say the job's type; when the cache holds the job, use its
+    batched. (The event doesn't say the job's type; when the cache holds the job, use its
     `type` to skip `MOCK` and `CHARGE`.)
 - **Reactions return tags** (plan, Lead decision L19): the jobs merge above, the pipeline refetch
   and the products refetch each patch what they may and **return** the tags to invalidate; none
-  calls `invalidateTags` itself. The realtime provider owns the one debounced batcher: it unions
-  every reaction's tags and invalidates each at most once per window, so a burst of events within
-  a window costs one refetch of each list or pipeline on screen.
-- **After every `connect`** (the first and each reconnect), refetch what is on screen.
+  calls `invalidateTags` itself. The realtime provider owns the one batcher: it unions every
+  reaction's tags and invalidates each at most once per window, at the window's end (a second, or
+  a second per loaded page for a list), so a burst of events within a window costs one refetch of
+  each list or pipeline on screen. A later event never pushes a window back: a running pipeline
+  never pauses long enough for a debounce to fire.
 - Show the connection state in the header: **Live**, **Reconnecting…**, **Offline**.
 - Don't poll single jobs to make up for missed events: one counter of 300 a minute covers all
   `GET /jobs/:id` calls from every tab.

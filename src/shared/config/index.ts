@@ -5,6 +5,7 @@ export * from './error-copy';
 export * from './fetch-query-error-status';
 export * from './http';
 export * from './messages';
+export * from './page-titles';
 export * from './path-routes';
 export * from './public-api-url';
 export * from './realtime';
