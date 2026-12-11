@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type BaseSyntheticEvent, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
@@ -31,7 +31,7 @@ export interface UseSignInFormResult {
 	errors: FieldErrors<SignInValues>;
 	formError: string | null;
 	isAccountReady: boolean;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
 	isBlocked: boolean;
 }
@@ -53,7 +53,7 @@ export function useSignInForm(next: string | null): UseSignInFormResult {
 	const { signIn } = useSignIn();
 	const countdown = useRetryAfterCountdown();
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submit = handleSubmit(async (values) => {
 		setFormError(null);
 		const result = await signIn(values);
 
@@ -83,6 +83,12 @@ export function useSignInForm(next: string | null): UseSignInFormResult {
 		}
 		setFormError(signInFailureMessage(error));
 	});
+
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// The button is aria-disabled, not disabled, so a press while busy or blocked still lands here.
+		if (isSubmitting || countdown.isBlocked) event?.preventDefault();
+		else void submit(event);
+	};
 
 	return {
 		control,

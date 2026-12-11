@@ -82,9 +82,9 @@ describe('LoginPage', () => {
 	it('WHEN the session ended (expired) THEN the session-ended message shows', () => {
 		renderPage({ endReason: 'expired' });
 
-		expect(screen.getByRole('status')).toHaveTextContent(
-			'Your session has ended. Please sign in again.',
-		);
+		expect(
+			screen.getByText('Your session has ended. Please sign in again.'),
+		).toBeVisible();
 	});
 
 	it.each([
@@ -94,7 +94,6 @@ describe('LoginPage', () => {
 		renderPage({ endReason });
 
 		expect(screen.queryByText(SESSION_ENDED_MESSAGE)).not.toBeInTheDocument();
-		expect(screen.queryByRole('status')).not.toBeInTheDocument();
 	});
 
 	it('WHEN next is set THEN the register link keeps it', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type BaseSyntheticEvent, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -35,7 +35,7 @@ export interface UseRegisterFormResult {
 	errors: FieldErrors<RegisterValues>;
 	formError: string | null;
 	isEmailTaken: boolean;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
 	isBlocked: boolean;
 }
@@ -60,7 +60,7 @@ export function useRegisterForm({
 	const { register: createAccount } = useRegister();
 	const countdown = useRetryAfterCountdown();
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submit = handleSubmit(async (values) => {
 		setFormError(null);
 		setIsEmailTaken(false);
 		const result = await createAccount(values);
@@ -97,6 +97,12 @@ export function useRegisterForm({
 		setIsEmailTaken(error.code === API_ERROR_CODES.EMAIL_ALREADY_REGISTERED);
 		setFormError(registerFailureMessage(error));
 	});
+
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// The button is aria-disabled, not disabled, so a press while busy or blocked still lands here.
+		if (isSubmitting || countdown.isBlocked) event?.preventDefault();
+		else void submit(event);
+	};
 
 	return {
 		control,

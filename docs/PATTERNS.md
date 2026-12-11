@@ -805,7 +805,7 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
   `handledCodes`, call `start(error.retryAfterSeconds)` on
   `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
-  disabled while `isBlocked` and show `remaining`. Never resubmit on a timer.
+  `aria-disabled` while `isBlocked` and show `remaining`. Never resubmit on a timer.
 - **A form that starts work** (`POST /jobs`, `POST /pipelines`) holds
   `useIdempotencyKey()` (`@/shared/lib/hooks`): `get()` returns the same key
   until `reset()`, so a retried submit reuses it. Call `reset()` after success,
@@ -824,7 +824,9 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - Fields use react-hook-form's `Controller` with `Label` and `Input` (or
   `Textarea`, `Select`, `Checkbox`) from `@/shared/ui`. Each error is linked to
   its field with `aria-describedby`, and the field gets `aria-invalid`. The
-  submit button is disabled while the request runs.
+  submit button is `aria-disabled`, not `disabled`, while the request runs or a
+  wait blocks it, and `onSubmit` ignores a submit then: a `disabled` button
+  drops keyboard focus to the body after every failed attempt.
 
 ### Why the form hook owns the side effects
 
@@ -866,7 +868,7 @@ export const createXDefaultValues: CreateXValues = {
 // src/features/create-x/model/use-create-x-form.ts
 'use client';
 
-import { useState } from 'react';
+import { type BaseSyntheticEvent, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -889,7 +891,7 @@ interface UseCreateXFormResult {
 	control: Control<CreateXValues>;
 	errors: FieldErrors<CreateXValues>;
 	formError: string | null;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
 }
 
@@ -910,7 +912,7 @@ export function useCreateXForm(): UseCreateXFormResult {
 	const idempotencyKey = useIdempotencyKey();
 	const { createX, isLoading } = useCreateX({ handledCodes: HANDLED_CODES });
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submit = handleSubmit(async (values) => {
 		setFormError(null);
 		const result = await createX({
 			...values,
@@ -933,6 +935,12 @@ export function useCreateXForm(): UseCreateXFormResult {
 		toast.success('Created.');
 		reset();
 	});
+
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// The button is aria-disabled, not disabled, so a press while busy still lands here.
+		if (isLoading) event?.preventDefault();
+		else void submit(event);
+	};
 
 	return { control, errors, formError, onSubmit, isLoading };
 }
@@ -980,7 +988,7 @@ export function CreateXForm() {
 					{formError}
 				</Text>
 			) : null}
-			<Button type="submit" disabled={isLoading}>
+			<Button type="submit" aria-disabled={isLoading}>
 				Create
 			</Button>
 		</form>
