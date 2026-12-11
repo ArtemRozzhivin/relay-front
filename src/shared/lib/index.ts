@@ -1,3 +1,4 @@
+export * from './auth-role';
 export * from './date';
 export * from './form';
 export * from './format-number';

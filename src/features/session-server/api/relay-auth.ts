@@ -1,8 +1,8 @@
 import { API_ROUTES, getPublicApiBaseUrl, HTTP_METHODS } from '@/shared/config';
+import { isAuthRole } from '@/shared/lib';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
 import { RELAY_AUTH_TIMEOUT_MS } from '../config';
-import { isAuthRole } from '../lib';
 
 export type RelayAuthFailure = {
 	kind: 'failure';

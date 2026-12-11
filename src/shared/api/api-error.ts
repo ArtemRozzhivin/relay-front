@@ -12,7 +12,11 @@ import {
 	resolveErrorCopy,
 	UNKNOWN_ERROR_MESSAGE,
 } from '@/shared/config';
-import type { ApiError, RelayError } from '@/shared/types';
+import {
+	type ApiError,
+	RELAY_ERROR_KINDS,
+	type RelayError,
+} from '@/shared/types';
 
 export type RelayQueryError = FetchBaseQueryError & {
 	requestId: string | null;
@@ -41,11 +45,7 @@ type Loose = Record<string, unknown>;
 const isObject = (value: unknown): value is Loose =>
 	typeof value === 'object' && value !== null;
 
-const RELAY_ERROR_KINDS: ReadonlySet<unknown> = new Set([
-	'api',
-	'network',
-	'unknown',
-]);
+const RELAY_ERROR_KIND_SET: ReadonlySet<unknown> = new Set(RELAY_ERROR_KINDS);
 
 const NO_ANSWER_STATUSES: ReadonlySet<unknown> = new Set([
 	FETCH_QUERY_ERROR_STATUS,
@@ -148,7 +148,7 @@ function apiError(
 export function isRelayError(value: unknown): value is RelayError {
 	return (
 		isObject(value) &&
-		RELAY_ERROR_KINDS.has(value.kind) &&
+		RELAY_ERROR_KIND_SET.has(value.kind) &&
 		typeof value.code === 'string' &&
 		typeof value.message === 'string' &&
 		Array.isArray(value.details) &&

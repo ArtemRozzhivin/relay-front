@@ -1,7 +1,5 @@
-import { decodeJwtPayload } from '@/shared/lib';
+import { decodeJwtPayload, isAuthRole } from '@/shared/lib';
 import type { AuthUser } from '@/shared/types';
-
-import { isAuthRole } from './auth-role';
 
 export function userFromAccessToken(accessToken: string): AuthUser | null {
 	const claims = decodeJwtPayload(accessToken);

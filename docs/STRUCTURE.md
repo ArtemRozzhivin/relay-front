@@ -161,7 +161,7 @@ src/shared/
             # realtime/: createRelaySocket, the socket-status slice, the
             #   invalidation batcher;
             # msw/: MSW server, default handlers and envelope helpers (tests only)
-  lib/      # server-safe barrel: cn (utils), query (compactParams),
+  lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
             #   form (applyServerFieldErrors), validation/{email,password,uuid},
             #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
             #   date (format-date, format-relative-time, compare-date,
@@ -173,7 +173,8 @@ src/shared/
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
-            #   AuthUser, SignedIn, form-mode
+            #   AuthUser, SignedIn, form-mode; the unions RelayErrorKind and AuthRole
+            #   are derived from the lists RELAY_ERROR_KINDS and AUTH_ROLES
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
 
