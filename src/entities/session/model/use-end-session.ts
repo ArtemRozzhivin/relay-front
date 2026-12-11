@@ -9,7 +9,7 @@ import {
 	broadcastSignedOut,
 	clearAccessToken,
 	getAccessToken,
-	withSessionLock,
+	withSessionLockOrWithout,
 } from '@/shared/api';
 import { HTTP_STATUS_CODES } from '@/shared/config';
 
@@ -62,14 +62,11 @@ async function signOutHere(store: SessionStore): Promise<EndSessionResult> {
 export function useEndSession(): UseEndSessionReturn {
 	const store = useStore<WithSessionState>();
 
-	const endSession = useCallback(async (): Promise<EndSessionResult> => {
-		try {
-			return await withSessionLock(() => signOutHere(store));
-		} catch {
-			// The lock itself failed: revoking without it is a smaller risk than leaving the cookie live.
-			return await signOutHere(store);
-		}
-	}, [store]);
+	const endSession = useCallback(
+		// When the lock fails, revoking without it is a smaller risk than leaving the cookie live.
+		() => withSessionLockOrWithout(() => signOutHere(store)),
+		[store],
+	);
 
 	return { endSession };
 }

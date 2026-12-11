@@ -5,6 +5,7 @@ import {
 	resetSessionLockForTests,
 	SESSION_LOCK_NAME,
 	withSessionLock,
+	withSessionLockOrWithout,
 } from './session-lock';
 
 type Deferred = { promise: Promise<void>; resolve: () => void };
@@ -116,6 +117,57 @@ describe('withSessionLock — with navigator.locks', () => {
 
 		await expect(failing).rejects.toThrow('logout failed');
 		await expect(next).resolves.toBe('next');
+	});
+});
+
+describe('withSessionLockOrWithout', () => {
+	it('WHEN the lock is granted THEN fn runs once under it and its value comes back', async () => {
+		const fake = createFakeLocks();
+		installLocks(fake.manager);
+		const fn = vi.fn(async () => 'done');
+
+		await expect(withSessionLockOrWithout(fn)).resolves.toBe('done');
+
+		expect(fn).toHaveBeenCalledTimes(1);
+		expect(fake.requested).toStrictEqual(['relay-refresh']);
+	});
+
+	it('WHEN the lock manager rejects before granting the lock THEN fn runs once, without it', async () => {
+		installLocks({
+			request: () =>
+				Promise.reject(new DOMException('denied', 'SecurityError')),
+		} as unknown as LockManager);
+		const fn = vi.fn(async () => 'without the lock');
+
+		await expect(withSessionLockOrWithout(fn)).resolves.toBe(
+			'without the lock',
+		);
+		expect(fn).toHaveBeenCalledTimes(1);
+	});
+
+	it("WHEN the lock fails after fn ran under it THEN fn isn't run again and its value stands", async () => {
+		installLocks({
+			request: async (_name: string, callback: () => Promise<unknown>) => {
+				await callback();
+				throw new DOMException('released', 'AbortError');
+			},
+		} as unknown as LockManager);
+		const fn = vi.fn(async () => 'ran once');
+
+		await expect(withSessionLockOrWithout(fn)).resolves.toBe('ran once');
+		expect(fn).toHaveBeenCalledTimes(1);
+	});
+
+	it("WHEN fn rejects under the lock THEN the caller gets that rejection and fn isn't run again", async () => {
+		installLocks(createFakeLocks().manager);
+		const fn = vi.fn(async () => {
+			throw new Error('subscriber bug');
+		});
+
+		await expect(withSessionLockOrWithout(fn)).rejects.toThrow(
+			'subscriber bug',
+		);
+		expect(fn).toHaveBeenCalledTimes(1);
 	});
 });
 

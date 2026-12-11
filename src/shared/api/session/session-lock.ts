@@ -38,6 +38,21 @@ export async function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
 	return await enqueue(fn);
 }
 
+/** Runs fn under the lock, or without it when the lock fails before granting it. Never runs fn twice. */
+export async function withSessionLockOrWithout<T>(
+	fn: () => Promise<T>,
+): Promise<T> {
+	let started: Promise<T> | null = null;
+	const run = (): Promise<T> => (started ??= fn());
+
+	try {
+		return await withSessionLock(run);
+	} catch {
+		// Once fn has started, its own outcome stands: a second run would send its request again.
+		return await (started ?? run());
+	}
+}
+
 export function resetSessionLockForTests(): void {
 	queueTail = Promise.resolve();
 	warned = false;
