@@ -1,10 +1,9 @@
 import type { JSX } from 'react';
 
 import { formatCount } from '@/shared/lib';
-import { Text } from '@/shared/ui';
+import { type Fact, FactList, Text } from '@/shared/ui';
 
 import type { Job } from '../model/job';
-import { type Fact, FactList } from './fact-list';
 import { SkuList } from './sku-list';
 
 const PAYLOAD_LABELS = {

@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 import { ROUTING_PATH } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import {
+	FactList,
 	Table,
 	TableBody,
 	TableCell,
@@ -15,7 +16,6 @@ import {
 
 import { resultSummary } from '../lib';
 import type { InvalidRowSample, Job } from '../model/job';
-import { FactList } from './fact-list';
 import { SkuList } from './sku-list';
 
 const RESULT_COPY = {

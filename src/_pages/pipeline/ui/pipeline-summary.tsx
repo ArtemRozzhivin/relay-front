@@ -2,7 +2,6 @@
 
 import { type JSX, type ReactNode, useId } from 'react';
 
-import { type Fact, FactList } from '@/entities/job';
 import type {
 	Pipeline,
 	PipelineEnrichSummary,
@@ -17,6 +16,8 @@ import {
 	CardContent,
 	CardHeader,
 	CardTitle,
+	type Fact,
+	FactList,
 	H2,
 	H3,
 	Text,

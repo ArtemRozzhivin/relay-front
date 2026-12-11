@@ -173,7 +173,7 @@ focus moves to the nearest control before it instead of being lost.
   summary step's Retry passed as `summaryAction`), `DeadLettersTable` and
   `DeadLettersTableSkeleton` (`src/widgets/dead-letters-table`, with `showPipelineLink={false}`,
   which drops the Pipeline column) and `RetryJobButton` (`src/features/retry-job`). The header and
-  summary facts use `FactList` from `@/entities/job`. The scans are `usePipelineFailedBatches`
+  summary facts use `FactList` from `@/shared/ui`. The scans are `usePipelineFailedBatches`
   and `usePipelineAiCost` (`model/`), their stop rules `scanFailedBatches` and `scanAiCost`
   (`lib/`), their limits in `config/scan-limits.ts`. Route file
   `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.

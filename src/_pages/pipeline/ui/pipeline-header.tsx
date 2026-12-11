@@ -3,7 +3,6 @@
 import type { JSX } from 'react';
 import Link from 'next/link';
 
-import { type Fact, FactList } from '@/entities/job';
 import {
 	isPipelineFinal,
 	type Pipeline,
@@ -12,15 +11,16 @@ import {
 } from '@/entities/pipeline';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDateTime } from '@/shared/lib';
-import { CopyableReference, H1 } from '@/shared/ui';
+import {
+	CopyableReference,
+	DateTime,
+	type Fact,
+	FactList,
+	H1,
+} from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { LINK_CLASS_NAME } from './link-class-name';
-
-function DateTime({ iso }: { iso: string }): JSX.Element {
-	return <time dateTime={iso}>{formatDateTime(iso)}</time>;
-}
 
 function headerFacts(pipeline: Pipeline): Fact[] {
 	const facts: Fact[] = [
