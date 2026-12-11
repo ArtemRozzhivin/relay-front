@@ -1,3 +1,5 @@
+import { isRecord } from '@/shared/lib';
+
 export type SessionBroadcast = { type: 'signed-out' };
 
 const CHANNEL_NAME = 'relay-auth';
@@ -21,11 +23,7 @@ function openChannel(): BroadcastChannel | null {
 }
 
 function isSignedOut(data: unknown): boolean {
-	return (
-		typeof data === 'object' &&
-		data !== null &&
-		(data as { type?: unknown }).type === SIGNED_OUT.type
-	);
+	return isRecord(data) && data.type === SIGNED_OUT.type;
 }
 
 export function broadcastSignedOut(): void {

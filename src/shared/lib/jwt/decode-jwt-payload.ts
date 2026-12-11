@@ -1,3 +1,5 @@
+import { isRecord } from '../guards';
+
 export type JwtPayload = Readonly<Record<string, unknown>>;
 
 function decodeBase64Url(segment: string): string {
@@ -21,14 +23,7 @@ export function decodeJwtPayload(token: string): JwtPayload | null {
 
 	try {
 		const payload: unknown = JSON.parse(decodeBase64Url(parts[1]));
-		if (
-			typeof payload !== 'object' ||
-			payload === null ||
-			Array.isArray(payload)
-		) {
-			return null;
-		}
-		return payload as JwtPayload;
+		return isRecord(payload) ? payload : null;
 	} catch {
 		return null;
 	}

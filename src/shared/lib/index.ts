@@ -3,6 +3,7 @@ export * from './date';
 export * from './form';
 export * from './format-number';
 export * from './get-initials';
+export * from './guards';
 export * from './jwt';
 export * from './money';
 export * from './query';

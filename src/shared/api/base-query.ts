@@ -16,6 +16,7 @@ import {
 	HTTP_STATUS_CODES,
 	SESSION_ROUTES,
 } from '@/shared/config';
+import { isRecord, trimmedText } from '@/shared/lib';
 
 import { getRelayError, type RelayQueryError } from './api-error';
 import {
@@ -90,23 +91,18 @@ function parseRetryAfter(value: string | null | undefined): number | null {
 
 function readBodyRequestId(error: FetchBaseQueryError): string | null {
 	const data: unknown = 'data' in error ? error.data : undefined;
-	if (typeof data !== 'object' || data === null) return null;
-
-	const { requestId } = data as { requestId?: unknown };
-	return typeof requestId === 'string' && requestId.trim() !== ''
-		? requestId.trim()
-		: null;
+	return isRecord(data) ? trimmedText(data.requestId) : null;
 }
 
 function toRelayQueryError(
 	error: FetchBaseQueryError,
 	response: Response | undefined,
 ): RelayQueryError {
-	const headerRequestId = response?.headers.get(REQUEST_ID_HEADER)?.trim();
-
 	return {
 		...error,
-		requestId: readBodyRequestId(error) ?? (headerRequestId || null),
+		requestId:
+			readBodyRequestId(error) ??
+			trimmedText(response?.headers.get(REQUEST_ID_HEADER)),
 		retryAfterSeconds: parseRetryAfter(
 			response?.headers.get(RETRY_AFTER_HEADER),
 		),

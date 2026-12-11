@@ -1,8 +1,5 @@
-import { decodeJwtPayload, isAuthRole } from '@/shared/lib';
+import { decodeJwtPayload, isAuthRole, isText } from '@/shared/lib';
 import type { AuthUser } from '@/shared/types';
-
-const isText = (value: unknown): value is string =>
-	typeof value === 'string' && value !== '';
 
 export function viewerFromToken(token: string): AuthUser | null {
 	const payload = decodeJwtPayload(token);

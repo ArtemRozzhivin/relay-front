@@ -6,6 +6,7 @@ import {
 	SESSION_ROUTES,
 	SIGN_OUT_CLIENT_TIMEOUT_MS,
 } from '@/shared/config';
+import { isRecord, isText } from '@/shared/lib';
 import type { RelayError, Result, SignedIn } from '@/shared/types';
 
 import type { SignInRequest } from '../model/sign-in';
@@ -18,14 +19,8 @@ const DELTA_SECONDS = /^\d+$/;
 
 type Failure = { ok: false; error: RelayError };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null;
-
-const isText = (value: unknown): value is string =>
-	typeof value === 'string' && value !== '';
-
 function readSignedIn(body: unknown): SignedIn | null {
-	if (!isObject(body) || !isText(body.accessToken) || !isObject(body.user)) {
+	if (!isRecord(body) || !isText(body.accessToken) || !isRecord(body.user)) {
 		return null;
 	}
 

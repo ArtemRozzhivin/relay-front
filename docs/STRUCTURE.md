@@ -162,6 +162,7 @@ src/shared/
             #   invalidation batcher;
             # msw/: MSW server, default handlers and envelope helpers (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
+            #   guards (isRecord, isText, trimmedText: for reading unknown answers),
             #   form (applyServerFieldErrors), validation/{email,password,uuid},
             #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
             #   date (format-date, format-relative-time, compare-date,

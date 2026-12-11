@@ -12,6 +12,7 @@ import {
 	resolveErrorCopy,
 	UNKNOWN_ERROR_MESSAGE,
 } from '@/shared/config';
+import { isRecord, trimmedText } from '@/shared/lib';
 import {
 	type ApiError,
 	RELAY_ERROR_KINDS,
@@ -40,11 +41,6 @@ export type GetErrorMessageOptions = {
 	fallback?: string;
 };
 
-type Loose = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Loose =>
-	typeof value === 'object' && value !== null;
-
 const RELAY_ERROR_KIND_SET: ReadonlySet<unknown> = new Set(RELAY_ERROR_KINDS);
 
 const NO_ANSWER_STATUSES: ReadonlySet<unknown> = new Set([
@@ -57,7 +53,7 @@ const INVALID_PATH_ID_DETAIL = 'Invalid UUID';
 function readEnvelope(
 	data: unknown,
 ): { error: ApiError; requestId: string | null } | null {
-	if (!isObject(data) || data.success !== false || !isObject(data.error)) {
+	if (!isRecord(data) || data.success !== false || !isRecord(data.error)) {
 		return null;
 	}
 
@@ -74,21 +70,10 @@ function readEnvelope(
 		);
 	}
 
-	const requestId =
-		typeof data.requestId === 'string' && data.requestId.trim() !== ''
-			? data.requestId.trim()
-			: null;
-
-	return { error, requestId };
+	return { error, requestId: trimmedText(data.requestId) };
 }
 
-function readCapturedRequestId(e: Loose): string | null {
-	return typeof e.requestId === 'string' && e.requestId.trim() !== ''
-		? e.requestId.trim()
-		: null;
-}
-
-function readRetryAfter(e: Loose): number | null {
+function readRetryAfter(e: Record<string, unknown>): number | null {
 	const value = e.retryAfterSeconds;
 	return typeof value === 'number' && Number.isFinite(value) && value >= 0
 		? value
@@ -147,7 +132,7 @@ function apiError(
 
 export function isRelayError(value: unknown): value is RelayError {
 	return (
-		isObject(value) &&
+		isRecord(value) &&
 		RELAY_ERROR_KIND_SET.has(value.kind) &&
 		typeof value.code === 'string' &&
 		typeof value.message === 'string' &&
@@ -158,7 +143,7 @@ export function isRelayError(value: unknown): value is RelayError {
 
 export function getRelayError(e: unknown): RelayError {
 	if (isRelayError(e)) return e;
-	if (!isObject(e)) return unknownError(null, null);
+	if (!isRecord(e)) return unknownError(null, null);
 
 	const { status } = e;
 
@@ -166,7 +151,7 @@ export function getRelayError(e: unknown): RelayError {
 
 	if (typeof status === 'number') {
 		const envelope = readEnvelope(e.data);
-		const requestId = envelope?.requestId ?? readCapturedRequestId(e);
+		const requestId = envelope?.requestId ?? trimmedText(e.requestId);
 
 		return envelope
 			? apiError(status, envelope.error, requestId, readRetryAfter(e))
@@ -176,10 +161,10 @@ export function getRelayError(e: unknown): RelayError {
 	if (status === 'PARSING_ERROR') {
 		const original =
 			typeof e.originalStatus === 'number' ? e.originalStatus : null;
-		return unknownError(original, readCapturedRequestId(e));
+		return unknownError(original, trimmedText(e.requestId));
 	}
 
-	return unknownError(null, readCapturedRequestId(e));
+	return unknownError(null, trimmedText(e.requestId));
 }
 
 export function getErrorMessage(
