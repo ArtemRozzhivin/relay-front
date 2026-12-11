@@ -825,7 +825,7 @@ directly; the hook is the seam.
 
 ```typescript
 // src/features/create-x/model/create-x.schema.ts
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { emailSchema } from '@/shared/lib';
 

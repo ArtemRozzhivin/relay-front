@@ -76,6 +76,15 @@ const eslintConfig = [
 			],
 			'@typescript-eslint/no-explicit-any': 'warn',
 			'import/no-cycle': ['error', { ignoreExternal: true }],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector:
+						"ImportDeclaration[source.value='zod'] > :matches(ImportSpecifier[imported.name='z'], ImportDefaultSpecifier)",
+					message:
+						"Use `import * as z from 'zod'`: the `z` object holds all of zod, locales included, so it can't be tree-shaken.",
+				},
+			],
 		},
 	},
 	{
