@@ -1,4 +1,4 @@
-import { api } from '@/shared/api';
+import { api, LIST_TAG_ID } from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
@@ -38,7 +38,7 @@ export const productApi = api.injectEndpoints({
 				}),
 			}),
 			transformResponse: (response: GetProductsResponse) => response.data,
-			providesTags: [{ type: 'Product', id: 'LIST' }],
+			providesTags: [{ type: 'Product', id: LIST_TAG_ID }],
 		}),
 		// plop:endpoint
 	}),

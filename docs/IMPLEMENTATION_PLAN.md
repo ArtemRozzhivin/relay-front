@@ -1148,11 +1148,11 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Files:** `src/shared/api/realtime/{create-relay-socket,socket-status.slice,invalidation-batcher,index}.ts`.
   - **Build:** `createRelaySocket()` — `io(apiUrl + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) =>
 cb({ token: getAccessToken() }), autoConnect: false })`, defaults otherwise
-    (`docs/relay/integration.md:192-202`); the status slice `idle|connecting|live|reconnecting|offline`
-    - `since`; `createInvalidationBatcher({ dispatch, windowFor })` → `{ schedule(tags), flush(extraTags?),
+    (`docs/relay/integration.md:192-202`); the status slice `idle|connecting|live|reconnecting|offline`;
+    `createInvalidationBatcher({ dispatch, windowFor })` → `{ schedule(tags), flush(extraTags?),
 dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra tags, nothing when
-      both are empty: realtime.md, CCR-W1a-6), deduping tags and calling `api.util.invalidateTags` at most once per window per tag
-      (the per-tag window lets each infinite list's LIST tag follow L26).
+    both are empty: realtime.md, CCR-W1a-6), deduping tags and calling `api.util.invalidateTags` at most once per window per tag
+    (the per-tag window lets each infinite list's LIST tag follow L26).
   - **Accept:** RT-01, RT-02 (factory), RT-15; SHELL-02 (states); X-429-04.
   - **Tests:** 50 events in one window → one call with deduped tags; a longer per-tag window is
     honoured; status transitions; `auth` reads the **current** token (mocked `io`); a pending

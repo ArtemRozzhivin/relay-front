@@ -1,6 +1,6 @@
 import type { JobType, JobUpdatedEvent } from '@/entities/job/@x/product';
 
-import type { InvalidationTag } from '@/shared/api';
+import { type InvalidationTag, LIST_TAG_ID } from '@/shared/api';
 
 const TYPES_THAT_WRITE_NO_PRODUCT: readonly JobType[] = ['MOCK', 'CHARGE'];
 
@@ -16,5 +16,5 @@ export function refreshProductsOnJobEvent(
 		return [];
 	}
 
-	return [{ type: 'Product', id: 'LIST' }];
+	return [{ type: 'Product', id: LIST_TAG_ID }];
 }

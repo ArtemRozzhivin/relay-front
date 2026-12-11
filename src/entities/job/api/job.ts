@@ -8,6 +8,7 @@ import {
 	api,
 	type ApiTagType,
 	type baseQuery,
+	LIST_TAG_ID,
 	realtimeCounts,
 	reconnectedSince,
 } from '@/shared/api';
@@ -49,7 +50,10 @@ import type {
 
 type JobTag = TagDescription<ApiTagType>;
 
-const JOB_LIST_TAG = { type: 'Job', id: 'LIST' } as const satisfies JobTag;
+const JOB_LIST_TAG = {
+	type: 'Job',
+	id: LIST_TAG_ID,
+} as const satisfies JobTag;
 
 const NO_TAGS: readonly JobTag[] = [];
 

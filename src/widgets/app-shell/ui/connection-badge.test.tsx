@@ -16,7 +16,7 @@ function renderBadge(status: SocketStatus) {
 	return renderWithProviders(<ConnectionBadge />, {
 		preloadedState: {
 			...signedInState(),
-			socketStatus: { status, since: status === 'idle' ? null : 1_000 },
+			socketStatus: { status },
 		},
 	});
 }

@@ -48,8 +48,10 @@ src/entities/<entity>/api/index.ts   ← re-exports
   per-operation file (`../model/create-x`) or `../model`.
 - **Tags** follow the tag contract in
   [`docs/specs/realtime.md`](specs/realtime.md): a single item is
-  `{ type, id }`, a list is `{ type, id: 'LIST' }`. `tagTypes` in
-  `src/shared/api/api.ts` is already `['Job', 'Pipeline', 'Product', 'ApiKey']`.
+  `{ type, id }`, a list is `{ type, id: LIST_TAG_ID }` (`'LIST'`). `tagTypes` in
+  `src/shared/api/api.ts` is already `['Job', 'Pipeline', 'Product', 'ApiKey']`,
+  and `LIST_TAG_ID` sits beside it, in `@/shared/api`: never write `'LIST'`
+  yourself, since the realtime batcher sizes a list's window by that id.
   A cursor list provides only its list tag (`LIST`; the admin key list
   `ADMIN_LIST`), never one per row: invalidating
   `{ type: 'Job', id }` would otherwise refetch every loaded page of every list
@@ -81,7 +83,7 @@ src/entities/<entity>/api/index.ts   ← re-exports
 ### Template
 
 ```typescript
-import { api } from '@/shared/api';
+import { api, LIST_TAG_ID } from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 
 import type { CreateXRequest, CreateXResponse } from '../model/create-x';
@@ -109,7 +111,7 @@ export const xApi = api.injectEndpoints({
 			transformResponse: (response: CreateXResponse) => response.data,
 			// A refused create must not refetch every loaded list page.
 			invalidatesTags: (created) =>
-				created ? [{ type: 'X', id: 'LIST' }] : [],
+				created ? [{ type: 'X', id: LIST_TAG_ID }] : [],
 			async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
 				try {
 					const { data } = await queryFulfilled;
@@ -378,7 +380,7 @@ is a plain array and a plain query. Scaffold one with
   own cache entry**, and changing a filter starts a new chain without a cursor.
   The API only shape-checks a cursor and would page a foreign one from its
   position, so a cursor never crosses filters.
-- Provide only the list tag the tag contract names, `{ type, id: 'LIST' }`
+- Provide only the list tag the tag contract names, `{ type, id: LIST_TAG_ID }`
   (`{ type: 'ApiKey', id: 'ADMIN_LIST' }` for the admin key list, so creating
   a key doesn't refetch its pages), never a per-row tag.
 - **One invalidation costs one request per loaded page**: a 3-page list
@@ -418,7 +420,7 @@ getXs: build.infiniteQuery<Page<X>, GetXsArgs, string | null>({
 		params: compactParams({ ...queryArg, cursor: pageParam }),
 	}),
 	transformResponse: (response: GetXsResponse) => response.data,
-	providesTags: [{ type: 'X', id: 'LIST' }],
+	providesTags: [{ type: 'X', id: LIST_TAG_ID }],
 }),
 ```
 

@@ -1,6 +1,6 @@
 import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
 
-import type { InvalidationTag } from '@/shared/api';
+import { type InvalidationTag, LIST_TAG_ID } from '@/shared/api';
 
 import { jobApi } from '../api/job';
 import { jobEventFields } from '../lib/job-event-fields';
@@ -22,7 +22,7 @@ export type ApplyJobEventThunk = ThunkAction<
 	UnknownAction
 >;
 
-const JOB_LIST_TAG = { type: 'Job', id: 'LIST' } as const;
+const JOB_LIST_TAG = { type: 'Job', id: LIST_TAG_ID } as const;
 
 function isKnownStatus(status: string): status is JobStatus {
 	return (JOB_STATUSES as readonly string[]).includes(status);

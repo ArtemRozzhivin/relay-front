@@ -216,7 +216,7 @@ type JobUpdated = {
     with the new token. A refresh that answers `'signed-out'` ends the session in this tab as
     expired (clear the token, `sessionEnded`), with no sign-out request. After an `'unavailable'`
     answer, or a refusal within 15 s of the last refresh, wait before connecting again: 5 s,
-    doubling up to 60 s. A `connect` resets the backoff and the 15 s limit.
+    doubling up to 60 s. A connection that stays up 10 s resets the backoff and the 15 s limit, so a server that keeps dropping the socket at once can't drive a refetch every 5 s.
   - Other `connect_error`s and dropped connections the Manager retries itself, except a drop by
     the server (`io server disconnect`): the provider connects again after the same backoff.
 - **`applyJobEvent`** merges into the RTK Query cache:

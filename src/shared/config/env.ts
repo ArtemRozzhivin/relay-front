@@ -4,6 +4,15 @@ import * as z from 'zod';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // Not URL.canParse: Next's default browser targets (Chrome 111, Safari 16.4) lack it.
+function isOrigin(value: string): boolean {
+	try {
+		const { pathname, search, hash } = new URL(value);
+		return pathname === '/' && search === '' && hash === '';
+	} catch {
+		return false;
+	}
+}
+
 function isPlainHttpOffLoopback(value: string): boolean {
 	try {
 		const { protocol, hostname } = new URL(value);
@@ -24,6 +33,10 @@ export const env = createEnv({
 		// The session handlers send passwords here from the server, where no mixed-content block applies.
 		NEXT_PUBLIC_API_URL: z
 			.url({ protocol: /^https?$/ })
+			.refine(
+				isOrigin,
+				'The API URL must be an origin, like https://api.example.com, with no path, query or fragment: socket.io reads a path as its namespace, so the socket would never connect.',
+			)
 			.refine(
 				(value) =>
 					process.env.NODE_ENV !== 'production' ||
