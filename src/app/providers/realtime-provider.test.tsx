@@ -44,6 +44,7 @@ import {
 	REFRESH_RETRY_MS,
 	SESSION_ROUTES,
 	SOCKET_RETRY_MAX_MS,
+	SOCKET_STABLE_AFTER_MS,
 	SOCKET_UNAVAILABLE_RETRY_MS,
 } from '@/shared/config';
 import type { Page } from '@/shared/types';
@@ -263,6 +264,20 @@ async function cacheJob(store: AppStore, cached: Job) {
 	await store.dispatch(
 		jobApi.util.upsertQueryData('getJob', cached.id, cached),
 	);
+}
+
+// How long after now the provider calls connect() again, moving the fake timers until it does.
+async function waitForConnectCall(socket: FakeSocket): Promise<number> {
+	const from = Date.now();
+	const calls = socket.connect.mock.calls.length;
+	for (
+		let step = 0;
+		step < 5 && socket.connect.mock.calls.length === calls;
+		step += 1
+	) {
+		await vi.advanceTimersToNextTimerAsync();
+	}
+	return Date.now() - from;
 }
 
 describe('RealtimeProvider · lifecycle', () => {
@@ -592,6 +607,44 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 		expect(socket.connect).toHaveBeenCalledTimes(2);
 	});
 
+	it('WHEN the server keeps dropping the socket right after it connects THEN each reconnect waits longer: 5, 10, 20, 40, 60, 60 s, one refetch per connect', async () => {
+		const { dispatch } = await renderRealtime();
+		const socket = lastFakeSocket();
+
+		const waits = [];
+		for (let drop = 0; drop < 6; drop += 1) {
+			socket.simulateConnect();
+			vi.advanceTimersByTime(1_000);
+			socket.simulateDisconnect('io server disconnect');
+			waits.push(await waitForConnectCall(socket));
+		}
+
+		expect(waits).toStrictEqual([
+			5_000, 10_000, 20_000, 40_000, 60_000, 60_000,
+		]);
+		expect(invalidations(dispatch)).toHaveLength(6);
+	});
+
+	it('WHEN a connection after quick drops stays up for SOCKET_STABLE_AFTER_MS THEN the next server drop waits SOCKET_UNAVAILABLE_RETRY_MS again', async () => {
+		await renderRealtime();
+		const socket = lastFakeSocket();
+		const waitAfterUp = async (upMs: number) => {
+			socket.simulateConnect();
+			vi.advanceTimersByTime(upMs);
+			socket.simulateDisconnect('io server disconnect');
+			return waitForConnectCall(socket);
+		};
+
+		expect(await waitAfterUp(1_000)).toBe(SOCKET_UNAVAILABLE_RETRY_MS);
+		expect(await waitAfterUp(1_000)).toBe(2 * SOCKET_UNAVAILABLE_RETRY_MS);
+		expect(await waitAfterUp(SOCKET_STABLE_AFTER_MS - 1)).toBe(
+			4 * SOCKET_UNAVAILABLE_RETRY_MS,
+		);
+		expect(await waitAfterUp(SOCKET_STABLE_AFTER_MS)).toBe(
+			SOCKET_UNAVAILABLE_RETRY_MS,
+		);
+	});
+
 	it('WHEN signed out during the wait after a server drop THEN the timer does not connect the disposed socket', async () => {
 		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
@@ -869,7 +922,7 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 		expect(socket.connect).toHaveBeenCalledTimes(4);
 	});
 
-	it('WHEN the socket connects THEN the refresh limit and the backoff start over', async () => {
+	it('WHEN a connection stays up for SOCKET_STABLE_AFTER_MS THEN the refresh limit and the backoff start over when it drops', async () => {
 		const refreshes = answerRefresh(refreshedSession);
 		await renderRealtime();
 		const socket = lastFakeSocket();
@@ -878,11 +931,28 @@ describe('RealtimeProvider · refused handshakes: one refresh per 15 s, then bac
 		expect(refreshes).toHaveLength(1);
 
 		socket.simulateConnect();
+		vi.advanceTimersByTime(SOCKET_STABLE_AFTER_MS);
 		socket.simulateDisconnect('transport close');
 		const connects = await refuseHandshakes(socket, 2, start);
 
-		expect(refreshes.map((at) => at - start)).toStrictEqual([0, 5_000]);
-		expect(connects).toStrictEqual([5_000, 10_000]);
+		expect(refreshes.map((at) => at - start)).toStrictEqual([0, 15_000]);
+		expect(connects).toStrictEqual([15_000, 20_000]);
+	});
+
+	it('WHEN a connection drops sooner than SOCKET_STABLE_AFTER_MS THEN neither starts over: no refresh within 15 s, and the backoff keeps growing', async () => {
+		const refreshes = answerRefresh(refreshedSession);
+		await renderRealtime();
+		const socket = lastFakeSocket();
+		const start = Date.now();
+		expect(await refuseHandshakes(socket, 2, start)).toStrictEqual([0, 5_000]);
+
+		socket.simulateConnect();
+		vi.advanceTimersByTime(SOCKET_STABLE_AFTER_MS - 1);
+		socket.simulateDisconnect('transport close');
+		const connects = await refuseHandshakes(socket, 2, start);
+
+		expect(connects).toStrictEqual([24_999, 24_999]);
+		expect(refreshes.map((at) => at - start)).toStrictEqual([0, 24_999]);
 	});
 
 	it('WHEN the refused handshake carried a token that a refresh has since replaced THEN connect() again with no refresh; the token counts as sent when the Manager opens', async () => {

@@ -31,6 +31,7 @@ import {
 	REFRESH_RETRY_MS,
 	SOCKET_RETRY_FACTOR,
 	SOCKET_RETRY_MAX_MS,
+	SOCKET_STABLE_AFTER_MS,
 	SOCKET_UNAVAILABLE_RETRY_MS,
 } from '@/shared/config';
 
@@ -87,6 +88,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	let retry: ReturnType<typeof setTimeout> | undefined;
 	let retries = 0;
 	let lastRefreshAt = Number.NEGATIVE_INFINITY;
+	let connectedAt = 0;
 	let sentWith: string | null = null;
 
 	const conditions = (): SocketConditions => ({
@@ -161,11 +163,10 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	function onConnect(): void {
 		live = true;
 		wasLive = true;
+		connectedAt = performance.now();
 		clearTimeout(offlineMark);
 		offlineMarkPassed = false;
 		clearTimeout(retry);
-		retries = 0;
-		lastRefreshAt = Number.NEGATIVE_INFINITY;
 		store.dispatch(socketConnected());
 		// An answer out across this connect may predate events the socket never heard.
 		countSocketConnect();
@@ -176,6 +177,10 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 	function onDisconnect(): void {
 		if (live) {
 			live = false;
+			if (performance.now() - connectedAt >= SOCKET_STABLE_AFTER_MS) {
+				retries = 0;
+				lastRefreshAt = Number.NEGATIVE_INFINITY;
+			}
 			startOfflineMark();
 		}
 		store.dispatch(socketDisconnected(conditions()));
