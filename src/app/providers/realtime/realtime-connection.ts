@@ -11,14 +11,13 @@ import { refreshUnfinishedPipelines } from '@/entities/pipeline';
 import { refreshProductsOnJobEvent } from '@/entities/product';
 
 import {
-	clearAccessToken,
 	countJobEvent,
 	countSocketConnect,
 	createInvalidationBatcher,
 	createRelaySocket,
+	endSessionHere,
 	getAccessToken,
 	refreshSession,
-	sessionEnded,
 	socketClosed,
 	type SocketConditions,
 	socketConnected,
@@ -111,8 +110,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		if (closed) return;
 
 		if (outcome === 'signed-out') {
-			clearAccessToken();
-			store.dispatch(sessionEnded({ reason: 'expired' }));
+			endSessionHere(store.dispatch, 'expired');
 		} else if (outcome === 'unavailable') {
 			connectLater();
 		} else {

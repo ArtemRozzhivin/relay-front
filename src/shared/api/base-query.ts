@@ -20,10 +20,9 @@ import { isRecord, trimmedText } from '@/shared/lib';
 
 import { getRelayError, type RelayQueryError } from './api-error';
 import {
-	clearAccessToken,
+	endSessionHere,
 	getAccessToken,
 	refreshSession,
-	sessionEnded,
 	waitForRefresh,
 } from './session';
 
@@ -169,8 +168,7 @@ export const baseQuery: BaseQueryFn<
 	const outcome = await refreshSession();
 
 	if (outcome === 'signed-out') {
-		clearAccessToken();
-		api.dispatch(sessionEnded({ reason: 'expired' }));
+		endSessionHere(api.dispatch, 'expired');
 		return finish(first);
 	}
 	if (outcome === 'unavailable') return refreshUnavailable(first.meta);

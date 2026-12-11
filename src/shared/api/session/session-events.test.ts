@@ -1,6 +1,8 @@
+import type { Dispatch } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
-import { sessionEnded } from './session-events';
+import { getAccessToken, setAccessToken } from './access-token';
+import { endSessionHere, sessionEnded } from './session-events';
 
 describe('sessionEnded', () => {
 	it('WHEN created with a reason THEN it is a plain action the session slice can match', () => {
@@ -11,5 +13,22 @@ describe('sessionEnded', () => {
 			payload: { reason: 'signed-out-elsewhere' },
 		});
 		expect(sessionEnded.match(action)).toBe(true);
+	});
+});
+
+describe('endSessionHere', () => {
+	it('WHEN the session ends in this tab THEN the holder is empty before sessionEnded is dispatched with the reason', () => {
+		setAccessToken('header.payload.signature');
+		const dispatched: { action: unknown; held: string | null }[] = [];
+		const dispatch: Dispatch = (action) => {
+			dispatched.push({ action, held: getAccessToken() });
+			return action;
+		};
+
+		endSessionHere(dispatch, 'expired');
+
+		expect(dispatched).toStrictEqual([
+			{ action: sessionEnded({ reason: 'expired' }), held: null },
+		]);
 	});
 });

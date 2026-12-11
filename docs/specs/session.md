@@ -646,7 +646,8 @@ API facts this spec relies on, each opened in `relay-api` (no change under `src/
     browser deadlines derived from it, `REFRESH_CLIENT_TIMEOUT_MS` (15 s, sign-in, refresh and
     register) and `SIGN_OUT_CLIENT_TIMEOUT_MS` (35 s).
   - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
-    `sessionEnded`, `RefreshResult` (C7, F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
+    `sessionEnded`, `endSessionHere` (clear the holder, then `sessionEnded`), `RefreshResult` (C7,
+    F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
   - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `decodeJwtPayload`, `emailSchema`,
     `passwordSchema` (C9, F1.2).

@@ -9,10 +9,10 @@ import {
 import {
 	api,
 	clearAccessToken,
+	endSessionHere,
 	getAccessToken,
 	getAccessTokenLifetimeMs,
 	refreshSession,
-	sessionEnded,
 	subscribeAccessToken,
 	subscribeSignedOutBroadcast,
 } from '@/shared/api';
@@ -54,8 +54,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 		if (stopped) return;
 
 		if (outcome === 'signed-out') {
-			clearAccessToken();
-			store.dispatch(sessionEnded({ reason: 'expired' }));
+			endSessionHere(store.dispatch, 'expired');
 			return;
 		}
 		if (
@@ -123,8 +122,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 	const stopToken = subscribeAccessToken(adopt);
 
 	const stopBroadcast = subscribeSignedOutBroadcast(() => {
-		clearAccessToken();
-		store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' }));
+		endSessionHere(store.dispatch, 'signed-out-elsewhere');
 	});
 
 	document.addEventListener('visibilitychange', onVisibilityChange);
