@@ -1,79 +1,116 @@
-import type { MiddlewareAPI } from '@reduxjs/toolkit';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { http, HttpResponse } from 'msw';
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	type MockInstance,
+	vi,
+} from 'vitest';
 
-import { NETWORK_ERROR_MESSAGE } from '@/shared/config';
+import { API_ROUTES, NETWORK_ERROR_MESSAGE } from '@/shared/config';
+import { toast } from '@/shared/ui';
 
+import { job } from '@/__tests__/fixtures';
+
+import { api } from './api';
 import { fetchErrorToastMiddleware } from './fetch-error-middleware';
+import { apiUrl, fail, ok, server } from './msw';
 
-const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+const JOB_ID = '5b1f3c2d-8e4a-4f6b-9c7d-1a2b3c4d5e6f';
 
-vi.mock('@/shared/ui', () => ({ toast: { error: toastError } }));
+const CANCEL_URL = `${apiUrl}${API_ROUTES.JOBS.CANCEL(JOB_ID)}`;
+const LIST_URL = `${apiUrl}${API_ROUTES.JOBS.LIST}`;
 
-const storeApi = {
-	dispatch: vi.fn(),
-	getState: vi.fn(),
-} as unknown as MiddlewareAPI;
+const probeApi = api.injectEndpoints({
+	endpoints: (build) => ({
+		middlewareProbeCancel: build.mutation<unknown, string>({
+			query: (id) => ({ url: API_ROUTES.JOBS.CANCEL(id), method: 'POST' }),
+		}),
+		middlewareProbeList: build.query<unknown, void>({
+			query: () => API_ROUTES.JOBS.LIST,
+		}),
+	}),
+});
 
-function run(action: unknown) {
-	const next = vi.fn((passed: unknown) => passed);
-	const returned = fetchErrorToastMiddleware(storeApi)(next)(action);
-	return { next, returned };
+function makeProbeStore() {
+	return configureStore({
+		reducer: { [api.reducerPath]: api.reducer },
+		middleware: (getDefaultMiddleware) =>
+			getDefaultMiddleware().concat(api.middleware, fetchErrorToastMiddleware),
+	});
 }
 
-const NETWORK_FAILURE = {
-	status: 'FETCH_ERROR',
-	error: 'TypeError: Failed to fetch',
-	requestId: null,
-	retryAfterSeconds: null,
-};
+type ProbeStore = ReturnType<typeof makeProbeStore>;
 
-const API_FAILURE = {
-	status: 409,
-	data: {
-		success: false,
-		error: { code: 'JOB_ALREADY_FINISHED', message: 'Job already finished' },
-		requestId: 'a71c09f4-5b7e-4f7a-9d1e-2c3b4a5d6e7f',
-	},
-	requestId: 'a71c09f4-5b7e-4f7a-9d1e-2c3b4a5d6e7f',
-	retryAfterSeconds: null,
-};
+async function cancel(store: ProbeStore) {
+	return await store.dispatch(
+		probeApi.endpoints.middlewareProbeCancel.initiate(JOB_ID),
+	);
+}
+
+async function list(store: ProbeStore) {
+	return await store.dispatch(
+		probeApi.endpoints.middlewareProbeList.initiate(undefined, {
+			forceRefetch: true,
+		}),
+	);
+}
+
+let toastError: MockInstance<typeof toast.error>;
 
 beforeEach(() => {
-	toastError.mockClear();
+	toastError = vi.spyOn(toast, 'error').mockReturnValue('toast-id');
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe('fetchErrorToastMiddleware', () => {
-	it('WHEN a mutation is rejected with no answer THEN one network toast, and the action goes on', () => {
-		const action = {
-			type: 'api/executeMutation/rejected',
-			payload: NETWORK_FAILURE,
-		};
+	it('WHEN a mutation gets no answer THEN one network toast, and the store still records the failure', async () => {
+		server.use(http.post(CANCEL_URL, () => HttpResponse.error()));
 
-		const { next, returned } = run(action);
+		const result = await cancel(makeProbeStore());
 
 		expect(toastError).toHaveBeenCalledExactlyOnceWith(NETWORK_ERROR_MESSAGE, {
 			id: 'relay-network-error',
 		});
-		expect(next).toHaveBeenCalledWith(action);
-		expect(returned).toBe(action);
+		expect(result.error).toMatchObject({ status: 'FETCH_ERROR' });
 	});
 
-	it('WHEN a mutation is rejected with an API error THEN no toast (the entity hook words it)', () => {
-		run({ type: 'api/executeMutation/rejected', payload: API_FAILURE });
+	it('WHEN Relay refuses a mutation THEN no toast (the entity hook words it)', async () => {
+		server.use(
+			http.post(CANCEL_URL, () =>
+				fail(409, 'JOB_ALREADY_FINISHED', 'Job already finished'),
+			),
+		);
+
+		await cancel(makeProbeStore());
 
 		expect(toastError).not.toHaveBeenCalled();
 	});
 
-	it('WHEN a query gets no answer THEN no toast (its ErrorState shows the copy inline)', () => {
-		run({ type: 'api/executeQuery/rejected', payload: NETWORK_FAILURE });
+	it('WHEN a query gets no answer THEN no toast (its ErrorState shows the copy inline)', async () => {
+		server.use(http.get(LIST_URL, () => HttpResponse.error()));
 
+		const result = await list(makeProbeStore());
+
+		expect(result.isError).toBe(true);
 		expect(toastError).not.toHaveBeenCalled();
 	});
 
-	it('WHEN any other action passes THEN it is forwarded untouched', () => {
-		const { next } = run({ type: 'session/sessionEnded' });
+	it('WHEN a mutation succeeds THEN no toast', async () => {
+		server.use(
+			http.post(CANCEL_URL, () =>
+				ok(job({ id: JOB_ID, status: 'CANCELLED' }), { status: 202 }),
+			),
+		);
 
-		expect(next).toHaveBeenCalledOnce();
+		await cancel(makeProbeStore());
+
 		expect(toastError).not.toHaveBeenCalled();
 	});
 });
