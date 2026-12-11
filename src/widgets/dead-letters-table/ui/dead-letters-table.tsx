@@ -17,6 +17,7 @@ export type DeadLettersTableProps = {
 	emptyState: ReactNode;
 	hasMore?: boolean;
 	isLoadingMore?: boolean;
+	isRefreshing?: boolean;
 	onLoadMore?: () => void;
 	retryWarning?: (job: Job) => ReactNode | undefined;
 	showPipelineLink?: boolean;
@@ -29,6 +30,7 @@ export function DeadLettersTable({
 	emptyState,
 	hasMore = false,
 	isLoadingMore = false,
+	isRefreshing = false,
 	onLoadMore,
 	retryWarning,
 	showPipelineLink = true,
@@ -54,8 +56,9 @@ export function DeadLettersTable({
 			</Table>
 			{onLoadMore ? (
 				<LoadMoreButton
-					hasNextPage={hasMore}
-					isFetchingNextPage={isLoadingMore}
+					hasMore={hasMore}
+					isLoadingMore={isLoadingMore}
+					isRefreshing={isRefreshing}
 					onLoadMore={onLoadMore}
 					loadedCount={items.length}
 					className="self-center"

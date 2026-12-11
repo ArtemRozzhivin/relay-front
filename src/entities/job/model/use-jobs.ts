@@ -20,6 +20,7 @@ interface UseJobsReturn {
 	loadMore: () => void;
 	isLoading: boolean;
 	isLoadingMore: boolean;
+	isRefreshing: boolean;
 	error: RelayError | null;
 	refetch: () => void;
 }
@@ -52,6 +53,7 @@ export function useJobs(
 		// currentData, not data: after a filter change the old filter's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
 			void refetch();

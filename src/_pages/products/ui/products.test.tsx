@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pipeline } from '@/entities/pipeline';
 import type { Product, ProductImage } from '@/entities/product';
 
+import { api } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
@@ -155,6 +156,37 @@ describe('ProductsPage', () => {
 		expect(
 			screen.queryByRole('button', { name: 'Load more' }),
 		).not.toBeInTheDocument();
+	});
+
+	it('WHEN Load more is pressed while a live update asks the products again THEN the next page is asked once that answer is in (PROD-01)', async () => {
+		const refetched = gate();
+		const searches = serveProducts(async (request) => {
+			if (request === 2) await refetched.wait;
+			return request <= 2
+				? { items: [product({ sku: 'A-1' })], next: 'cursor-2' }
+				: { items: [product({ sku: 'B-2' })] };
+		});
+		const { user, store } = renderPage();
+		await table();
+
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
+		await waitFor(() => expect(searches).toHaveLength(2));
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+		await waitFor(() => expect(loadMore).toHaveAttribute('aria-busy', 'true'));
+		await user.click(loadMore);
+		expect(searches).toHaveLength(2);
+		refetched.open();
+
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(2));
+		expect(searches).toStrictEqual([
+			'?limit=100',
+			'?limit=100',
+			'?limit=100&cursor=cursor-2',
+		]);
 	});
 
 	it('WHEN the account has no products THEN the empty state links to the import (PROD-10)', async () => {

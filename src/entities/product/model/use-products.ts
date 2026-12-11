@@ -17,6 +17,7 @@ interface UseProductsReturn {
 	loadMore: () => void;
 	isLoading: boolean;
 	isLoadingMore: boolean;
+	isRefreshing: boolean;
 	error: RelayError | null;
 	refetch: () => Promise<void>;
 }
@@ -57,6 +58,7 @@ export function useProducts(args: GetProductsArgs = {}): UseProductsReturn {
 		loadMore,
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: refetchAll,
 	};

@@ -38,6 +38,7 @@ export function ProductsPage(): JSX.Element {
 		loadMore,
 		isLoading,
 		isLoadingMore,
+		isRefreshing,
 		error,
 		refetch,
 	} = useProducts(PRODUCTS_QUERY);
@@ -98,8 +99,9 @@ export function ProductsPage(): JSX.Element {
 					/>
 				) : null}
 				<LoadMoreButton
-					hasNextPage={hasMore}
-					isFetchingNextPage={isLoadingMore}
+					hasMore={hasMore}
+					isLoadingMore={isLoadingMore}
+					isRefreshing={isRefreshing}
 					onLoadMore={loadMore}
 					loadedCount={products.length}
 					className="self-center"

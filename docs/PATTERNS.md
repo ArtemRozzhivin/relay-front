@@ -384,9 +384,14 @@ is a plain array and a plain query. Scaffold one with
   `api.util.selectCachedArgsForQuery(state, endpoint)` lists the argument sets
   in the cache.
 - The shaped hook returns
-  `{ items, hasMore, loadMore, isLoading, isLoadingMore, error, refetch }`. The
-  UI shows "Load more" with `LoadMoreButton` (hidden when there is no next
-  page). No totals, page numbers or "showing 20 of N".
+  `{ items, hasMore, loadMore, isLoading, isLoadingMore, isRefreshing, error, refetch }`.
+  The UI shows "Load more" with `LoadMoreButton`, which takes `hasMore`,
+  `isLoadingMore`, `isRefreshing` and `onLoadMore={loadMore}` (hidden when
+  there is no next page). No totals, page numbers or "showing 20 of N".
+- `isRefreshing` (`isFetching && !isFetchingNextPage`) is required: RTK drops
+  a `fetchNextPage()` while the loaded pages are being asked again (a socket
+  invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
+  made then once the refresh settles.
 
 ### Template
 
@@ -434,6 +439,7 @@ export function useGetXs(args: GetXsArgs): UseGetXsReturn {
 		// currentData, not data: after an argument change the old argument's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
 			void refetch();

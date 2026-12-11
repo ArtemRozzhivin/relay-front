@@ -20,6 +20,7 @@ interface UseDeadLettersReturn {
 	loadMore: () => void;
 	isLoading: boolean;
 	isLoadingMore: boolean;
+	isRefreshing: boolean;
 	isFetching: boolean;
 	error: RelayError | null;
 	refetch: () => void;
@@ -53,6 +54,7 @@ export function useDeadLetters(
 		// currentData, not data: after a filter change the old filter's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		isFetching,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
