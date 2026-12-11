@@ -160,6 +160,18 @@ describe('withSessionLockOrWithout', () => {
 		expect(fn).toHaveBeenCalledTimes(1);
 	});
 
+	it("WHEN fn throws synchronously under the lock THEN the caller gets that error and fn isn't run again", async () => {
+		installLocks(createFakeLocks().manager);
+		const fn = vi.fn((): Promise<string> => {
+			throw new Error('no token to send');
+		});
+
+		await expect(withSessionLockOrWithout(fn)).rejects.toThrow(
+			'no token to send',
+		);
+		expect(fn).toHaveBeenCalledTimes(1);
+	});
+
 	it("WHEN fn rejects under the lock THEN the caller gets that rejection and fn isn't run again", async () => {
 		installLocks(createFakeLocks().manager);
 		const fn = vi.fn(async () => {

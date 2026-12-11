@@ -56,7 +56,8 @@ export async function withSessionLockOrWithout<T>(
 	options: SessionLockOptions = {},
 ): Promise<T> {
 	let started: Promise<T> | null = null;
-	const run = (): Promise<T> => (started ??= fn());
+	// Set before fn runs, so a synchronous throw from fn still counts as started.
+	const run = (): Promise<T> => (started ??= Promise.resolve().then(fn));
 
 	try {
 		return await withSessionLock(run, options);
