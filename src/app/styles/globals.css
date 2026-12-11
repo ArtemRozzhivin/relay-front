@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * The Relay palette (U1, 2026-12-04): a recommended palette the user may swap later.
+ * The Relay palette: a recommended palette, made to be swapped later.
  *
  * - Every colour the app paints is a token in this file, so a palette swap edits this file only.
  *   Components use token classes (bg-primary, text-status-failed-foreground, …), never palette
@@ -16,12 +16,14 @@
  *   uses. White is oklch(1 0 0), since theme.css gives white in hex only.
  * - Neutral base: zinc, a cool neutral that keeps dense tables calm in both themes. Brand accent:
  *   violet, which no status uses, so the accent never reads as a job state. shadcn's --primary
- *   and --ring follow the brand, so checkboxes, tabs and progress share the accent.
+ *   and --ring follow the brand, so checkboxes, progress bars and focus rings share the accent.
  * - Naming: --X is a fill and --X-foreground the text drawn on it. --X-text is that role's colour
  *   for text on page, card, popover and muted surfaces: a separate token because no single shade
  *   clears 4.5:1 both under white text and on zinc-950 (red-600 on zinc-950 is 4.2:1). Controls
  *   draw their invalid edge in --destructive-text and their checked edge in --primary-text, since
  *   the fills drop under 3:1 on dark surfaces (violet-600 on zinc-800 is 2.5:1).
+ * - .dark redeclares only the tokens whose value changes; one that is the same in both themes, or
+ *   that points at another token with var(), is declared in :root only.
  * - --status-*: seven visual tones for status badges (Badge `tone`). Tones are visual only: the
  *   entities decide which status gets which tone (QUEUED after ATTEMPT_FAILED → retrying, …).
  *   Close pairs (retrying / completed-with-errors, waiting / cancelled) are told apart by each
@@ -34,7 +36,7 @@
  * --destructive-text, --primary-text) on every surface they are drawn over, and that the controls
  * draw their invalid, checked and selected edges with those tokens. Each solid button colour must
  * keep its label at 4.5:1 both at rest and hovered. A pair that fails changes only the L of its
- * oklch(), never hue or chroma, and is recorded here (R11).
+ * oklch(), never hue or chroma, and is recorded below.
  *
  * Lightness adjustments: none. Every pair passes with the shades as published.
  */
@@ -57,7 +59,6 @@
 
 	/* Layout */
 	--max-width-container: 1280px;
-	--max-width-container-sm: 856px;
 
 	/* Shadows: black and zinc-950 at low alpha. */
 	--shadow-card:
@@ -101,8 +102,8 @@
 	--accent-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
 	--border: oklch(92% 0.004 286.32); /* zinc-200 */
 	--input: oklch(92% 0.004 286.32); /* zinc-200 */
-	/* Checkbox, input and select edges: the lightest shade at 3:1 on every surface in both themes,
-	   so it isn't redeclared in .dark. */
+	/* Control edges (inputs, selects, checkboxes, the selected tab): the lightest shade at 3:1 on
+	   every surface in both themes, so it isn't redeclared in .dark. */
 	--control-border: oklch(55.2% 0.016 285.938); /* zinc-500 */
 	/* The scrim behind dialogs: dark in both themes, so it isn't redeclared in .dark. */
 	--overlay: oklch(14.1% 0.005 285.823 / 50%); /* zinc-950 at 50% */
@@ -140,24 +141,15 @@
 		47% 0.157 37.304
 	); /* orange-800 */
 
-	/* Charts: a zinc ramp, the same in both themes */
-	--chart-1: oklch(87.1% 0.006 286.286); /* zinc-300 */
-	--chart-2: oklch(55.2% 0.016 285.938); /* zinc-500 */
-	--chart-3: oklch(44.2% 0.017 285.786); /* zinc-600 */
-	--chart-4: oklch(37% 0.013 285.805); /* zinc-700 */
-	--chart-5: oklch(27.4% 0.006 286.033); /* zinc-800 */
-
 	--radius: 0.625rem;
 
-	/* Sidebar */
-	--sidebar: oklch(1 0 0); /* white */
-	--sidebar-foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
-	--sidebar-primary: oklch(54.1% 0.281 293.009); /* violet-600 */
-	--sidebar-primary-foreground: oklch(1 0 0); /* white */
-	--sidebar-accent: oklch(96.7% 0.001 286.375); /* zinc-100 */
-	--sidebar-accent-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
-	--sidebar-border: oklch(92% 0.004 286.32); /* zinc-200 */
-	--sidebar-ring: oklch(60.6% 0.25 292.717); /* violet-500 */
+	/* Sidebar: the card surface with the accent for the current link */
+	--sidebar: var(--card);
+	--sidebar-foreground: var(--card-foreground);
+	--sidebar-accent: var(--accent);
+	--sidebar-accent-foreground: var(--accent-foreground);
+	--sidebar-border: var(--border);
+	--sidebar-ring: var(--ring);
 }
 
 @theme inline {
@@ -206,15 +198,8 @@
 	--color-status-completed-with-errors-foreground: var(
 		--status-completed-with-errors-foreground
 	);
-	--color-chart-1: var(--chart-1);
-	--color-chart-2: var(--chart-2);
-	--color-chart-3: var(--chart-3);
-	--color-chart-4: var(--chart-4);
-	--color-chart-5: var(--chart-5);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
 	--color-sidebar-accent: var(--sidebar-accent);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
@@ -245,19 +230,9 @@
 	--border: oklch(27.4% 0.006 286.033); /* zinc-800 */
 	--input: oklch(27.4% 0.006 286.033); /* zinc-800 */
 
-	/* Brand accent (violet) */
-	--primary: oklch(54.1% 0.281 293.009); /* violet-600 */
-	--primary-foreground: oklch(1 0 0); /* white */
-	/* Links and accent text */
+	/* Accent and role text on dark surfaces */
 	--primary-text: oklch(70.2% 0.183 293.541); /* violet-400 */
-	--ring: oklch(60.6% 0.25 292.717); /* violet-500 */
-
-	/* Other fills, each with white text */
-	--destructive: oklch(57.7% 0.245 27.325); /* red-600 */
-	--destructive-foreground: oklch(1 0 0); /* white */
 	--destructive-text: oklch(70.4% 0.191 22.216); /* red-400 */
-	--success: oklch(50.8% 0.118 165.612); /* emerald-700 */
-	--success-foreground: oklch(1 0 0); /* white */
 	--success-text: oklch(76.5% 0.177 163.223); /* emerald-400 */
 
 	/* Status tones: badge fill and its text */
@@ -277,16 +252,6 @@
 	--status-completed-with-errors-foreground: oklch(
 		90.1% 0.076 70.697
 	); /* orange-200 */
-
-	/* Sidebar */
-	--sidebar: oklch(21% 0.006 285.885); /* zinc-900 */
-	--sidebar-foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--sidebar-primary: oklch(54.1% 0.281 293.009); /* violet-600 */
-	--sidebar-primary-foreground: oklch(1 0 0); /* white */
-	--sidebar-accent: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--sidebar-accent-foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--sidebar-border: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--sidebar-ring: oklch(60.6% 0.25 292.717); /* violet-500 */
 }
 
 /*
@@ -317,32 +282,6 @@
 	--btn-border: var(--destructive);
 	--btn-text: var(--destructive-text);
 	--btn-muted: color-mix(in oklch, var(--destructive) 10%, transparent);
-}
-
-@layer utilities {
-	.h-page-content {
-		height: calc(100dvh - 10rem);
-	}
-
-	/* Thin, subtle scrollbar matching the default body scrollbar. */
-	.scrollbar-thin {
-		scrollbar-width: thin;
-		scrollbar-color: var(--border) transparent;
-	}
-
-	.scrollbar-thin::-webkit-scrollbar {
-		width: 6px;
-		height: 6px;
-	}
-
-	.scrollbar-thin::-webkit-scrollbar-track {
-		background: transparent;
-	}
-
-	.scrollbar-thin::-webkit-scrollbar-thumb {
-		background-color: var(--border);
-		border-radius: 9999px;
-	}
 }
 
 @layer base {
