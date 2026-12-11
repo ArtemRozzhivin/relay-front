@@ -127,6 +127,12 @@ function injectEndpoint(content, kind, names, snippet, file) {
 			names: ['compactParams'],
 		});
 	}
+	if (/^\s*providesTags:.*\bLIST_TAG_ID\b/m.test(snippet)) {
+		next = ensureImport(next, {
+			source: '@/shared/api',
+			names: ['LIST_TAG_ID'],
+		});
+	}
 	next = insertBeforeMarker(next, '// plop:endpoint', snippet.trim(), file);
 	return insertBeforeMarker(
 		next,

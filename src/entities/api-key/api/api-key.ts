@@ -1,4 +1,9 @@
-import { api, getRelayError, type RelayQueryError } from '@/shared/api';
+import {
+	api,
+	getRelayError,
+	LIST_TAG_ID,
+	type RelayQueryError,
+} from '@/shared/api';
 import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
@@ -29,7 +34,7 @@ import type {
 export type GetAdminApiKeysArgs = Omit<GetAdminApiKeysParams, 'cursor'>;
 
 const ADMIN_LIST_TAG = { type: 'ApiKey', id: 'ADMIN_LIST' } as const;
-const LIST_TAG = { type: 'ApiKey', id: 'LIST' } as const;
+const LIST_TAG = { type: 'ApiKey', id: LIST_TAG_ID } as const;
 
 // A revoke whose answer was lost may still have happened: its keys must not stay shown as active.
 const mayHaveRevoked = (
@@ -49,7 +54,7 @@ export const apiKeyApi = api.injectEndpoints({
 			transformResponse: (response: GetApiKeysResponse) => response.data,
 			providesTags: (result) => [
 				...(result ?? []).map(({ id }) => ({ type: 'ApiKey' as const, id })),
-				{ type: 'ApiKey' as const, id: 'LIST' },
+				LIST_TAG,
 			],
 		}),
 		createApiKey: build.mutation<CreatedApiKey, CreateApiKeyRequest>({
@@ -60,8 +65,7 @@ export const apiKeyApi = api.injectEndpoints({
 			}),
 			transformResponse: (response: CreateApiKeyResponse) => response.data,
 			// A refetch, not an upsert of this answer: the answer holds the secret.
-			invalidatesTags: (result) =>
-				result ? [{ type: 'ApiKey', id: 'LIST' }] : [],
+			invalidatesTags: (result) => (result ? [LIST_TAG] : []),
 		}),
 		revokeApiKey: build.mutation<ApiKey, RevokeApiKeyArgs>({
 			query: ({ id }) => ({

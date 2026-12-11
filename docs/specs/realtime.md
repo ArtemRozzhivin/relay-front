@@ -342,9 +342,9 @@ a comparison can't be fooled by a reset in between.
 
 ### Tag contract
 
-Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`; tag types
-`['Job','Pipeline','Product','ApiKey']` (F1.2). The endpoints (F3.1, F4.1, F6.1, F7.1) provide and
-invalidate exactly these:
+Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_TAG_ID` from
+`@/shared/api` so the batcher's windows below find it; tag types `['Job','Pipeline','Product','ApiKey']`
+(F1.2). The endpoints (F3.1, F4.1, F6.1, F7.1) provide and invalidate exactly these:
 
 | Endpoint                                                  | Provides                                    | Invalidates or writes                                                                          |
 | --------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |

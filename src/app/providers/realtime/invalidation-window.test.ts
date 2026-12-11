@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+
+import { type AppStore, makeStore } from '@/app/store';
+
+import { jobApi } from '@/entities/job';
+import { productApi } from '@/entities/product';
+
+import { LIST_TAG_ID } from '@/shared/api';
+import { page } from '@/shared/api/msw';
+import {
+	INVALIDATION_BATCH_MS,
+	LIST_MS_PER_LOADED_PAGE,
+} from '@/shared/config';
+import type { Page } from '@/shared/types';
+
+import { fakeUuid, job, product } from '@/__tests__/fixtures';
+
+import { invalidationWindowFor } from './invalidation-window';
+
+function loadedPages<TItem>(count: number, make: () => TItem) {
+	return {
+		pages: Array.from({ length: count }, (_, index): Page<TItem> =>
+			page([make()], index + 1 < count ? String(index + 1) : null),
+		),
+		pageParams: Array.from({ length: count }, (_, index) =>
+			index === 0 ? null : String(index),
+		),
+	};
+}
+
+async function cacheJobPages(store: AppStore, count: number) {
+	await store.dispatch(
+		jobApi.util.upsertQueryData('getJobs', {}, loadedPages(count, job)),
+	);
+}
+
+async function cacheProductPages(store: AppStore, count: number) {
+	await store.dispatch(
+		productApi.util.upsertQueryData(
+			'getProducts',
+			{},
+			loadedPages(count, product),
+		),
+	);
+}
+
+describe('invalidationWindowFor', () => {
+	it('WHEN job pages are loaded THEN { Job, LIST_TAG_ID } waits LIST_MS_PER_LOADED_PAGE per page', async () => {
+		const store = makeStore();
+		await cacheJobPages(store, 4);
+
+		const windowFor = invalidationWindowFor(store.getState);
+
+		expect(windowFor({ type: 'Job', id: LIST_TAG_ID })).toBe(
+			4 * LIST_MS_PER_LOADED_PAGE,
+		);
+	});
+
+	it('WHEN product pages are loaded THEN { Product, LIST_TAG_ID } waits LIST_MS_PER_LOADED_PAGE per page', async () => {
+		const store = makeStore();
+		await cacheProductPages(store, 3);
+
+		const windowFor = invalidationWindowFor(store.getState);
+
+		expect(windowFor({ type: 'Product', id: LIST_TAG_ID })).toBe(
+			3 * LIST_MS_PER_LOADED_PAGE,
+		);
+	});
+
+	it('WHEN pages load after the window was made THEN a list tag gets the pages loaded when it is asked', async () => {
+		const store = makeStore();
+		const windowFor = invalidationWindowFor(store.getState);
+		expect(windowFor({ type: 'Job', id: LIST_TAG_ID })).toBe(
+			INVALIDATION_BATCH_MS,
+		);
+
+		await cacheJobPages(store, 5);
+
+		expect(windowFor({ type: 'Job', id: LIST_TAG_ID })).toBe(
+			5 * LIST_MS_PER_LOADED_PAGE,
+		);
+	});
+
+	it.each([
+		['a bare type', 'Job' as const],
+		['a single job', { type: 'Job' as const, id: fakeUuid() }],
+		['a single pipeline', { type: 'Pipeline' as const, id: fakeUuid() }],
+		['the API key list', { type: 'ApiKey' as const, id: LIST_TAG_ID }],
+	])(
+		'WHEN the tag is %s THEN it waits INVALIDATION_BATCH_MS, whatever pages are loaded',
+		async (_name, tag) => {
+			const store = makeStore();
+			await cacheJobPages(store, 4);
+			await cacheProductPages(store, 4);
+
+			expect(invalidationWindowFor(store.getState)(tag)).toBe(
+				INVALIDATION_BATCH_MS,
+			);
+		},
+	);
+});

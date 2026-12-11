@@ -6,6 +6,7 @@ import {
 import {
 	api,
 	type baseQuery,
+	LIST_TAG_ID,
 	type RealtimeCounts,
 	realtimeCounts,
 	realtimeMovedSince,
@@ -92,7 +93,7 @@ export const pipelineApi = api.injectEndpoints({
 				body,
 			}),
 			transformResponse: (response: StartPipelineResponse) => response.data,
-			invalidatesTags: [{ type: 'Job', id: 'LIST' }],
+			invalidatesTags: [{ type: 'Job', id: LIST_TAG_ID }],
 			async onQueryStarted(_args, lifecycle) {
 				const { dispatch, queryFulfilled } = lifecycle;
 				const sentAt = realtimeCounts();
