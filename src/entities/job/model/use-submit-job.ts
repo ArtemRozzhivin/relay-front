@@ -2,9 +2,8 @@
 
 import { useCallback } from 'react';
 
-import { getErrorMessage, getRelayError } from '@/shared/api';
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import type { Result } from '@/shared/types';
-import { toast } from '@/shared/ui';
 
 import { useSubmitJobMutation } from '../api/job';
 import type { SubmitJobArgs, SubmittedJob } from './submit-job';
@@ -31,9 +30,7 @@ export function useSubmitJob({
 				return { ok: true, data: await mutate(args).unwrap() };
 			} catch (caught) {
 				const error = getRelayError(caught);
-				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
-					toast.error(getErrorMessage(caught));
-				}
+				toastRequestFailure(error, { handledCodes });
 				return { ok: false, error };
 			}
 		},

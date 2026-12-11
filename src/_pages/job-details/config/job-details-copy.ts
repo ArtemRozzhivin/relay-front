@@ -17,12 +17,6 @@ export const JOB_DETAILS_COPY = {
 	pipeline: 'Pipeline',
 	viewPipeline: 'View pipeline',
 	reference: 'Reference',
-	pipelineFailedWarning:
-		"This import's pipeline failed, so retrying saves the products but starts no batches.",
-	pipelineMayHaveFailedWarning:
-		"If this import's pipeline failed, retrying saves the products but starts no batches.",
-	startNewImport: 'Start a new import',
-	startNewImportSuffix: ' instead.',
 } as const;
 
 export const tokensLabel = (tokensIn: number, tokensOut: number): string =>

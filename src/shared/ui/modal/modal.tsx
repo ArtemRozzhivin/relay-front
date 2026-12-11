@@ -34,8 +34,9 @@ export interface ModalProps {
 	open: boolean;
 	onClose: () => void;
 	title: string;
-	description?: string;
-	children: ReactNode;
+	// Read with the title through aria-describedby; it sits in a <p>, so phrasing content only.
+	description?: ReactNode;
+	children?: ReactNode;
 	footer?: ReactNode;
 	className?: string;
 	size?: ModalSize;
@@ -102,7 +103,7 @@ export function Modal({
 									<X className="size-5" />
 								</Button>
 							</DialogPrimitive.Close>
-							<div className="p-6">{children}</div>
+							{children ? <div className="p-6">{children}</div> : null}
 						</>
 					) : (
 						<>
@@ -146,7 +147,9 @@ export function Modal({
 								</DialogPrimitive.Close>
 							</div>
 
-							<div className="px-6 pt-0 pb-6">{children}</div>
+							{children ? (
+								<div className="px-6 pt-0 pb-6">{children}</div>
+							) : null}
 
 							{footer ? (
 								<div className="flex w-full min-w-0 items-center justify-end gap-3 p-4">

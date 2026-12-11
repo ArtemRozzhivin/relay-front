@@ -1,4 +1,4 @@
-import type { Job } from '@/entities/job';
+import type { Job } from '../model/job';
 
 export function isPipelineImport(
 	job: Pick<Job, 'type' | 'pipelineId'>,

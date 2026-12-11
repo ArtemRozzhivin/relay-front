@@ -5,4 +5,5 @@ export * from './use-retry-after-countdown';
 export * from './use-retry-after-wait';
 export * from './use-return-focus';
 export * from './use-now';
+export * from './use-single-flight';
 // plop:hook

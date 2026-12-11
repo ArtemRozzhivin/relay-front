@@ -144,6 +144,7 @@ toast, unless the caller handles that error code itself.
 | A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                                                                                                |
 | A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                                                                                                       |
 | No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                                                                                                     |
+| A request aborted when the session ended: `kind: 'aborted'`                | Nowhere                                                                      | `resetApiState` aborts every running request when the session ends; the page that sent it is gone                                                                               |
 
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
@@ -152,9 +153,12 @@ toast, unless the caller handles that error code itself.
   except that it toasts a `kind: 'network'` failure itself: the middleware
   sees only mutations.
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
-  success, the `RelayError` on failure. They toast a failure unless its `code`
-  is in `handledCodes`, and never toast a `kind: 'network'` failure:
-  `fetchErrorToastMiddleware` (`@/shared/api`) already did. Error toasts stay
+  success, the `RelayError` on failure. They leave the toast to
+  `toastRequestFailure(error, { handledCodes })` (`@/shared/api`): it toasts a
+  failure unless its `code` is in `handledCodes`, never a `kind: 'aborted'` one
+  (a sign-out aborted it, on a page already left), and never a
+  `kind: 'network'` one: `fetchErrorToastMiddleware` (`@/shared/api`) already
+  did. A lazy query passes `toastNetworkFailure: true`. Error toasts stay
   until closed, except that one: the middleware dismisses it at the next
   answer from Relay (data or an API error, to a query or a mutation).
 - `getRelayError(e)` (`@/shared/api`) reads any caught error into a
@@ -165,8 +169,8 @@ toast, unless the caller handles that error code itself.
   `@/shared/types`:
   `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }`.
   `RelayError.code` is always a string: the API's code for `kind: 'api'`,
-  `'NETWORK_ERROR'` for `network` and `'UNKNOWN_ERROR'` for `unknown`
-  (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
+  `'NETWORK_ERROR'` for `network`, `'UNKNOWN_ERROR'` for `unknown` and
+  `'ABORTED'` for `aborted` (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
   works for every kind. `RelayError.message` is the shared copy **without** the
   "Reference: …" line: show it beside the `requestId`, as `ErrorState` does. A
   rate limit's message names no seconds either ("Too many requests — try again
@@ -235,8 +239,7 @@ Promise<void>` that awaits RTK's refetch and never rejects (`useProducts`).
 - A lazy query fired by a user action (such as the error-report link) is shaped
   like a mutation hook: it returns `Promise<Result<T>>`, takes `handledCodes`,
   and toasts what the caller doesn't handle.
-- Import `toast` from `@/shared/ui`; `getRelayError` and `getErrorMessage` from
-  `@/shared/api`.
+- Import `getRelayError` and `toastRequestFailure` from `@/shared/api`.
 - Name query hooks `useGet<Entity>` / `useGet<Entity>ById`, or a plain domain
   name when the plan gives one (`useJobs`, `useJob`, `useDeadLetters`).
 - Name mutation hooks after the action: `useCreate<Entity>`, `useUpdate<Entity>`,
@@ -286,9 +289,8 @@ state; the data.
 
 import { useCallback } from 'react';
 
-import { getErrorMessage, getRelayError } from '@/shared/api';
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import type { Result } from '@/shared/types';
-import { toast } from '@/shared/ui';
 
 import { useCreateXMutation } from '../api/x';
 import type { CreateXRequest } from './create-x';
@@ -317,10 +319,7 @@ export function useCreateX({
 				return { ok: true, data: await mutate(payload).unwrap() };
 			} catch (caught) {
 				const error = getRelayError(caught);
-				// fetchErrorToastMiddleware already toasted a network failure.
-				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
-					toast.error(getErrorMessage(caught));
-				}
+				toastRequestFailure(error, { handledCodes });
 				return { ok: false, error };
 			}
 		},
@@ -1138,11 +1137,21 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **A control that stays put while busy** (Load more, ErrorState's Retry, a
   dialog's trigger that reads "Checking…", a form's submit button):
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
-  and a dialog it opens then has nothing to give focus back to.
+  and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
+  (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
+  while a wait blocks it, and `pending` names the task under way. When its
+  label changes while it holds focus ("Stopping…", "Preparing download…"), a
+  `StatusAnnouncer` mounted with it reads the new label: screen readers don't
+  reliably re-read a focused control's new name.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the
   nearest control around it; if it leaves later (a refetch removes its row),
   focus follows to its neighbour. A dialog needs no code of its own for this.
+- **A confirm dialog's message** (what retrying or revoking does) goes in
+  `Modal`'s `description`, not its `children`: Radix links it to the dialog
+  with `aria-describedby`, so a screen reader reads it with the title when
+  focus lands on Close. It sits in a paragraph, so text and inline elements
+  only; `children` is for anything else, such as a form.
 
 ---
 

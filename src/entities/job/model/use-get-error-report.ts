@@ -2,9 +2,8 @@
 
 import { useCallback } from 'react';
 
-import { getErrorMessage, getRelayError } from '@/shared/api';
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import type { Result } from '@/shared/types';
-import { toast } from '@/shared/ui';
 
 import { useLazyGetErrorReportQuery } from '../api/job';
 import type { ErrorReportLink } from './get-error-report';
@@ -35,9 +34,7 @@ export function useGetErrorReport({
 				return link === undefined ? null : { ok: true, data: link };
 			} catch (caught) {
 				const error = getRelayError(caught);
-				if (!handledCodes.includes(error.code)) {
-					toast.error(getErrorMessage(caught));
-				}
+				toastRequestFailure(error, { handledCodes, toastNetworkFailure: true });
 				return { ok: false, error };
 			}
 		},

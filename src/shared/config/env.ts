@@ -3,6 +3,10 @@ import * as z from 'zod';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+export function isLoopbackHost(hostname: string): boolean {
+	return LOOPBACK_HOSTS.has(hostname);
+}
+
 // Not URL.canParse: Next's default browser targets (Chrome 111, Safari 16.4) lack it.
 function isOrigin(value: string): boolean {
 	try {
@@ -16,7 +20,7 @@ function isOrigin(value: string): boolean {
 function isPlainHttpOffLoopback(value: string): boolean {
 	try {
 		const { protocol, hostname } = new URL(value);
-		return protocol === 'http:' && !LOOPBACK_HOSTS.has(hostname);
+		return protocol === 'http:' && !isLoopbackHost(hostname);
 	} catch {
 		return false;
 	}

@@ -13,6 +13,7 @@ import { API_ERROR_CODES, VALIDATION_ERROR_MESSAGE } from '@/shared/config';
 import {
 	type RetryAfterCountdown,
 	useIdempotencyKey,
+	useSingleFlight,
 } from '@/shared/lib/hooks';
 import type { RelayError } from '@/shared/types';
 
@@ -56,9 +57,9 @@ export function useTestJobSubmission({
 	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
 	const idempotencyKey = useIdempotencyKey();
 	const intent = useRef<SubmitJobRequest | null>(null);
-	// The button is only aria-disabled, and pending lands a render later: a second press must not send again.
-	const inFlight = useRef(false);
-	const [pending, setPending] = useState<TestJobAction | null>(null);
+	const { pending, run: exclusive } = useSingleFlight<TestJobAction>(
+		rateLimit.isBlocked,
+	);
 	const [outcome, setOutcome] = useState<TestJobOutcome | null>(null);
 	const [formError, setFormError] = useState<string | null>(null);
 
@@ -90,21 +91,6 @@ export function useTestJobSubmission({
 		}
 		setFormError(describe(result.error, canResend));
 		return result.error;
-	};
-
-	const exclusive = async (
-		action: TestJobAction,
-		task: () => Promise<void>,
-	): Promise<void> => {
-		if (inFlight.current || rateLimit.isBlocked) return;
-		inFlight.current = true;
-		setPending(action);
-		try {
-			await task();
-		} finally {
-			inFlight.current = false;
-			setPending(null);
-		}
 	};
 
 	const submit = async (request: SubmitJobRequest): Promise<void> => {

@@ -4,13 +4,11 @@ import type { JSX } from 'react';
 
 import { CancelJobButton } from '@/features/cancel-job';
 import { DownloadErrorReportButton } from '@/features/download-error-report';
-import { RetryJobButton } from '@/features/retry-job';
+import { ImportRetryWarning, RetryJobButton } from '@/features/retry-job';
 
-import type { Job } from '@/entities/job';
+import { isPipelineImport, type Job } from '@/entities/job';
 
-import { isPipelineImport } from '../lib';
 import { useImportRetryWarning } from '../model';
-import { ImportRetryWarning } from './import-retry-warning';
 
 type JobActionsProps = {
 	job: Job;

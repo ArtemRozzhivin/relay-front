@@ -12,6 +12,7 @@ import { toast } from '@/shared/ui';
 import { job, jobOfEachType } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
+import { ImportRetryWarning } from './import-retry-warning';
 import { RetryJobButton } from './retry-job-button';
 
 const LATER = '2026-12-01T09:00:06.000Z';
@@ -145,6 +146,38 @@ describe('RetryJobButton: retrying', () => {
 		expect(searches).toStrictEqual(['']);
 	});
 
+	it('WHEN Start over is pressed from the keyboard THEN focus stays on it while it reads Starting over…, which a status region reads out', async () => {
+		const user = userEvent.setup();
+		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.RETRY(dead.id)}`, async () => {
+				await held;
+				return fail(500, 'INTERNAL_ERROR', 'Internal server error');
+			}),
+		);
+		vi.spyOn(toast, 'error');
+		renderWithProviders(<RetryJobButton job={dead} />);
+		const status = screen.getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+		await user.tab();
+		await user.tab();
+
+		await user.keyboard('{Enter}');
+
+		const startingOver = screen.getByRole('button', {
+			name: 'Starting over…',
+		});
+		expect(startingOver).toHaveFocus();
+		expect(status).toHaveTextContent('Starting over…');
+		release();
+		await waitFor(() => expect(status).toBeEmptyDOMElement());
+		expect(screen.getByRole('button', { name: 'Start over' })).toHaveFocus();
+	});
+
 	it('WHEN the retry is accepted THEN "Queued to run again." is shown and the buttons go, though the row passed in is still DEAD_LETTERED', async () => {
 		const user = userEvent.setup();
 		const success = vi.spyOn(toast, 'success');
@@ -239,6 +272,33 @@ describe('RetryJobButton: the warning', () => {
 
 		await waitFor(() => expect(container).toBeEmptyDOMElement());
 		expect(searches).toStrictEqual(['']);
+	});
+
+	it('WHEN the warning dialog opens THEN the warning, link included, is its accessible description, read with its title', async () => {
+		const user = userEvent.setup();
+		const dead = job({
+			type: 'import.csv',
+			status: 'DEAD_LETTERED',
+			pipelineId: crypto.randomUUID(),
+		});
+		renderWithProviders(
+			<RetryJobButton
+				job={dead}
+				warning={<ImportRetryWarning kind="pipeline-failed" />}
+			/>,
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Start over' }));
+
+		const dialog = screen.getByRole('dialog', {
+			name: 'Start this import over?',
+		});
+		expect(dialog).toHaveAccessibleDescription(
+			"This import's pipeline failed, so retrying saves the products but starts no batches. Start a new import instead.",
+		);
+		expect(
+			within(dialog).getByRole('link', { name: 'Start a new import' }),
+		).toBeInTheDocument();
 	});
 
 	it('WHEN "Retry anyway" is confirmed THEN focus goes back to the button while it reads Retrying…, and once the buttons go, to the control before them', async () => {
@@ -375,6 +435,34 @@ describe('RetryJobButton: refusals', () => {
 		expect(reads).toHaveLength(1);
 	});
 
+	it("WHEN a list row's retry answers 404 JOB_NOT_FOUND THEN its copy is shown and the job is read once, which finds nothing, so Retry stays", async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });
+		answerRetry(dead, () => fail(404, 'JOB_NOT_FOUND', 'Job not found'));
+		const reads: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(dead.id)}`, () => {
+				reads.push(dead.id);
+				return fail(404, 'JOB_NOT_FOUND', 'Job not found');
+			}),
+		);
+		renderWithProviders(<RetryJobButton job={dead} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+		await waitFor(() => expect(reads).toHaveLength(1));
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			"This job doesn't exist, or isn't yours.",
+		);
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retry' })).toHaveAttribute(
+				'aria-disabled',
+				'false',
+			),
+		);
+	});
+
 	it('WHEN the type is at its cap THEN the server message is shown, nothing waits on a timer and nothing is refetched', async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');
@@ -396,18 +484,19 @@ describe('RetryJobButton: refusals', () => {
 		expect(reads).toHaveLength(0);
 	});
 
-	it('WHEN the retry hits the rate limit THEN the wait copy is shown and both buttons are disabled for the wait', async () => {
+	it('WHEN the retry hits the rate limit THEN the wait copy is shown, and both buttons are aria-disabled for the wait: Retry keeps focus and sends nothing', async () => {
 		const user = userEvent.setup();
 		const error = vi.spyOn(toast, 'error');
 		const dead = job({ type: 'import.csv', status: 'DEAD_LETTERED' });
-		answerRetry(dead, () =>
+		const searches = answerRetry(dead, () =>
 			fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests', {
 				headers: { 'Retry-After': '45' },
 			}),
 		);
 		renderWithProviders(<RetryJobButton job={dead} />);
+		await user.tab();
 
-		await user.click(screen.getByRole('button', { name: 'Retry' }));
+		await user.keyboard('{Enter}');
 
 		await waitFor(() =>
 			expect(error).toHaveBeenCalledExactlyOnceWith(
@@ -422,5 +511,10 @@ describe('RetryJobButton: refusals', () => {
 			'aria-disabled',
 			'true',
 		);
+		const retry = screen.getByRole('button', { name: 'Retry' });
+		expect(retry).toHaveFocus();
+		await user.keyboard('{Enter}');
+		await user.click(screen.getByRole('button', { name: 'Start over' }));
+		expect(searches).toHaveLength(1);
 	});
 });

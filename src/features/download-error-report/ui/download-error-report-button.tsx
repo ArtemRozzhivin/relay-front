@@ -27,28 +27,34 @@ export function DownloadErrorReportButton({
 
 	if (!canDownloadErrorReport(job)) return null;
 
-	// Mounted before the report expires, so the message is read out when it appears.
-	const expiredStatus = (
+	// Mounted with the button, so each message is read out when it appears: screen readers don't
+	// reliably re-read a focused button's new name.
+	const status = (
 		<Text
 			role="status"
 			variant="secondary"
-			className={cn('empty:sr-only', className)}
+			className={cn(!isExpired && 'sr-only', className)}
 		>
-			{isExpired ? DOWNLOAD_ERROR_REPORT_COPY.expired : null}
+			{isExpired
+				? DOWNLOAD_ERROR_REPORT_COPY.expired
+				: isPreparing
+					? DOWNLOAD_ERROR_REPORT_COPY.pending
+					: null}
 		</Text>
 	);
 
-	if (isExpired) return expiredStatus;
+	if (isExpired) return status;
 
+	// aria-disabled, not disabled: focus stays on it while the link is on its way or a 429 wait runs.
 	return (
 		<>
-			{expiredStatus}
+			{status}
 			<Button
 				ref={rescueFocus}
 				type="button"
 				variant="outline"
 				color="secondary"
-				disabled={isPreparing || isBlocked}
+				aria-disabled={isPreparing || isBlocked}
 				aria-busy={isPreparing}
 				onClick={() => void download()}
 				className={className}

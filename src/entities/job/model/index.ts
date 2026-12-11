@@ -18,6 +18,7 @@ export { selectLoadedJobListPages } from './select-loaded-job-list-pages';
 export * from './submit-job';
 export * from './use-jobs';
 export * from './use-job';
+export * from './use-job-action';
 export * from './use-submit-job';
 export * from './use-cancel-job';
 export * from './use-retry-job';
