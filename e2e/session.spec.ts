@@ -171,7 +171,7 @@ test.describe('Session', () => {
 		await expect(page).toHaveURL('/login');
 	});
 
-	test('WHEN the cookie is gone while a tab is still signed in from memory and a job row is clicked THEN the job page or sign-in opens, never a lasting loader', async ({
+	test('WHEN the cookie is gone while a tab is still signed in from memory and a job row is clicked THEN the job page opens, never the sign-in page or a lasting loader', async ({
 		page,
 		context,
 		account,
@@ -203,10 +203,9 @@ test.describe('Session', () => {
 		await jobLink.click();
 
 		await expect(
-			page
-				.getByRole('heading', { level: 1, name: 'Mock job' })
-				.or(page.getByRole('heading', { level: 1, name: 'Sign in' })),
+			page.getByRole('heading', { level: 1, name: 'Mock job' }),
 		).toBeVisible();
+		await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/);
 	});
 
 	test('WHEN "Sign out (all devices)" is chosen THEN another device can no longer renew its session', async ({
