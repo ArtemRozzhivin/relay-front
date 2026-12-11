@@ -151,7 +151,8 @@ src/app/
 src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
-            #   ErrorState, EmptyState, LoadMoreButton, CopyButton, toast
+            #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
+            #   CopyableReference (a request id or reference with its copy button), toast
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound,

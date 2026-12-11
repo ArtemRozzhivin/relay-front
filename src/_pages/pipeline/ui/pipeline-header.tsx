@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useRef } from 'react';
+import type { JSX } from 'react';
 import Link from 'next/link';
 
 import { type Fact, FactList } from '@/entities/job';
@@ -13,26 +13,13 @@ import {
 
 import { ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
-import { CopyButton, H1 } from '@/shared/ui';
+import { CopyableReference, H1 } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { LINK_CLASS_NAME } from './link-class-name';
 
 function DateTime({ iso }: { iso: string }): JSX.Element {
 	return <time dateTime={iso}>{formatDateTime(iso)}</time>;
-}
-
-function ReferenceValue({ value }: { value: string }): JSX.Element {
-	const ref = useRef<HTMLElement>(null);
-
-	return (
-		<span className="inline-flex max-w-full items-center gap-1">
-			<code ref={ref} className="font-mono break-all">
-				{value}
-			</code>
-			<CopyButton value={value} targetRef={ref} label={COPY.copyReference} />
-		</span>
-	);
 }
 
 function headerFacts(pipeline: Pipeline): Fact[] {
@@ -68,7 +55,7 @@ function headerFacts(pipeline: Pipeline): Fact[] {
 		{
 			key: 'reference',
 			label: COPY.reference,
-			value: <ReferenceValue value={pipeline.correlationId} />,
+			value: <CopyableReference value={pipeline.correlationId} />,
 			wide: true,
 		},
 	);

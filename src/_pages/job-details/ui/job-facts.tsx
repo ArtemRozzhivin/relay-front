@@ -11,10 +11,10 @@ import {
 
 import { ROUTING_PATH } from '@/shared/config';
 import { formatDateTime, formatDuration, formatMoney } from '@/shared/lib';
+import { CopyableReference } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY, tokensLabel } from '../config';
 import { tookMs } from '../lib';
-import { ReferenceValue } from './reference-value';
 
 // The fake model's nominal costs are fractions of a cent.
 const COST_FRACTION_DIGITS = 4;
@@ -99,7 +99,7 @@ function jobFacts(job: Job): Fact[] {
 	facts.push({
 		key: 'reference',
 		label: JOB_DETAILS_COPY.reference,
-		value: <ReferenceValue value={job.correlationId} />,
+		value: <CopyableReference value={job.correlationId} />,
 	});
 
 	return facts;

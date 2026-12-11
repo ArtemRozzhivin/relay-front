@@ -17,7 +17,6 @@ export const JOB_DETAILS_COPY = {
 	pipeline: 'Pipeline',
 	viewPipeline: 'View pipeline',
 	reference: 'Reference',
-	copyReference: 'Copy reference',
 	pipelineFailedWarning:
 		"This import's pipeline failed, so retrying saves the products but starts no batches.",
 	pipelineMayHaveFailedWarning:
