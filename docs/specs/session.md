@@ -728,7 +728,8 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   would get `403`. A cross-site page can't set either header: the browser writes `Host`, and a custom
   header like `X-Forwarded-Host` makes a cross-origin `fetch` send a preflight these handlers never
   allow. The fallback ignores the scheme, so in those old browsers an `http://` page on the
-  dashboard's own host passes: deployed, the dashboard sends HSTS (F10.4). DNS rebinding passes too
+  dashboard's own host passes: deployed, the dashboard sends HSTS (`next.config.ts`, on requests
+  its proxy marks `X-Forwarded-Proto: https`). DNS rebinding passes too
   and gains nothing: the cookie is host-only, so a rebound host never carries it. Opened at
   `127.0.0.1` the handlers pass, but the API's CORS allows only `http://localhost:3001`. Never ship
   `Referrer-Policy: no-referrer`: browsers then send `Origin: null` on same-origin `POST`s.
@@ -880,5 +881,6 @@ the token, after a retry too; a modal open under `RequireSession` closes when th
 ## Open questions
 
 - Once deployed (U3, F10.4): the reverse proxy must keep `Host` or send `X-Forwarded-Host`, or
-  browsers without `Sec-Fetch-Site` get `403`; and the dashboard must send HSTS, or in those
-  browsers an `http://` page on its host passes the `Origin` check.
+  browsers without `Sec-Fetch-Site` get `403`; and it must send `X-Forwarded-Proto: https`, the
+  only sign of HTTPS the dashboard sends HSTS on, or in those browsers an `http://` page on its host
+  passes the `Origin` check.
