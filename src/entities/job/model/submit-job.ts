@@ -6,9 +6,6 @@ import type {
 	ImportCsvPayload,
 	Job,
 } from './job';
-import type { JobType } from './job-type';
-
-export type SubmittableJobType = Exclude<JobType, 'pipeline.finalize'>;
 
 export type SubmitJobRequest = {
 	maxAttempts?: number;

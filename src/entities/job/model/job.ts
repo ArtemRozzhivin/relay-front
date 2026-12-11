@@ -119,7 +119,6 @@ export type JobResultByType = {
 	'pipeline.finalize': PipelineFinalizeResult;
 };
 
-export type JobPayload = JobPayloadByType[JobType];
 export type JobResult = JobResultByType[JobType];
 
 type JobFields = {
