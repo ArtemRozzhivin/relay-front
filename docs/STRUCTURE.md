@@ -161,19 +161,23 @@ src/shared/
             #   the cross-tab channel, sessionEnded;
             # realtime/: createRelaySocket, the socket-status slice, the
             #   invalidation batcher;
-            # msw/: MSW server, default handlers and envelope helpers (tests only)
+            # msw/: MSW server, default handlers, envelope helpers, and the check
+            #   of every mocked answer against relay-openapi.json (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams),
             #   form (applyServerFieldErrors), validation/{email,password,uuid},
             #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
-            #   date (format-date, format-relative-time, compare-date,
-            #   format-duration), format-number, get-initials, rtk
+            #   date (format-date, format-date-time, format-relative-time,
+            #   compare-date, format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
             #   use-focus-rescue, use-return-focus (focus that would fall to the
             #   body), use-idempotency-key, use-retry-after-countdown,
             #   use-retry-after-wait
+            #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
+            #   use-click-outside, use-debounced-callback, use-debounced-effect
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
-            #   messages, realtime (timings), public-api-url, fetch-query-error-status
+            #   messages, realtime (timings), public-api-url, fetch-query-error-status,
+            #   security-headers
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
             #   AuthUser, SignedIn, form-mode
   assets/   # icons/, images/ (imported by path; see assets/README.md)

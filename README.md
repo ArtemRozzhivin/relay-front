@@ -44,7 +44,8 @@ import journey) runs in Chromium only. Why Playwright:
 
 1. **The stack**, as in [Run it beside the API](#run-it-beside-the-api): Postgres and Redis, the
    API, the worker, and the dashboard on 3001 (`npm run dev`; a server already listening there is
-   reused).
+   reused), started with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local`: with the Playground
+   off, its journeys fail unless you run with `E2E_TEST_JOB_TYPES=0`.
 2. **The API with `RATE_LIMITS=false`** in `../relay-api/.env`, then restart the API. The suite
    registers and signs in an account per test, and the API counts registrations (5 an hour),
    sign-ins (10 a minute) and refreshes (60 a minute) per address: every test comes from yours,
@@ -130,6 +131,7 @@ src/
   __tests__/              # Vitest setup and test utilities
 docs/                     # the Relay guide, requirements, plan, architecture, page docs, flow specs
 plop/                     # generator templates for `npm run g`
+scripts/                  # update-relay-openapi.mjs, behind `npm run contract:update`
 e2e/                      # Playwright journeys against the real API; e2e/support holds fixtures and helpers, e2e/stack the CI stack
 ```
 
@@ -155,14 +157,14 @@ npm run g                                  # interactive picker
 npx plop endpoint user get-users query      # or pass args to skip the prompts
 ```
 
-| Generator                                              | What it does                                                          |
-| ------------------------------------------------------ | --------------------------------------------------------------------- |
-| `entity` / `feature` / `widget` / `page` / `shared-ui` | New slice with canonical segments and a public-API `index.ts`         |
-| `hook`                                                 | A shared client hook in `shared/lib/hooks`                            |
-| `x`                                                    | An entity `@x` cross-import API                                       |
-| `endpoint`                                             | An RTK Query endpoint **and** its consumer hook in an entity          |
-| `redux-slice`                                          | A Redux slice in a feature **and** registers its reducer in the store |
-| `test`                                                 | A colocated component test using `renderWithProviders`                |
+| Generator                                              | What it does                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `entity` / `feature` / `widget` / `page` / `shared-ui` | New slice with canonical segments and a public-API `index.ts`        |
+| `hook`                                                 | A shared client hook in `shared/lib/hooks`                           |
+| `x`                                                    | An entity `@x` cross-import API                                      |
+| `endpoint`                                             | An RTK Query endpoint **and** its consumer hook in an entity         |
+| `redux-slice`                                          | Not used here: Redux slices are written by hand (`docs/PATTERNS.md`) |
+| `test`                                                 | A colocated component test using `renderWithProviders`               |
 
 Generated slices pass the boundary linters out of the box. The full argument list for each generator is in `.claude/skills/fsd/SKILL.md`.
 
@@ -178,6 +180,7 @@ Generated slices pass the boundary linters out of the box. The full argument lis
 | `npm run type-check`                    | `tsc --noEmit`                                                        |
 | `npm run format` / `format:check`       | Prettier                                                              |
 | `npm run test` / `test:watch`           | Vitest                                                                |
+| `npm run contract:update`               | Refresh the OpenAPI snapshot the unit tests check MSW answers against |
 | `npm run e2e` / `e2e:ui` / `e2e:report` | Playwright e2e against the running stack ([below](#end-to-end-tests)) |
 
 Every script is explained in `docs/SCRIPTS.md`.
