@@ -57,12 +57,10 @@ if (isBrowser) {
 // Imported after the bridge: MSW's interceptor extends the global Request at import time.
 const { server, assertNoUnhandledRequests } =
 	await import('@/shared/api/msw/server');
-const { checkRelayAnswer, takeContractFailure } =
+const { takeContractFailure, watchRelayContract } =
 	await import('@/shared/api/msw/contract');
 
-server.events.on('response:mocked', ({ request, response }) =>
-	checkRelayAnswer(request, response),
-);
+watchRelayContract(server.events);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 

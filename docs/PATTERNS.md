@@ -1169,17 +1169,26 @@ After each test the setup resets the handlers, the token holder, the in-flight r
 events kept for a job not yet cached, the socket mock and every `vi.stubGlobal`, so stub globals
 per test. A request no handler answers fails the test even when the code catches the error.
 
-Every answer MSW gives to a Relay API request is also checked against Relay's OpenAPI document,
-kept in `src/shared/api/msw/relay-openapi.json`: the route and method must be published, a success
-must have the documented status, and a JSON body must match that status's schema (`default` for an
-error). A mismatch fails the test with the request and what is wrong: fix the test data (the
-`@/__tests__/fixtures` factories already match). Not checked: the `/admin/*` routes, which Relay
-leaves out of its document; the app's own `/api/session/*` routes; other origins; error bodies that
-aren't JSON. A test that sends an off-contract answer on purpose calls
-`expectOffContractAnswer('why')` from `@/shared/api/msw` (in the resolver, when only some rows of an
-`it.each` need it); it then fails if no answer was off-contract. When Relay's routes or answers
-change, run `npm run contract:update` against the running API and commit the new snapshot with the
-test data it makes you fix.
+Every Relay API request MSW answers, and every answer it gives, is also checked against Relay's
+OpenAPI document, kept in `src/shared/api/msw/relay-openapi.json`, in jsdom and node tests alike:
+
+- the request: the route and method must be published, the path and query parameters must match
+  their schemas (a query parameter the route doesn't declare fails: Relay's are strict), a JSON body
+  must match the route's body schema (a body where the route takes none fails too), and a required
+  header such as `Idempotency-Key` must be there and not blank;
+- the answer: a success must have the documented status, and a JSON body must match that status's
+  schema (`default` for an error).
+
+A mismatch fails the test with the method, the URL and what is wrong: fix the test (send what the
+app sends; the `@/__tests__/fixtures` factories already match), or the app when it is the app that
+builds the request. Not checked: the `/admin/*` routes, which Relay leaves out of its document; the
+app's own `/api/session/*` routes; other origins; a request no handler answers (it fails the test
+anyway); error bodies that aren't JSON; the `Authorization` header. A test that sends an
+off-contract request on purpose calls `expectOffContractRequest('why')`, one that sends an
+off-contract answer `expectOffContractAnswer('why')`, both from `@/shared/api/msw` (in the
+resolver, when only some rows of an `it.each` need it); each then fails if nothing on its side was
+off-contract. When Relay's routes, requests or answers change, run `npm run contract:update` against
+the running API and commit the new snapshot with the tests it makes you fix.
 
 - Strict Mode: pass `{ reactStrictMode: true }` to `renderWithProviders`. A `<StrictMode>` nested
   inside the wrapper doesn't run effects twice here, so such a test passes even when the code
