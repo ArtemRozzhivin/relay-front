@@ -54,6 +54,31 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		windowFor: invalidationWindowFor(store.getState),
 	});
 
+	// Every listener is added through these, with its removal, so close() takes off exactly those.
+	const removeListeners: (() => void)[] = [];
+
+	// An explicit <Event>: inferred, TypeScript can't match socket.io's conditional listener types.
+	function onSocket<Event extends Parameters<typeof socket.on>[0]>(
+		event: Event,
+		listener: Parameters<typeof socket.on<Event>>[1],
+	): void {
+		socket.on<Event>(event, listener);
+		removeListeners.push(() => socket.off<Event>(event, listener));
+	}
+
+	function onManager<Event extends Parameters<typeof manager.on>[0]>(
+		event: Event,
+		listener: Parameters<typeof manager.on<Event>>[1],
+	): void {
+		manager.on<Event>(event, listener);
+		removeListeners.push(() => manager.off<Event>(event, listener));
+	}
+
+	function onWindow(event: 'online' | 'offline', listener: () => void): void {
+		window.addEventListener(event, listener);
+		removeListeners.push(() => window.removeEventListener(event, listener));
+	}
+
 	let closed = false;
 	let live = false;
 	let wasLive = false;
@@ -180,17 +205,17 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		store.dispatch(socketReconnectFailed());
 	}
 
-	socket.on('connect', onConnect);
-	socket.on('disconnect', onDisconnect);
-	socket.on('connect_error', onConnectError);
-	socket.on(JOB_UPDATED_EVENT, onJobUpdated);
-	manager.on('open', onManagerOpen);
+	onSocket('connect', onConnect);
+	onSocket('disconnect', onDisconnect);
+	onSocket('connect_error', onConnectError);
+	onSocket(JOB_UPDATED_EVENT, onJobUpdated);
+	onManager('open', onManagerOpen);
 	// socket.io-client 4.8 emits reconnect_* on the Manager only, never on the socket.
-	manager.on('reconnect_attempt', rederive);
-	manager.on('reconnect_error', rederive);
-	manager.on('reconnect_failed', onReconnectFailed);
-	window.addEventListener('online', rederive);
-	window.addEventListener('offline', rederive);
+	onManager('reconnect_attempt', rederive);
+	onManager('reconnect_error', rederive);
+	onManager('reconnect_failed', onReconnectFailed);
+	onWindow('online', rederive);
+	onWindow('offline', rederive);
 
 	store.dispatch(socketCreated());
 	rederive();
@@ -206,16 +231,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 			forgetEarlyJobEvents();
 			clearTimeout(offlineMark);
 			clearTimeout(retry);
-			socket.off('connect', onConnect);
-			socket.off('disconnect', onDisconnect);
-			socket.off('connect_error', onConnectError);
-			socket.off(JOB_UPDATED_EVENT, onJobUpdated);
-			manager.off('open', onManagerOpen);
-			manager.off('reconnect_attempt', rederive);
-			manager.off('reconnect_error', rederive);
-			manager.off('reconnect_failed', onReconnectFailed);
-			window.removeEventListener('online', rederive);
-			window.removeEventListener('offline', rederive);
+			for (const removeListener of removeListeners) removeListener();
 			socket.disconnect();
 			store.dispatch(socketClosed());
 		},

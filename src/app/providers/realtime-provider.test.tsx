@@ -330,10 +330,19 @@ describe('RealtimeProvider · lifecycle', async () => {
 		expect(statusOf(store)).toBe('connecting');
 	});
 
-	it('WHEN the session leaves signed-in THEN disconnect(), every listener removed from the socket and the Manager, idle (RT-13, SESSION-16)', async () => {
+	it('WHEN the session leaves signed-in THEN disconnect(), every listener it added removed from the socket, the Manager and the window, idle (RT-13, SESSION-16)', async () => {
+		const addToWindow = vi.spyOn(window, 'addEventListener');
+		const removeFromWindow = vi.spyOn(window, 'removeEventListener');
 		const { store } = await renderRealtime();
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
+		const windowListeners = addToWindow.mock.calls.map(
+			([type, listener]) => [type, listener] as const,
+		);
+		expect(windowListeners.map(([type]) => type)).toStrictEqual([
+			'online',
+			'offline',
+		]);
 
 		act(() => {
 			store.dispatch(signedOut());
@@ -343,6 +352,9 @@ describe('RealtimeProvider · lifecycle', async () => {
 		expect(socket.active).toBe(false);
 		expect(socket.eventNames()).toStrictEqual([]);
 		expect(socket.io.eventNames()).toStrictEqual([]);
+		for (const [type, listener] of windowListeners) {
+			expect(removeFromWindow).toHaveBeenCalledWith(type, listener);
+		}
 		expect(statusOf(store)).toBe('idle');
 	});
 

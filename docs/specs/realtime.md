@@ -583,8 +583,9 @@ has passed. The mark is a timer started when the socket is created and again whe
 **Closing** (`close()`, idempotent): mark the connection closed, `batcher.dispose()`, forget the
 events kept for answers (`forgetEarlyJobEvents()`), clear the mark and the retry timer, remove
 every listener it added (socket, Manager, window) by reference, `socket.disconnect()`, then
-`socketClosed()` → `idle`. The listeners go before the disconnect, so
-our own `io client disconnect` never reaches the handlers.
+`socketClosed()` → `idle`. Each listener is added through a helper that records its removal, so
+`close()` runs that record and can't miss one. The listeners go before the disconnect, so our own
+`io client disconnect` never reaches the handlers.
 
 **Races handled:** a sign-out or an unmount while the runtime is still being imported starts
 nothing; a refresh that resolves after its connection closed (sign-out, another account, unmount)
