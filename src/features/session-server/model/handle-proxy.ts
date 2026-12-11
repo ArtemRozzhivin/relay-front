@@ -5,10 +5,11 @@ import { withReturnPath } from '@/shared/lib';
 
 import { readRefreshCookie } from '../lib';
 
-// Browsers too old to send Sec-Fetch-Mode can't be told apart, so every request of theirs is treated as one.
 function isPageLoad(request: NextRequest): boolean {
 	const mode = request.headers.get('sec-fetch-mode');
-	return mode === null || mode === 'navigate';
+	if (mode !== null) return mode === 'navigate';
+	// Old browsers and insecure origins send no Fetch Metadata; the router's RSC fetch sends Accept */*.
+	return request.headers.get('accept')?.includes('text/html') ?? false;
 }
 
 // Checks only that the cookie exists: refreshing here would spend the single-use token and lose the new one.

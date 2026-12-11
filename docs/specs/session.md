@@ -308,10 +308,13 @@ path>`, no message (the user did it themselves).
 - **`proxy.ts`** (repo root; Next 16 always runs it on Node.js): a page load of a matched path with
   no refresh cookie → `307` to `/login?next=<pathname + search>`, encoded. It checks only that the
   cookie exists, never calls the API and never refreshes: the cookie's token would be spent and the
-  new one lost (SESSION-15). A page load is a request with `Sec-Fetch-Mode: navigate`, or with no
-  `Sec-Fetch-Mode` at all (browsers too old to send it). Anything else passes without the cookie:
-  the client router's RSC fetches and prefetches are `cors` requests, `RequireSession` already guards
-  client navigations, and RSC payloads carry no user data (Server Components never call the API).
+  new one lost (SESSION-15). A page load is a request with `Sec-Fetch-Mode: navigate`. Without
+  `Sec-Fetch-Mode` (browsers too old to send it, and origins that aren't potentially trustworthy,
+  such as plain HTTP on a host other than `localhost`, which get no Fetch Metadata), it is one whose
+  `Accept` includes `text/html`: the client router's RSC fetch sets no `Accept`, so it sends `*/*`.
+  Anything else passes without the cookie, the client router's RSC fetches and prefetches included:
+  `RequireSession` already guards client navigations, and RSC payloads carry no user data (Server
+  Components never call the API).
   _Why: a tab still signed in from memory whose cookie is gone (another tab's refresh got `401`, the
   site's cookies were cleared, the browser refused the cookie) would otherwise have its RSC fetch
   redirected to `/login`, where `RedirectIfSignedIn` sends it back to the same address: a loader
@@ -607,7 +610,7 @@ the feature that shows it.
 | A tab signed in from memory, its cookie gone, is sent by the proxy to `/login?next=…`                                                | `RedirectIfSignedIn` mounts signed in with that `next` and refreshes once: no cookie → `401` → `'signed-out'` → `sessionEnded({ reason: 'expired' })`. It never replaces back to `next`                                                                                                                       | The loader, then "Your session has ended. Please sign in again."                                   |
 | `next=//evil.com`, `next=/\evil.com`, `next=/%09/evil.com`, `next=https://evil.com`, `next=/api/session/logout`, `next=/.//evil.com` | `safeReturnPath` gives `/`                                                                                                                                                                                                                                                                                    | The overview after sign-in                                                                         |
 | `Origin` missing or foreign on a handler                                                                                             | `403 FORBIDDEN`, no API call. The app's own pages never trigger it                                                                                                                                                                                                                                            | Sign-in: "Something went wrong. Reference: {requestId}"                                            |
-| A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS ([`integration.md` §5](../relay/integration.md#5-deployment))                                                                                                                                 | The sign-in page after every reload                                                                |
+| A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. No `Sec-Fetch-Mode` is sent, so the proxy goes by `Accept` and lets the router's fetch pass. Deployed means HTTPS ([`integration.md` §5](../relay/integration.md#5-deployment))                                    | The sign-in page after every reload                                                                |
 | A production build (`npm run start`) opened in Safari at `http://localhost`                                                          | Safari refuses the `Secure` `__Host-relay_rt` cookie on plain HTTP even on `localhost`: signed in until the next reload. Check a production build in Chrome or Firefox, or over HTTPS                                                                                                                         | The sign-in page after every reload                                                                |
 | The browser blocks cookies                                                                                                           | Sign-in works until the next reload; the refresh handler then finds no cookie                                                                                                                                                                                                                                 | The sign-in page after a reload                                                                    |
 | Back button after sign-out                                                                                                           | `RequireSession` sends the user to `/login`; the API cache was reset, so no data of the old session shows                                                                                                                                                                                                     | The sign-in page                                                                                   |
@@ -807,7 +810,8 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   (`next=%2F`). With the cookie, or on a request that isn't a page load, it answers
   `NextResponse.next()` and writes nothing. Next strips the router's own headers (`RSC`,
   `Next-Router-Prefetch`) from the request the proxy sees, so `Sec-Fetch-Mode`, which the browser
-  sets, is what tells a page load from the router's fetch.
+  sets, is what tells a page load from the router's fetch; where the browser sends none, `Accept`
+  does, which Next passes on: a page load asks for `text/html`, the router's fetch for `*/*`.
 
 **Tests** (`// @vitest-environment node`, a real `NextRequest`, MSW at `NEXT_PUBLIC_API_URL`), beside
 each handler in `src/features/session-server/model/`:
@@ -849,9 +853,10 @@ each handler in `src/features/session-server/model/`:
   never the access token or the cookie; a logout that succeeds logs nothing.
 - `handle-proxy.test.ts` — no cookie → `307` to the encoded `next`, `/` included; an empty cookie
   counts as none; a cookie → passes, nothing written; no cookie with `Sec-Fetch-Mode` `cors`,
-  `no-cors` or `same-origin` → passes, nothing written; no cookie with `navigate` or with no
-  `Sec-Fetch-Mode` → `307`; in production a plain `relay_rt` → `307`, `__Host-relay_rt` → passes;
-  the root `proxy` delegates; the matcher
+  `no-cors` or `same-origin` → passes, nothing written; no cookie with `navigate`, or with no
+  `Sec-Fetch-Mode` and an `Accept` that includes `text/html` → `307`; no cookie, no
+  `Sec-Fetch-Mode` and `Accept: */*` or none → passes; in production a plain `relay_rt` → `307`,
+  `__Host-relay_rt` → passes; the root `proxy` delegates; the matcher
   (`unstable_doesMiddlewareMatch` on the root `config`) runs on `/`, `/jobs`, a query, a job page,
   `/settings/api-keys`, `/login-help`, `/registered`, and skips `/login`, `/login/`, `/register`,
   `/api/*`, `/_next/*`, `/samples/*` and `/favicon.ico`.

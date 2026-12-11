@@ -130,9 +130,9 @@ The browser tab reads "Create an account · Relay".
   - `step: 'sign-in'` → `router.replace` to the `/login` link, whatever the sign-in's error was.
   - On success the form calls `router.replace(safeReturnPath(next))`, and `RedirectIfSignedIn`
     replaces to the same path: two calls, one destination.
-  - No link here points at a dashboard route. One that is added still takes `prefetch={false}`: the
-    proxy redirects only page loads, but a browser that sends no `Sec-Fetch-Mode` gets the redirect
-    on a prefetch too, and caching it while signed out could outlive the sign-in.
+  - No link here points at a dashboard route. One that is added needs no `prefetch={false}`: the
+    proxy redirects only page loads, and a prefetch is none in any browser (`Sec-Fetch-Mode: cors`,
+    or `Accept: */*` where the browser sends no Fetch Metadata).
   - While creating or blocked the button is `aria-disabled`, never `disabled`, so keyboard focus
     stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an Enter
     then. The end of the wait is read from a `StatusAnnouncer` mounted with the form.

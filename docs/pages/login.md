@@ -142,9 +142,9 @@ The browser tab reads "Sign in · Relay".
     fields, and every other code, `FORBIDDEN` included, to the Reference copy.
   - The register link carries `next` only when `safeReturnPath` accepts it (`withSafeReturnPath`
     from `@/shared/lib`, which the register page uses for its link back).
-  - No link here points at a dashboard route. One that is added still takes `prefetch={false}`: the
-    proxy redirects only page loads, but a browser that sends no `Sec-Fetch-Mode` gets the redirect
-    on a prefetch too, and caching it while signed out could outlive the sign-in.
+  - No link here points at a dashboard route. One that is added needs no `prefetch={false}`: the
+    proxy redirects only page loads, and a prefetch is none in any browser (`Sec-Fetch-Mode: cors`,
+    or `Accept: */*` where the browser sends no Fetch Metadata).
   - The session-ended and account-ready notices are `role="alert"`, like the sign-out warning: they
     arrive already filled when the form replaces the loader, and a `role="status"` inserted that way
     is not read out.
