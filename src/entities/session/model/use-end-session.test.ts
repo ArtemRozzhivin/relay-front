@@ -16,7 +16,7 @@ import {
 import { fail, server, sessionUrl } from '@/shared/api/msw';
 import { SESSION_ROUTES, SIGN_OUT_LOCK_WAIT_MS } from '@/shared/config';
 
-import { fakeAccessToken, signedInAnswer } from '@/__tests__/fixtures';
+import { fakeAccessToken, signedInAnswer, viewer } from '@/__tests__/fixtures';
 import {
 	type FakeLockManager,
 	installFakeLocks,
@@ -25,6 +25,7 @@ import {
 	signedInState,
 } from '@/__tests__/test-utils';
 
+import { signedIn } from './session.slice';
 import { type EndSessionResult, useEndSession } from './use-end-session';
 
 const LOGOUT_URL = `${sessionUrl}${SESSION_ROUTES.LOGOUT}`;
@@ -383,6 +384,41 @@ describe('useEndSession', () => {
 			status: 'signed-out',
 			endReason: 'signed-out-elsewhere',
 		});
+	});
+
+	it('WHEN another tab ended the session and a sign-in here started a newer one while the click waited for the lock THEN the newer session is kept: nothing is sent, no broadcast, and the sign-out reports done', async () => {
+		installFakeLocks<FakeLockManager>();
+		setAccessToken(fakeAccessToken({ iat: 1_000 }));
+		const authorizations = countLogouts();
+		const broadcast = vi.spyOn(BroadcastChannel.prototype, 'postMessage');
+		const { result, store } = await renderSignedIn();
+		const held = deferred();
+		const otherTab = withSessionLock(() => held.promise);
+
+		let ending: Promise<EndSessionResult> | undefined;
+		act(() => {
+			ending = result.current.endSession();
+		});
+		await settle();
+		const newer = fakeAccessToken({ iat: 2_000 });
+		act(() => {
+			clearAccessToken();
+			store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' }));
+			setAccessToken(newer);
+			store.dispatch(signedIn(viewer()));
+		});
+		held.resolve();
+		await otherTab;
+		let ended: EndSessionResult | undefined;
+		await act(async () => {
+			ended = await ending;
+		});
+
+		expect(authorizations).toHaveLength(0);
+		expect(broadcast).not.toHaveBeenCalled();
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		expect(getAccessToken()).toBe(newer);
+		expect(store.getState().session.status).toBe('signed-in');
 	});
 
 	it('WHEN the session expired while the click waited for the lock THEN the logout goes without Authorization and its { revoked: false } is reported', async () => {

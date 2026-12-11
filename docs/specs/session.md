@@ -289,6 +289,13 @@ token-less logout from here would find the cookie already cleared and get `200 {
 a warning that isn't true. After an `expired` end the logout goes as usual, without a token, and
 its `revoked: false` warning is true: nothing could be revoked.
 
+**A newer session.** The click records the token holder's session generation, which moves on only
+when a token arrives while none is held (a sign-in), never with a refresh's rotation. If, once the
+steps start, it has moved on, nothing runs either and `endSession()` resolves
+`{ cookieCleared: true, revoked: true }`: a sign-in in this tab overtook the queued click after its
+session ended, and the logout would revoke the session the user just started. With both waits at
+15 s the click's wait ends first, so only a sign-in whose lock request fails can overtake it.
+
 _Why the lock: a refresh that another tab ran during the logout could be answered with a refresh
 token minted after the revocation, and its `Set-Cookie` could land after the cookie was cleared;
 that tab would stay signed in._
@@ -569,6 +576,7 @@ the feature that shows it.
 | The lock manager rejects at sign-out before granting the lock                                                                        | The logout call and steps 2–6 run without the lock; `cookieCleared` and `revoked` follow the logout's answer. A refresh in another tab may race it                                                                                                                                                            | `/login`; the `cookieCleared: false` or `revoked: false` copy, as the answer says                  |
 | The lock fails, or a step throws, after the sign-out started under the lock                                                          | Nothing runs again: no second logout, no second broadcast. A lock failure after the steps leaves their outcome as the result; a step that throws makes `endSession()` reject with its error                                                                                                                   | `/login`, with the outcome's copy, if any                                                          |
 | Sign-out clicked in tab B while tab A runs one, and A's broadcast lands in B before B gets the lock                                  | B holds no token and is `signed-out-elsewhere`: nothing is sent and `endSession()` resolves `{ cookieCleared: true, revoked: true }`. A reports its own outcome. Had the grant landed first, or B's 15 s wait passed, B's logout carries its still-valid token and gets `204`                                 | In B, `/login` with no warning                                                                     |
+| Sign-out queued in tab B; A's broadcast ends B's session and a sign-in in B finishes before B's sign-out starts                      | Nothing is sent: the session generation moved on with the sign-in, so the click was for the ended session. `endSession()` resolves `{ cookieCleared: true, revoked: true }`; the new session stays                                                                                                            | Signed in; the sign-out's move to `/login` sends the tab on to `/`                                 |
 | Sign-out clicked while a refresh's `401` ends the session (`expired`) before the lock is granted                                     | The logout goes without a token; the cookie is already cleared, so the handler answers `200 { revoked: false }`. The warning is true: nothing was revoked                                                                                                                                                     | `/login` and the `revoked: false` copy                                                             |
 | A refresh queued behind this tab's sign-out, and the logout never reached the server                                                 | Accepted. The refresh runs once the lock is free, finds the cookie live, and its token signs the tab back in. The `cookieCleared: false` copy has already told the user to sign out again                                                                                                                     | The copy, then signed in again                                                                     |
 | Sign-in in tab B while tab A runs "Sign out (all devices)"                                                                           | Accepted. B's sign-in waits for A's sign-out under the lock, at most 15 s, so A's clearing `Set-Cookie` lands before B's login cookie unless A's logout runs longer. B may still end signed out by A's broadcast, or, past the wait, find no cookie at its next refresh                                       | In B, the sign-in page, now or at the next refresh. Sign in again                                  |
@@ -702,7 +710,8 @@ commit the line numbers below point into:
     browser deadlines derived from it, `REFRESH_CLIENT_TIMEOUT_MS` (15 s, sign-in, refresh and
     register) and `SIGN_OUT_CLIENT_TIMEOUT_MS` (35 s); `SIGN_IN_LOCK_WAIT_MS` and
     `SIGN_OUT_LOCK_WAIT_MS` (15 s), the longest a sign-in or a sign-out waits for the lock.
-  - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
+  - `src/shared/api/session/**` — the token holder (and `getSessionGeneration`, which moves on when
+    a token arrives while none is held), `refreshSession`, `withSessionLock`, the channel,
     `sessionEnded`, `endSessionHere` (clear the holder, then `sessionEnded`), `RefreshResult` (C7,
     F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).

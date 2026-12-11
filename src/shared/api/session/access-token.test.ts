@@ -6,6 +6,7 @@ import {
 	clearAccessToken,
 	getAccessToken,
 	getAccessTokenLifetimeMs,
+	getSessionGeneration,
 	setAccessToken,
 	subscribeAccessToken,
 } from './access-token';
@@ -52,6 +53,28 @@ describe('the access-token holder', () => {
 		setAccessToken('');
 
 		expect(getAccessToken()).toBeNull();
+	});
+});
+
+describe('getSessionGeneration', () => {
+	it('WHEN a token replaces a held one, as a refresh does THEN the generation stays', () => {
+		setAccessToken(ACCESS_TOKEN);
+		const before = getSessionGeneration();
+
+		setAccessToken(fakeAccessToken({ iat: IAT + 60, exp: IAT + 960 }));
+
+		expect(getSessionGeneration()).toBe(before);
+	});
+
+	it('WHEN a token arrives after the holder was cleared, as a sign-in does THEN the generation moves on', () => {
+		setAccessToken(ACCESS_TOKEN);
+		const before = getSessionGeneration();
+
+		clearAccessToken();
+		expect(getSessionGeneration()).toBe(before);
+		setAccessToken(fakeAccessToken({ iat: IAT + 60, exp: IAT + 960 }));
+
+		expect(getSessionGeneration()).toBe(before + 1);
 	});
 });
 

@@ -9,6 +9,8 @@ type Held = {
 
 // Module memory only, never Redux, Web Storage or a cookie: the token dies with the tab.
 let held: Held | null = null;
+// A token after none starts a session (a sign-in, the start-up refresh); a refresh only rotates it.
+let generation = 0;
 const listeners = new Set<AccessTokenListener>();
 
 function describe(token: string): Held {
@@ -46,6 +48,7 @@ export function setAccessToken(token: string): void {
 	}
 	if (held?.token === token) return;
 
+	if (held === null) generation += 1;
 	held = describe(token);
 	notify(token);
 }
@@ -68,4 +71,8 @@ export function subscribeAccessToken(
 
 export function getAccessTokenLifetimeMs(): number | null {
 	return held?.lifetimeMs ?? null;
+}
+
+export function getSessionGeneration(): number {
+	return generation;
 }
