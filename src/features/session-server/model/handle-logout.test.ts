@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	apiUrl,
@@ -85,6 +85,10 @@ async function expectClearedNotRevoked(
 	expect(response.headers.get('Cache-Control')).toBe('no-store');
 	expectCookieCleared(response, cookieName);
 }
+
+beforeEach(() => {
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -316,6 +320,33 @@ describe('handleLogout', () => {
 			expect(refreshes).toHaveLength(0);
 		},
 	);
+
+	it("WHEN the API refuses the logout THEN Relay's code and requestId are logged, never the access token or the cookie", async () => {
+		answer(LOGOUT_URL, () =>
+			fail(403, API_ERROR_CODES.API_KEY_NOT_ALLOWED, 'Not allowed', {
+				requestId: 'api-request-4',
+			}),
+		);
+
+		await handleLogout(logoutRequest());
+
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Relay auth error', {
+			code: API_ERROR_CODES.API_KEY_NOT_ALLOWED,
+			requestId: 'api-request-4',
+		});
+		const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
+		expect(logged).not.toContain(STALE_BEARER.slice('Bearer '.length));
+		expect(logged).not.toContain(COOKIE_TOKEN);
+	});
+
+	it('WHEN the API logs out THEN nothing is logged', async () => {
+		answer(LOGOUT_URL, noContent);
+
+		await handleLogout(logoutRequest());
+
+		expect(console.warn).not.toHaveBeenCalled();
+	});
 
 	it('WHEN the API logout does not answer within 10 s THEN the call is aborted, nothing is refreshed and the answer is 200 { revoked: false }', async () => {
 		const realTimeout = AbortSignal.timeout.bind(AbortSignal);

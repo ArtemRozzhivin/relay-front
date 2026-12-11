@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	apiUrl,
@@ -60,6 +60,10 @@ function expectCookieCleared(response: Response, name = 'relay_rt') {
 	expect(setCookie).toContain('SameSite=lax');
 	expect(setCookie).toContain('Path=/');
 }
+
+beforeEach(() => {
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -299,6 +303,55 @@ describe('handleRefresh', () => {
 			expect(response.headers.get('set-cookie')).toBeNull();
 		},
 	);
+
+	it("WHEN the API answers an error the route doesn't pass on THEN Relay's code and requestId and the route's 503 are logged, never a token", async () => {
+		answerRefresh(() =>
+			fail(500, API_ERROR_CODES.INTERNAL_ERROR, 'Internal server error', {
+				requestId: 'api-request-3',
+			}),
+		);
+
+		const response = await handleRefresh(refreshRequest());
+
+		const body: ApiErrorResponse = await response.json();
+		expect(vi.mocked(console.warn).mock.calls).toStrictEqual([
+			[
+				'Relay auth error',
+				{ code: API_ERROR_CODES.INTERNAL_ERROR, requestId: 'api-request-3' },
+			],
+			[
+				'Session route error',
+				{
+					code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+					requestId: body.requestId,
+				},
+			],
+		]);
+		expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(
+			OLD_TOKEN,
+		);
+	});
+
+	it('WHEN there is no cookie THEN the 401 is logged with its code and the requestId it answered', async () => {
+		const response = await handleRefresh(refreshRequest({ cookie: null }));
+
+		const body: ApiErrorResponse = await response.json();
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Session route error', {
+			code: API_ERROR_CODES.INVALID_REFRESH_TOKEN,
+			requestId: body.requestId,
+		});
+	});
+
+	it('WHEN the API renews the session THEN nothing is logged, so neither token can reach a log', async () => {
+		answerRefresh(() =>
+			ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+		);
+
+		await handleRefresh(refreshRequest());
+
+		expect(console.warn).not.toHaveBeenCalled();
+	});
 
 	it('WHEN the API does not answer within 10 s THEN 503 and the cookie is kept', async () => {
 		const realTimeout = AbortSignal.timeout.bind(AbortSignal);

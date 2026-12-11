@@ -3,7 +3,7 @@ import { isAuthRole, isRecord, isText } from '@/shared/lib';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
 import { RELAY_AUTH_TIMEOUT_MS } from '../config';
-import type { PassedThroughError } from '../lib';
+import { logSessionError, type PassedThroughError } from '../lib';
 
 export type RelayAuthFailure = PassedThroughError & { kind: 'failure' };
 
@@ -68,14 +68,15 @@ async function postAuth(
 			: { kind: 'unavailable' };
 	}
 
-	return isErrorEnvelope(body)
-		? {
-				kind: 'failure',
-				status: response.status,
-				body,
-				retryAfter: response.headers.get('Retry-After'),
-			}
-		: { kind: 'unavailable' };
+	if (!isErrorEnvelope(body)) return { kind: 'unavailable' };
+
+	logSessionError('relay', body);
+	return {
+		kind: 'failure',
+		status: response.status,
+		body,
+		retryAfter: response.headers.get('Retry-After'),
+	};
 }
 
 function readSession(data: unknown): RelaySession | null {

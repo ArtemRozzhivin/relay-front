@@ -7,6 +7,8 @@ import {
 } from '@/shared/config';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
+import { logSessionError } from './log-session-error';
+
 export type PassedThroughError = {
 	status: number;
 	body: ApiErrorResponse;
@@ -54,6 +56,7 @@ export function sessionErrorResponse(
 		error: { code, message },
 		requestId: crypto.randomUUID(),
 	};
+	logSessionError('route', body);
 	return NextResponse.json(body, { status, headers: NO_STORE });
 }
 

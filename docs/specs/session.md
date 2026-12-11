@@ -345,7 +345,8 @@ application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the va
   proxy's HTML `502`) → `503 SERVICE_UNAVAILABLE`.
 - Errors the handler makes itself are envelopes:
   `{ success: false, error: { code, message }, requestId: crypto.randomUUID() }` (L6, DC11). Their
-  `message` is for logs; the UI picks copy by `code`.
+  `message` is for a developer reading the answer; the UI picks copy by `code`, and the server log
+  gets only the code and `requestId` ([Security & privacy](#security--privacy)).
 - Success bodies are bare `{ accessToken, user }` (`SignedIn` from `@/shared/types`), as
   `docs/relay/integration.md:43-44` has them. The refresh token never appears in a body, in a header
   other than `Set-Cookie`, or in a log.
@@ -584,8 +585,15 @@ the feature that shows it.
 - **JWT decoding.** The handlers and the browser decode token payloads without verifying them: the
   tokens come straight from the API, which verifies every use. The decoded user is display data;
   every authorization decision is the API's.
-- **Logging.** The handlers never log a request body (it holds the password), a token or a cookie;
-  an error is logged with its code and `requestId` only. No `console.log` in session code.
+- **Logging.** The handlers never log a request body (it holds the password), a token, a cookie or
+  an email. Each error is logged on the Next server with `console.warn`, as its code and `requestId`
+  only (an envelope's `message` and `details` are free text that can echo what was sent): every
+  error envelope Relay answers a handler as `Relay auth error`, with Relay's own `requestId`, which
+  finds the API's log line, also when the handler doesn't pass that error on (Refresh's `503` for a
+  Relay `5xx`, a refused logout); every error a handler answers itself as `Session route error`,
+  with the `requestId` it answered. No answer, a timeout or a body that isn't an envelope has no
+  code: in Login and Refresh it shows only as the `503` it becomes; in Logout, which answers no
+  error, it leaves no line. No `console.log` in session code.
 - **Rate limits.** The API counts sign-in (10 a minute) and refresh (60 a minute) per address
   (`relay-api/src/auth/auth.controller.ts:31-32, 57-59`; tracker:
   `relay-api/src/common/rate-limit/rate-limit.ts:36-38`). Through the handlers that address is the
@@ -683,7 +691,7 @@ leave open.
 | `src/features/session-server/index.ts`            | The public API: `handleLogin`, `handleRefresh`, `handleLogout`, `handleProxy`, each `(request: NextRequest) => NextResponse` (the first three async)                                                                                                  |
 | `src/features/session-server/model/handle-*.ts`   | The four functions above                                                                                                                                                                                                                              |
 | `src/features/session-server/api/relay-auth.ts`   | `relayLogin`, `relayRefresh`, `relayLogout`: `fetch` to `NEXT_PUBLIC_API_URL` + `API_ROUTES.AUTH.*`, aborted by `AbortSignal.timeout(10 s)`; each answers `success`, `failure` (an API error envelope, its status and `Retry-After`) or `unavailable` |
-| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (its role checked with `isAuthRole` from `@/shared/lib`), the response builders                                     |
+| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (its role checked with `isAuthRole` from `@/shared/lib`), the response builders and `logSessionError`               |
 | `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `RELAY_AUTH_TIMEOUT_MS` (10 000), `LOGIN_BODY_MAX_BYTES` (60 000)                                                                                               |
 
 **Where the build differs from the tables above** (both from the F2.1 security review):
@@ -764,7 +772,8 @@ each handler in `src/features/session-server/model/`:
   call; a non-object body → `400` with no API call; a 60 001-byte body and an endless chunked body →
   `413` with no API call, the stream cancelled; a 60 000-byte body is read; no answer, HTML `502`, a
   `200` without tokens or with an unknown role, a bare `200` → `503`; a stalled API is aborted at
-  10 s → `503`.
+  10 s → `503`. Logging: a refused sign-in logs Relay's code and `requestId`, a `503` its own, and
+  neither holds the email or password; a sign-in logs nothing.
 - `handle-refresh.test.ts` — the `200` body with the user decoded from the token and the new cookie;
   the API gets `{ refreshToken }` from the cookie; no or empty cookie → `401 INVALID_REFRESH_TOKEN`,
   no call, no `Set-Cookie`; a bad `Origin` → `403`, no call; API `401` of three codes → `401`, cookie
@@ -772,7 +781,9 @@ each handler in `src/features/session-server/model/`:
   through, cookie kept; `500`, `503`, `400`, no answer, HTML, a `200` without a refresh token, a
   timeout → `503`, cookie kept; an undecodable access token → new cookie stored, `503`. In
   production: the token read from and stored in `__Host-relay_rt`; a planted plain `relay_rt` beside
-  it never reaches the API; a plain `relay_rt` alone → `401`, no call.
+  it never reaches the API; a plain `relay_rt` alone → `401`, no call. Logging: an API `500` logs
+  Relay's code and `requestId`, then the `503`'s, and no token; the no-cookie `401` is logged; a
+  renewal logs nothing.
 - `handle-logout.test.ts` — `Authorization` forwarded, `204`, cookie cleared; an expired token →
   refresh with the cookie, logout with the new token, `204`, the minted refresh token never set; no
   `Authorization` → the same; in production the retry reads and clears `__Host-relay_rt`. Each of
@@ -781,7 +792,8 @@ each handler in `src/features/session-server/model/`:
   unanswered or token-less refresh → one logout only; the retried logout answering `401`, `429`,
   `503` or nothing; the first logout unanswered, `500`, `503`, HTML, `403` or `429` → no refresh;
   the first logout stalled past 10 s; in production, `__Host-relay_rt` cleared. A bad `Origin` →
-  `403`, no call, cookie untouched.
+  `403`, no call, cookie untouched. Logging: a refused logout logs Relay's code and `requestId`,
+  never the access token or the cookie; a logout that succeeds logs nothing.
 - `handle-proxy.test.ts` — no cookie → `307` to the encoded `next`, `/` included; an empty cookie
   counts as none; a cookie → passes, nothing written; no cookie with `Sec-Fetch-Mode` `cors`,
   `no-cors` or `same-origin` → passes, nothing written; no cookie with `navigate` or with no

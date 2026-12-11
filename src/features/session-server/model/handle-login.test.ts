@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	apiUrl,
@@ -65,6 +65,10 @@ function answerLogin(resolver: () => Response | Promise<Response>) {
 	);
 	return calls;
 }
+
+beforeEach(() => {
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -365,6 +369,53 @@ describe('handleLogin', () => {
 			expect(response.cookies.get('relay_rt')).toBeUndefined();
 		},
 	);
+
+	it("WHEN the API refuses the credentials THEN one line logs Relay's code and requestId, and nothing the user sent", async () => {
+		answerLogin(() =>
+			fail(401, API_ERROR_CODES.INVALID_CREDENTIALS, 'Invalid credentials', {
+				requestId: 'api-request-1',
+			}),
+		);
+
+		await handleLogin(loginRequest());
+
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Relay auth error', {
+			code: API_ERROR_CODES.INVALID_CREDENTIALS,
+			requestId: 'api-request-1',
+		});
+		const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
+		expect(logged).not.toContain('seller@example.com');
+		expect(logged).not.toContain('secret-pw');
+	});
+
+	it('WHEN the route answers an error of its own THEN its code and the requestId it answered are logged, and nothing the user sent', async () => {
+		answerLogin(() => HttpResponse.error());
+
+		const response = await handleLogin(loginRequest());
+
+		const body: ApiErrorResponse = await response.json();
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Session route error', {
+			code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+			requestId: body.requestId,
+		});
+		const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
+		expect(logged).not.toContain('seller@example.com');
+		expect(logged).not.toContain('secret-pw');
+	});
+
+	it('WHEN the API signs in THEN nothing is logged', async () => {
+		const quiet = (['log', 'info', 'error'] as const).map((method) =>
+			vi.spyOn(console, method).mockImplementation(() => undefined),
+		);
+		answerLogin(() => ok(loginAnswer()));
+
+		await handleLogin(loginRequest());
+
+		expect(console.warn).not.toHaveBeenCalled();
+		for (const spy of quiet) expect(spy).not.toHaveBeenCalled();
+	});
 
 	it('WHEN the API does not answer within 10 s THEN the call is aborted and the handler answers 503', async () => {
 		const realTimeout = AbortSignal.timeout.bind(AbortSignal);
