@@ -284,6 +284,15 @@
 	--btn-muted: color-mix(in oklch, var(--destructive) 10%, transparent);
 }
 
+/* Toasts. Sonner injects its own theme variables after this sheet, as
+   [data-sonner-toaster][data-sonner-theme]: the :root prefix outranks them. */
+:root [data-sonner-toaster][data-sonner-theme] {
+	--normal-bg: var(--popover);
+	--normal-text: var(--popover-foreground);
+	--normal-border: var(--border);
+	--border-radius: var(--radius);
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring;
