@@ -1,176 +1,99 @@
-import { type HTMLAttributes, type ReactNode } from 'react';
+import { type ComponentProps, type HTMLAttributes, type JSX } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 
-interface TypographyProps extends HTMLAttributes<HTMLElement> {
-	children: ReactNode;
-	className?: string;
-}
+const headingVariants = cva('scroll-m-20 font-semibold tracking-tight', {
+	variants: {
+		level: {
+			1: 'text-3xl font-extrabold',
+			2: 'text-xl first:mt-0',
+			3: 'text-base',
+			4: 'text-sm',
+			5: 'text-xs',
+			6: 'text-xs',
+		},
+	},
+});
 
-interface TextProps extends HTMLAttributes<HTMLElement> {
-	children: ReactNode;
-	as?: 'p' | 'span' | 'div' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-	size?:
-		| 'xs'
-		| 'sm'
-		| 'md'
-		| 'lg'
-		| 'xl'
-		| 'xxl'
-		| '3xl'
-		| '4xl'
-		| '5xl'
-		| '6xl'
-		| '7xl';
-	variant?: 'base' | 'secondary';
-}
+const textVariants = cva('font-normal', {
+	variants: {
+		size: {
+			xs: 'text-body-xs',
+			sm: 'text-body-sm',
+			md: 'text-body-md',
+			lg: 'text-body-lg',
+			xl: 'text-body-xl',
+			'2xl': 'text-body-2xl',
+			'3xl': 'text-body-3xl',
+			'4xl': 'text-body-4xl',
+			'5xl': 'text-body-5xl',
+			'6xl': 'text-body-6xl',
+			'7xl': 'text-body-7xl',
+		},
+		variant: {
+			base: 'text-foreground',
+			secondary: 'text-muted-foreground',
+		},
+	},
+	defaultVariants: {
+		size: 'sm',
+		variant: 'base',
+	},
+});
 
-const textSizes = {
-	xs: 'text-body-xs',
-	sm: 'text-body-sm',
-	md: 'text-body-md',
-	lg: 'text-body-lg',
-	xl: 'text-body-xl',
-	xxl: 'text-body-2xl',
-	'3xl': 'text-body-3xl',
-	'4xl': 'text-body-4xl',
-	'5xl': 'text-body-5xl',
-	'6xl': 'text-body-6xl',
-	'7xl': 'text-body-7xl',
-} as const;
+type TextProps = HTMLAttributes<HTMLElement> &
+	VariantProps<typeof textVariants> & {
+		as?: 'p' | 'span' | 'div' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+	};
 
-const textVariants = {
-	base: 'text-foreground',
-	secondary: 'text-muted-foreground',
-} as const;
-
-export function H1({
-	children,
-	className,
-	...props
-}: TypographyProps): ReactNode {
+export function H1({ className, ...props }: ComponentProps<'h1'>): JSX.Element {
 	return (
-		<h1
-			className={cn(
-				'scroll-m-20 text-4xl font-extrabold tracking-tight',
-				className,
-			)}
-			{...props}
-		>
-			{children}
-		</h1>
+		<h1 className={cn(headingVariants({ level: 1 }), className)} {...props} />
 	);
 }
 
-export function H2({
-	children,
-	className,
-	...props
-}: TypographyProps): ReactNode {
+export function H2({ className, ...props }: ComponentProps<'h2'>): JSX.Element {
 	return (
-		<h2
-			className={cn(
-				'scroll-m-20 text-3xl font-semibold tracking-tight first:mt-0',
-				className,
-			)}
-			{...props}
-		>
-			{children}
-		</h2>
+		<h2 className={cn(headingVariants({ level: 2 }), className)} {...props} />
 	);
 }
 
-export function H3({
-	children,
-	className,
-	...props
-}: TypographyProps): ReactNode {
+export function H3({ className, ...props }: ComponentProps<'h3'>): JSX.Element {
 	return (
-		<h3
-			className={cn(
-				'scroll-m-20 text-2xl font-semibold tracking-tight',
-				className,
-			)}
-			{...props}
-		>
-			{children}
-		</h3>
+		<h3 className={cn(headingVariants({ level: 3 }), className)} {...props} />
 	);
 }
 
-export function H4({
-	children,
-	className,
-	...props
-}: TypographyProps): ReactNode {
+export function H4({ className, ...props }: ComponentProps<'h4'>): JSX.Element {
 	return (
-		<h4
-			className={cn(
-				'scroll-m-20 text-xl font-semibold tracking-tight',
-				className,
-			)}
-			{...props}
-		>
-			{children}
-		</h4>
+		<h4 className={cn(headingVariants({ level: 4 }), className)} {...props} />
 	);
 }
 
-export function H5({
-	children,
-	className,
-	...props
-}: TypographyProps): ReactNode {
+export function H5({ className, ...props }: ComponentProps<'h5'>): JSX.Element {
 	return (
-		<h5
-			className={cn(
-				'scroll-m-20 text-lg font-semibold tracking-tight',
-				className,
-			)}
-			{...props}
-		>
-			{children}
-		</h5>
+		<h5 className={cn(headingVariants({ level: 5 }), className)} {...props} />
 	);
 }
 
-export function H6({
-	children,
-	className,
-	...props
-}: TypographyProps): ReactNode {
+export function H6({ className, ...props }: ComponentProps<'h6'>): JSX.Element {
 	return (
-		<h6
-			className={cn(
-				'scroll-m-20 text-base font-semibold tracking-tight',
-				className,
-			)}
-			{...props}
-		>
-			{children}
-		</h6>
+		<h6 className={cn(headingVariants({ level: 6 }), className)} {...props} />
 	);
 }
 
 export function Text({
-	children,
 	className,
 	as: Component = 'p',
-	size = 'sm',
-	variant = 'base',
+	size,
+	variant,
 	...props
-}: TextProps): ReactNode {
+}: TextProps): JSX.Element {
 	return (
 		<Component
-			className={cn(
-				'font-normal',
-				textSizes[size],
-				textVariants[variant],
-				className,
-			)}
+			className={cn(textVariants({ size, variant }), className)}
 			{...props}
-		>
-			{children}
-		</Component>
+		/>
 	);
 }

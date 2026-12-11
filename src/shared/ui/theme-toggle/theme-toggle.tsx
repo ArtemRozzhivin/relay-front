@@ -1,19 +1,23 @@
 'use client';
 
-import { type JSX, useEffect, useState } from 'react';
+import { type JSX, useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { Moon, Sun } from 'lucide-react';
 
 import { Button } from '../button';
 
+const noSubscription = (): (() => void) => () => {};
+
 export function ThemeToggle(): JSX.Element {
 	const { resolvedTheme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
+	// False while hydrating: the server can't know the theme, so the first render must match its light state.
+	const isHydrated = useSyncExternalStore(
+		noSubscription,
+		() => true,
+		() => false,
+	);
 
-	// eslint-disable-next-line react-hooks/set-state-in-effect
-	useEffect(() => setMounted(true), []);
-
-	const isDark = mounted && resolvedTheme === 'dark';
+	const isDark = isHydrated && resolvedTheme === 'dark';
 
 	return (
 		<Button

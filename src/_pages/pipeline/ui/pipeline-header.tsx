@@ -84,7 +84,7 @@ export function PipelineHeader({ pipeline }: PipelineHeaderProps): JSX.Element {
 	return (
 		<header className="flex flex-col gap-4">
 			<div className="flex flex-wrap items-center gap-3">
-				<H1 className="text-3xl">{COPY.title}</H1>
+				<H1>{COPY.title}</H1>
 				<PipelineStatusBadge status={pipeline.status} />
 				<PipelineStatusAnnouncer key={pipeline.id} status={pipeline.status} />
 			</div>

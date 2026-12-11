@@ -22,7 +22,7 @@ export function StageCard({ stage, children }: StageCardProps): JSX.Element {
 		<Card size="sm" className="h-full">
 			<CardHeader>
 				<CardTitle>
-					<H3 className="text-base">{stage.title}</H3>
+					<H3>{stage.title}</H3>
 				</CardTitle>
 				<CardAction>
 					<Badge tone={stage.tone}>{stage.label}</Badge>

@@ -1,3 +1,4 @@
+import { ThemeProvider } from 'next-themes';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,5 +46,28 @@ describe('toast', () => {
 		expect(
 			screen.getByRole('button', { name: 'Close toast' }),
 		).toBeInTheDocument();
+	});
+
+	it('WHEN the dark theme is on THEN the toasts use the dark theme', async () => {
+		render(
+			<ThemeProvider
+				attribute="class"
+				defaultTheme="dark"
+				enableSystem={false}
+				storageKey="toast-test-dark"
+			>
+				<Toaster />
+			</ThemeProvider>,
+		);
+
+		act(() => {
+			toast.success('API key revoked.');
+		});
+
+		await waitFor(() =>
+			expect(
+				screen.getByText('API key revoked.').closest('[data-sonner-toaster]'),
+			).toHaveAttribute('data-sonner-theme', 'dark'),
+		);
 	});
 });

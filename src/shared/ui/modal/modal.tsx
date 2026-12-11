@@ -7,6 +7,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cn } from '@/shared/lib';
 
 import { Button } from '../button';
+import { H2 } from '../text';
 import { MODAL_SIZE_CLASSES } from './constants';
 import {
 	captureFocusOrigin,
@@ -113,14 +114,14 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
 								<div className="flex items-start justify-between gap-3 p-4">
 									<div className="min-w-0 flex-1">
 										<DialogPrimitive.Title asChild>
-											<h2
+											<H2
 												className={cn(
-													'pb-2 text-2xl font-semibold text-foreground',
+													'pb-2 text-foreground',
 													align === 'center' ? 'text-center' : 'text-left',
 												)}
 											>
 												{title}
-											</h2>
+											</H2>
 										</DialogPrimitive.Title>
 										{description ? (
 											<DialogPrimitive.Description asChild>

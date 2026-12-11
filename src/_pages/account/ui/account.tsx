@@ -43,14 +43,12 @@ export function AccountPage(): JSX.Element | null {
 	return (
 		<main className="py-10">
 			<Container className="flex flex-col gap-8">
-				<H1 className="text-3xl">Account</H1>
+				<H1>Account</H1>
 				<section
 					aria-labelledby={DETAILS_HEADING_ID}
 					className="flex flex-col gap-3"
 				>
-					<H2 id={DETAILS_HEADING_ID} className="text-xl">
-						Your details
-					</H2>
+					<H2 id={DETAILS_HEADING_ID}>Your details</H2>
 					<dl className="flex flex-col gap-3">
 						<Detail term="Email">{viewer.email}</Detail>
 						<Detail term="Role">{ROLE_LABELS[viewer.role]}</Detail>
@@ -71,9 +69,7 @@ export function AccountPage(): JSX.Element | null {
 					aria-labelledby={SIGN_OUT_HEADING_ID}
 					className="flex flex-col gap-3"
 				>
-					<H2 id={SIGN_OUT_HEADING_ID} className="text-xl">
-						Sign out
-					</H2>
+					<H2 id={SIGN_OUT_HEADING_ID}>Sign out</H2>
 					<SignOutButton />
 				</section>
 			</Container>

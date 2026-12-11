@@ -45,9 +45,7 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 			<Card>
 				<CardHeader>
 					<CardTitle>
-						<H2 id={titleId} className="text-xl">
-							{title}
-						</H2>
+						<H2 id={titleId}>{title}</H2>
 					</CardTitle>
 					<CardDescription>{description}</CardDescription>
 				</CardHeader>

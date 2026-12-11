@@ -51,9 +51,7 @@ export function OverviewSection({
 			<Card className="h-full">
 				<CardHeader>
 					<CardTitle>
-						<H2 id={headingId} className="text-xl">
-							{title}
-						</H2>
+						<H2 id={headingId}>{title}</H2>
 					</CardTitle>
 					{description ? (
 						<CardDescription>{description}</CardDescription>

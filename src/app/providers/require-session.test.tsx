@@ -63,7 +63,7 @@ describe('RequireSession', () => {
 		);
 		expect(router.push).not.toHaveBeenCalled();
 		expect(screen.queryByText('Failed jobs')).not.toBeInTheDocument();
-		expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible();
+		expect(screen.getByRole('status')).toHaveTextContent('Loading...');
 	});
 
 	it('WHEN the session ends while the page is open THEN the page goes away and the visitor is sent to /login with next', () => {

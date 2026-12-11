@@ -178,7 +178,7 @@ src/shared/
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
-            #   AuthUser, SignedIn, form-mode; the unions RelayErrorKind and AuthRole
+            #   AuthUser, SignedIn; the unions RelayErrorKind and AuthRole
             #   are derived from the lists RELAY_ERROR_KINDS and AUTH_ROLES
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
