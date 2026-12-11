@@ -156,8 +156,6 @@ shown, more to load.", "No jobs to show.").
   - Which empty state shows depends on the parsed filters, so `?status=bogus` with no jobs shows "No
     jobs yet", not the no-match state.
   - "Any" is the Select value `any`: Radix Select refuses an empty item value.
-  - The route file wraps the page in `<Suspense>`: the page reads the URL with nuqs, and without it
-    `next build` would prerender that read.
   - URL writes use nuqs's defaults: `history: 'replace'`, shallow.
   - The Type filter and its parser take `pickableJobTypes()` (`src/entities/job`), not
     `JOB_TYPES`: without `NEXT_PUBLIC_TEST_JOB_TYPES=true` it leaves out `MOCK` and `CHARGE`, so

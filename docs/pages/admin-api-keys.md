@@ -208,8 +208,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   `AdminApiKeysContent` reads the URL filters (`useAdminApiKeysFilters`, nuqs), calls
   `useGetAdminApiKeys` once and composes `AdminApiKeysFilterBar`, `AdminRevokeApiKeys`
   (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the `entities/api-key` UI per row).
-  Route file: `app/(dashboard)/admin/api-keys/page.tsx`, wrapped in `<Suspense>` because the page
-  reads the URL. Nav entry: `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
+  Route file: `app/(dashboard)/admin/api-keys/page.tsx`. Nav entry:
+  `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
 - **Data:** `GET /admin/api-keys` through `useGetAdminApiKeys` (an infinite query, one cache entry
   per filter set, providing `{ApiKey,'ADMIN_LIST'}`); `POST /admin/api-keys/revoke` through
   `useRevokeAdminApiKeys`, a dry run first, then the real revoke, which invalidates

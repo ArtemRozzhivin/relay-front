@@ -266,5 +266,3 @@ while it has the keyboard focus, focus moves to the nearest control still on the
   - This page has no socket code: a job that leaves the dead letters reaches the list through the
     realtime provider's batched `{Job,'LIST'}` invalidation (`src/app/providers`). The counts provide
     no tag, so events never refetch them.
-  - The route file wraps the page in `<Suspense>`: the page reads the URL with nuqs, and without it
-    `next build` would prerender that read.

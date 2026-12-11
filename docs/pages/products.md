@@ -166,8 +166,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
   (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
   and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog, the default
   tooltip in the list. The row thumbnail's `alt` is empty (the name is in the same row); the
-  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`, with no
-  `<Suspense>`: the page doesn't read the address.
+  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
   filter is `lib/filter-products.ts`, over the loaded rows (M4).

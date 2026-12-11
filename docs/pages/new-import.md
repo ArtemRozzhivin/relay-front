@@ -201,8 +201,7 @@ Importing again, word for word:
   (`src/features/start-import`: drop zone, preview, the two buttons, the hint, upload and submit)
   with `useCurrentPipeline()` (`src/features/find-current-pipeline`); `ui/csv-rules.tsx` is the
   rules section and the sample link; the copy and the sample's path are in
-  `config/new-import-copy.ts`. Route file `app/(dashboard)/imports/new/page.tsx`, with no
-  `<Suspense>`: the page doesn't read the address.
+  `config/new-import-copy.ts`. Route file `app/(dashboard)/imports/new/page.tsx`.
 - **Data:** the lookup reads `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` for
   the newest import with a `pipelineId` (M1). The page passes the pipeline's id as
   `runningPipelineId` only while `isRunning`; loading and errors pass `null`, as the spec allows
