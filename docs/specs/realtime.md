@@ -8,7 +8,8 @@ Query cache or turned into batched refetches. It is complex because delivery is 
 of order, the event says neither which type of job it is nor which pipeline it belongs to, and
 every refetch spends a per-route rate limit that all of the account's tabs share.
 
-The socket is a hint and `GET` is the truth (`docs/relay/README.md:92-93`). What the API sends is in
+The socket is a hint and `GET` is the truth (rule 8 of
+[`docs/relay/README.md`](../relay/README.md#rules-that-hold-everywhere)). What the API sends is in
 [`integration.md` §2](../relay/integration.md#2-realtime); this spec is the contract four lanes
 code against (L23): the transport (F1.8), the job merge (F3.3), the pipeline and product reactions
 (F4.1, F6.1) and the provider (F3.4). Why the socket is treated as a cache hint:
@@ -32,7 +33,7 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
 
 - The session is `signed-in` and the token holder has an access token ([`session.md`](session.md)).
 - `NEXT_PUBLIC_API_URL` names the API; the socket connects there directly, never through a Next
-  rewrite (`docs/relay/integration.md:168-171`).
+  rewrite ([`integration.md` §2](../relay/integration.md#2-realtime), "What the dashboard does").
 - The API's `CORS_ORIGINS` holds the dashboard's origin: it applies to socket.io's polling requests,
   which is how a connection starts (`relay-api/src/configure-app.ts:53, 58-77`).
 
@@ -115,7 +116,8 @@ Manager** (`socket.io`), never on the socket: a listener on the socket for them 
 | `reconnect`         | Manager               | The transport reopened (`manager.js:365`). The namespace handshake comes after it and may still be refused                                                                                                                                                                                           | none: only the socket's `connect` means `live`                                           |
 
 Paths are under `node_modules/socket.io-client/build/esm/` (4.8.4, the version installed; the
-server runs 4.8 too, `relay-api/package.json:66`, `docs/relay/integration.md:128`).
+server runs 4.8 too, `relay-api/package.json:66`,
+[`integration.md` §2](../relay/integration.md#2-realtime)).
 
 ### 4. `connect_error`
 
@@ -219,7 +221,8 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
   each sends the event built from the row its own write returned
   (`relay-api/src/jobs/api/jobs.service.ts:416-421`,
   `relay-api/src/jobs/engine/job-context.factory.ts:322-325`), so events can arrive out of order
-  (`docs/relay/integration.md:160-162`); `updatedAt` has millisecond precision on the wire
+  ([`integration.md` §2](../relay/integration.md#2-realtime)); `updatedAt` has millisecond
+  precision on the wire
   (`relay-api/src/jobs/events/job-events.ts:33`), so two writes can tie._
 - **R2 · Absent means null.** A copy takes `status`, `attempts`, `updatedAt`,
   `result: e.result ?? null`, `error: e.error ?? null`, `progress: e.progress ?? null` and
@@ -297,9 +300,10 @@ count under any type → `{Pipeline,id}` (RT-11, PIPE-08, M9). _Why any event: t
 pipeline, and an account runs one pipeline at a time (a start counts the `RUNNING` pipelines after
 creating its own, `RUNNING` by default, and refuses more than one:
 `relay-api/src/jobs/api/pipelines.service.ts:84-93`, `relay-api/prisma/schema.prisma:137`;
-`docs/relay/domain.md:207`). Why the counts: a batch retried after its pipeline finished moves the
-counts but not the status or summary (`docs/relay/domain.md:144-145`), since only a job's first
-finish moves its pipeline on (`relay-api/src/jobs/engine/job-transition.service.ts:101-103, 112-125`);
+[`domain.md` §4](../relay/domain.md#4-pipelines)). Why the counts: a batch retried after its
+pipeline finished moves the counts but not the status or summary
+([`domain.md`, "Retrying a failed job"](../relay/domain.md#retrying-a-failed-job)), since only a
+job's first finish moves its pipeline on (`relay-api/src/jobs/engine/job-transition.service.ts:101-103, 112-125`);
 the API counts them live from the jobs on every `GET`
 (`relay-api/src/jobs/api/pipelines.service.ts:193-206`)._
 
@@ -313,7 +317,7 @@ copy yet refresh nothing: see
 
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
 it turns final again, so `finishedAt` and "Took" are shown only for a final status
-(`docs/relay/domain.md:80-81`).
+([`domain.md`, "Statuses"](../relay/domain.md#statuses)).
 
 #### What an answer or a first read can miss
 
@@ -366,7 +370,8 @@ invalidate exactly these:
 
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab
-(`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`; `docs/relay/api.md:141-158`)._
+(`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`;
+[`api.md`, "Rate limits and 429"](../relay/api.md#rate-limits-and-429))._
 
 Mutation invalidations apply only on success: a refused submit, cancel or retry invalidates nothing,
 since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list page.
@@ -469,7 +474,7 @@ jobs to make up for missed events (RT-14).
 | The handshake is refused again right after a good refresh (a gateway that rejects a freshly minted token) | No second refresh within 15 s: `connect()` after the backoff, a refresh again only past 15 s; a `connect` resets both                                                                                                                                                                                             | Reconnecting…, Offline after 30 s               |
 | A handshake refused with a token that a refresh has already replaced (the wake-up race)                   | `connect()` at once with the new token, no refresh                                                                                                                                                                                                                                                                | Reconnecting…, then Live                        |
 | The API's `CORS_ORIGINS` lacks the dashboard's origin                                                     | Every attempt fails as `connect_error` (`xhr poll error`); the Manager keeps retrying. HTTP calls fail too; the demo preflight catches it (R1)                                                                                                                                                                    | Nothing for 30 s, then Offline                  |
-| The API ever runs more than one instance behind a balancer without sticky sessions                        | socket.io's polling requests land on different instances, which don't know the session: a `connect_error` other than `'unauthorized'`, or a `disconnect`, retried by the Manager. Not the case today (one instance); the fix, `transports: ['websocket']`, comes when `docs/relay/integration.md:315-316` says so | Reconnecting… or Offline                        |
+| The API ever runs more than one instance behind a balancer without sticky sessions                        | socket.io's polling requests land on different instances, which don't know the session: a `connect_error` other than `'unauthorized'`, or a `disconnect`, retried by the Manager. Not the case today (one instance); the fix, `transports: ['websocket']`, comes only when `docs/relay/integration.md` §5 says so | Reconnecting… or Offline                        |
 | The first connection fails                                                                                | `connecting` until the 30 s mark, then `offline`                                                                                                                                                                                                                                                                  | Nothing, then Offline                           |
 | The server drops the socket (`io server disconnect`)                                                      | `reconnecting`; the provider calls `connect()` after 5 s                                                                                                                                                                                                                                                          | Reconnecting…, then Live                        |
 | Sign-out in this tab                                                                                      | `dispose()` drops pending tags; the events kept for answers are forgotten; `disconnect()`; `idle`. Events between `resetApiState` and the disconnect find an empty cache: R7 schedules `{Job,'LIST'}`, which `dispose()` drops                                                                                    | No badge                                        |
@@ -510,9 +515,10 @@ jobs to make up for missed events (RT-14).
 
 ## Implementation
 
-- **Pages:** `docs/pages/jobs.md` (F3.6), `job-details.md` (F3.9), `pipeline.md` (F4.8),
-  `products.md` (F6.3), `overview.md` → App shell's connection badge (F2.7) and the live cards
-  (F8.1). Each links this spec from "For developers".
+- **Pages:** `docs/pages/jobs.md` (F3.6), `job-details.md` (F3.9), `products.md` (F6.3),
+  `import-history.md`, `playground.md`, `overview.md` → App shell's connection badge (F2.7) and
+  the live cards (F8.1). Each links this spec from "For developers". `pipeline.md` (F4.8) links
+  the [pipeline spec](pipeline.md) instead, whose live behaviour follows R8.
 - **Code:**
   - `src/shared/config/realtime.ts` — the timing constants (C3, F1.1).
   - `src/shared/api/realtime/{create-relay-socket,socket-status.slice,invalidation-batcher,index}.ts`

@@ -31,7 +31,8 @@ Four lanes — jobs, pipeline, products and the provider — need one contract b
 
 ## Decision
 
-The socket is a hint and `GET` is the truth (`docs/relay/README.md:92-93`):
+The socket is a hint and `GET` is the truth (rule 8 of
+[`docs/relay/README.md`](../relay/README.md#rules-that-hold-everywhere)):
 
 1. **Patch only what is safe.** `applyJobEvent` keeps the copy with the newer `updatedAt`, merges
    with absent meaning `null`, patches `getJob(id)`, and patches a list row only when its status is
@@ -56,7 +57,8 @@ The socket is a hint and `GET` is the truth (`docs/relay/README.md:92-93`):
 - **Invalidate on every event.** Hundreds of invalidations a minute, each refetching every loaded
   page: far past 300 a minute.
 - **`GET` each job an event names but the cache lacks.** A pipeline's batches would spend
-  `GET /jobs/:id`'s whole budget (`docs/relay/integration.md:199-200`).
+  `GET /jobs/:id`'s whole budget ([`integration.md` §2](../relay/integration.md#2-realtime), "What
+  the dashboard does").
 - **Treat events as the source of truth** (an event-sourced client store). They lack fields, the
   ones missed while disconnected never come back, and an event can't say which filtered list a job
   now belongs to.
