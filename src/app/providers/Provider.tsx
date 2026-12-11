@@ -2,6 +2,7 @@
 
 import { JSX, ReactNode, useState } from 'react';
 import { Provider } from 'react-redux';
+import { usePathname } from 'next/navigation';
 import { ThemeProvider } from 'next-themes';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
@@ -25,6 +26,7 @@ export const AppProvider = ({
 	children: ReactNode;
 }): JSX.Element => {
 	const [store] = useState<AppStore>(() => makeStore());
+	const pathname = usePathname();
 
 	return (
 		<ThemeProvider
@@ -34,7 +36,7 @@ export const AppProvider = ({
 			disableTransitionOnChange
 		>
 			<NuqsAdapter>
-				<ErrorBoundary>
+				<ErrorBoundary resetKey={pathname}>
 					<Provider store={store}>
 						<ModalProvider>
 							<CloseModalsOnSessionChange />
