@@ -150,7 +150,9 @@ toast, unless the caller handles that error code itself.
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
   success, the `RelayError` on failure. They toast a failure unless its `code`
   is in `handledCodes`, and never toast a `kind: 'network'` failure:
-  `fetchErrorToastMiddleware` (`@/shared/api`) already did.
+  `fetchErrorToastMiddleware` (`@/shared/api`) already did. Error toasts stay
+  until closed, except that one: the middleware dismisses it at the next
+  answer from Relay (data or an API error, to a query or a mutation).
 - `getRelayError(e)` (`@/shared/api`) reads any caught error into a
   `RelayError`: `kind`, `status`, `code`, `message`, `details`, `requestId`,
   `retryAfterSeconds`, `receivedAt` (when the answer came, stamped by the base
