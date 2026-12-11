@@ -14,7 +14,7 @@ import {
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiErrorResponse } from '@/shared/types';
 
-import { loginAnswer, relayUser } from '@/__tests__/fixtures';
+import { fakeJwt, loginAnswer, relayUser } from '@/__tests__/fixtures';
 
 import { handleLogin } from './handle-login';
 
@@ -28,17 +28,6 @@ const offContract = (resolver: () => Response) => () => {
 	);
 	return resolver();
 };
-
-const base64Url = (text: string): string =>
-	Buffer.from(text).toString('base64url');
-
-function refreshJwt(claims: Record<string, unknown>): string {
-	return [
-		base64Url('{"alg":"HS256","typ":"JWT"}'),
-		base64Url(JSON.stringify(claims)),
-		'fake-signature',
-	].join('.');
-}
 
 const CREDENTIALS = JSON.stringify({
 	email: 'seller@example.com',
@@ -102,7 +91,7 @@ describe('handleLogin', () => {
 
 	it('WHEN the API signs in THEN relay_rt holds the refresh token: HttpOnly, SameSite=Lax, Path=/, Max-Age from its exp, not Secure outside production', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: NOW_MS });
-		const refreshToken = refreshJwt({
+		const refreshToken = fakeJwt({
 			sub: relayUser().id,
 			jti: 'r1',
 			exp: NOW_MS / 1000 + THIRTY_DAYS_S,
