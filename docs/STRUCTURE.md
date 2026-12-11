@@ -164,13 +164,14 @@ src/shared/
             #   invalidation batcher;
             # msw/: MSW server, default handlers and envelope helpers (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams),
-            #   form (applyServerFieldErrors), validation/{email,password,uuid},
-            #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
-            #   date (format-date, format-relative-time, compare-date,
-            #   format-duration), format-number, get-initials, rtk
+            #   form (applyServerFieldErrors, parseValidationDetails),
+            #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
+            #   url (safeReturnPath), money (formatMoney), format-number,
+            #   date (format-date, format-date-time, format-relative-time,
+            #   format-duration), rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
-            #   use-idempotency-key, use-retry-after-countdown, use-click-outside,
-            #   use-debounced-callback, use-debounced-effect
+            #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
+            #   use-click-outside, use-debounced-callback, use-debounced-effect
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status
