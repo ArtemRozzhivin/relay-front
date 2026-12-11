@@ -1,10 +1,18 @@
-import { type JSX, useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { type JSX, useEffect, useState } from 'react';
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from '../button';
 import { Modal } from './modal';
+import { type ModalConfig, ModalProvider, useModal } from './modal-context';
+import { ModalRenderer } from './modal-renderer';
 
 function Dialog({ removeOpenerOnClose = false }): JSX.Element {
 	const [open, setOpen] = useState(false);
@@ -95,6 +103,40 @@ function ConfirmRow({
 	);
 }
 
+type ModalApi = ReturnType<typeof useModal>;
+
+function Capture({ onModals }: { onModals: (api: ModalApi) => void }): null {
+	const api = useModal();
+	useEffect(() => onModals(api));
+	return null;
+}
+
+function renderModals(): () => ModalApi {
+	let latest!: ModalApi;
+	render(
+		<ModalProvider>
+			<Capture
+				onModals={(api) => {
+					latest = api;
+				}}
+			/>
+			<ModalRenderer />
+		</ModalProvider>,
+	);
+	return () => latest;
+}
+
+function openFrom(
+	modals: () => ModalApi,
+	config: Omit<ModalConfig, 'id'>,
+): string {
+	let id = '';
+	act(() => {
+		id = modals().openModal(config);
+	});
+	return id;
+}
+
 describe('Modal', () => {
 	it('WHEN a dialog opened by a button is closed with Escape THEN focus returns to that button', async () => {
 		const user = userEvent.setup();
@@ -177,5 +219,78 @@ describe('Modal', () => {
 		await waitFor(() =>
 			expect(screen.getByRole('link', { name: 'Next row' })).toHaveFocus(),
 		);
+	});
+});
+
+describe('Modal motion', () => {
+	it('WHEN a dialog opens THEN it only fades and zooms in place, the zoom only where motion is allowed, over an unblurred dim', async () => {
+		render(
+			<Modal open onClose={() => {}} title="Revoke this key?">
+				Its scripts stop working.
+			</Modal>,
+		);
+		const dialog = await screen.findByRole('dialog');
+		const classes = dialog.className.split(/\s+/);
+
+		expect(classes.filter((name) => name.includes('slide-'))).toStrictEqual([]);
+		expect(classes.filter((name) => name.includes('zoom-'))).not.toHaveLength(
+			0,
+		);
+		for (const name of classes.filter((c) => c.includes('zoom-'))) {
+			expect(name).toMatch(/^motion-safe:/);
+		}
+		expect(document.querySelector('.bg-overlay')).not.toHaveClass(
+			'backdrop-blur-sm',
+		);
+	});
+});
+
+describe('ModalProvider', () => {
+	it("WHEN a modal's onClose closes it again THEN onClose runs once and the dialog goes", async () => {
+		const modals = renderModals();
+		const onClose = vi.fn(() => modals().closeModal(id));
+		const id = openFrom(modals, {
+			title: 'Cancel job?',
+			children: 'It stops.',
+			onClose,
+		});
+		await screen.findByRole('dialog');
+
+		act(() => modals().closeModal(id));
+
+		expect(onClose).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+	});
+
+	it('WHEN every modal is closed and an onClose closes them all again THEN each onClose runs once', () => {
+		const modals = renderModals();
+		const first = vi.fn(() => modals().closeAllModals());
+		const second = vi.fn();
+		openFrom(modals, { title: 'One', children: 'One.', onClose: first });
+		openFrom(modals, { title: 'Two', children: 'Two.', onClose: second });
+
+		act(() => modals().closeAllModals());
+
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(second).toHaveBeenCalledTimes(1);
+		expect(modals().modals).toStrictEqual([]);
+	});
+
+	it('WHEN a modal opened with dismissOnOutsideClick off is pressed outside THEN it stays open', async () => {
+		const modals = renderModals();
+		openFrom(modals, {
+			title: 'Revoke every key?',
+			children: 'Every script stops.',
+			dismissOnOutsideClick: false,
+		});
+		await screen.findByRole('dialog');
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+		fireEvent.pointerDown(document.body);
+
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+		expect(modals().modals).toHaveLength(1);
 	});
 });
