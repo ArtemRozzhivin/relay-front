@@ -14,7 +14,7 @@ import {
 	withSessionLock,
 } from '@/shared/api';
 import { fail, server, sessionUrl } from '@/shared/api/msw';
-import { SESSION_ROUTES } from '@/shared/config';
+import { SESSION_ROUTES, SIGN_OUT_LOCK_WAIT_MS } from '@/shared/config';
 
 import { fakeAccessToken, signedInAnswer } from '@/__tests__/fixtures';
 import {
@@ -308,6 +308,42 @@ describe('useEndSession', () => {
 		expect(locks.requested).toStrictEqual(['relay-refresh', 'relay-refresh']);
 		expect(authorizations).toHaveLength(1);
 		expect(store.getState().session.status).toBe('signed-out');
+	});
+
+	it('WHEN the holder never lets go THEN the sign-out stops waiting after SIGN_OUT_LOCK_WAIT_MS and completes without the lock', async () => {
+		installFakeLocks<FakeLockManager>();
+		const token = fakeAccessToken();
+		setAccessToken(token);
+		const authorizations = countLogouts();
+		const broadcast = listenAsAnotherTab();
+		const { result, store } = await renderSignedIn();
+		void withSessionLock(() => new Promise<void>(() => undefined));
+		const wait = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, 'timeout')
+			.mockImplementationOnce(() => wait.signal);
+
+		let ending: Promise<EndSessionResult> | undefined;
+		act(() => {
+			ending = result.current.endSession();
+		});
+		await settle();
+		expect(timeout).toHaveBeenNthCalledWith(1, SIGN_OUT_LOCK_WAIT_MS);
+		expect(authorizations).toHaveLength(0);
+		expect(store.getState().session.status).toBe('signed-in');
+
+		wait.abort(new DOMException('timed out', 'TimeoutError'));
+		let ended: EndSessionResult | undefined;
+		await act(async () => {
+			ended = await ending;
+		});
+
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		expect(authorizations).toStrictEqual([`Bearer ${token}`]);
+		expect(store.getState().session.status).toBe('signed-out');
+		await vi.waitFor(() =>
+			expect(broadcast).toStrictEqual([{ type: 'signed-out' }]),
+		);
 	});
 
 	it('WHEN a refresh is in flight THEN the logout waits for it and carries the refreshed token', async () => {

@@ -11,7 +11,7 @@ import {
 	getAccessToken,
 	withSessionLockOrWithout,
 } from '@/shared/api';
-import { HTTP_STATUS_CODES } from '@/shared/config';
+import { HTTP_STATUS_CODES, SIGN_OUT_LOCK_WAIT_MS } from '@/shared/config';
 
 import { requestSignOut } from '../api/session-route-client';
 import {
@@ -64,7 +64,10 @@ export function useEndSession(): UseEndSessionReturn {
 
 	const endSession = useCallback(
 		// When the lock fails, revoking without it is a smaller risk than leaving the cookie live.
-		() => withSessionLockOrWithout(() => signOutHere(store)),
+		() =>
+			withSessionLockOrWithout(() => signOutHere(store), {
+				waitMs: SIGN_OUT_LOCK_WAIT_MS,
+			}),
 		[store],
 	);
 

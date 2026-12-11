@@ -5,6 +5,7 @@ import {
 	RELAY_AUTH_TIMEOUT_MS,
 	SIGN_IN_LOCK_WAIT_MS,
 	SIGN_OUT_CLIENT_TIMEOUT_MS,
+	SIGN_OUT_LOCK_WAIT_MS,
 } from './session-timeouts';
 
 describe('session timeouts', () => {
@@ -20,6 +21,12 @@ describe('session timeouts', () => {
 
 	it('WHEN a sign-in waits for the session lock THEN it waits at least as long as a refresh may hold it', () => {
 		expect(SIGN_IN_LOCK_WAIT_MS).toBeGreaterThanOrEqual(
+			REFRESH_CLIENT_TIMEOUT_MS,
+		);
+	});
+
+	it('WHEN a sign-out waits for the session lock THEN it waits at least as long as a refresh may hold it', () => {
+		expect(SIGN_OUT_LOCK_WAIT_MS).toBeGreaterThanOrEqual(
 			REFRESH_CLIENT_TIMEOUT_MS,
 		);
 	});

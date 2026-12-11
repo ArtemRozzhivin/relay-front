@@ -13,3 +13,6 @@ export const SIGN_OUT_CLIENT_TIMEOUT_MS =
 
 // A refresh holding the lock gives it up within its own deadline; a holder past that is stuck.
 export const SIGN_IN_LOCK_WAIT_MS = REFRESH_CLIENT_TIMEOUT_MS;
+
+// Sign-out must finish in the browser even behind a stuck holder, so it stops waiting when a sign-in would.
+export const SIGN_OUT_LOCK_WAIT_MS = SIGN_IN_LOCK_WAIT_MS;
