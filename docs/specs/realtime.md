@@ -543,7 +543,7 @@ Built by F3.4. Everything above this section is the C8 contract, frozen at G1.
 
 **Files** (`src/app/providers/`):
 
-- `realtime-provider.tsx` — the client component `Provider.tsx` mounts inside `SessionGate`. One
+- `realtime-provider.tsx` — the client component `app-provider.tsx` mounts inside `SessionGate`. One
   effect, keyed on the store: `startRealtimeRuntime(store)`, whose return value is the cleanup.
 - `realtime/realtime-runtime.ts` — follows the session. A **store subscriber** (not a React effect)
   computes the socket's owner: the viewer's id while `signed-in`, else `null`. When it changes it

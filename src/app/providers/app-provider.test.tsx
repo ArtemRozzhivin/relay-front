@@ -13,7 +13,7 @@ import { toast, useModal } from '@/shared/ui';
 
 import { viewer } from '@/__tests__/fixtures';
 
-import { AppProvider } from './Provider';
+import { AppProvider } from './app-provider';
 import { RequireSession } from './require-session';
 
 const gate = vi.hoisted(() => ({ open: true }));

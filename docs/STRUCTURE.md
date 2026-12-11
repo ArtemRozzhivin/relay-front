@@ -133,7 +133,7 @@ Its tests run in the node environment and never ship, so the guard skips them, a
 
 ```
 src/app/
-  providers/   # Provider.tsx: ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
+  providers/   # app-provider: ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
                #   ModalProvider › SessionGate › RealtimeProvider › children,
                #   with ModalRenderer and the Toaster outside SessionGate.
                # session-gate, require-session, redirect-if-signed-in (+ session/):
@@ -145,7 +145,7 @@ src/app/
   styles/      # globals.css (Tailwind v4 @theme tokens, status tones)
 ```
 
-`Provider.tsx` and the store are frozen once G1 closes; the four provider slots (`session-gate.tsx`, `require-session.tsx`, `redirect-if-signed-in.tsx`, `realtime-provider.tsx`) are filled in place. Redux slices are written by hand, and code below `app` reads them with `useSelector` and each slice's own selectors ([`docs/PATTERNS.md`](PATTERNS.md#redux-slices)).
+`app-provider.tsx` and the store are frozen once G1 closes; the four provider slots (`session-gate.tsx`, `require-session.tsx`, `redirect-if-signed-in.tsx`, `realtime-provider.tsx`) are filled in place. Redux slices are written by hand, and code below `app` reads them with `useSelector` and each slice's own selectors ([`docs/PATTERNS.md`](PATTERNS.md#redux-slices)).
 
 ## The `shared` layer
 
