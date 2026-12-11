@@ -40,17 +40,23 @@ export function AdminRevokeApiKeysForm({
 	onCancel,
 }: AdminRevokeApiKeysFormProps): JSX.Element {
 	const requiresPhrase = target.kind === 'every-account';
-	const { control, errors, canConfirm, onSubmit } = useAdminRevokeApiKeysForm({
-		requiresPhrase,
-		onConfirm,
-	});
+	const { formRef, control, errors, canConfirm, onSubmit } =
+		useAdminRevokeApiKeysForm({
+			requiresPhrase,
+			onConfirm,
+		});
 	const phraseId = useId();
 	const phraseErrorId = useId();
 	const isWaiting = waitSeconds > 0;
 	const isSending = sending !== null;
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-5"
+		>
 			<Text>
 				{target.kind === 'account'
 					? accountBody(target.email)

@@ -37,11 +37,23 @@ export function CreateApiKeyForm({
 	onCancel,
 	rateLimit,
 }: CreateApiKeyFormProps): JSX.Element {
-	const { control, errors, formError, onSubmit, isLoading, isBlocked } =
-		useCreateApiKeyForm({ onCreated, rateLimit });
+	const {
+		formRef,
+		control,
+		errors,
+		formError,
+		onSubmit,
+		isLoading,
+		isBlocked,
+	} = useCreateApiKeyForm({ onCreated, rateLimit });
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-5"
+		>
 			<Controller
 				name="name"
 				control={control}

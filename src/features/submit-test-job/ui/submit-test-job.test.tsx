@@ -400,7 +400,7 @@ describe('SubmitTestJob: the ranges', () => {
 		]);
 	});
 
-	it("WHEN the API refuses the values (400) THEN each detail sits under its field, and one it can't place above the button", async () => {
+	it("WHEN the API refuses the values (400) THEN each detail sits under its field, one it can't place above the button, and focus lands on the first field once it is marked invalid", async () => {
 		answerSubmits(() =>
 			fail(
 				HTTP_STATUS_CODES.BAD_REQUEST,
@@ -416,12 +416,19 @@ describe('SubmitTestJob: the ranges', () => {
 			),
 		);
 		const { user } = renderPlayground();
+		const duration = within(mockCard()).getByLabelText('Duration (ms)');
+		const invalidOnFocus: (string | null)[] = [];
+		duration.addEventListener('focusin', () =>
+			invalidOnFocus.push(duration.getAttribute('aria-invalid')),
+		);
 
 		await user.click(submitMock());
 
 		expect(await within(mockCard()).findByRole('alert')).toHaveTextContent(
 			'Unrecognized key: "extra"',
 		);
+		await waitFor(() => expect(duration).toHaveFocus());
+		expect(invalidOnFocus).toStrictEqual(['true']);
 		expect(
 			within(mockCard()).getByText('Too big: expected number to be <=30000'),
 		).toBeInTheDocument();

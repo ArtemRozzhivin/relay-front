@@ -32,8 +32,8 @@ signing in.
   was typed.
 - **Next:** the page the visitor was sent away from, filters included, or the overview. A return
   address that points outside the dashboard is ignored: they land on the overview.
-- **Blocked when:** too many attempts from one address (10 a minute). The button stays disabled for
-  the wait shown, which counts down.
+- **Blocked when:** too many attempts from one address (10 a minute). The button looks disabled and
+  ignores presses for the wait shown, which counts down.
 
 ### Sign in again after the session ended
 
@@ -92,14 +92,15 @@ The browser tab reads "Sign in · Relay".
 | State             | When                                                                                   | What the user sees                                                                                             |
 | ----------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Loading           | the page opens, until the dashboard knows whether a session exists                     | "Loading..." with a spinner                                                                                    |
-| Signing in        | from pressing the button until Relay answers (at most 15 seconds)                      | the button reads "Signing in…" and is disabled                                                                 |
+| Signing in        | from pressing the button until Relay answers (at most 15 seconds)                      | the button reads "Signing in…", looks disabled and ignores presses                                             |
 | Field error       | the email is empty                                                                     | "Enter your email address." under Email                                                                        |
 | Field error       | the email isn't an email address                                                       | "Enter a valid email address." under Email                                                                     |
 | Field error       | the password is empty                                                                  | "Enter your password." under Password                                                                          |
 | Field error       | the password is shorter than 8 characters                                              | "Passwords have at least 8 characters." under Password                                                         |
 | Error             | the email or the password is wrong (one message for both: it never says which)         | "Email or password is incorrect."                                                                              |
-| Error             | too many attempts, a wait under 2 minutes                                              | "Too many requests — try again in {N} s.", counting down; the button is disabled until it ends                 |
-| Error             | too many attempts, a wait of 2 minutes or more                                         | "Too many requests — try again in {M} min.", counting down; the button is disabled until it ends               |
+| Error             | too many attempts, a wait under 2 minutes                                              | "Too many requests — try again in {N} s.", counting down; the button ignores presses until it ends             |
+| Error             | too many attempts, a wait of 2 minutes or more                                         | "Too many requests — try again in {M} min.", counting down; the button ignores presses until it ends           |
+| Wait over         | the countdown ends                                                                     | the message goes; a screen reader hears "You can try again now."                                               |
 | Error             | too many attempts, no wait given                                                       | "Too many requests — try again shortly."                                                                       |
 | Error             | Relay, or the dashboard's own server, doesn't answer                                   | "Can't reach Relay. Check your connection."                                                                    |
 | Error             | Relay refused a field                                                                  | Relay's message under that field; when it names no field of the form, "Some fields aren't valid."              |
@@ -139,9 +140,20 @@ The browser tab reads "Sign in · Relay".
     mutation). The form maps `INVALID_CREDENTIALS`, `TOO_MANY_REQUESTS` (with `Retry-After` → the
     countdown), `SERVICE_UNAVAILABLE` and no answer to their copy, `VALIDATION_FAILED` to the
     fields, and every other code, `FORBIDDEN` included, to the Reference copy.
-  - The register link carries `next` only when `safeReturnPath` accepts it.
-  - No link here points at a dashboard route. One that is added needs `prefetch={false}`: a
-    prefetch made while signed out caches the proxy's redirect to `/login`, which could outlive the
-    sign-in.
+  - The register link carries `next` only when `safeReturnPath` accepts it (`withSafeReturnPath`
+    from `@/shared/lib`, which the register page uses for its link back).
+  - No link here points at a dashboard route. One that is added still takes `prefetch={false}`: the
+    proxy redirects only page loads, but a browser that sends no `Sec-Fetch-Mode` gets the redirect
+    on a prefetch too, and caching it while signed out could outlive the sign-in.
+  - The session-ended and account-ready notices are `role="alert"`, like the sign-out warning: they
+    arrive already filled when the form replaces the loader, and a `role="status"` inserted that way
+    is not read out.
   - The error line is a `role="alert"` announced once when it appears; the countdown inside it is
-    `aria-live="off"`, so a screen reader doesn't read every tick.
+    `aria-live="off"`, so a screen reader doesn't read every tick. The end of the wait is read from a
+    `StatusAnnouncer` mounted with the form.
+  - While signing in or blocked the button is `aria-disabled`, never `disabled`, so keyboard focus
+    stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an Enter
+    then.
+  - A field error, ours or Relay's, moves focus to the first invalid field once its `aria-invalid`
+    and message have rendered (`useFocusFirstInvalid`), so a screen reader reads the error with the
+    field. A failure that names no field leaves focus on the button.

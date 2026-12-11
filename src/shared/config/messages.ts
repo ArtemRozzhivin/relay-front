@@ -11,6 +11,8 @@ export const SESSION_ENDED_MESSAGE =
 export const RATE_LIMIT_FALLBACK_MESSAGE =
 	'Too many requests — try again shortly.';
 
+export const RATE_LIMIT_OVER_MESSAGE = 'You can try again now.';
+
 const SECONDS_PER_MINUTE = 60;
 
 const SHOW_MINUTES_FROM_SECONDS = 2 * SECONDS_PER_MINUTE;

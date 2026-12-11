@@ -152,7 +152,9 @@ src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
-            #   CopyableReference (a request id or reference with its copy button), toast
+            #   CopyableReference (a request id or reference with its copy button), toast,
+            #   TextLink (an underlined link in running text), Notice (a muted or
+            #   destructive message box)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound,
@@ -165,12 +167,13 @@ src/shared/
             #   of every mocked answer against relay-openapi.json (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams),
             #   form (applyServerFieldErrors), validation/{email,password,uuid},
-            #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
+            #   jwt (decodeJwtPayload), url (safeReturnPath, withReturnPath), money (formatMoney),
             #   date (format-date, format-date-time, format-relative-time,
             #   compare-date, format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
-            #   use-focus-rescue, use-return-focus (focus that would fall to the
-            #   body), use-idempotency-key, use-retry-after-countdown,
+            #   use-focus-first-invalid (a form's first invalid field, once its
+            #   error renders), use-focus-rescue, use-return-focus (focus that
+            #   would fall to the body), use-idempotency-key, use-retry-after-countdown,
             #   use-retry-after-wait
             #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
             #   use-click-outside, use-debounced-callback, use-debounced-effect

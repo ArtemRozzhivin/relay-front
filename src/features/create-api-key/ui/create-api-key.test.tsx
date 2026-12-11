@@ -180,6 +180,24 @@ describe('CreateApiKey', () => {
 		expect(create.bodies).toStrictEqual([]);
 	});
 
+	it('WHEN only the scopes are missing THEN focus lands on the first scope once it is marked invalid', async () => {
+		answerList([[]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		const read = within(form).getByRole('checkbox', { name: 'Read' });
+		const invalidOnFocus: (string | null)[] = [];
+		read.addEventListener('focusin', () =>
+			invalidOnFocus.push(read.getAttribute('aria-invalid')),
+		);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: [] });
+
+		await waitFor(() => expect(read).toHaveFocus());
+		expect(invalidOnFocus).toStrictEqual(['true']);
+		expect(within(form).getByText('Choose at least one scope.')).toBeVisible();
+	});
+
 	it('WHEN a name and scopes are sent THEN POST /api-keys gets the trimmed name and the scopes, and the secret shows once with Copy and the warning', async () => {
 		answerList([[REVOKED], [CREATED_AS_LISTED, REVOKED]]);
 		const create = answerCreate(() =>

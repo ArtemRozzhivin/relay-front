@@ -79,10 +79,10 @@ describe('LoginPage', () => {
 		);
 	});
 
-	it('WHEN the session ended (expired) THEN the session-ended message shows', () => {
+	it('WHEN the session ended (expired) THEN the session-ended message is an alert, read out as it appears', () => {
 		renderPage({ endReason: 'expired' });
 
-		expect(screen.getByRole('status')).toHaveTextContent(
+		expect(screen.getByRole('alert')).toHaveTextContent(
 			'Your session has ended. Please sign in again.',
 		);
 	});
@@ -94,7 +94,7 @@ describe('LoginPage', () => {
 		renderPage({ endReason });
 
 		expect(screen.queryByText(SESSION_ENDED_MESSAGE)).not.toBeInTheDocument();
-		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
 	it('WHEN next is set THEN the register link keeps it', () => {

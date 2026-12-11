@@ -5,7 +5,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { applyServerFieldErrors } from '@/shared/lib';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
+import {
+	type RetryAfterCountdown,
+	useFocusFirstInvalid,
+} from '@/shared/lib/hooks';
 
 import {
 	mockJobDefaultValues,
@@ -34,12 +37,14 @@ export function useMockJobForm({
 		control,
 		handleSubmit,
 		setError,
-		formState: { errors },
+		formState: { errors, submitCount },
 	} = useForm<MockJobInput, unknown, MockJobValues>({
 		resolver: zodResolver(mockJobSchema),
 		defaultValues: mockJobDefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const { exclusive, submit, ...submission } = useTestJobSubmission({
 		rateLimit,
 		placeFieldErrors: (details) =>
@@ -60,5 +65,5 @@ export function useMockJobForm({
 		return exclusive('submit', () => submitValues(event));
 	};
 
-	return { control, errors, onSubmit, ...submission };
+	return { formRef, control, errors, onSubmit, ...submission };
 }

@@ -2,10 +2,17 @@
 
 import type { JSX } from 'react';
 import { Controller } from 'react-hook-form';
-import Link from 'next/link';
 
+import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
 import { PASSWORD_MIN_LENGTH } from '@/shared/lib';
-import { Button, Input, Label, Text } from '@/shared/ui';
+import {
+	Button,
+	Input,
+	Label,
+	StatusAnnouncer,
+	Text,
+	TextLink,
+} from '@/shared/ui';
 
 import { useRegisterForm } from '../model';
 
@@ -23,6 +30,7 @@ export function RegisterForm({
 	signInHref,
 }: RegisterFormProps): JSX.Element {
 	const {
+		formRef,
 		control,
 		errors,
 		formError,
@@ -33,7 +41,12 @@ export function RegisterForm({
 	} = useRegisterForm({ next, signInHref });
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-4"
+		>
 			<Controller
 				name="email"
 				control={control}
@@ -100,19 +113,15 @@ export function RegisterForm({
 					{isEmailTaken ? (
 						<>
 							{' '}
-							<Link
-								href={signInHref}
-								className="font-medium text-primary-text underline underline-offset-4"
-							>
-								Sign in
-							</Link>
+							<TextLink href={signInHref}>Sign in</TextLink>
 						</>
 					) : null}
 				</Text>
 			) : null}
-			<Button type="submit" disabled={isLoading || isBlocked}>
+			<Button type="submit" aria-disabled={isLoading || isBlocked}>
 				{isLoading ? 'Creating your account…' : 'Create account'}
 			</Button>
+			<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</form>
 	);
 }

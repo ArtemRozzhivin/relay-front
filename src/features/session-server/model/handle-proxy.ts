@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { ROUTING_PATH } from '@/shared/config';
+import { withReturnPath } from '@/shared/lib';
 
 import { readRefreshCookie } from '../lib';
 
@@ -17,8 +18,10 @@ export function handleProxy(request: NextRequest): NextResponse {
 	if (!isPageLoad(request)) return NextResponse.next();
 
 	const { pathname, search } = request.nextUrl;
-	const login = new URL(ROUTING_PATH.LOGIN, request.url);
-	login.search = `?next=${encodeURIComponent(pathname + search)}`;
+	const login = new URL(
+		withReturnPath(ROUTING_PATH.LOGIN, pathname + search),
+		request.url,
+	);
 
 	return NextResponse.redirect(login);
 }

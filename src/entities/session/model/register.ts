@@ -4,10 +4,9 @@ import type {
 	AuthUser,
 } from '@/shared/types';
 
-export type RegisterRequest = {
-	email: string;
-	password: string;
-};
+import type { Credentials } from './credentials';
+
+export type RegisterRequest = Credentials;
 
 export type RegisteredUser = AuthUser & {
 	createdAt: string;

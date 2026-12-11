@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -12,7 +12,10 @@ import {
 
 import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
 import { applyServerFieldErrors } from '@/shared/lib';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
+import {
+	type RetryAfterCountdown,
+	useFocusFirstInvalid,
+} from '@/shared/lib/hooks';
 
 import {
 	createApiKeyDefaultValues,
@@ -36,6 +39,7 @@ interface UseCreateApiKeyFormOptions {
 }
 
 interface UseCreateApiKeyFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<CreateApiKeyValues>;
 	errors: FieldErrors<CreateApiKeyValues>;
 	formError: string | null;
@@ -52,12 +56,14 @@ export function useCreateApiKeyForm({
 		control,
 		handleSubmit,
 		setError,
-		formState: { errors },
+		formState: { errors, submitCount },
 	} = useForm<CreateApiKeyValues>({
 		resolver: zodResolver(createApiKeySchema),
 		defaultValues: createApiKeyDefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
 	const { createApiKey, isLoading } = useCreateApiKey({
 		handledCodes: HANDLED_CODES,
@@ -101,6 +107,7 @@ export function useCreateApiKeyForm({
 	});
 
 	return {
+		formRef,
 		control,
 		errors,
 		formError: rateLimit.isBlocked

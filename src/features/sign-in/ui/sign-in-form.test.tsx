@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,6 +71,21 @@ function fillAndSubmit(email: string, password = PASSWORD) {
 		target: { value: password },
 	});
 	fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+// What a screen reader reads at the moment focus lands on the field.
+function recordFocusLandings(field: HTMLElement) {
+	const landings: { invalid: string | null; description: string }[] = [];
+	field.addEventListener('focusin', () => {
+		const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+		landings.push({
+			invalid: field.getAttribute('aria-invalid'),
+			description: ids
+				.map((id) => document.getElementById(id)?.textContent)
+				.join(' '),
+		});
+	});
+	return landings;
 }
 
 afterEach(() => {
@@ -152,8 +168,9 @@ describe('SignInForm', () => {
 		expect(toastError).not.toHaveBeenCalled();
 	});
 
-	it('WHEN the handler answers 429 with Retry-After: 7 THEN the button stays disabled for 7 s, counting down', async () => {
+	it('WHEN the handler answers 429 with Retry-After: 7 THEN the button refuses presses for 7 s, counting down, and keeps its place in the Tab order', async () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		const user = userEvent.setup();
 		const bodies = answerLogin(() =>
 			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 				headers: { 'Retry-After': '7' },
@@ -166,16 +183,41 @@ describe('SignInForm', () => {
 		const alert = await screen.findByRole('alert');
 		const button = screen.getByRole('button', { name: 'Sign in' });
 		expect(alert).toHaveTextContent('Too many requests — try again in 7 s.');
-		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute('aria-disabled', 'true');
+
+		screen.getByLabelText('Password').focus();
+		await user.tab();
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
+		fireEvent.submit(button);
 
 		act(() => vi.advanceTimersByTime(6000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 1 s.');
-		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute('aria-disabled', 'true');
 
 		act(() => vi.advanceTimersByTime(1000));
-		expect(button).toBeEnabled();
+		expect(button).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(bodies).toHaveLength(1);
+	});
+
+	it('WHEN a 429 wait ends THEN "You can try again now." is read out from a region there from the start', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		answerLogin(() =>
+			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+				headers: { 'Retry-After': '2' },
+			}),
+		);
+		renderForm();
+		const status = screen.getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+
+		fillAndSubmit('seller@example.com');
+		await screen.findByRole('alert');
+		expect(status).toBeEmptyDOMElement();
+
+		act(() => vi.advanceTimersByTime(2000));
+		expect(status).toHaveTextContent('You can try again now.');
 	});
 
 	it('WHEN the handler answers 429 without Retry-After THEN the wait copy and the button stays usable', async () => {
@@ -288,6 +330,37 @@ describe('SignInForm', () => {
 		);
 	});
 
+	it('WHEN the form is sent empty THEN focus lands on Email only once it is marked invalid and described', async () => {
+		renderForm();
+		const email = screen.getByLabelText('Email');
+		const landings = recordFocusLandings(email);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+		await waitFor(() => expect(email).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{ invalid: 'true', description: 'Enter your email address.' },
+		]);
+	});
+
+	it('WHEN the handler refuses the email (400 VALIDATION_FAILED) THEN focus lands on Email only once it is marked invalid and carries the message', async () => {
+		answerLogin(() =>
+			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
+				details: ['email: Invalid email address'],
+			}),
+		);
+		renderForm();
+		const email = screen.getByLabelText('Email');
+		const landings = recordFocusLandings(email);
+
+		fillAndSubmit('seller@example.com');
+
+		await waitFor(() => expect(email).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{ invalid: 'true', description: 'Invalid email address' },
+		]);
+	});
+
 	it('WHEN the email is malformed and the password short THEN our copy under each and no request', async () => {
 		renderForm();
 
@@ -301,7 +374,7 @@ describe('SignInForm', () => {
 		).toBeInTheDocument();
 	});
 
-	it('WHEN a sign-in is under way THEN the button is disabled and a second click sends nothing', async () => {
+	it('WHEN a sign-in is under way THEN the button refuses presses: a second click or Enter sends nothing', async () => {
 		const user = relayUser();
 		const bodies = answerLogin(async () => {
 			await delay(30);
@@ -311,20 +384,44 @@ describe('SignInForm', () => {
 
 		fillAndSubmit(user.email);
 		const pending = await screen.findByRole('button', { name: 'Signing in…' });
-		expect(pending).toBeDisabled();
+		expect(pending).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(pending);
+		fireEvent.submit(screen.getByLabelText('Password'));
 
 		await waitFor(() => expect(router.replace).toHaveBeenCalled());
 		expect(bodies).toHaveLength(1);
 	});
 
-	it('WHEN an account was just registered THEN the email is prefilled and the account-ready notice shows', () => {
+	it('WHEN a sign-in pressed from the keyboard is under way and then fails THEN the button is never disabled, so focus stays on it', async () => {
+		const user = userEvent.setup();
+		answerLogin(async () => {
+			await delay(30);
+			return fail(401, 'INVALID_CREDENTIALS', 'Invalid credentials');
+		});
+		renderForm();
+		await user.type(screen.getByLabelText('Email'), 'seller@example.com');
+		await user.type(screen.getByLabelText('Password'), PASSWORD);
+
+		await user.tab();
+		const button = screen.getByRole('button', { name: 'Sign in' });
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
+
+		const pending = await screen.findByRole('button', { name: 'Signing in…' });
+		expect(pending).toBeEnabled();
+		expect(pending).toHaveFocus();
+		await screen.findByRole('alert');
+		expect(button).toBeEnabled();
+		expect(button).toHaveFocus();
+	});
+
+	it('WHEN an account was just registered THEN the email is prefilled and the account-ready notice is an alert, read out as it appears', () => {
 		renderForm(null, { rememberedEmail: 'new.seller@example.com' });
 
 		expect(screen.getByLabelText('Email')).toHaveValue(
 			'new.seller@example.com',
 		);
-		expect(screen.getByRole('status')).toHaveTextContent(
+		expect(screen.getByRole('alert')).toHaveTextContent(
 			'Your account is ready. Sign in to continue.',
 		);
 	});
@@ -333,6 +430,6 @@ describe('SignInForm', () => {
 		renderForm();
 
 		expect(screen.getByLabelText('Email')).toHaveValue('');
-		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 });

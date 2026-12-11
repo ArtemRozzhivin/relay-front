@@ -1,3 +1,4 @@
+export * from './credentials';
 export * from './register';
 export * from './session';
 export * from './session.slice';

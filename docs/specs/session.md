@@ -59,8 +59,10 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 4. The browser puts the access token in the token holder and dispatches `signedIn` with the full
    `User` the API returned, `createdAt` included (SESSION-18). Then it goes to
    `safeReturnPath(next)`, which is `/` when `next` is absent or unsafe ([Return paths](#return-paths)).
-5. The button is disabled from the click until the answer. A `429` keeps it disabled for
-   `Retry-After` seconds, with a countdown (AUTH-04).
+5. The button is unavailable from the click until the answer: `aria-disabled`, not `disabled`, so it
+   keeps keyboard focus, and the form ignores a press or an Enter meanwhile. A `429` keeps it so for
+   `Retry-After` seconds, with a countdown (AUTH-04); when the wait ends, "You can try again now." is
+   read out.
 
 ### 2. Register, then sign in automatically (`/register`)
 
@@ -93,9 +95,10 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
      (no `createdAt`: M7); proactive refresh scheduled; the socket starts ([`realtime.md`](realtime.md)).
    - **`'signed-out'`** → `signedOut` with no reason: a dashboard route goes to `/login?next=…`,
      with no message (start-up can't tell "never signed in" from "session gone").
-   - **`'unavailable'`** → `startupUnavailable`: a full page "Can't reach Relay. Check your
-     connection." with **Retry**, which calls `refreshSession()` again. Never the sign-in page
-     (SESSION-14).
+   - **`'unavailable'`** → `startupUnavailable`: a full page with the H1 "Can't reach Relay" (also
+     the tab's title while it shows), "Can't reach Relay. Check your connection." and **Retry**,
+     which calls `refreshSession()` again. When that fails too, the page comes back with focus on
+     **Retry**. Never the sign-in page (SESSION-14).
 
 The gate wraps `/login` and `/register` too: with no cookie the refresh handler answers `401`
 without calling the API, so the form appears at once; with a live cookie the user is signed in and
@@ -300,7 +303,7 @@ path>`, no message (the user did it themselves).
   `'/((?!login(?:/|$)|register(?:/|$)|api/|_next/|samples/|.*\\..*).*)'` — every path except
   `/login`, `/register`, `/api/*`, `/_next/*`, `/samples/*` and files.
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
-  `router.replace('/login?next=' + encodeURIComponent(pathname + search))` (SHELL-07).
+  `router.replace(withReturnPath('/login', pathname + search))` (SHELL-07).
 - **`RedirectIfSignedIn`** (`/login`, `/register`): status `signed-in` →
   `router.replace(safeReturnPath(next))` (AUTH-11).
 - The real check is the start-up refresh: a cookie that exists but is dead passes the proxy and is
@@ -311,6 +314,9 @@ path>`, no message (the user did it themselves).
 
 - `next` carries the path and query the user was sent away from: `proxy.ts` and `RequireSession` set
   it; the links between `/login` and `/register` keep it; the register flow passes it to `/login`.
+  Every such URL comes from `withReturnPath(path, returnPath)` (`@/shared/lib`, server-safe), whose
+  `RETURN_PATH_PARAM` is also the name the pages read; the links between the two pages use
+  `withSafeReturnPath`, which drops a `next` that `safeReturnPath` would refuse, or `/`.
 - After sign-in, and in `RedirectIfSignedIn`, the user goes to `safeReturnPath(next)` (C9). It
   returns `next` only when it is a same-origin relative path: it starts with exactly one `/`, the
   next character is neither `/` nor `\` (browsers read `/\host` as `//host`), it holds no control
@@ -496,8 +502,9 @@ the feature that shows it.
 | Where                                     | When                                                                     | Copy                                                                                                                                                                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sign-in form                              | `401 INVALID_CREDENTIALS`                                                | "Email or password is incorrect."                                                                                                                                                                       |
-| Sign-in and register forms                | `429 TOO_MANY_REQUESTS`, `Retry-After` under 120 s                       | "Too many requests — try again in {N} s." (button disabled, counting down)                                                                                                                              |
+| Sign-in and register forms                | `429 TOO_MANY_REQUESTS`, `Retry-After` under 120 s                       | "Too many requests — try again in {N} s." (button unavailable, counting down)                                                                                                                           |
 | Sign-in and register forms                | `429 TOO_MANY_REQUESTS`, `Retry-After` of 120 s or more                  | "Too many requests — try again in {M} min." (whole minutes, L25)                                                                                                                                        |
+| Sign-in and register forms                | the `Retry-After` wait ends                                              | "You can try again now." (read out only, from a status region mounted with the form)                                                                                                                    |
 | Sign-in form                              | `503 SERVICE_UNAVAILABLE`, or no answer                                  | "Can't reach Relay. Check your connection."                                                                                                                                                             |
 | Sign-in and register forms                | `400 VALIDATION_FAILED`                                                  | each `details` entry under its field; otherwise "Some fields aren't valid."                                                                                                                             |
 | Sign-in and register forms                | `403 FORBIDDEN`, `400 BAD_REQUEST`, `500 INTERNAL_ERROR`, any other code | "Something went wrong. Reference: {requestId}" (the generic copy, not the map's `FORBIDDEN` page copy)                                                                                                  |
@@ -506,7 +513,7 @@ the feature that shows it.
 | `/login`, after register's sign-in failed | `rememberedEmail` is set (`endReason` was cleared with it)               | "Your account is ready. Sign in to continue." (new; owned by the sign-in feature, F2.4)                                                                                                                 |
 | `/login`, after a session ended           | `endReason === 'expired'`                                                | "Your session has ended. Please sign in again."                                                                                                                                                         |
 | `/login`, after a sign-out in another tab | `endReason === 'signed-out-elsewhere'`                                   | nothing                                                                                                                                                                                                 |
-| Start-up                                  | `'unavailable'`                                                          | full page: "Can't reach Relay. Check your connection." and a **Retry** button                                                                                                                           |
+| Start-up                                  | `'unavailable'`                                                          | full page: the H1 and tab title "Can't reach Relay", "Can't reach Relay. Check your connection." and a **Retry** button                                                                                 |
 | Any query or action, signed in            | refresh `'unavailable'`, or no answer                                    | "Can't reach Relay. Check your connection."                                                                                                                                                             |
 | User menu, account page                   | the sign-out control                                                     | "Sign out (all devices)"                                                                                                                                                                                |
 | User menu, account page                   | beside it (DC15)                                                         | "Ends your session here and on every other device. Other devices are signed out within 15 minutes."                                                                                                     |
@@ -538,7 +545,7 @@ the feature that shows it.
 | API down at start-up, no cookie                                                                                                      | The refresh handler answers `401` without calling the API: the form shows; signing in then gets `503`                                                                                                                                                                                                         | The sign-in page; on submit, "Can't reach Relay. Check your connection."                           |
 | API down mid-session                                                                                                                 | Refreshes give `'unavailable'`; still signed in; proactive retry every 15 s while the token is valid; requests fail as network errors                                                                                                                                                                         | "Can't reach Relay. Check your connection." in each failing view, with Retry                       |
 | `429` from the refresh handler (60 a minute per address; deployed, every user shares the Next server's address: M11)                 | `'unavailable'`, never signed out                                                                                                                                                                                                                                                                             | At start-up the "Can't reach Relay" page; mid-session the network copy                             |
-| `429` on sign-in (10 a minute per address)                                                                                           | The `Retry-After` countdown; the button disabled until it ends (AUTH-04)                                                                                                                                                                                                                                      | "Too many requests — try again in {N} s."                                                          |
+| `429` on sign-in (10 a minute per address)                                                                                           | The `Retry-After` countdown; the button ignores presses until it ends (AUTH-04)                                                                                                                                                                                                                               | "Too many requests — try again in {N} s."                                                          |
 | Register `201`, then the sign-in gets `429` or `503`                                                                                 | `/login?next=…`, email prefilled; nothing retried automatically (AUTH-09)                                                                                                                                                                                                                                     | "Your account is ready. Sign in to continue."                                                      |
 | Register `429` (5 an hour; the block can last the hour, AD1)                                                                         | The wait in minutes; never retried automatically                                                                                                                                                                                                                                                              | "Too many requests — try again in 60 min."                                                         |
 | Register gets no answer (the API hangs)                                                                                              | The request is aborted at `REFRESH_CLIENT_TIMEOUT_MS` (15 s): `TIMEOUT_ERROR`, a network-kind error. No sign-in follows, nothing is remembered                                                                                                                                                                | The toast "Can't reach Relay. Check your connection."; the button is enabled again                 |
@@ -553,7 +560,7 @@ the feature that shows it.
 | Several requests in one tab get `401 UNAUTHORIZED` together                                                                          | One refresh. A `401` that arrives while it is in flight shares it; one that arrives after it settled went out with the old token, so it is resent with the current one without a refresh ([§5](#5-a-request-meets-a-401) step 2). Each request is resent once                                                 | Nothing                                                                                            |
 | The resent request gets `401 UNAUTHORIZED` again                                                                                     | No second refresh; that request fails with the API's error; still signed in                                                                                                                                                                                                                                   | That view's error state, with the copy C3 gives `UNAUTHORIZED`                                     |
 | `401 INVALID_CREDENTIALS` on sign-in                                                                                                 | No refresh; the form shows its copy                                                                                                                                                                                                                                                                           | "Email or password is incorrect."                                                                  |
-| Double click on Sign in                                                                                                              | The button is disabled from the first click. If two requests still go, each mints a refresh token; the later `Set-Cookie` wins, the other expires or is revoked at the next sign-out                                                                                                                          | One sign-in                                                                                        |
+| Double click on Sign in                                                                                                              | The form ignores presses from the first click until the answer. If two requests still go, each mints a refresh token; the later `Set-Cookie` wins, the other expires or is revoked at the next sign-out                                                                                                       | One sign-in                                                                                        |
 | React Strict Mode, or two gates mounted                                                                                              | One start-up refresh per tab (module guard and the shared promise)                                                                                                                                                                                                                                            | Nothing                                                                                            |
 | A gate mounts after the token changed (Fast Refresh in dev)                                                                          | The new runtime adopts the held token when it starts and when the start-up answer settles, taking that moment as receipt, so its timer follows the newest token                                                                                                                                               | Nothing                                                                                            |
 | A signed-in page is restored from the back/forward cache after a sign-out in another tab                                             | `pageshow` with `persisted` → the refresh runs at once: the cookie was cleared, so `401` → `'signed-out'` → `sessionEnded({ reason: 'expired' })`. With a live cookie the token is renewed                                                                                                                    | "Your session has ended. Please sign in again.", or nothing                                        |
@@ -659,12 +666,14 @@ commit the line numbers below point into:
   - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
     `sessionEnded`, `RefreshResult` (C7, F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
-  - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `decodeJwtPayload`, `emailSchema`,
-    `passwordSchema` (C9, F1.2).
+  - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `withReturnPath`, `withSafeReturnPath`,
+    `decodeJwtPayload`, `emailSchema`, `passwordSchema` (C9, F1.2).
   - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
     `api/session-route-client.ts` (`requestSignIn`, `requestSignOut`),
     `model/use-{sign-in,register,end-session}.ts` (`useSignIn`, `useRegister`, `useEndSession`)
-    (F2.2).
+    (F2.2); `model/credentials.ts`: `credentialsSchema`, the one email-and-password shape behind
+    both forms and both requests, and `credentialsFailureMessage`, the failures both forms show
+    alike (a `429` wait, `VALIDATION_FAILED` under the fields).
   - `src/features/session-server` — the handlers' logic (F2.1, ADR 0002);
     `app/api/session/{login,refresh,logout}/route.ts`; `proxy.ts` at the repo root.
   - `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx` and
@@ -750,7 +759,7 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   and gains nothing: the cookie is host-only, so a rebound host never carries it. Opened at
   `127.0.0.1` the handlers pass, but the API's CORS allows only `http://localhost:3001`. Never ship
   `Referrer-Policy: no-referrer`: browsers then send `Origin: null` on same-origin `POST`s.
-- **The proxy** treats an empty cookie as absent, builds `next` with `encodeURIComponent`
+- **The proxy** treats an empty cookie as absent, builds `next` with `withReturnPath`
   (`/jobs?status=FAILED` → `/login?next=%2Fjobs%3Fstatus%3DFAILED`), and redirects `/` too
   (`next=%2F`). With the cookie, or on a request that isn't a page load, it answers
   `NextResponse.next()` and writes nothing. Next strips the router's own headers (`RSC`,
@@ -816,8 +825,8 @@ Built by F2.3, in `src/app/providers/`:
 | `session/session-runtime.ts`         | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
 | `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
 | `session/viewer-from-token.ts`       | `{ id: sub, email, role }` decoded from an access token, or `null` when a claim is missing or the role isn't `USER` or `ADMIN`                                                                |
-| `session/startup-unavailable.tsx`    | The full page: `ErrorState` with `NETWORK_ERROR_MESSAGE` and **Retry**                                                                                                                        |
-| `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace('/login?next=' + encodeURIComponent(pathname + search))`, read from `window.location` at that moment     |
+| `session/startup-unavailable.tsx`    | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                             |
+| `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                |
 | `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |
 | `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `Provider.tsx`                     |
 
