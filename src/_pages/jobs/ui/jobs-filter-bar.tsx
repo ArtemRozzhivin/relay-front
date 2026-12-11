@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useId } from 'react';
+import type { JSX } from 'react';
 
 import {
 	JOB_STATUS_LABELS,
@@ -12,61 +12,7 @@ import {
 } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import {
-	Label,
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/shared/ui';
-
-// Radix Select refuses an empty item value, so "no filter" needs a value of its own.
-const ANY = 'any';
-
-type FilterSelectProps<TValue extends string> = {
-	label: string;
-	anyLabel: string;
-	values: readonly TValue[];
-	labels: Record<TValue, string>;
-	value: TValue | undefined;
-	onChange: (value: TValue | null) => void;
-};
-
-function FilterSelect<TValue extends string>({
-	label,
-	anyLabel,
-	values,
-	labels,
-	value,
-	onChange,
-}: FilterSelectProps<TValue>): JSX.Element {
-	const id = useId();
-
-	return (
-		<div className="flex flex-col gap-2">
-			<Label htmlFor={id}>{label}</Label>
-			<Select
-				value={value ?? ANY}
-				onValueChange={(picked) => {
-					onChange(values.find((known) => known === picked) ?? null);
-				}}
-			>
-				<SelectTrigger id={id} className="min-w-44">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value={ANY}>{anyLabel}</SelectItem>
-					{values.map((known) => (
-						<SelectItem key={known} value={known}>
-							{labels[known]}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
-		</div>
-	);
-}
+import { FilterSelect } from '@/shared/ui';
 
 type JobsFilterBarProps = {
 	status: JobStatus | undefined;

@@ -10,24 +10,11 @@ import {
 
 import { cn } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
-import {
-	Button,
-	Input,
-	Label,
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-	Text,
-} from '@/shared/ui';
+import { Button, FilterSelect, Input, Label, Text } from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
 import type { InstantRange } from '../lib';
 import type { DateInputDraft } from '../model';
-
-// Radix Select refuses an empty item value, so "no filter" needs a value of its own.
-const ANY = 'any';
 
 type Edge = keyof InstantRange;
 
@@ -62,8 +49,6 @@ export function FailedJobsFilterBar({
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
 	const rescueFocus = useFocusRescue<HTMLButtonElement>();
-	const types = pickableJobTypes();
-	const typeId = useId();
 	const fromId = useId();
 	const toId = useId();
 	const fromErrorId = useId();
@@ -113,28 +98,15 @@ export function FailedJobsFilterBar({
 			className={cn('flex flex-col gap-2', className)}
 		>
 			<div className="flex flex-wrap items-end gap-4">
-				<div className="flex flex-col gap-2">
-					<Label htmlFor={typeId}>{FAILED_JOBS_COPY.type}</Label>
-					<Select
-						value={type ?? ANY}
-						disabled={disabled}
-						onValueChange={(picked) => {
-							onTypeChange(types.find((known) => known === picked) ?? null);
-						}}
-					>
-						<SelectTrigger id={typeId} className="min-w-44">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={ANY}>{FAILED_JOBS_COPY.anyType}</SelectItem>
-							{types.map((known) => (
-								<SelectItem key={known} value={known}>
-									{JOB_TYPE_LABELS[known]}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
+				<FilterSelect
+					label={FAILED_JOBS_COPY.type}
+					anyLabel={FAILED_JOBS_COPY.anyType}
+					values={pickableJobTypes()}
+					labels={JOB_TYPE_LABELS}
+					value={type}
+					onChange={onTypeChange}
+					disabled={disabled}
+				/>
 				{dateInput('from')}
 				{dateInput('to')}
 				{canClear ? (

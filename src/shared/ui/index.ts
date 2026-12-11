@@ -32,4 +32,5 @@ export * from './tooltip';
 export * from './status-announcer';
 export * from './copyable-reference';
 export * from './relative-time';
+export * from './filter-select';
 // plop:component
