@@ -92,7 +92,7 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 - When final: the summary, and the status (**Completed**, **Completed with errors**, **Failed**).
   On **Failed**, offer "Start a new import" rather than retrying its import: a retried import
   saves the products but starts no batches.
-- Live: while it is `RUNNING`, refetch the pipeline (debounced) on any `job.updated` event — the
+- Live: while it is `RUNNING`, refetch the pipeline (batched) on any `job.updated` event — the
   event doesn't name its pipeline, and an account runs one at a time; refetch
   the import job on its own events.
 - **Failed batches** (a workaround): `GET /jobs/dead-letters?type=ai.enrich` and
@@ -126,7 +126,7 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 - `GET /products`, by sku, "Load more". Thumbnail, sku, name, price, category badge and tags, image
   and enrichment status with the failure reason ([domain.md §5](domain.md#5-products)).
 - Empty state: "No products yet — import your first CSV" → `/imports/new`.
-- Live: refetch (debounced) when an import, image or AI job succeeds.
+- Live: refetch (batched) when an import, image or AI job succeeds.
 - Gap: no search, filter, sort or total. Filtering only the rows already loaded is acceptable if it
   says so ("filtering the 100 loaded products"); never page through all 5 000 automatically.
 
