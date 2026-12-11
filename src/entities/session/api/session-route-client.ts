@@ -1,43 +1,23 @@
-import { getRelayError } from '@/shared/api';
+import {
+	getRelayError,
+	parseRetryAfter,
+	withSessionLockOrWithout,
+} from '@/shared/api';
 import {
 	FETCH_QUERY_ERROR_STATUS,
+	HTTP_HEADERS,
 	HTTP_METHODS,
 	REFRESH_CLIENT_TIMEOUT_MS,
 	SESSION_ROUTES,
+	SIGN_IN_LOCK_WAIT_MS,
 	SIGN_OUT_CLIENT_TIMEOUT_MS,
 } from '@/shared/config';
-import { isRecord, isText } from '@/shared/lib';
+import { readSignedIn } from '@/shared/lib';
 import type { RelayError, Result, SignedIn } from '@/shared/types';
 
 import type { SignInRequest } from '../model/sign-in';
 
-const REQUEST_ID_HEADER = 'X-Request-Id';
-const RETRY_AFTER_HEADER = 'Retry-After';
-
-// The handlers send Retry-After in whole seconds only.
-const DELTA_SECONDS = /^\d+$/;
-
 type Failure = { ok: false; error: RelayError };
-
-function readSignedIn(body: unknown): SignedIn | null {
-	if (!isRecord(body) || !isText(body.accessToken) || !isRecord(body.user)) {
-		return null;
-	}
-
-	const { id, email, role, createdAt } = body.user;
-	if (!isText(id) || !isText(email) || !isText(role)) return null;
-
-	const user = { id, email, role: role as SignedIn['user']['role'] };
-	return {
-		accessToken: body.accessToken,
-		user: isText(createdAt) ? { ...user, createdAt } : user,
-	};
-}
-
-function parseRetryAfter(value: string | null): number | null {
-	const trimmed = value?.trim();
-	return trimmed && DELTA_SECONDS.test(trimmed) ? Number(trimmed) : null;
-}
 
 async function post(
 	path: string,
@@ -72,15 +52,15 @@ function failure(response: Response, data: unknown): Failure {
 		error: getRelayError({
 			status: response.status,
 			data,
-			requestId: response.headers.get(REQUEST_ID_HEADER),
+			requestId: response.headers.get(HTTP_HEADERS.REQUEST_ID),
 			retryAfterSeconds: parseRetryAfter(
-				response.headers.get(RETRY_AFTER_HEADER),
+				response.headers.get(HTTP_HEADERS.RETRY_AFTER),
 			),
 		}),
 	};
 }
 
-export async function requestSignIn({
+async function sendSignIn({
 	email,
 	password,
 }: SignInRequest): Promise<Result<SignedIn>> {
@@ -98,6 +78,15 @@ export async function requestSignIn({
 	const session = response.ok ? readSignedIn(body) : null;
 
 	return session ? { ok: true, data: session } : failure(response, body);
+}
+
+export async function requestSignIn(
+	credentials: SignInRequest,
+): Promise<Result<SignedIn>> {
+	// A refresh in another tab whose API answers 401 clears the cookie by name: it would erase the one this sets.
+	return await withSessionLockOrWithout(() => sendSignIn(credentials), {
+		waitMs: SIGN_IN_LOCK_WAIT_MS,
+	});
 }
 
 export async function requestSignOut(

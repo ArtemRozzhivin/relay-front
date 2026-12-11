@@ -25,7 +25,7 @@ const ACCESS_TOKEN_SECONDS = 900;
 const base64Url = (text: string): string =>
 	btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-const fakeJwt = (payload: object): string =>
+export const fakeJwt = (payload: object): string =>
 	[
 		base64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
 		base64Url(JSON.stringify(payload)),

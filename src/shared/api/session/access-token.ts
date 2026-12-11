@@ -1,33 +1,26 @@
-import { decodeJwtPayload } from '@/shared/lib';
+import { decodeJwtPayload, readNumericClaim } from '@/shared/lib';
 
 export type AccessTokenListener = (token: string | null) => void;
 
 type Held = {
 	token: string;
-	exp: number | null;
 	lifetimeMs: number | null;
 };
 
 // Module memory only, never Redux, Web Storage or a cookie: the token dies with the tab.
 let held: Held | null = null;
+// A token after none starts a session (a sign-in, the start-up refresh); a refresh only rotates it.
+let generation = 0;
 const listeners = new Set<AccessTokenListener>();
-
-const readClaim = (
-	payload: Readonly<Record<string, unknown>>,
-	name: string,
-) => {
-	const value = payload[name];
-	return typeof value === 'number' && Number.isFinite(value) ? value : null;
-};
 
 function describe(token: string): Held {
 	const payload = decodeJwtPayload(token);
-	const exp = payload ? readClaim(payload, 'exp') : null;
-	const iat = payload ? readClaim(payload, 'iat') : null;
+	const exp = payload ? readNumericClaim(payload, 'exp') : null;
+	const iat = payload ? readNumericClaim(payload, 'iat') : null;
 	const lifetimeMs =
 		exp !== null && iat !== null && exp > iat ? (exp - iat) * 1000 : null;
 
-	return { token, exp, lifetimeMs };
+	return { token, lifetimeMs };
 }
 
 function notify(token: string | null): void {
@@ -55,6 +48,7 @@ export function setAccessToken(token: string): void {
 	}
 	if (held?.token === token) return;
 
+	if (held === null) generation += 1;
 	held = describe(token);
 	notify(token);
 }
@@ -75,11 +69,10 @@ export function subscribeAccessToken(
 	};
 }
 
-/** On the API's clock: never compare it with Date.now(). */
-export function getAccessTokenExp(): number | null {
-	return held?.exp ?? null;
-}
-
 export function getAccessTokenLifetimeMs(): number | null {
 	return held?.lifetimeMs ?? null;
+}
+
+export function getSessionGeneration(): number {
+	return generation;
 }

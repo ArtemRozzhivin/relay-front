@@ -9,10 +9,10 @@
 		"./src/__tests__/setup.ts"
 	],
 	"scripts": {
-		"dev": "next dev --turbopack -p 3001",
-		"dev:https": "next dev --turbopack --experimental-https -p 3001",
+		"dev": "next dev -p 3001",
+		"dev:https": "next dev --experimental-https -p 3001",
 		"build": "next build",
-		"analyze": "ANALYZE=true next build",
+		"analyze": "next experimental-analyze",
 		"start": "next start -p 3001",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
@@ -66,7 +66,6 @@
 		"@commitlint/config-conventional": "^21.2.0",
 		"@eslint/json": "^0.13.1",
 		"@feature-sliced/steiger-plugin": "^0.7.0",
-		"@next/bundle-analyzer": "16.3.0",
 		"@next/eslint-plugin-next": "16.3.0",
 		"@playwright/test": "^1.65.2",
 		"@svgr/webpack": "^8.1.0",

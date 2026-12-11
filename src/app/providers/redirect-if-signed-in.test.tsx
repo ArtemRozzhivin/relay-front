@@ -1,14 +1,18 @@
 import { act, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initialSessionState, signedIn } from '@/entities/session';
 
-import { ROUTING_PATH } from '@/shared/config';
+import { server, sessionUrl } from '@/shared/api/msw';
+import { ROUTING_PATH, SESSION_ROUTES } from '@/shared/config';
 
-import { viewer } from '@/__tests__/fixtures';
+import { signedInAnswer, viewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { RedirectIfSignedIn } from './redirect-if-signed-in';
+
+const REFRESH_URL = `${sessionUrl}${SESSION_ROUTES.REFRESH}`;
 
 const router = vi.hoisted(() => ({
 	replace: vi.fn<(href: string) => void>(),
@@ -30,6 +34,19 @@ function renderSignIn(options: Parameters<typeof renderWithProviders>[1]) {
 	);
 }
 
+function countRefreshes() {
+	const calls = { count: 0 };
+	server.use(
+		http.post(REFRESH_URL, () => {
+			calls.count += 1;
+			return HttpResponse.json(signedInAnswer());
+		}),
+	);
+	return calls;
+}
+
+const settle = () => new Promise<void>((done) => setTimeout(done, 20));
+
 afterEach(() => {
 	router.replace.mockReset();
 	router.push.mockReset();
@@ -46,7 +63,8 @@ describe('RedirectIfSignedIn', () => {
 		expect(router.replace).not.toHaveBeenCalled();
 	});
 
-	it('WHEN a signed-in user opens it with a safe next THEN they are sent there and the form never renders', () => {
+	it('WHEN a signed-in tab arrives with a safe next THEN it is sent there at once, with no refresh, and the form never renders', async () => {
+		const refresh = countRefreshes();
 		renderSignIn({
 			preloadedState: signedInState(),
 			searchParams: { next: '/failed?type=AI_ENRICH' },
@@ -59,6 +77,8 @@ describe('RedirectIfSignedIn', () => {
 		expect(
 			screen.queryByRole('button', { name: 'Sign in' }),
 		).not.toBeInTheDocument();
+		await settle();
+		expect(refresh.count).toBe(0);
 	});
 
 	it('WHEN a signed-in user opens it without next THEN they are sent to /', () => {

@@ -14,7 +14,7 @@ const webkitDevServer =
 		? []
 		: [
 				{
-					command: `npx next dev --turbopack -p ${new URL(WEBKIT_BASE_URL).port}`,
+					command: `npx next dev -p ${new URL(WEBKIT_BASE_URL).port}`,
 					url: WEBKIT_BASE_URL,
 					reuseExistingServer: !CI,
 					timeout: SERVER_TIMEOUT_MS,

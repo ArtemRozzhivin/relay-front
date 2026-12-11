@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -12,7 +12,10 @@ import {
 
 import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
 import { applyServerFieldErrors } from '@/shared/lib';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
+import {
+	type RetryAfterCountdown,
+	useFocusFirstInvalid,
+} from '@/shared/lib/hooks';
 
 import {
 	createApiKeyDefaultValues,
@@ -36,10 +39,11 @@ interface UseCreateApiKeyFormOptions {
 }
 
 interface UseCreateApiKeyFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<CreateApiKeyValues>;
 	errors: FieldErrors<CreateApiKeyValues>;
 	formError: string | null;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
 	isBlocked: boolean;
 }
@@ -52,19 +56,21 @@ export function useCreateApiKeyForm({
 		control,
 		handleSubmit,
 		setError,
-		formState: { errors },
+		formState: { errors, isSubmitting, submitCount },
 	} = useForm<CreateApiKeyValues>({
 		resolver: zodResolver(createApiKeySchema),
 		defaultValues: createApiKeyDefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
 	const { createApiKey, isLoading } = useCreateApiKey({
 		handledCodes: HANDLED_CODES,
 	});
 	const { refetch: refetchKeys } = useGetApiKeys();
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submit = handleSubmit(async (values) => {
 		setFormError(null);
 		const result = await createApiKey(values);
 
@@ -100,7 +106,14 @@ export function useCreateApiKeyForm({
 		}
 	});
 
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// The button is aria-disabled, not disabled, so a press while busy or blocked still lands here.
+		if (isSubmitting || rateLimit.isBlocked) event?.preventDefault();
+		else void submit(event);
+	};
+
 	return {
+		formRef,
 		control,
 		errors,
 		formError: rateLimit.isBlocked

@@ -1,15 +1,16 @@
-import { API_ROUTES, getPublicApiBaseUrl, HTTP_METHODS } from '@/shared/config';
-import { isAuthRole, isRecord, isText } from '@/shared/lib';
+import {
+	API_ROUTES,
+	getPublicApiBaseUrl,
+	HTTP_HEADERS,
+	HTTP_METHODS,
+	RELAY_AUTH_TIMEOUT_MS,
+} from '@/shared/config';
+import { isRecord, isText, readSignedIn } from '@/shared/lib';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
-import { RELAY_AUTH_TIMEOUT_MS } from '../config';
+import { logSessionError, type PassedThroughError } from '../lib';
 
-export type RelayAuthFailure = {
-	kind: 'failure';
-	status: number;
-	body: ApiErrorResponse;
-	retryAfter: string | null;
-};
+export type RelayAuthFailure = PassedThroughError & { kind: 'failure' };
 
 export type RelayAuthResult<TData> =
 	{ kind: 'success'; data: TData } | RelayAuthFailure | { kind: 'unavailable' };
@@ -72,36 +73,22 @@ async function postAuth(
 			: { kind: 'unavailable' };
 	}
 
-	return isErrorEnvelope(body)
-		? {
-				kind: 'failure',
-				status: response.status,
-				body,
-				retryAfter: response.headers.get('Retry-After'),
-			}
-		: { kind: 'unavailable' };
+	if (!isErrorEnvelope(body)) return { kind: 'unavailable' };
+
+	logSessionError('relay', body);
+	return {
+		kind: 'failure',
+		status: response.status,
+		body,
+		retryAfter: response.headers.get(HTTP_HEADERS.RETRY_AFTER),
+	};
 }
 
 function readSession(data: unknown): RelaySession | null {
-	if (
-		!isRecord(data) ||
-		!isText(data.accessToken) ||
-		!isText(data.refreshToken) ||
-		!isRecord(data.user)
-	) {
-		return null;
-	}
+	const session = readSignedIn(data);
+	if (!session || !isRecord(data) || !isText(data.refreshToken)) return null;
 
-	const { user } = data;
-	if (!isText(user.id) || !isText(user.email) || !isAuthRole(user.role)) {
-		return null;
-	}
-
-	return {
-		accessToken: data.accessToken,
-		refreshToken: data.refreshToken,
-		user: user as SignedIn['user'],
-	};
+	return { ...session, refreshToken: data.refreshToken };
 }
 
 function readTokens(data: unknown): RelayTokens | null {

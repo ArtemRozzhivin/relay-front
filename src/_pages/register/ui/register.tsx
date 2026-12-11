@@ -1,19 +1,17 @@
 'use client';
 
 import type { JSX } from 'react';
-import Link from 'next/link';
 import { useQueryState } from 'nuqs';
 
 import { RegisterForm } from '@/features/register';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Card, CardContent, CardHeader, H1, Text } from '@/shared/ui';
-
-import { withNext } from '../lib';
+import { RETURN_PATH_PARAM, withSafeReturnPath } from '@/shared/lib';
+import { Card, CardContent, CardHeader, H1, Text, TextLink } from '@/shared/ui';
 
 export function RegisterPage(): JSX.Element {
-	const [next] = useQueryState('next');
-	const signInHref = withNext(ROUTING_PATH.LOGIN, next);
+	const [next] = useQueryState(RETURN_PATH_PARAM);
+	const signInHref = withSafeReturnPath(ROUTING_PATH.LOGIN, next);
 
 	return (
 		<main className="flex min-h-screen items-center justify-center px-6 py-16">
@@ -26,12 +24,7 @@ export function RegisterPage(): JSX.Element {
 					<RegisterForm next={next} signInHref={signInHref} />
 					<Text variant="secondary">
 						Already have an account?{' '}
-						<Link
-							href={signInHref}
-							className="font-medium text-primary-text underline underline-offset-4"
-						>
-							Sign in
-						</Link>
+						<TextLink href={signInHref}>Sign in</TextLink>
 					</Text>
 				</CardContent>
 			</Card>

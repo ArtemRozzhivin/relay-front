@@ -33,7 +33,7 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 	title,
 	description,
 	submitLabel,
-	form: { onSubmit, formError, outcome, pending, sendAgain },
+	form: { formRef, onSubmit, formError, outcome, pending, sendAgain },
 	rateLimit: { isBlocked, remaining },
 	children,
 }: TestJobCardProps<TInput, TValues>): JSX.Element {
@@ -51,6 +51,7 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 				</CardHeader>
 				<CardContent className="flex flex-col gap-6">
 					<form
+						ref={formRef}
 						onSubmit={onSubmit}
 						noValidate
 						aria-labelledby={titleId}
@@ -70,7 +71,7 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 						<Button
 							type="submit"
 							className="self-start"
-							disabled={pending !== null || isBlocked}
+							aria-disabled={pending !== null || isBlocked}
 							aria-busy={pending === 'submit'}
 							aria-describedby={isBlocked ? waitId : undefined}
 							onClick={(event) => {

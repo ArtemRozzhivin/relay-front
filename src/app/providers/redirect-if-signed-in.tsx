@@ -8,7 +8,7 @@ import { useAppSelector } from '@/app/store';
 
 import { selectSessionStatus } from '@/entities/session';
 
-import { safeReturnPath } from '@/shared/lib';
+import { RETURN_PATH_PARAM, safeReturnPath } from '@/shared/lib';
 import { PageLoading } from '@/shared/ui';
 
 export type RedirectIfSignedInProps = { children: ReactNode };
@@ -17,7 +17,7 @@ export function RedirectIfSignedIn({
 	children,
 }: RedirectIfSignedInProps): ReactNode {
 	const status = useAppSelector(selectSessionStatus);
-	const [next] = useQueryState('next');
+	const [next] = useQueryState(RETURN_PATH_PARAM);
 	const router = useRouter();
 
 	useEffect(() => {

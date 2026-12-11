@@ -5,6 +5,7 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -96,6 +97,21 @@ function fillAndSubmit(email = EMAIL, password = PASSWORD) {
 		target: { value: password },
 	});
 	fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+}
+
+// What a screen reader reads at the moment focus lands on the field.
+function recordFocusLandings(field: HTMLElement) {
+	const landings: { invalid: string | null; description: string }[] = [];
+	field.addEventListener('focusin', () => {
+		const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+		landings.push({
+			invalid: field.getAttribute('aria-invalid'),
+			description: ids
+				.map((id) => document.getElementById(id)?.textContent)
+				.join(' '),
+		});
+	});
+	return landings;
 }
 
 afterEach(() => {
@@ -201,8 +217,9 @@ describe('RegisterForm', () => {
 		expect(toastError).not.toHaveBeenCalled();
 	});
 
-	it('WHEN register answers 429 with Retry-After: 3600 THEN the wait in minutes, the button disabled for the hour, never retried', async () => {
+	it('WHEN register answers 429 with Retry-After: 3600 THEN the wait in minutes, the button refusing presses for the hour but still in the Tab order, never retried', async () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		const user = userEvent.setup();
 		const registers = answerRegister(() =>
 			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 				headers: { 'Retry-After': '3600' },
@@ -217,20 +234,53 @@ describe('RegisterForm', () => {
 		expect(alert).toHaveTextContent(
 			/^Too many requests — try again in 60 min\.$/,
 		);
-		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute('aria-disabled', 'true');
+
+		screen.getByLabelText('Password').focus();
+		await user.tab();
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
 
 		act(() => vi.advanceTimersByTime(60_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 59 min.');
 
 		act(() => vi.advanceTimersByTime(3_600_000 - 60_000 - 119_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 119 s.');
-		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute('aria-disabled', 'true');
 
 		act(() => vi.advanceTimersByTime(119_000));
-		expect(button).toBeEnabled();
+		expect(button).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.getByRole('status')).toHaveTextContent(
+			'You can try again now.',
+		);
 		expect(registers).toHaveLength(1);
 		expect(toastError).not.toHaveBeenCalled();
+	});
+
+	it('WHEN a registration pressed from the keyboard fails THEN the button is never disabled, so focus stays on it', async () => {
+		const user = userEvent.setup();
+		answerRegister(async () => {
+			await delay(30);
+			return fail(409, 'EMAIL_ALREADY_REGISTERED', 'Email already registered');
+		});
+		renderForm();
+		await user.type(screen.getByLabelText('Email'), EMAIL);
+		await user.type(screen.getByLabelText('Password'), PASSWORD);
+
+		await user.tab();
+		const button = screen.getByRole('button', { name: 'Create account' });
+		expect(button).toHaveFocus();
+		await user.keyboard('{Enter}');
+
+		const pending = await screen.findByRole('button', {
+			name: 'Creating your account…',
+		});
+		expect(pending).toBeEnabled();
+		expect(pending).toHaveFocus();
+		await screen.findByRole('alert');
+		expect(button).toBeEnabled();
+		expect(button).toHaveFocus();
 	});
 
 	it('WHEN register answers VALIDATION_FAILED with field details THEN each sits under its field', async () => {
@@ -252,6 +302,47 @@ describe('RegisterForm', () => {
 			'true',
 		);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN register refuses the password (400 VALIDATION_FAILED) THEN focus lands on Password only once it is marked invalid and carries the message', async () => {
+		answerRegister(() =>
+			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
+				details: [
+					'password: Too small: expected string to have >=8 characters',
+				],
+			}),
+		);
+		renderForm();
+		const password = screen.getByLabelText('Password');
+		const landings = recordFocusLandings(password);
+
+		fillAndSubmit();
+
+		await waitFor(() => expect(password).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{
+				invalid: 'true',
+				description:
+					'At least 8 characters. Too small: expected string to have >=8 characters',
+			},
+		]);
+	});
+
+	it('WHEN the password is too short THEN focus lands on Password only once it is marked invalid and described', async () => {
+		renderForm();
+		const password = screen.getByLabelText('Password');
+		const landings = recordFocusLandings(password);
+
+		fillAndSubmit(EMAIL, 'short');
+
+		await waitFor(() => expect(password).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{
+				invalid: 'true',
+				description:
+					'At least 8 characters. Passwords have at least 8 characters.',
+			},
+		]);
 	});
 
 	it('WHEN VALIDATION_FAILED carries a detail without a known field THEN "Some fields aren\'t valid."', async () => {
@@ -303,7 +394,7 @@ describe('RegisterForm', () => {
 		await waitFor(() =>
 			expect(
 				screen.getByRole('button', { name: 'Create account' }),
-			).toBeEnabled(),
+			).toHaveAttribute('aria-disabled', 'false'),
 		);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(router.replace).not.toHaveBeenCalled();
@@ -327,7 +418,7 @@ describe('RegisterForm', () => {
 		);
 	});
 
-	it('WHEN a registration is under way THEN the button is disabled and a second click sends nothing', async () => {
+	it('WHEN a registration is under way THEN the button refuses presses: a second click or Enter sends nothing', async () => {
 		const registers = answerRegister(async () => {
 			await delay(30);
 			return registered();
@@ -341,8 +432,9 @@ describe('RegisterForm', () => {
 		const pending = await screen.findByRole('button', {
 			name: 'Creating your account…',
 		});
-		expect(pending).toBeDisabled();
+		expect(pending).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(pending);
+		fireEvent.submit(screen.getByLabelText('Password'));
 
 		await waitFor(() => expect(router.replace).toHaveBeenCalled());
 		expect(registers).toHaveLength(1);

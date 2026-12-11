@@ -57,18 +57,13 @@ describe('applyServerFieldErrors', () => {
 
 		expect(unplaced).toStrictEqual([]);
 		expect(setError.mock.calls).toStrictEqual([
-			[
-				'email',
-				{ type: 'server', message: 'Invalid email address' },
-				{ shouldFocus: true },
-			],
+			['email', { type: 'server', message: 'Invalid email address' }],
 			[
 				'password',
 				{
 					type: 'server',
 					message: 'Too small: expected string to have >=8 characters',
 				},
-				{ shouldFocus: false },
 			],
 		]);
 	});
@@ -86,14 +81,10 @@ describe('applyServerFieldErrors', () => {
 		);
 
 		expect(unplaced).toStrictEqual([]);
-		expect(setError).toHaveBeenCalledExactlyOnceWith(
-			'skus',
-			{
-				type: 'server',
-				message: 'Too big: expected string to have <=100 characters',
-			},
-			{ shouldFocus: true },
-		);
+		expect(setError).toHaveBeenCalledExactlyOnceWith('skus', {
+			type: 'server',
+			message: 'Too big: expected string to have <=100 characters',
+		});
 	});
 
 	it('WHEN fieldMap is given THEN a path it does not map is handed back, not set on a phantom field', () => {

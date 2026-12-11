@@ -173,7 +173,7 @@ Generated slices pass the boundary linters out of the box. The full argument lis
 | Script                                  | What it does                                                          |
 | --------------------------------------- | --------------------------------------------------------------------- |
 | `npm run dev` / `build` / `start`       | Next.js dev / production build / serve (dev and serve on 3001)        |
-| `npm run analyze`                       | Production build + bundle analyzer                                    |
+| `npm run analyze`                       | Turbopack's bundle analyzer on 4000 (`-- --output` writes it to disk) |
 | `npm run g`                             | Run a generator (plop)                                                |
 | `npm run lint` / `lint:fix`             | ESLint (incl. FSD import boundaries)                                  |
 | `npm run lint:fsd`                      | Steiger (FSD architecture linter)                                     |

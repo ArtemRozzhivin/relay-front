@@ -1,11 +1,10 @@
 'use client';
 
 import { type JSX, type MouseEvent, useId } from 'react';
-import Link from 'next/link';
 
 import { API_ERROR_CODES, ROUTING_PATH } from '@/shared/config';
 import { cn } from '@/shared/lib';
-import { Button, Progress, Text } from '@/shared/ui';
+import { Button, Progress, Text, TextLink } from '@/shared/ui';
 
 import { START_IMPORT_COPY } from '../config';
 import {
@@ -40,12 +39,9 @@ function statusLine(state: StartImportState): string | null {
 
 function RunningPipelineLink({ id }: { id: string }): JSX.Element {
 	return (
-		<Link
-			href={ROUTING_PATH.PIPELINE_DETAILS(id)}
-			className="font-medium text-primary-text underline underline-offset-4"
-		>
+		<TextLink href={ROUTING_PATH.PIPELINE_DETAILS(id)}>
 			{START_IMPORT_COPY.openRunningPipeline}
-		</Link>
+		</TextLink>
 	);
 }
 
@@ -99,12 +95,9 @@ export function StartImport({
 						className="rounded-md border border-border bg-muted px-3 py-2"
 					>
 						{START_IMPORT_COPY.lastStartUnsure}{' '}
-						<Link
-							href={ROUTING_PATH.JOBS}
-							className="font-medium text-primary-text underline underline-offset-4"
-						>
+						<TextLink href={ROUTING_PATH.JOBS}>
 							{START_IMPORT_COPY.jobs}
-						</Link>{' '}
+						</TextLink>{' '}
 						{START_IMPORT_COPY.lastStartUnsureEnd}
 					</Text>
 				) : null}

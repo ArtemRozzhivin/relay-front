@@ -11,15 +11,26 @@ import { fakeUuid } from '@/__tests__/fixtures';
 import { config, proxy } from '../../../../proxy';
 import { handleProxy } from './handle-proxy';
 
-function pageRequest(
+const PAGE_LOAD_ACCEPT =
+	'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+
+function requestWith(
 	path: string,
+	init: HeadersInit,
 	cookie?: string,
 	cookieName = 'relay_rt',
 ): NextRequest {
-	const headers = new Headers();
+	const headers = new Headers(init);
 	if (cookie !== undefined) headers.set('Cookie', `${cookieName}=${cookie}`);
 	return new NextRequest(`${appUrl}${path}`, { headers });
 }
+
+const pageRequest = (
+	path: string,
+	cookie?: string,
+	cookieName?: string,
+): NextRequest =>
+	requestWith(path, { 'Sec-Fetch-Mode': 'navigate' }, cookie, cookieName);
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -75,6 +86,69 @@ describe('handleProxy', () => {
 		expect(response.headers.get('Location')).toBeNull();
 		expect(response.headers.get('x-middleware-next')).toBe('1');
 	});
+
+	it.each(['cors', 'no-cors', 'same-origin'])(
+		'WHEN a request without relay_rt is not a page load (Sec-Fetch-Mode %s) THEN it goes on and nothing is written',
+		(fetchMode) => {
+			const response = handleProxy(
+				requestWith(ROUTING_PATH.JOB_DETAILS(fakeUuid()), {
+					'Sec-Fetch-Mode': fetchMode,
+					Accept: PAGE_LOAD_ACCEPT,
+				}),
+			);
+
+			expect(response.headers.get('Location')).toBeNull();
+			expect(response.headers.get('x-middleware-next')).toBe('1');
+			expect(response.headers.get('set-cookie')).toBeNull();
+		},
+	);
+
+	it('WHEN a page load without relay_rt has Sec-Fetch-Mode navigate THEN 307 to /login', () => {
+		const response = handleProxy(
+			requestWith(ROUTING_PATH.JOBS, {
+				'Sec-Fetch-Mode': 'navigate',
+				Accept: '*/*',
+			}),
+		);
+
+		expect(response.status).toBe(307);
+		expect(response.headers.get('Location')).toBe(
+			`${appUrl}/login?next=%2Fjobs`,
+		);
+	});
+
+	it('WHEN a request without relay_rt has no Sec-Fetch-Mode and accepts text/html, as a page load from an old browser or an insecure origin THEN 307 to /login', () => {
+		const response = handleProxy(
+			requestWith(ROUTING_PATH.JOBS, { Accept: PAGE_LOAD_ACCEPT }),
+		);
+
+		expect(response.status).toBe(307);
+		expect(response.headers.get('Location')).toBe(
+			`${appUrl}/login?next=%2Fjobs`,
+		);
+	});
+
+	it.each([
+		[
+			"accepts */*, as the router's RSC fetch does on an insecure origin",
+			'*/*',
+		],
+		['sends no Accept', null],
+	])(
+		'WHEN a request without relay_rt has no Sec-Fetch-Mode and %s THEN it goes on and nothing is written',
+		(_label, accept) => {
+			const response = handleProxy(
+				requestWith(
+					ROUTING_PATH.JOB_DETAILS(fakeUuid()),
+					accept === null ? {} : { Accept: accept },
+				),
+			);
+
+			expect(response.headers.get('Location')).toBeNull();
+			expect(response.headers.get('x-middleware-next')).toBe('1');
+			expect(response.headers.get('set-cookie')).toBeNull();
+		},
+	);
 
 	it('WHEN the root proxy runs THEN it delegates to handleProxy', () => {
 		const response = proxy(pageRequest(ROUTING_PATH.FAILED_JOBS));

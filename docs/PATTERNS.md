@@ -39,7 +39,9 @@ src/entities/<entity>/api/index.ts   ← re-exports
   (`credentials`), refreshes and retries once on `401 UNAUTHORIZED`, and turns
   every failure into an error carrying the `requestId` (from the body, else the
   `X-Request-Id` header) and `retryAfterSeconds`. Don't repeat any of that in an
-  endpoint, and never create a second client.
+  endpoint, and never create a second client. A same-origin `fetch` outside it
+  (the session routes) reads those headers through `HTTP_HEADERS` and
+  `parseRetryAfter` from `@/shared/api`, never its own copy.
 - Always import `API_ROUTES` and `HTTP_METHODS` from `@/shared/config` — never a
   path string or a bare `'GET'`.
 - Import response/request types from the entity's own model: the specific
@@ -791,7 +793,9 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - Shared schemas live in `@/shared/lib`: `emailSchema` (trimmed and lower-cased,
   because the API doesn't lower-case emails) and `passwordSchema` (8 or more
   characters). Reuse them instead of repeating rules inline, and replace Zod's
-  English default messages with our own copy.
+  English default messages with our own copy. Forms with the same fields share
+  one schema: sign-in and register both use `credentialsSchema` from
+  `@/entities/session`, which also types their requests.
 - Mirror the API's own limits in the schema (an 8-character password, a name of
   1–100 characters…: [`docs/relay/api.md`](relay/api.md)), so most mistakes never
   reach it.
@@ -801,11 +805,21 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   `applyServerFieldErrors(setError, error.details, fieldMap?)` (`@/shared/lib`):
   it puts each detail under its field (`fieldMap` renames an API path such as
   `payload.skus` to the form's field) and returns the messages it couldn't place,
-  which the form shows above its submit button.
+  which the form shows above its submit button. It moves no focus.
+- **Focus on errors.** `useForm({ …, shouldFocusError: false })`, and the
+  `<form>`'s `ref` from `useFocusFirstInvalid(formState.submitCount)`
+  (`@/shared/lib/hooks`). React Hook Form's own focus, like `setError`'s
+  `shouldFocus`, lands before React renders the field's `aria-invalid` and
+  message, so a screen reader reads the field as valid. The hook focuses the
+  first `aria-invalid` control after that render, for client-side and server
+  errors alike.
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
   `handledCodes`, call `start(error.retryAfterSeconds)` on
   `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
-  disabled while `isBlocked` and show `remaining`. Never resubmit on a timer.
+  `aria-disabled` while `isBlocked` and show `remaining`. Mount a
+  `<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />` with
+  the form, so the end of the wait is read out; one per countdown, not per form.
+  Never resubmit on a timer.
 - **A form that starts work** (`POST /jobs`, `POST /pipelines`) holds
   `useIdempotencyKey()` (`@/shared/lib/hooks`): `get()` returns the same key
   until `reset()`, so a retried submit reuses it. Call `reset()` after success,
@@ -824,7 +838,9 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 - Fields use react-hook-form's `Controller` with `Label` and `Input` (or
   `Textarea`, `Select`, `Checkbox`) from `@/shared/ui`. Each error is linked to
   its field with `aria-describedby`, and the field gets `aria-invalid`. The
-  submit button is disabled while the request runs.
+  submit button is `aria-disabled`, not `disabled`, while the request runs or a
+  wait blocks it, and `onSubmit` ignores a submit then: a `disabled` button
+  drops keyboard focus to the body after every failed attempt.
 
 ### Why the form hook owns the side effects
 
@@ -866,14 +882,14 @@ export const createXDefaultValues: CreateXValues = {
 // src/features/create-x/model/use-create-x-form.ts
 'use client';
 
-import { useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { useCreateX } from '@/entities/x';
 import { API_ERROR_CODES } from '@/shared/config';
 import { applyServerFieldErrors } from '@/shared/lib';
-import { useIdempotencyKey } from '@/shared/lib/hooks';
+import { useFocusFirstInvalid, useIdempotencyKey } from '@/shared/lib/hooks';
 import { toast } from '@/shared/ui';
 
 import {
@@ -886,10 +902,11 @@ import {
 const HANDLED_CODES = [API_ERROR_CODES.VALIDATION_FAILED];
 
 interface UseCreateXFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<CreateXValues>;
 	errors: FieldErrors<CreateXValues>;
 	formError: string | null;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
 }
 
@@ -899,18 +916,20 @@ export function useCreateXForm(): UseCreateXFormResult {
 		handleSubmit,
 		reset,
 		setError,
-		formState: { errors },
+		formState: { errors, submitCount },
 	} = useForm<CreateXValues>({
 		resolver: zodResolver(createXSchema),
 		defaultValues: createXDefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
 	// Only forms that start work (POST /jobs, POST /pipelines) hold a key.
 	const idempotencyKey = useIdempotencyKey();
 	const { createX, isLoading } = useCreateX({ handledCodes: HANDLED_CODES });
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submit = handleSubmit(async (values) => {
 		setFormError(null);
 		const result = await createX({
 			...values,
@@ -934,7 +953,13 @@ export function useCreateXForm(): UseCreateXFormResult {
 		reset();
 	});
 
-	return { control, errors, formError, onSubmit, isLoading };
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// The button is aria-disabled, not disabled, so a press while busy still lands here.
+		if (isLoading) event?.preventDefault();
+		else void submit(event);
+	};
+
+	return { formRef, control, errors, formError, onSubmit, isLoading };
 }
 ```
 
@@ -951,10 +976,16 @@ import { Button, Input, Label, Text } from '@/shared/ui';
 import { useCreateXForm } from '../model/use-create-x-form';
 
 export function CreateXForm() {
-	const { control, errors, formError, onSubmit, isLoading } = useCreateXForm();
+	const { formRef, control, errors, formError, onSubmit, isLoading } =
+		useCreateXForm();
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-4"
+		>
 			<Controller
 				name="name"
 				control={control}
@@ -980,7 +1011,7 @@ export function CreateXForm() {
 					{formError}
 				</Text>
 			) : null}
-			<Button type="submit" disabled={isLoading}>
+			<Button type="submit" aria-disabled={isLoading}>
 				Create
 			</Button>
 		</form>
@@ -1013,11 +1044,12 @@ A component that reads nuqs or `useSearchParams` must render below
 src/shared/config/path-routes.ts      ← frontend routes  → ROUTING_PATH
 src/shared/config/api-routes.ts       ← Relay API routes → API_ROUTES
 src/shared/config/session-routes.ts   ← this app's own session handlers → SESSION_ROUTES
-src/shared/config/http.ts             ← HTTP_METHODS, HTTP_STATUS_CODES
+src/shared/config/http.ts             ← HTTP_METHODS, HTTP_STATUS_CODES, HTTP_HEADERS
 src/shared/config/api-error-codes.ts  ← API_ERROR_CODES (every error.code)
 src/shared/config/error-copy.ts       ← ERROR_COPY (error.code → user copy)
 src/shared/config/messages.ts         ← generic copy (network, unknown, rate limit…)
 src/shared/config/realtime.ts         ← timing constants (batch windows, refresh lead…)
+src/shared/config/session-timeouts.ts ← the session handlers' API timeout and the browser deadlines above it
 ```
 
 All are re-exported from `@/shared/config`, which is server-safe.
@@ -1045,7 +1077,8 @@ All are re-exported from `@/shared/config`, which is server-safe.
   (`API_ERROR_CODES`) rather than on the status alone: two different `429`s need
   different handling ([`docs/relay/api.md` §1](relay/api.md#rate-limits-and-429)).
 - User-facing error copy lives only in `ERROR_COPY` and `messages.ts`; a timing
-  constant only in `realtime.ts`.
+  constant only in `realtime.ts`, except the session's deadlines: they live in
+  `session-timeouts.ts`, derived from the handlers' API timeout they must outlast.
 - Never hardcode URL strings in components, hooks, or API files — always reference
   `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
 
@@ -1092,8 +1125,8 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **A panel that data replaces** (`ErrorState`): `useFocusRescue('region')`,
   so focus stays on the region where the content arrives.
 - **A control that stays put while busy** (Load more, ErrorState's Retry, a
-  dialog's trigger that reads "Checking…"): `aria-disabled` and ignore presses
-  while pending, not `disabled`. A disabled control drops focus to the body,
+  dialog's trigger that reads "Checking…", a form's submit button):
+  `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
   and a dialog it opens then has nothing to give focus back to.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the
@@ -1111,6 +1144,7 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Design tokens only.** Use Tailwind v4 token classes — never raw hex, `rgb()`, or arbitrary values (`bg-[#0f172a]`, `rounded-[7px]`). The tokens themselves are defined with `@theme` in `src/app/styles/globals.css` (there is no `tailwind.config.js`) — that file is the single source of truth for token _names_; don't enumerate them elsewhere, read them from there.
 - **No inline `style=`** unless there is genuinely no token/utility alternative (e.g. a computed transform, or a runtime percentage such as the fill of `Progress`).
 - **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props. Headings carry the app's sizes (`H1` a page title, `H2` a section, `H3` a sub-section), so a call site doesn't set a heading's size.
+- **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs). Don't copy their class strings.
 - **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled` and ignores its own click while it is set. `Button` styles `aria-disabled` like `disabled`, so the caller adds no class for it.
 - **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings. `cn` is the only class-merging helper (`clsx` + `tailwind-merge`).
 

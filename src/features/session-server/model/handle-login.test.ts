@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	apiUrl,
@@ -14,7 +14,7 @@ import {
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiErrorResponse } from '@/shared/types';
 
-import { loginAnswer, relayUser } from '@/__tests__/fixtures';
+import { fakeJwt, loginAnswer, relayUser } from '@/__tests__/fixtures';
 
 import { handleLogin } from './handle-login';
 
@@ -28,17 +28,6 @@ const offContract = (resolver: () => Response) => () => {
 	);
 	return resolver();
 };
-
-const base64Url = (text: string): string =>
-	Buffer.from(text).toString('base64url');
-
-function refreshJwt(claims: Record<string, unknown>): string {
-	return [
-		base64Url('{"alg":"HS256","typ":"JWT"}'),
-		base64Url(JSON.stringify(claims)),
-		'fake-signature',
-	].join('.');
-}
 
 const CREDENTIALS = JSON.stringify({
 	email: 'seller@example.com',
@@ -77,6 +66,10 @@ function answerLogin(resolver: () => Response | Promise<Response>) {
 	return calls;
 }
 
+beforeEach(() => {
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
@@ -102,7 +95,7 @@ describe('handleLogin', () => {
 
 	it('WHEN the API signs in THEN relay_rt holds the refresh token: HttpOnly, SameSite=Lax, Path=/, Max-Age from its exp, not Secure outside production', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: NOW_MS });
-		const refreshToken = refreshJwt({
+		const refreshToken = fakeJwt({
 			sub: relayUser().id,
 			jti: 'r1',
 			exp: NOW_MS / 1000 + THIRTY_DAYS_S,
@@ -360,7 +353,7 @@ describe('handleLogin', () => {
 			offContract(() => HttpResponse.json(loginAnswer())),
 		],
 	])(
-		'WHEN %s THEN 503 SERVICE_UNAVAILABLE and no cookie',
+		'WHEN %s THEN 503 SERVICE_UNAVAILABLE with a cause-neutral message, and no cookie',
 		async (_label, resolver) => {
 			answerLogin(resolver);
 
@@ -368,11 +361,61 @@ describe('handleLogin', () => {
 
 			expect(response.status).toBe(503);
 			const body: ApiErrorResponse = await response.json();
-			expect(body.error.code).toBe(API_ERROR_CODES.SERVICE_UNAVAILABLE);
+			expect(body.error).toStrictEqual({
+				code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+				message: 'Relay gave no usable answer',
+			});
 			expect(body.requestId).toMatch(/^[0-9a-f-]{36}$/);
 			expect(response.cookies.get('relay_rt')).toBeUndefined();
 		},
 	);
+
+	it("WHEN the API refuses the credentials THEN one line logs Relay's code and requestId, and nothing the user sent", async () => {
+		answerLogin(() =>
+			fail(401, API_ERROR_CODES.INVALID_CREDENTIALS, 'Invalid credentials', {
+				requestId: 'api-request-1',
+			}),
+		);
+
+		await handleLogin(loginRequest());
+
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Relay auth error', {
+			code: API_ERROR_CODES.INVALID_CREDENTIALS,
+			requestId: 'api-request-1',
+		});
+		const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
+		expect(logged).not.toContain('seller@example.com');
+		expect(logged).not.toContain('secret-pw');
+	});
+
+	it('WHEN the route answers an error of its own THEN its code and the requestId it answered are logged, and nothing the user sent', async () => {
+		answerLogin(() => HttpResponse.error());
+
+		const response = await handleLogin(loginRequest());
+
+		const body: ApiErrorResponse = await response.json();
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Session route error', {
+			code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+			requestId: body.requestId,
+		});
+		const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
+		expect(logged).not.toContain('seller@example.com');
+		expect(logged).not.toContain('secret-pw');
+	});
+
+	it('WHEN the API signs in THEN nothing is logged', async () => {
+		const quiet = (['log', 'info', 'error'] as const).map((method) =>
+			vi.spyOn(console, method).mockImplementation(() => undefined),
+		);
+		answerLogin(() => ok(loginAnswer()));
+
+		await handleLogin(loginRequest());
+
+		expect(console.warn).not.toHaveBeenCalled();
+		for (const spy of quiet) expect(spy).not.toHaveBeenCalled();
+	});
 
 	it('WHEN the API does not answer within 10 s THEN the call is aborted and the handler answers 503', async () => {
 		const realTimeout = AbortSignal.timeout.bind(AbortSignal);

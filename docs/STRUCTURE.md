@@ -49,7 +49,7 @@ The installed Next.js is 16 (`next@16.3.0`). Its docs ship in `node_modules/next
 - **The pages layer is `_pages`, not `pages`.** Next.js reserves `src/pages` for its legacy Pages Router and will try to route it. The underscore prefix (FSD's official Next.js recommendation) avoids the collision. `src/app` (the FSD app layer) is safe because the root `/app` takes precedence for the App Router.
 - **Data is fetched on the client.** The API knows the user only by a token held in the browser's memory, so Server Components, route files, `proxy.ts` and render code never call it with the user's token: pages fetch with RTK Query in client components ([`docs/relay/integration.md`](relay/integration.md)).
 - **The only server code that calls the API is the session slice, `src/features/session-server`.** Its handlers own the `relay_rt` (`__Host-relay_rt` in production) refresh-token cookie and call the API server-to-server ([`docs/relay/integration.md` §1](relay/integration.md#1-session), [`docs/specs/session.md`](specs/session.md)). The route files `app/api/session/{login,refresh,logout}/route.ts` only re-export a handler from the slice's public API, as a page file delegates to `_pages`. Handlers read `request.cookies` and write `response.cookies`; never `cookies()` from `next/headers`, which throws outside a request scope (as in tests).
-- **`proxy.ts` sits at the repo root** (Next 16's name for `middleware.ts`; `src/proxy.ts` is ignored without an error). It exports `function proxy(request: NextRequest)` and an inline literal `export const config = { matcher }`: re-exporting `config`, or exporting `runtime`, fails the build. It only redirects a dashboard path to `/login` when the `relay_rt` (`__Host-relay_rt` in production) cookie is absent; it never calls the API or refreshes, since that would spend the single-use refresh token.
+- **`proxy.ts` sits at the repo root** (Next 16's name for `middleware.ts`; `src/proxy.ts` is ignored without an error). It exports `function proxy(request: NextRequest)` and an inline literal `export const config = { matcher }`: re-exporting `config`, or exporting `runtime`, fails the build. It only redirects a page load of a dashboard path to `/login` when the `relay_rt` (`__Host-relay_rt` in production) cookie is absent; the client router's RSC fetches pass (`Sec-Fetch-Mode` isn't `navigate`, or, where the browser sends none, `Accept` lacks `text/html`), since `RequireSession` guards client navigations. It never calls the API or refreshes, since that would spend the single-use refresh token.
 - **No rewrite or proxy to the Relay API.** `next.config.ts` has no `rewrites()`, and nothing on the Next server forwards requests to Relay: the browser calls `NEXT_PUBLIC_API_URL` directly, under the API's CORS. The socket and the S3 upload can't go through a proxy, and registration would count every user against the Next server's address ([`docs/relay/integration.md` §5](relay/integration.md#5-deployment)). `NEXT_PUBLIC_API_URL` is built into the bundle, so it is set before `next build`; a deployed dashboard is served over HTTPS only (Web Locks, the `Secure` cookie, no mixed content).
 - **URL readers render below `SessionGate`, or inside `<Suspense>`.** A client component that reads nuqs or `useSearchParams` makes a statically prerendered page fail `next build` ("Missing Suspense boundary with useSearchParams") unless it renders inside a `<Suspense>` boundary. `SessionGate` (`src/app/providers`) never renders its children on the server or before the start-up refresh settles, so every route's content below it is safe. Anything rendered outside it — modal content (`ModalRenderer` sits outside the gate), the toaster, or `app/layout.tsx` — is wrapped in `<Suspense>`. `npm run dev` doesn't prerender, so only the build shows the error.
 
@@ -96,6 +96,8 @@ import { SignInForm } from '@/features/sign-in/ui/sign-in-form'; // ❌ (boundar
 ```
 
 `@/shared/api` re-exports its `session` and `realtime` parts: import them from `@/shared/api`, not from a deeper path.
+
+`package.json` declares `sideEffects`, so the bundler drops whatever a route doesn't use from a barrel. Only CSS, `src/app/**`, `src/shared/config/env.ts` and the test setup are kept for their side effects. A new module that must run just by being imported (one that registers something globally) needs its path in that list, or the production build drops it without an error.
 
 ## Cross-entity imports (`@x`)
 
@@ -152,34 +154,39 @@ src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
-            #   CopyableReference (a request id or reference with its copy button), toast
+            #   CopyableReference (a request id or reference with its copy button), toast,
+            #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
+            #   destructive message box)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
-            #   (getRelayError, getErrorMessage, isCapError, isNotFound,
-            #   parseValidationDetails), fetch-error-middleware, optimistic-update;
+            #   (getRelayError, getErrorMessage, isCapError, isNotFound),
+            #   fetch-error-middleware;
             # session/: the in-memory token holder, refreshSession, withSessionLock,
             #   the cross-tab channel, sessionEnded;
             # realtime/: createRelaySocket, the socket-status slice, the
             #   invalidation batcher;
             # msw/: MSW server, default handlers, envelope helpers, and the check
             #   of every mocked answer against relay-openapi.json (tests only)
-  lib/      # server-safe barrel: cn (utils), query (compactParams),
-            #   form (applyServerFieldErrors), validation/{email,password,uuid},
-            #   jwt (decodeJwtPayload), url (safeReturnPath), money (formatMoney),
-            #   date (format-date, format-date-time, format-relative-time,
-            #   compare-date, format-duration), format-number, get-initials, rtk
+  lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
+            #   guards (isRecord, isText, trimmedText: for reading unknown answers),
+            #   form (applyServerFieldErrors, parseValidationDetails),
+            #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
+            #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
+            #   money (formatMoney), format-number (formatCount), date (format-date,
+            #   format-date-time, format-relative-time, format-duration); all
+            #   format in DISPLAY_LOCALE (display-locale), with cached Intl formatters
             # hooks/: client-only, imported from @/shared/lib/hooks —
-            #   use-focus-rescue, use-return-focus (focus that would fall to the
-            #   body), use-idempotency-key, use-retry-after-countdown,
+            #   use-focus-first-invalid (a form's first invalid field, once its
+            #   error renders), use-focus-rescue, use-return-focus (focus that
+            #   would fall to the body), use-idempotency-key, use-retry-after-countdown,
             #   use-retry-after-wait
-            #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
-            #   use-click-outside, use-debounced-callback, use-debounced-effect
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status,
             #   security-headers
   types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
-            #   AuthUser, SignedIn, form-mode
+            #   AuthUser, SignedIn; the unions RelayErrorKind and AuthRole
+            #   are derived from the lists RELAY_ERROR_KINDS and AUTH_ROLES
   assets/   # icons/, images/ (imported by path; see assets/README.md)
 ```
 

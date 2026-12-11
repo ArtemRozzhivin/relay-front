@@ -3,8 +3,8 @@
 import { type JSX, useId } from 'react';
 import { Controller } from 'react-hook-form';
 
-import { rateLimitMessage } from '@/shared/config';
-import { Button, Input, Label, Text } from '@/shared/ui';
+import { RATE_LIMIT_OVER_MESSAGE, rateLimitMessage } from '@/shared/config';
+import { Button, Input, Label, StatusAnnouncer, Text } from '@/shared/ui';
 
 import { accountBody, ADMIN_REVOKE_COPY, confirmAction } from '../config';
 import { type RevokeTarget, useAdminRevokeApiKeysForm } from '../model';
@@ -40,17 +40,24 @@ export function AdminRevokeApiKeysForm({
 	onCancel,
 }: AdminRevokeApiKeysFormProps): JSX.Element {
 	const requiresPhrase = target.kind === 'every-account';
-	const { control, errors, canConfirm, onSubmit } = useAdminRevokeApiKeysForm({
-		requiresPhrase,
-		onConfirm,
-	});
-	const phraseId = useId();
-	const phraseErrorId = useId();
 	const isWaiting = waitSeconds > 0;
 	const isSending = sending !== null;
+	const { formRef, control, errors, canConfirm, onSubmit } =
+		useAdminRevokeApiKeysForm({
+			requiresPhrase,
+			isBusy: isSending || isWaiting,
+			onConfirm,
+		});
+	const phraseId = useId();
+	const phraseErrorId = useId();
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-5"
+		>
 			<Text>
 				{target.kind === 'account'
 					? accountBody(target.email)
@@ -115,14 +122,14 @@ export function AdminRevokeApiKeysForm({
 				<Button
 					type="submit"
 					color="destructive"
-					disabled={isSending || isWaiting}
-					// Not disabled: Enter or a press on a wrong phrase must reach validation and show why.
-					aria-disabled={!canConfirm}
+					// Unlike a send or a wait, a wrong phrase doesn't ignore the press: validation shows why.
+					aria-disabled={isSending || isWaiting || !canConfirm}
 					aria-busy={isSending}
 				>
 					{submitLabel(sending, matched)}
 				</Button>
 			</div>
+			<StatusAnnouncer message={isWaiting ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</form>
 	);
 }

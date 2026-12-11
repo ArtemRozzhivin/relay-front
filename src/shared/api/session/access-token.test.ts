@@ -1,31 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeAccessToken } from '@/__tests__/fixtures';
+
 import {
 	clearAccessToken,
 	getAccessToken,
-	getAccessTokenExp,
 	getAccessTokenLifetimeMs,
+	getSessionGeneration,
 	setAccessToken,
 	subscribeAccessToken,
 } from './access-token';
 
-const base64Url = (value: object): string =>
-	btoa(JSON.stringify(value))
-		.replace(/\+/g, '-')
-		.replace(/\//g, '_')
-		.replace(/=+$/, '');
-
-const jwt = (payload: object): string =>
-	`${base64Url({ alg: 'HS256', typ: 'JWT' })}.${base64Url(payload)}.signature`;
-
 const IAT = 1_796_000_000;
-const ACCESS_TOKEN = jwt({
-	sub: '0f6b9a2e-6c1d-4e8f-9a0b-1c2d3e4f5a6b',
-	email: 'seller@example.com',
-	role: 'USER',
-	iat: IAT,
-	exp: IAT + 900,
-});
+const ACCESS_TOKEN = fakeAccessToken({ iat: IAT, exp: IAT + 900 });
 
 afterEach(() => {
 	clearAccessToken();
@@ -34,23 +21,20 @@ afterEach(() => {
 describe('the access-token holder', () => {
 	it('WHEN nothing was set THEN every reader answers null', () => {
 		expect(getAccessToken()).toBeNull();
-		expect(getAccessTokenExp()).toBeNull();
 		expect(getAccessTokenLifetimeMs()).toBeNull();
 	});
 
-	it('WHEN a token is set THEN it is held with its exp and its lifetime (exp − iat)', () => {
+	it('WHEN a token is set THEN it is held with its lifetime (exp − iat)', () => {
 		setAccessToken(ACCESS_TOKEN);
 
 		expect(getAccessToken()).toBe(ACCESS_TOKEN);
-		expect(getAccessTokenExp()).toBe(IAT + 900);
 		expect(getAccessTokenLifetimeMs()).toBe(900_000);
 	});
 
-	it("WHEN the token's claims can't be read THEN the token is held and exp and lifetime are null", () => {
+	it("WHEN the token's claims can't be read THEN the token is held and its lifetime is null", () => {
 		setAccessToken('not-a-jwt');
 
 		expect(getAccessToken()).toBe('not-a-jwt');
-		expect(getAccessTokenExp()).toBeNull();
 		expect(getAccessTokenLifetimeMs()).toBeNull();
 	});
 
@@ -69,6 +53,28 @@ describe('the access-token holder', () => {
 		setAccessToken('');
 
 		expect(getAccessToken()).toBeNull();
+	});
+});
+
+describe('getSessionGeneration', () => {
+	it('WHEN a token replaces a held one, as a refresh does THEN the generation stays', () => {
+		setAccessToken(ACCESS_TOKEN);
+		const before = getSessionGeneration();
+
+		setAccessToken(fakeAccessToken({ iat: IAT + 60, exp: IAT + 960 }));
+
+		expect(getSessionGeneration()).toBe(before);
+	});
+
+	it('WHEN a token arrives after the holder was cleared, as a sign-in does THEN the generation moves on', () => {
+		setAccessToken(ACCESS_TOKEN);
+		const before = getSessionGeneration();
+
+		clearAccessToken();
+		expect(getSessionGeneration()).toBe(before);
+		setAccessToken(fakeAccessToken({ iat: IAT + 60, exp: IAT + 960 }));
+
+		expect(getSessionGeneration()).toBe(before + 1);
 	});
 });
 

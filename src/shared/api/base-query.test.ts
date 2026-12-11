@@ -9,6 +9,7 @@ import {
 	API_ROUTES,
 	getPublicApiBaseUrl,
 	RATE_LIMIT_FALLBACK_MESSAGE,
+	REFRESH_RETRY_MS,
 	SESSION_ROUTES,
 } from '@/shared/config';
 
@@ -656,6 +657,63 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 			expect(dispatch).not.toHaveBeenCalled();
 		},
 	);
+
+	it("WHEN two 401s come within REFRESH_RETRY_MS of a refresh that answered 'unavailable' THEN one refresh goes out and both requests fail as network errors", async () => {
+		let calls = 0;
+		server.use(
+			http.get(`${API_URL}${API_ROUTES.JOBS.LIST}`, () => {
+				calls += 1;
+				return unauthorized();
+			}),
+		);
+		const refresh = serveRefresh(() =>
+			fail(429, 'TOO_MANY_REQUESTS', 'x', { 'Retry-After': '30' }),
+		);
+		const dispatch = vi.fn();
+		setAccessToken(OLD_TOKEN);
+
+		const first = await baseQuery(API_ROUTES.JOBS.LIST, fakeApi(dispatch), {});
+		const second = await baseQuery(API_ROUTES.JOBS.LIST, fakeApi(dispatch), {});
+
+		expect(calls).toBe(2);
+		expect(refresh.count).toBe(1);
+		for (const result of [first, second]) {
+			expect(getRelayError(result.error)).toMatchObject({
+				kind: 'network',
+				code: 'NETWORK_ERROR',
+			});
+		}
+		expect(getAccessToken()).toBe(OLD_TOKEN);
+		expect(dispatch).not.toHaveBeenCalled();
+	});
+
+	it("WHEN REFRESH_RETRY_MS has passed since a refresh answered 'unavailable' THEN the next 401 refreshes again and is resent", async () => {
+		const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+		let calls = 0;
+		server.use(
+			http.get(`${API_URL}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				calls += 1;
+				return request.headers.get('Authorization') === `Bearer ${NEW_TOKEN}`
+					? ok({ items: [], nextCursor: null })
+					: unauthorized();
+			}),
+		);
+		const refresh = serveRefresh(() =>
+			refresh.count === 1
+				? fail(503, 'SERVICE_UNAVAILABLE', 'x')
+				: signedIn(NEW_TOKEN),
+		);
+		setAccessToken(OLD_TOKEN);
+
+		await baseQuery(API_ROUTES.JOBS.LIST, fakeApi(), {});
+		now.mockReturnValue(1_000 + REFRESH_RETRY_MS);
+		const later = await baseQuery(API_ROUTES.JOBS.LIST, fakeApi(), {});
+
+		expect(refresh.count).toBe(2);
+		expect(calls).toBe(3);
+		expect(later.error).toBeUndefined();
+		expect(getAccessToken()).toBe(NEW_TOKEN);
+	});
 
 	it('WHEN the holder is empty by the time the 401 arrives THEN the request fails as is', async () => {
 		let calls = 0;

@@ -7,7 +7,6 @@ import type { Viewer } from './session';
 import {
 	emailRemembered,
 	initialSessionState,
-	selectIsSignedIn,
 	selectRememberedEmail,
 	selectSession,
 	selectSessionEndReason,
@@ -265,16 +264,15 @@ describe('session selectors, typed on { session }', () => {
 
 		expect(selectSession(root)).toBe(root.session);
 		expect(selectSessionStatus(root)).toBe('signed-out');
-		expect(selectIsSignedIn(root)).toBe(false);
 		expect(selectViewer(root)).toBeNull();
 		expect(selectSessionEndReason(root)).toBe('expired');
 		expect(selectRememberedEmail(root)).toBeNull();
 	});
 
-	it('WHEN signed in THEN the viewer is readable and isSignedIn is true', () => {
+	it('WHEN signed in THEN the status and the viewer are readable', () => {
 		const root = { session: SIGNED_IN };
 
-		expect(selectIsSignedIn(root)).toBe(true);
+		expect(selectSessionStatus(root)).toBe('signed-in');
 		expect(selectViewer(root)).toStrictEqual(SIGNED_IN.viewer);
 		expect(selectSessionEndReason(root)).toBeNull();
 	});

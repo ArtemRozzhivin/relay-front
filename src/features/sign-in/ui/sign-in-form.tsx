@@ -3,7 +3,15 @@
 import type { JSX } from 'react';
 import { Controller } from 'react-hook-form';
 
-import { Button, Input, Label, Text } from '@/shared/ui';
+import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
+import {
+	Button,
+	Input,
+	Label,
+	Notice,
+	StatusAnnouncer,
+	Text,
+} from '@/shared/ui';
 
 import { useSignInForm } from '../model';
 
@@ -16,6 +24,7 @@ export type SignInFormProps = {
 
 export function SignInForm({ next }: SignInFormProps): JSX.Element {
 	const {
+		formRef,
 		control,
 		errors,
 		formError,
@@ -26,11 +35,16 @@ export function SignInForm({ next }: SignInFormProps): JSX.Element {
 	} = useSignInForm(next);
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-4"
+		>
 			{isAccountReady ? (
-				<div role="status" className="rounded-lg bg-muted px-3 py-2">
-					<Text>Your account is ready. Sign in to continue.</Text>
-				</div>
+				<Notice role="alert">
+					Your account is ready. Sign in to continue.
+				</Notice>
 			) : null}
 			<Controller
 				name="email"
@@ -90,9 +104,10 @@ export function SignInForm({ next }: SignInFormProps): JSX.Element {
 					<span aria-live="off">{formError}</span>
 				</Text>
 			) : null}
-			<Button type="submit" disabled={isLoading || isBlocked}>
+			<Button type="submit" aria-disabled={isLoading || isBlocked}>
 				{isLoading ? 'Signing in…' : 'Sign in'}
 			</Button>
+			<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</form>
 	);
 }

@@ -56,7 +56,7 @@ export function useTestJobSubmission({
 	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
 	const idempotencyKey = useIdempotencyKey();
 	const intent = useRef<SubmitJobRequest | null>(null);
-	// The disabled button lands a render later: a second click before then must not send again.
+	// The button is only aria-disabled, and pending lands a render later: a second press must not send again.
 	const inFlight = useRef(false);
 	const [pending, setPending] = useState<TestJobAction | null>(null);
 	const [outcome, setOutcome] = useState<TestJobOutcome | null>(null);

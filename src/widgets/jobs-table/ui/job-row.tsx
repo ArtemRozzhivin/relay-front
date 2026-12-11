@@ -1,7 +1,6 @@
 'use client';
 
 import { type JSX, type MouseEvent, useRef } from 'react';
-import Link from 'next/link';
 
 import {
 	AttemptsLabel,
@@ -18,15 +17,13 @@ import {
 	TableCell,
 	TableRow,
 	Text,
+	TextLink,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
-
-const LINK_CLASS_NAME =
-	'font-medium text-primary-text underline-offset-4 hover:underline';
 
 function CreatedAt({ iso }: { iso: string }): JSX.Element {
 	return (
@@ -61,13 +58,13 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 	return (
 		<TableRow className="cursor-pointer" onClick={openJob}>
 			<TableCell>
-				<Link
+				<TextLink
 					ref={jobLinkRef}
 					href={ROUTING_PATH.JOB_DETAILS(job.id)}
-					className={LINK_CLASS_NAME}
+					underline="hover"
 				>
 					<JobTypeLabel type={job.type} className="text-primary-text" />
-				</Link>
+				</TextLink>
 			</TableCell>
 			<TableCell>
 				<JobStatusBadge job={job} className="max-w-xs" />
@@ -84,15 +81,15 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 			<TableCell>
 				{job.pipelineId === null ? null : (
 					<Text as="span">
-						<Link
+						<TextLink
 							href={ROUTING_PATH.PIPELINE_DETAILS(job.pipelineId)}
-							className={LINK_CLASS_NAME}
+							underline="hover"
 						>
 							{VIEW_PIPELINE}
 							<span className="sr-only">
 								{` for the ${jobTypeLabel(job.type)} job created ${formatRelativeTime(job.createdAt)}`}
 							</span>
-						</Link>
+						</TextLink>
 					</Text>
 				)}
 			</TableCell>

@@ -102,13 +102,14 @@ The browser tab reads "Playground · Relay".
 
 | State                      | When                                                             | What the user sees                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Submitting                 | A submit is on its way                                           | The button reads "Submitting…" and is disabled; a second click starts nothing                                                                                                                                                   |
+| Submitting                 | A submit is on its way                                           | The button reads "Submitting…", looks disabled and ignores presses; a second click starts nothing                                                                                                                               |
 | Field errors               | A value is out of range                                          | The message under each field; nothing is sent                                                                                                                                                                                   |
 | Field errors from Relay    | Relay refuses a value the form let through                       | Relay's message under the field; one it can't place shows above the button; "Some fields aren't valid." when Relay names no field                                                                                               |
 | Success                    | A job was started                                                | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows every attempt, and lets you cancel it."), **Send the same request again**                                                      |
 | Same job                   | Relay had already received this request                          | "Relay already had this request; here is the same job." highlighted, with that job                                                                                                                                              |
 | Charged exactly once       | A charge ended Done after a retry found the payment already made | "Charged exactly once: a retry found this payment already made, so Relay didn't charge it again." highlighted                                                                                                                   |
-| Too many requests, waiting | Too many jobs were started in the last minute                    | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons and **Send the same request again** disabled until it ends                                                                          |
+| Too many requests, waiting | Too many jobs were started in the last minute                    | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons look disabled and ignore presses, and **Send the same request again** is disabled, until it ends                                    |
+| Wait over                  | The countdown ends                                               | The message goes; a screen reader hears "You can try again now." once, for both cards                                                                                                                                           |
 | Too many requests, no wait | Relay refuses without saying how long to wait                    | "Too many requests — try again shortly."; the button stays usable                                                                                                                                                               |
 | No answer                  | The connection failed, or Relay failed on its side               | "Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}"), then "Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one." |
 | Request mix-up             | Relay saw the same request id with other values                  | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
@@ -160,12 +161,14 @@ Done"); progress updates aren't.
     new one, so the key never goes out with another body (`422 IDEMPOTENCY_KEY_REUSED`). It is
     dropped after success and after `IDEMPOTENCY_KEY_REUSED`. "Send the same request again" resends
     the answered request with its own key on purpose, to show `replayed: true`.
-  - Double submits: a ref guard covers the render before the button disables, and the button
-    ignores a double click's second click (`event.detail > 1`), which a fast local answer would
-    otherwise let through as a new submit.
+  - Double submits: the submit buttons are `aria-disabled`, never `disabled`, so keyboard focus
+    stays on them after a failed attempt and through a wait. A ref guard ignores a press or an
+    Enter while a request runs or the wait blocks, including the render before the busy state, and
+    the button ignores a double click's second click (`event.detail > 1`), which a fast local
+    answer would otherwise let through as a new submit.
   - The `429` wait (`useRetryAfterCountdown`) is held by `SubmitTestJob` and shared by both cards:
-    they post to the same route, whose counter the wait is about. `MOCK` and `CHARGE` have no
-    per-account cap.
+    they post to the same route, whose counter the wait is about. Its end is read from one
+    `StatusAnnouncer` there, not one per card. `MOCK` and `CHARGE` have no per-account cap.
   - Inputs are text fields (`inputMode` numeric or decimal); the schema trims them and turns them
     into numbers, so an empty field fails instead of becoming 0. The ranges mirror the API's
     (`relay-api` `src/jobs/jobs.schema.ts`), whole numbers included.

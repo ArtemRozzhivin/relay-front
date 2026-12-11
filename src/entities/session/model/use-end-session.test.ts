@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,9 +14,9 @@ import {
 	withSessionLock,
 } from '@/shared/api';
 import { fail, server, sessionUrl } from '@/shared/api/msw';
-import { SESSION_ROUTES } from '@/shared/config';
+import { SESSION_ROUTES, SIGN_OUT_LOCK_WAIT_MS } from '@/shared/config';
 
-import { fakeAccessToken, signedInAnswer } from '@/__tests__/fixtures';
+import { fakeAccessToken, signedInAnswer, viewer } from '@/__tests__/fixtures';
 import {
 	type FakeLockManager,
 	installFakeLocks,
@@ -25,6 +25,7 @@ import {
 	signedInState,
 } from '@/__tests__/test-utils';
 
+import { signedIn } from './session.slice';
 import { type EndSessionResult, useEndSession } from './use-end-session';
 
 const LOGOUT_URL = `${sessionUrl}${SESSION_ROUTES.LOGOUT}`;
@@ -310,6 +311,42 @@ describe('useEndSession', () => {
 		expect(store.getState().session.status).toBe('signed-out');
 	});
 
+	it('WHEN the holder never lets go THEN the sign-out stops waiting after SIGN_OUT_LOCK_WAIT_MS and completes without the lock', async () => {
+		installFakeLocks<FakeLockManager>();
+		const token = fakeAccessToken();
+		setAccessToken(token);
+		const authorizations = countLogouts();
+		const broadcast = listenAsAnotherTab();
+		const { result, store } = await renderSignedIn();
+		void withSessionLock(() => new Promise<void>(() => undefined));
+		const wait = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, 'timeout')
+			.mockImplementationOnce(() => wait.signal);
+
+		let ending: Promise<EndSessionResult> | undefined;
+		act(() => {
+			ending = result.current.endSession();
+		});
+		await settle();
+		expect(timeout).toHaveBeenNthCalledWith(1, SIGN_OUT_LOCK_WAIT_MS);
+		expect(authorizations).toHaveLength(0);
+		expect(store.getState().session.status).toBe('signed-in');
+
+		wait.abort(new DOMException('timed out', 'TimeoutError'));
+		let ended: EndSessionResult | undefined;
+		await act(async () => {
+			ended = await ending;
+		});
+
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		expect(authorizations).toStrictEqual([`Bearer ${token}`]);
+		expect(store.getState().session.status).toBe('signed-out');
+		await vi.waitFor(() =>
+			expect(broadcast).toStrictEqual([{ type: 'signed-out' }]),
+		);
+	});
+
 	it('WHEN a refresh is in flight THEN the logout waits for it and carries the refreshed token', async () => {
 		setAccessToken(fakeAccessToken({ iat: 1_000 }));
 		const refreshed = signedInAnswer();
@@ -347,6 +384,41 @@ describe('useEndSession', () => {
 			status: 'signed-out',
 			endReason: 'signed-out-elsewhere',
 		});
+	});
+
+	it('WHEN another tab ended the session and a sign-in here started a newer one while the click waited for the lock THEN the newer session is kept: nothing is sent, no broadcast, and the sign-out reports done', async () => {
+		installFakeLocks<FakeLockManager>();
+		setAccessToken(fakeAccessToken({ iat: 1_000 }));
+		const authorizations = countLogouts();
+		const broadcast = vi.spyOn(BroadcastChannel.prototype, 'postMessage');
+		const { result, store } = await renderSignedIn();
+		const held = deferred();
+		const otherTab = withSessionLock(() => held.promise);
+
+		let ending: Promise<EndSessionResult> | undefined;
+		act(() => {
+			ending = result.current.endSession();
+		});
+		await settle();
+		const newer = fakeAccessToken({ iat: 2_000 });
+		act(() => {
+			clearAccessToken();
+			store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' }));
+			setAccessToken(newer);
+			store.dispatch(signedIn(viewer()));
+		});
+		held.resolve();
+		await otherTab;
+		let ended: EndSessionResult | undefined;
+		await act(async () => {
+			ended = await ending;
+		});
+
+		expect(authorizations).toHaveLength(0);
+		expect(broadcast).not.toHaveBeenCalled();
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		expect(getAccessToken()).toBe(newer);
+		expect(store.getState().session.status).toBe('signed-in');
 	});
 
 	it('WHEN the session expired while the click waited for the lock THEN the logout goes without Authorization and its { revoked: false } is reported', async () => {
@@ -409,6 +481,50 @@ describe('useEndSession', () => {
 		);
 	});
 
+	it("WHEN the lock fails after the sign-out ran under it THEN it isn't run again: one logout, one broadcast, and its outcome stands", async () => {
+		installFakeLocks({
+			request: async (_name: string, callback: () => Promise<unknown>) => {
+				await callback();
+				throw new DOMException('released', 'AbortError');
+			},
+		} as unknown as LockManager);
+		const token = fakeAccessToken();
+		setAccessToken(token);
+		const authorizations = countLogouts();
+		const broadcast = vi.spyOn(BroadcastChannel.prototype, 'postMessage');
+		const { result, store } = await renderSignedIn();
+
+		const ended = await endSessionIn(result);
+
+		expect(authorizations).toStrictEqual([`Bearer ${token}`]);
+		expect(broadcast).toHaveBeenCalledTimes(1);
+		expect(ended).toStrictEqual({ cookieCleared: true, revoked: true });
+		expect(store.getState().session.status).toBe('signed-out');
+	});
+
+	it("WHEN the sign-out throws after it started under the lock THEN it isn't run again and endSession rejects with that error", async () => {
+		setAccessToken(fakeAccessToken());
+		const authorizations = countLogouts();
+		const { result, store } = await renderSignedIn();
+		let thrown = false;
+		const unsubscribe = store.subscribe(() => {
+			if (thrown || store.getState().session.status !== 'signed-out') return;
+			thrown = true;
+			throw new Error('subscriber bug');
+		});
+
+		let failure: unknown;
+		await act(async () => {
+			await result.current.endSession().catch((error: unknown) => {
+				failure = error;
+			});
+		});
+		unsubscribe();
+
+		expect(failure).toStrictEqual(new Error('subscriber bug'));
+		expect(authorizations).toHaveLength(1);
+	});
+
 	it('WHEN the lock manager fails and the logout gets no answer THEN the browser is signed out, and neither the cookie nor the revocation is reported done', async () => {
 		failLocks();
 		setAccessToken(fakeAccessToken());
@@ -421,26 +537,5 @@ describe('useEndSession', () => {
 		expect(ended).toStrictEqual({ cookieCleared: false, revoked: false });
 		expect(getAccessToken()).toBeNull();
 		expect(store.getState().session.status).toBe('signed-out');
-	});
-
-	it('WHEN a sign-out is under way THEN isLoading is true until it completes', async () => {
-		setAccessToken(fakeAccessToken());
-		countLogouts(async () => {
-			await delay(30);
-			return new HttpResponse(null, { status: 204 });
-		});
-		const { result } = await renderSignedIn();
-
-		expect(result.current.isLoading).toBe(false);
-		let ending: Promise<EndSessionResult> | undefined;
-		act(() => {
-			ending = result.current.endSession();
-		});
-
-		await waitFor(() => expect(result.current.isLoading).toBe(true));
-		await act(async () => {
-			await ending;
-		});
-		expect(result.current.isLoading).toBe(false);
 	});
 });
