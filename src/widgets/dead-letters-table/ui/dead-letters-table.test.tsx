@@ -76,8 +76,9 @@ function answerRetries(...dead: Job[]) {
 }
 
 function rowOf(subject: Job): HTMLElement {
+	// jsdom puts a space between the visible type and the hidden text that follows it.
 	const link = screen.getByRole('link', {
-		name: subject.type === 'import.csv' ? 'Import' : 'AI enrichment',
+		name: subject.type === 'import.csv' ? /^Import ?,/ : /^AI enrichment ?,/,
 	});
 	const row = link.closest('tr');
 	if (row === null) throw new Error('The type link sits outside a row');
@@ -122,7 +123,9 @@ describe('DeadLettersTable: rows', () => {
 
 		const importRow = rowOf(imported);
 		expect(
-			within(importRow).getByRole('link', { name: 'Import' }),
+			within(importRow).getByRole('link', {
+				name: /^Import ?, failed 5 minutes ago$/,
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(imported.id));
 		expect(importRow).toHaveTextContent("Can't be fixed by retrying");
 		expect(importRow).toHaveTextContent(
@@ -301,7 +304,7 @@ describe('DeadLettersTable: retrying a row', () => {
 			<DeadLettersTable items={[first, second]} emptyState={NOTHING_FAILED} />,
 		);
 		const [firstRow, secondRow] = screen
-			.getAllByRole('link', { name: 'AI enrichment' })
+			.getAllByRole('link', { name: /^AI enrichment ?,/ })
 			.map((link) => link.closest('tr') as HTMLElement);
 
 		await user.click(

@@ -115,9 +115,10 @@ The browser tab reads "Jobs · Relay".
 | Ignored      | the address holds a filter value the dashboard doesn't know (mistyped) | the list shows as if that filter weren't there, and its filter reads **Any status** or **Any type**                                                                                                                                                                 |
 | Ignored      | the address asks for Mock job or Charge where test jobs are off        | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                         |
 
-**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each
-**View pipeline** names its row for them ("View pipeline for the Import job created 3 minutes
-ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
+**Retry** loads the list again. The table is announced to screen readers as "Jobs". Each job's
+type link adds its status and when it was created for them ("Import, Running, created 3 minutes
+ago"), and each **View pipeline** names its row ("View pipeline for the Import job created 3
+minutes ago"). After a filter change, what the list now shows is read out to them once it loads ("2 jobs
 shown, more to load.", "No jobs to show.").
 
 ## Known limitations

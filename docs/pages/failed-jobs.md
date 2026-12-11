@@ -175,9 +175,9 @@ The browser tab reads "Failed jobs · Relay".
 | Ignored             | the address holds a value the dashboard doesn't know, a date Relay wouldn't take (no seconds, 30 February, 24:00), or dates out of order | the list shows as if that value weren't there; a filter that can't be read reads **Any type** or stays empty; dates out of order show the message above                                                                                                                                  |
 | Ignored             | the address asks for Mock job or Charge where test jobs are off                                                                          | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                                              |
 
-The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's
-**Retry**, **Start over** and **View pipeline** name its job for them ("Retry the Import job that
-failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
+The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's type
+link adds when it failed for them ("Import, failed 5 minutes ago"), and its **Retry**, **Start
+over** and **View pipeline** name its job ("Retry the Import job that failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
 once it loads ("1 failed job shown.", "No failed jobs to show."). When **Clear filters** goes away
 while it has the keyboard focus, focus moves to the nearest control still on the page.
 

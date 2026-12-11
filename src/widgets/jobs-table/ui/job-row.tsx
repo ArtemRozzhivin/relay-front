@@ -7,6 +7,7 @@ import {
 	type Job,
 	JobProgressBar,
 	JobStatusBadge,
+	jobStatusView,
 	JobTypeLabel,
 	jobTypeLabel,
 } from '@/entities/job';
@@ -27,7 +28,7 @@ const MIDDLE_BUTTON = 1;
 export function JobRow({ job }: JobRowProps): JSX.Element {
 	const jobLinkRef = useRef<HTMLAnchorElement>(null);
 	const href = ROUTING_PATH.JOB_DETAILS(job.id);
-	// The hidden link text below says how long ago too.
+	// The links' hidden text below says how long ago too.
 	useNow(RELATIVE_TIME_REFRESH_MS);
 
 	const openJob = (event: MouseEvent<HTMLTableRowElement>): void => {
@@ -61,6 +62,9 @@ export function JobRow({ job }: JobRowProps): JSX.Element {
 			<TableCell>
 				<TextLink ref={jobLinkRef} href={href} underline="hover">
 					<JobTypeLabel type={job.type} className="text-primary-text" />
+					<span className="sr-only">
+						{`, ${jobStatusView(job).label}, created ${formatRelativeTime(job.createdAt)}`}
+					</span>
 				</TextLink>
 			</TableCell>
 			<TableCell>

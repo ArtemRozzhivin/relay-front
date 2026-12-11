@@ -118,7 +118,7 @@ describe('JobsTable', () => {
 			'Pipeline',
 		]);
 		expect(cellsOf(row)).toStrictEqual([
-			'Mock job',
+			'Mock job, Running, created 3 minutes ago',
 			'Running',
 			'1 of 3',
 			'1 of 5',
@@ -194,24 +194,36 @@ describe('JobsTable', () => {
 		expect(within(row).getByText('13 minutes ago')).toBeInTheDocument();
 		expect(
 			within(row).getByRole('link', {
+				name: /^Import ?, Waiting, created 13 minutes ago$/,
+			}),
+		).toBeInTheDocument();
+		expect(
+			within(row).getByRole('link', {
 				name: 'View pipeline for the Import job created 13 minutes ago',
 			}),
 		).toBeInTheDocument();
 	});
 
-	it('WHEN a page loads THEN each row links to its job details (JOBS-03)', async () => {
-		const [first, second] = [job({ type: 'MOCK' }), job({ type: 'CHARGE' })];
+	it('WHEN a page loads THEN each row links to its job details, named for screen readers by its type, status and when it was created (JOBS-03)', async () => {
+		const [first, second] = [
+			job({ type: 'MOCK', status: 'RUNNING', createdAt: minutesAgo(3) }),
+			job({ type: 'CHARGE', status: 'SUCCEEDED', createdAt: minutesAgo(5) }),
+		];
 		answerJobs({ first: { items: [first, second], next: null } });
 
 		renderTable();
 
+		// jsdom puts a space between the visible type and the hidden text that follows it.
 		expect(
-			await screen.findByRole('link', { name: 'Mock job' }),
+			await screen.findByRole('link', {
+				name: /^Mock job ?, Running, created 3 minutes ago$/,
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(first.id));
-		expect(screen.getByRole('link', { name: 'Charge' })).toHaveAttribute(
-			'href',
-			ROUTING_PATH.JOB_DETAILS(second.id),
-		);
+		expect(
+			screen.getByRole('link', {
+				name: /^Charge ?, Done, created 5 minutes ago$/,
+			}),
+		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(second.id));
 	});
 
 	it('WHEN a cell outside the links is clicked THEN the row follows its job link', async () => {
@@ -220,7 +232,7 @@ describe('JobsTable', () => {
 		renderTable();
 		const row = await rowOf('Mock job');
 		const followed = clicksOn(
-			within(row).getByRole('link', { name: 'Mock job' }),
+			within(row).getByRole('link', { name: /^Mock job ?,/ }),
 		);
 
 		await user.click(within(row).getByText('1 of 5'));
@@ -278,7 +290,7 @@ describe('JobsTable', () => {
 		renderTable();
 		const row = await rowOf('Mock job');
 		const followed = clicksOn(
-			within(row).getByRole('link', { name: 'Mock job' }),
+			within(row).getByRole('link', { name: /^Mock job ?,/ }),
 		);
 		const selection = vi
 			.spyOn(window, 'getSelection')
@@ -319,7 +331,7 @@ describe('JobsTable', () => {
 		).toBeNull();
 
 		const jobFollowed = clicksOn(
-			within(pipelineRow).getByRole('link', { name: 'Import' }),
+			within(pipelineRow).getByRole('link', { name: /^Import ?,/ }),
 		);
 		const pipelineFollowed = clicksOn(pipelineLink);
 		await user.click(pipelineLink);
@@ -330,12 +342,14 @@ describe('JobsTable', () => {
 
 	it('WHEN Load more is clicked THEN the next page is asked with the cursor and its rows append in order (X-LIST-01)', async () => {
 		const user = userEvent.setup();
+		const [mock, charge, imported] = [
+			job({ type: 'MOCK' }),
+			job({ type: 'CHARGE' }),
+			job({ type: 'import.csv' }),
+		];
 		const searches = answerJobs({
-			first: {
-				items: [job({ type: 'MOCK' }), job({ type: 'CHARGE' })],
-				next: 'c1',
-			},
-			c1: { items: [job({ type: 'import.csv' })], next: null },
+			first: { items: [mock, charge], next: 'c1' },
+			c1: { items: [imported], next: null },
 		});
 		renderTable();
 		await screen.findByText('Mock job');
@@ -345,9 +359,11 @@ describe('JobsTable', () => {
 		await screen.findByText('Import');
 		expect(
 			screen
-				.getAllByRole('link', { name: /Mock job|Charge|Import/ })
-				.map((link) => link.textContent),
-		).toStrictEqual(['Mock job', 'Charge', 'Import']);
+				.getAllByRole('link', { name: /^(Mock job|Charge|Import) ?,/ })
+				.map((link) => link.getAttribute('href')),
+		).toStrictEqual(
+			[mock, charge, imported].map(({ id }) => ROUTING_PATH.JOB_DETAILS(id)),
+		);
 		expect(searches).toStrictEqual(['', '?cursor=c1']);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});

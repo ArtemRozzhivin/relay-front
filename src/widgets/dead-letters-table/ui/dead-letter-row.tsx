@@ -55,17 +55,16 @@ export function DeadLetterRow({
 }: DeadLetterRowProps): JSX.Element {
 	// The row's name for screen readers says how long ago it failed.
 	useNow(RELATIVE_TIME_REFRESH_MS);
-	const failedAgo =
-		job.finishedAt === null
-			? ''
-			: ` that failed ${formatRelativeTime(job.finishedAt)}`;
-	const rowName = `the ${jobTypeLabel(job.type)} job${failedAgo}`;
+	const failedWhen =
+		job.finishedAt === null ? '' : ` ${formatRelativeTime(job.finishedAt)}`;
+	const rowName = `the ${jobTypeLabel(job.type)} job${failedWhen === '' ? '' : ` that failed${failedWhen}`}`;
 
 	return (
 		<TableRow>
 			<TableCell className="align-top">
 				<TextLink href={ROUTING_PATH.JOB_DETAILS(job.id)} underline="hover">
 					<JobTypeLabel type={job.type} className="text-primary-text" />
+					<span className="sr-only">{`, failed${failedWhen}`}</span>
 				</TextLink>
 			</TableCell>
 			<TableCell className="max-w-md min-w-64 align-top whitespace-normal">
