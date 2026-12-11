@@ -23,6 +23,7 @@ export async function handleRefresh(
 
 	const refreshToken = readRefreshCookie(request);
 	if (!refreshToken) {
+		// No Set-Cookie: clearing a cookie this request didn't carry could erase one another tab's sign-in just set.
 		return sessionErrorResponse(
 			HTTP_STATUS_CODES.UNAUTHORIZED,
 			API_ERROR_CODES.INVALID_REFRESH_TOKEN,
@@ -41,7 +42,7 @@ export async function handleRefresh(
 		if (result.status === HTTP_STATUS_CODES.TOO_MANY_REQUESTS) {
 			return passedThroughErrorResponse(result);
 		}
-		return relayUnavailableResponse();
+		return relayUnavailableResponse(`Relay answered ${result.status}`);
 	}
 	if (result.kind === 'unavailable') return relayUnavailableResponse();
 
@@ -50,7 +51,9 @@ export async function handleRefresh(
 	const response =
 		accessToken && user
 			? signedInResponse({ accessToken, user })
-			: relayUnavailableResponse();
+			: relayUnavailableResponse(
+					'No user could be read from the new access token',
+				);
 
 	// The API has spent the old token: the new one is kept even when this answer is a 503.
 	setRefreshCookie(response, result.data.refreshToken);

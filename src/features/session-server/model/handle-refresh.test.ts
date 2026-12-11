@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	apiUrl,
@@ -60,6 +60,10 @@ function expectCookieCleared(response: Response, name = 'relay_rt') {
 	expect(setCookie).toContain('SameSite=lax');
 	expect(setCookie).toContain('Path=/');
 }
+
+beforeEach(() => {
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -256,19 +260,23 @@ describe('handleRefresh', () => {
 		[
 			'500 INTERNAL_ERROR',
 			() => fail(500, API_ERROR_CODES.INTERNAL_ERROR, 'Internal server error'),
+			'Relay answered 500',
 		],
 		[
 			'503 SERVICE_UNAVAILABLE',
 			() => fail(503, API_ERROR_CODES.SERVICE_UNAVAILABLE, 'Down'),
+			'Relay answered 503',
 		],
 		[
 			'400 VALIDATION_FAILED',
 			() => fail(400, API_ERROR_CODES.VALIDATION_FAILED, 'Invalid'),
+			'Relay answered 400',
 		],
-		['no answer', () => HttpResponse.error()],
+		['no answer', () => HttpResponse.error(), 'Relay gave no usable answer'],
 		[
 			"a proxy's HTML 502",
 			() => new HttpResponse('<html>502</html>', { status: 502 }),
+			'Relay gave no usable answer',
 		],
 		[
 			'a 200 without a refresh token',
@@ -278,21 +286,72 @@ describe('handleRefresh', () => {
 				);
 				return ok({ accessToken: 'a.b.c' });
 			},
+			'Relay gave no usable answer',
 		],
 	])(
-		'WHEN the API gives %s THEN 503 SERVICE_UNAVAILABLE and the cookie is kept',
-		async (_label, resolver) => {
+		'WHEN the API gives %s THEN 503 SERVICE_UNAVAILABLE saying so, and the cookie is kept',
+		async (_label, resolver, message) => {
 			answerRefresh(resolver);
 
 			const response = await handleRefresh(refreshRequest());
 
 			expect(response.status).toBe(503);
-			expect((await response.json()).error.code).toBe(
-				API_ERROR_CODES.SERVICE_UNAVAILABLE,
-			);
+			expect((await response.json()).error).toStrictEqual({
+				code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+				message,
+			});
 			expect(response.headers.get('set-cookie')).toBeNull();
 		},
 	);
+
+	it("WHEN the API answers an error the route doesn't pass on THEN Relay's code and requestId and the route's 503 are logged, never a token", async () => {
+		answerRefresh(() =>
+			fail(500, API_ERROR_CODES.INTERNAL_ERROR, 'Internal server error', {
+				requestId: 'api-request-3',
+			}),
+		);
+
+		const response = await handleRefresh(refreshRequest());
+
+		const body: ApiErrorResponse = await response.json();
+		expect(vi.mocked(console.warn).mock.calls).toStrictEqual([
+			[
+				'Relay auth error',
+				{ code: API_ERROR_CODES.INTERNAL_ERROR, requestId: 'api-request-3' },
+			],
+			[
+				'Session route error',
+				{
+					code: API_ERROR_CODES.SERVICE_UNAVAILABLE,
+					requestId: body.requestId,
+				},
+			],
+		]);
+		expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(
+			OLD_TOKEN,
+		);
+	});
+
+	it('WHEN there is no cookie THEN the 401 is logged with its code and the requestId it answered', async () => {
+		const response = await handleRefresh(refreshRequest({ cookie: null }));
+
+		const body: ApiErrorResponse = await response.json();
+		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(console.warn).toHaveBeenCalledWith('Session route error', {
+			code: API_ERROR_CODES.INVALID_REFRESH_TOKEN,
+			requestId: body.requestId,
+		});
+	});
+
+	it('WHEN the API renews the session THEN nothing is logged, so neither token can reach a log', async () => {
+		answerRefresh(() =>
+			ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+		);
+
+		await handleRefresh(refreshRequest());
+
+		expect(console.warn).not.toHaveBeenCalled();
+	});
 
 	it('WHEN the API does not answer within 10 s THEN 503 and the cookie is kept', async () => {
 		const realTimeout = AbortSignal.timeout.bind(AbortSignal);
@@ -320,7 +379,7 @@ describe('handleRefresh', () => {
 			'the handler must keep the new refresh token when the access token is left out',
 		],
 	])(
-		'WHEN the new access token %s THEN the new refresh token is still stored and the answer is 503',
+		'WHEN the new access token %s THEN the new refresh token is still stored and the answer is 503 saying no user could be read',
 		async (_label, accessToken, offContract) => {
 			if (offContract !== null) expectOffContractAnswer(offContract);
 			answerRefresh(() => ok({ accessToken, refreshToken: NEW_TOKEN }));
@@ -329,7 +388,11 @@ describe('handleRefresh', () => {
 
 			expect(response.status).toBe(503);
 			expect(response.cookies.get('relay_rt')?.value).toBe(NEW_TOKEN);
-			expect(JSON.stringify(await response.json())).not.toContain(NEW_TOKEN);
+			const body: ApiErrorResponse = await response.json();
+			expect(body.error.message).toBe(
+				'No user could be read from the new access token',
+			);
+			expect(JSON.stringify(body)).not.toContain(NEW_TOKEN);
 		},
 	);
 });

@@ -171,6 +171,44 @@ test.describe('Session', () => {
 		await expect(page).toHaveURL('/login');
 	});
 
+	test('WHEN the cookie is gone while a tab is still signed in from memory and a job row is clicked THEN the job page or sign-in opens, never a lasting loader', async ({
+		page,
+		context,
+		account,
+		relay,
+	}) => {
+		await relay.submitJob({
+			type: 'MOCK',
+			payload: { durationMs: 1000, steps: 1 },
+		});
+		await signIn(page, account);
+		await page.goto('/jobs');
+		const jobLink = page
+			.getByRole('table', { name: 'Jobs' })
+			.getByRole('link', { name: 'Mock job' });
+		await expect(jobLink).toBeVisible();
+		const otherTab = await context.newPage();
+		await otherTab.goto('/products');
+		await expect(
+			otherTab.getByRole('heading', { level: 1, name: 'Products' }),
+		).toBeVisible();
+
+		await context.clearCookies();
+		await otherTab.reload();
+		await expect(
+			otherTab.getByRole('heading', { level: 1, name: 'Sign in' }),
+		).toBeVisible();
+		await expect(otherTab).toHaveURL(/\/login\?next=%2Fproducts$/);
+
+		await jobLink.click();
+
+		await expect(
+			page
+				.getByRole('heading', { level: 1, name: 'Mock job' })
+				.or(page.getByRole('heading', { level: 1, name: 'Sign in' })),
+		).toBeVisible();
+	});
+
 	test('WHEN "Sign out (all devices)" is chosen THEN another device can no longer renew its session', async ({
 		page,
 		browser,

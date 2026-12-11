@@ -1,3 +1,4 @@
+export * from './log-session-error';
 export * from './refresh-cookie';
 export * from './request-body';
 export * from './same-origin';

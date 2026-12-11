@@ -11,15 +11,23 @@ import { fakeUuid } from '@/__tests__/fixtures';
 import { config, proxy } from '../../../../proxy';
 import { handleProxy } from './handle-proxy';
 
-function pageRequest(
+function requestWithMode(
 	path: string,
+	fetchMode: string | null,
 	cookie?: string,
 	cookieName = 'relay_rt',
 ): NextRequest {
 	const headers = new Headers();
+	if (fetchMode !== null) headers.set('Sec-Fetch-Mode', fetchMode);
 	if (cookie !== undefined) headers.set('Cookie', `${cookieName}=${cookie}`);
 	return new NextRequest(`${appUrl}${path}`, { headers });
 }
+
+const pageRequest = (
+	path: string,
+	cookie?: string,
+	cookieName?: string,
+): NextRequest => requestWithMode(path, 'navigate', cookie, cookieName);
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -74,6 +82,39 @@ describe('handleProxy', () => {
 
 		expect(response.headers.get('Location')).toBeNull();
 		expect(response.headers.get('x-middleware-next')).toBe('1');
+	});
+
+	it.each(['cors', 'no-cors', 'same-origin'])(
+		'WHEN a request without relay_rt is not a page load (Sec-Fetch-Mode %s) THEN it goes on and nothing is written',
+		(fetchMode) => {
+			const response = handleProxy(
+				requestWithMode(ROUTING_PATH.JOB_DETAILS(fakeUuid()), fetchMode),
+			);
+
+			expect(response.headers.get('Location')).toBeNull();
+			expect(response.headers.get('x-middleware-next')).toBe('1');
+			expect(response.headers.get('set-cookie')).toBeNull();
+		},
+	);
+
+	it('WHEN a page load without relay_rt has Sec-Fetch-Mode navigate THEN 307 to /login', () => {
+		const response = handleProxy(
+			requestWithMode(ROUTING_PATH.JOBS, 'navigate'),
+		);
+
+		expect(response.status).toBe(307);
+		expect(response.headers.get('Location')).toBe(
+			`${appUrl}/login?next=%2Fjobs`,
+		);
+	});
+
+	it('WHEN a request without relay_rt has no Sec-Fetch-Mode, as from an old browser THEN 307 to /login', () => {
+		const response = handleProxy(requestWithMode(ROUTING_PATH.JOBS, null));
+
+		expect(response.status).toBe(307);
+		expect(response.headers.get('Location')).toBe(
+			`${appUrl}/login?next=%2Fjobs`,
+		);
 	});
 
 	it('WHEN the root proxy runs THEN it delegates to handleProxy', () => {
