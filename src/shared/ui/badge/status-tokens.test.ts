@@ -5,9 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { BADGE_TONES } from './badge';
 
 const GLOBALS_CSS = path.resolve(process.cwd(), 'src/app/styles/globals.css');
+const SHARED_UI = path.resolve(process.cwd(), 'src/shared/ui');
 const AA_SMALL_TEXT = 4.5;
 const AA_NON_TEXT = 3;
 const SURFACES = ['--background', '--card', '--popover', '--muted'];
+// An invalid control draws its edge in --destructive-text, a checked one in --primary-text.
+const CONTROL_EDGES = [
+	'--control-border',
+	'--destructive-text',
+	'--primary-text',
+];
 const NON_TEXT_PAIRS: Array<[string, string]> = [
 	...[...SURFACES, '--accent'].map((surface): [string, string] => [
 		surface,
@@ -15,8 +22,20 @@ const NON_TEXT_PAIRS: Array<[string, string]> = [
 	]),
 	['--sidebar', '--sidebar-ring'],
 	['--sidebar-accent', '--sidebar-ring'],
-	...SURFACES.map((surface): [string, string] => [surface, '--control-border']),
+	...SURFACES.flatMap((surface) =>
+		CONTROL_EDGES.map((edge): [string, string] => [surface, edge]),
+	),
 ];
+const EDGED_CONTROLS = [
+	'input',
+	'textarea',
+	'select',
+	'checkbox',
+	'button',
+	'badge',
+];
+const STATE_EDGE_CLASS =
+	/(?:aria-invalid|data-checked):(?:[\w-]+:)*border-([\w/-]+)/g;
 
 type Tokens = Map<string, string>;
 type Rgb = [number, number, number];
@@ -205,6 +224,24 @@ describe('the status tones', () => {
 					`var(${name})`,
 				);
 			}
+		},
+	);
+});
+
+describe('the control edges', () => {
+	it.each(EDGED_CONTROLS)(
+		'WHEN %s marks a control invalid or checked THEN its edge is a guarded edge token, never a translucent one',
+		(control) => {
+			const source = readFileSync(
+				path.join(SHARED_UI, control, `${control}.tsx`),
+				'utf8',
+			);
+			const edges = [...source.matchAll(STATE_EDGE_CLASS)].map(
+				([, token]) => `--${token}`,
+			);
+
+			expect(edges).not.toHaveLength(0);
+			for (const edge of edges) expect(CONTROL_EDGES).toContain(edge);
 		},
 	);
 });

@@ -19,7 +19,9 @@
  *   and --ring follow the brand, so checkboxes, tabs and progress share the accent.
  * - Naming: --X is a fill and --X-foreground the text drawn on it. --X-text is that role's colour
  *   for text on page, card, popover and muted surfaces: a separate token because no single shade
- *   clears 4.5:1 both under white text and on zinc-950 (red-600 on zinc-950 is 4.2:1).
+ *   clears 4.5:1 both under white text and on zinc-950 (red-600 on zinc-950 is 4.2:1). Controls
+ *   draw their invalid edge in --destructive-text and their checked edge in --primary-text, since
+ *   the fills drop under 3:1 on dark surfaces (violet-600 on zinc-800 is 2.5:1).
  * - --status-*: seven visual tones for status badges (Badge `tone`). Tones are visual only: the
  *   entities decide which status gets which tone (QUEUED after ATTEMPT_FAILED → retrying, …).
  *   Close pairs (retrying / completed-with-errors, waiting / cancelled) are told apart by each
@@ -28,8 +30,9 @@
  * Contrast guard: src/shared/ui/badge/status-tokens.test.ts converts every fill and its
  * -foreground, every -text and --muted-foreground on each surface, and every status pair, in
  * :root and .dark, from OKLCH to sRGB and asserts at least 4.5:1 (WCAG AA, small text). It also
- * asserts at least 3:1 (non-text) for the focus ring and --control-border on every surface they
- * are drawn over. A pair that fails changes only the L of its oklch(), never hue or chroma, and
+ * asserts at least 3:1 (non-text) for the focus ring and the control edges (--control-border,
+ * --destructive-text, --primary-text) on every surface they are drawn over, and that the controls
+ * draw their invalid and checked edges with those tokens. A pair that fails changes only the L of its oklch(), never hue or chroma, and
  * is recorded here (R11).
  *
  * Lightness adjustments: none. Every pair passes with the shades as published.
