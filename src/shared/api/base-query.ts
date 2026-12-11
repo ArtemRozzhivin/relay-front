@@ -149,6 +149,7 @@ export const baseQuery: BaseQueryFn<
 	if (!needsReauth(args, first)) return finish(first);
 
 	const current = getAccessToken();
+	// The session ended while this request was out: refreshing now could sign a signed-out tab back in.
 	if (current === null) return finish(first);
 
 	// A refresh settled while this request was out: resend rather than spend the cookie again.

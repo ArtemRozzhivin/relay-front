@@ -1,4 +1,4 @@
 export * from './Provider';
 export * from './redirect-if-signed-in';
 export * from './require-session';
-// SessionGate and RealtimeProvider stay private: a second mount means a second start-up refresh or socket.
+// SessionGate and RealtimeProvider stay private: a second mount runs a second session runtime or opens a second socket.

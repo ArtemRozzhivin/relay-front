@@ -109,6 +109,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 	}
 
 	let status = selectSessionStatus(store.getState());
+	// The only cache reset for endings from the base query, the socket and a broadcast; it runs before React renders.
 	const stopStatus = store.subscribe(() => {
 		const next = selectSessionStatus(store.getState());
 		if (next === status) return;
