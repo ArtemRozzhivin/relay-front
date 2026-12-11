@@ -5,11 +5,18 @@ import { describe, expect, it } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { api, countJobEvent, countSocketConnect } from '@/shared/api';
+import {
+	api,
+	clearAccessToken,
+	countJobEvent,
+	countSocketConnect,
+	setAccessToken,
+} from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import {
+	fakeAccessToken,
 	fakeUuid,
 	FIXTURE_TIMES,
 	pipeline,
@@ -319,5 +326,48 @@ describe('getPipeline: job events and a first read', () => {
 		await waitFor(() => expect(cached()).toStrictEqual(failed));
 		expect(reads).toStrictEqual([running, running, failed]);
 		expect(skipped).toStrictEqual([]);
+	});
+});
+
+describe('an answer that lands after the session changed', () => {
+	function signOut(store: Store) {
+		clearAccessToken();
+		store.dispatch(api.util.resetApiState());
+	}
+
+	it('WHEN the user signs out while a start is out THEN its answer writes nothing and reads nothing', async () => {
+		setAccessToken(fakeAccessToken());
+		const store = makeStore();
+		const { answer, answered } = failedImport();
+		const post = holdRequests('post', API_ROUTES.PIPELINES.CREATE, answer);
+		const reads = answerReads(answered.id, [answered]);
+
+		const started = start(store);
+		await waitFor(() => expect(post.seen).toHaveLength(1));
+		countJobEvent();
+		signOut(store);
+		post.release();
+		await started;
+		await settle();
+
+		expect(cachedPipeline(store, answered.id)).toBeUndefined();
+		expect(reads).toHaveLength(0);
+	});
+
+	it('WHEN the user signs out while an overtaken first read is out THEN no read follows it', async () => {
+		setAccessToken(fakeAccessToken());
+		const store = makeStore();
+		const { running } = runningAndFailed();
+		const reads = answerReads(running.id, [running], () => {
+			countJobEvent();
+			signOut(store);
+		});
+
+		read(store, running.id);
+		await waitFor(() => expect(reads).toHaveLength(1));
+		await settle();
+
+		expect(reads).toHaveLength(1);
+		expect(cachedPipeline(store, running.id)).toBeUndefined();
 	});
 });

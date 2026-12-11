@@ -4,11 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeStore } from '@/app/store';
 
-import { api, countSocketConnect } from '@/shared/api';
+import {
+	api,
+	clearAccessToken,
+	countSocketConnect,
+	setAccessToken,
+} from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import {
+	fakeAccessToken,
 	FIXTURE_TIMES,
 	job,
 	jobError,
@@ -677,6 +683,57 @@ describe('events the record may have missed while the answer was out', () => {
 
 		expect(cachedJob(store, cancelled.id)).toStrictEqual(cancelled);
 		expect(reads).toHaveLength(0);
+	});
+});
+
+describe('an answer that lands after the session changed', () => {
+	function signOut(store: Store) {
+		clearAccessToken();
+		store.dispatch(api.util.resetApiState());
+	}
+
+	it('WHEN the user signs out while a cancel is out THEN its answer writes nothing and reads nothing', async () => {
+		setAccessToken(fakeAccessToken());
+		const store = makeStore();
+		const running = job({ status: 'RUNNING' });
+		const answer = { ...running, cancelRequested: true };
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(running.id),
+			running,
+		);
+
+		await answerAfter(
+			API_ROUTES.JOBS.CANCEL(running.id),
+			answer,
+			() => {
+				countSocketConnect();
+				signOut(store);
+			},
+			() => store.dispatch(jobApi.endpoints.cancelJob.initiate(running.id)),
+		);
+
+		expect(cachedJob(store, running.id)).toBeUndefined();
+		expect(reads).toHaveLength(0);
+	});
+
+	it('WHEN another account signs in while a retry is out THEN its answer writes nothing', async () => {
+		setAccessToken(fakeAccessToken());
+		const store = makeStore();
+		const dead = job({ status: 'DEAD_LETTERED' });
+		const answer = job({ id: dead.id, status: 'QUEUED', attempts: 0 });
+
+		await answerAfter(
+			API_ROUTES.JOBS.RETRY(dead.id),
+			answer,
+			() => {
+				signOut(store);
+				setAccessToken(fakeAccessToken({ sub: 'another-user' }));
+			},
+			() => store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id })),
+		);
+
+		expect(cachedJob(store, dead.id)).toBeUndefined();
 	});
 });
 

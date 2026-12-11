@@ -293,6 +293,10 @@ rule the older answer would stay on screen for good, with no request to correct 
   entry keeps the entry's `requestId`, and a read's answer is taken when its `requestId` matches.
   The write leaves the entry fulfilled, so the new read isn't skipped, and its new `requestId`
   makes RTK drop the older read's answer. The answer shows meanwhile.
+- **Another session → nothing.** An answer whose session ended while it was out (a sign-out, or a
+  refresh into another account) writes nothing and reads nothing: `resetApiState` aborts every
+  running request (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2232-2239`), so
+  the handler gets a failure. The same goes for a `startPipeline` answer and a pipeline's re-reads.
 - **Bounded.** At most 2000 jobs, above the largest burst the API sends at once (a bulk retry
   publishes one event per job, up to 1000: `relay-api/src/jobs/jobs.schema.ts:233`,
   `relay-api/src/jobs/api/jobs.service.ts:367`), each for a minute of `performance.now()`, which a
