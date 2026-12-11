@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useStore } from 'react-redux';
 import type { Dispatch, Store } from '@reduxjs/toolkit';
 
@@ -9,7 +9,7 @@ import {
 	broadcastSignedOut,
 	clearAccessToken,
 	getAccessToken,
-	withSessionLock,
+	withSessionLockOrWithout,
 } from '@/shared/api';
 import { HTTP_STATUS_CODES } from '@/shared/config';
 
@@ -24,7 +24,6 @@ export type EndSessionResult = { cookieCleared: boolean; revoked: boolean };
 
 export interface UseEndSessionReturn {
 	endSession: () => Promise<EndSessionResult>;
-	isLoading: boolean;
 }
 
 type SessionStore = Store<WithSessionState>;
@@ -62,19 +61,12 @@ async function signOutHere(store: SessionStore): Promise<EndSessionResult> {
 
 export function useEndSession(): UseEndSessionReturn {
 	const store = useStore<WithSessionState>();
-	const [isLoading, setIsLoading] = useState(false);
 
-	const endSession = useCallback(async (): Promise<EndSessionResult> => {
-		setIsLoading(true);
-		try {
-			return await withSessionLock(() => signOutHere(store));
-		} catch {
-			// The lock itself failed: revoking without it is a smaller risk than leaving the cookie live.
-			return await signOutHere(store);
-		} finally {
-			setIsLoading(false);
-		}
-	}, [store]);
+	const endSession = useCallback(
+		// When the lock fails, revoking without it is a smaller risk than leaving the cookie live.
+		() => withSessionLockOrWithout(() => signOutHere(store)),
+		[store],
+	);
 
-	return { endSession, isLoading };
+	return { endSession };
 }

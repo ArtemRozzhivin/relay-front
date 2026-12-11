@@ -10,4 +10,8 @@ export {
 	subscribeSignedOutBroadcast,
 } from './session-channel';
 export * from './session-events';
-export { SESSION_LOCK_NAME, withSessionLock } from './session-lock';
+export {
+	SESSION_LOCK_NAME,
+	withSessionLock,
+	withSessionLockOrWithout,
+} from './session-lock';

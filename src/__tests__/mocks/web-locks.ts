@@ -30,9 +30,9 @@ export class FakeLockManager implements LockManager {
 				: maybeCallback;
 
 		if (!callback) throw new TypeError('FakeLockManager: no callback');
-		if (options.mode === 'shared' || options.steal || options.signal) {
+		if (options.mode === 'shared' || options.steal) {
 			throw new Error(
-				'FakeLockManager supports exclusive locks only (no shared, steal or signal)',
+				'FakeLockManager supports exclusive locks only (no shared or steal)',
 			);
 		}
 
@@ -42,7 +42,7 @@ export class FakeLockManager implements LockManager {
 			return await callback(null);
 		}
 
-		await this.acquire(name);
+		await this.acquire(name, options.signal);
 		try {
 			return await callback({ name, mode: 'exclusive' });
 		} finally {
@@ -63,15 +63,31 @@ export class FakeLockManager implements LockManager {
 		return this.held.has(name) || (this.queues.get(name)?.length ?? 0) > 0;
 	}
 
-	private acquire(name: string): Promise<void> {
+	private acquire(name: string, signal?: AbortSignal): Promise<void> {
+		if (signal?.aborted) return Promise.reject(signal.reason);
 		if (!this.isTaken(name)) {
 			this.held.add(name);
 			return Promise.resolve();
 		}
 
-		return new Promise<void>((resolve) => {
+		return new Promise<void>((resolve, reject) => {
 			const queue = this.queues.get(name) ?? [];
-			queue.push({ resolve });
+			// As in browsers, the signal only cancels a wait: once granted, it changes nothing.
+			const onAbort = () => {
+				const at = queue.indexOf(waiter);
+				if (at === -1) return;
+				queue.splice(at, 1);
+				if (queue.length === 0) this.queues.delete(name);
+				reject(signal?.reason);
+			};
+			const waiter: Waiter = {
+				resolve: () => {
+					signal?.removeEventListener('abort', onAbort);
+					resolve();
+				},
+			};
+			signal?.addEventListener('abort', onAbort, { once: true });
+			queue.push(waiter);
 			this.queues.set(name, queue);
 		});
 	}

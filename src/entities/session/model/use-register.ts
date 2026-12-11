@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 
 import { getRelayError } from '@/shared/api';
@@ -20,39 +20,32 @@ export type RegisterResult =
 
 export interface UseRegisterReturn {
 	register: (credentials: RegisterRequest) => Promise<RegisterResult>;
-	isLoading: boolean;
 }
 
 export function useRegister(): UseRegisterReturn {
 	const dispatch = useDispatch();
 	const [mutate] = useRegisterMutation();
 	const { signIn } = useSignIn();
-	const [isLoading, setIsLoading] = useState(false);
 
 	const register = useCallback(
 		async (credentials: RegisterRequest): Promise<RegisterResult> => {
-			setIsLoading(true);
-			try {
-				const failed = await mutate(credentials)
-					.unwrap()
-					.then(
-						() => null,
-						(caught: unknown) => getRelayError(caught),
-					);
-				if (failed) return { ok: false, step: 'register', error: failed };
+			const failed = await mutate(credentials)
+				.unwrap()
+				.then(
+					() => null,
+					(caught: unknown) => getRelayError(caught),
+				);
+			if (failed) return { ok: false, step: 'register', error: failed };
 
-				dispatch(emailRemembered(credentials.email));
+			dispatch(emailRemembered(credentials.email));
 
-				const session = await signIn(credentials);
-				return session.ok
-					? session
-					: { ok: false, step: 'sign-in', error: session.error };
-			} finally {
-				setIsLoading(false);
-			}
+			const session = await signIn(credentials);
+			return session.ok
+				? session
+				: { ok: false, step: 'sign-in', error: session.error };
 		},
 		[dispatch, mutate, signIn],
 	);
 
-	return { register, isLoading };
+	return { register };
 }

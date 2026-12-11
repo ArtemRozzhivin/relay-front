@@ -9,17 +9,17 @@ import {
 import {
 	api,
 	clearAccessToken,
+	endSessionHere,
 	getAccessToken,
 	getAccessTokenLifetimeMs,
 	refreshSession,
-	sessionEnded,
 	subscribeAccessToken,
 	subscribeSignedOutBroadcast,
 } from '@/shared/api';
 import { REFRESH_RETRY_MS } from '@/shared/config';
+import { authUserFromToken } from '@/shared/lib';
 
 import { proactiveRefreshDelay } from './proactive-refresh-delay';
-import { viewerFromToken } from './viewer-from-token';
 
 export type SessionRuntime = {
 	adoptHeldToken: () => void;
@@ -54,8 +54,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 		if (stopped) return;
 
 		if (outcome === 'signed-out') {
-			clearAccessToken();
-			store.dispatch(sessionEnded({ reason: 'expired' }));
+			endSessionHere(store.dispatch, 'expired');
 			return;
 		}
 		if (
@@ -78,7 +77,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 			return;
 		}
 
-		const viewer = viewerFromToken(token);
+		const viewer = authUserFromToken(token);
 		const current = selectViewer(store.getState());
 		// A token we can't attribute may be another account's: its cache must not stay beside it.
 		if (
@@ -110,6 +109,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 	}
 
 	let status = selectSessionStatus(store.getState());
+	// The only cache reset for endings from the base query, the socket and a broadcast; it runs before React renders.
 	const stopStatus = store.subscribe(() => {
 		const next = selectSessionStatus(store.getState());
 		if (next === status) return;
@@ -123,8 +123,7 @@ export function startSessionRuntime(store: AppStore): SessionRuntime {
 	const stopToken = subscribeAccessToken(adopt);
 
 	const stopBroadcast = subscribeSignedOutBroadcast(() => {
-		clearAccessToken();
-		store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' }));
+		endSessionHere(store.dispatch, 'signed-out-elsewhere');
 	});
 
 	document.addEventListener('visibilitychange', onVisibilityChange);

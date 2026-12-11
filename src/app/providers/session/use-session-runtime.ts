@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useStore } from 'react-redux';
 
-import type { AppStore } from '@/app/store';
+import { type AppStore, useAppStore } from '@/app/store';
 
 import {
 	selectSessionStatus,
@@ -20,8 +19,6 @@ import {
 	retryStartupRefresh,
 	type StartupAnswer,
 } from './startup-refresh';
-
-const useAppStore = useStore.withTypes<AppStore>();
 
 export type StartupPhase = 'pending' | 'retrying' | 'settled';
 

@@ -1,8 +1,8 @@
-import { createAction } from '@reduxjs/toolkit';
+import { createAction, type Dispatch } from '@reduxjs/toolkit';
 
-import type { AuthUser, SignedIn } from '@/shared/types';
+import type { SignedIn } from '@/shared/types';
 
-export type { AuthUser, SignedIn };
+import { clearAccessToken } from './access-token';
 
 export type RefreshResult = SignedIn | 'signed-out' | 'unavailable';
 
@@ -13,3 +13,11 @@ export type SessionEndedPayload = { reason: SessionEndReason };
 export const sessionEnded = createAction<SessionEndedPayload>(
 	'session/sessionEnded',
 );
+
+export function endSessionHere(
+	dispatch: Dispatch,
+	reason: SessionEndReason,
+): void {
+	clearAccessToken();
+	dispatch(sessionEnded({ reason }));
+}

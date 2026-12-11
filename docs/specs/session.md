@@ -53,7 +53,15 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 2. The browser `POST`s `{ email, password }` to `/api/session/login` (`SESSION_ROUTES.LOGIN`), same
    origin. Never to the API directly. The request has a deadline, `REFRESH_CLIENT_TIMEOUT_MS`
    (15 s), above the handler's own 10 s on the API. No answer by then reads as no answer: "Can't
-   reach Relay. Check your connection."
+   reach Relay. Check your connection." The request runs inside the `relay-refresh` lock
+   (`withSessionLockOrWithout`), waiting for it at most `SIGN_IN_LOCK_WAIT_MS` (15 s); past that,
+   or if the lock manager refuses, it goes without the lock. _Why the lock: the refresh handler
+   clears the cookie by name when the API answers `401`, so a refresh in another tab with a cookie
+   revoked elsewhere, answered after this sign-in's `Set-Cookie`, would erase the new cookie. Why
+   the bound: every holder gives the lock up within its own deadline (a refresh 15 s, a sign-out
+   35 s), so only a stuck tab (paused in a debugger, its script hung) holds it longer, and a
+   sign-in must not hang behind it._ The wait bounds only the cross-tab lock: without
+   `navigator.locks` only this tab's own holders queue, each with its own deadline.
 3. The handler checks `Origin`, calls API `POST /auth/login`, stores the refresh token in the
    refresh cookie and answers `200 { accessToken, user }` ([the handlers](#the-route-handlers)).
 4. The browser puts the access token in the token holder and dispatches `signedIn` with the full
@@ -155,7 +163,12 @@ The re-auth in the base query (`src/shared/api/base-query.ts`, F1.7):
 4. **`'signed-out'`** → clear the token, dispatch `sessionEnded({ reason: 'expired' })`; the request
    fails.
 5. **`'unavailable'`** → the request fails as a network-kind error ("Can't reach Relay. Check your
-   connection."); the user stays signed in.
+   connection."); the user stays signed in. For `REFRESH_RETRY_MS` (15 s) after any refresh
+   answered `'unavailable'`, a `401` here doesn't refresh: `refreshSession({ backOff: true })`
+   resolves `'unavailable'` at once, with no request, and the request fails the same way. A
+   refresh in flight is still shared. The proactive timer, **Retry** and the socket keep their own
+   schedules. _Why: live updates refetch about once a second, and a refresh per refetch would keep
+   the refresh budget every user shares at `429`._
 6. Never refresh on another code (`INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`,
    `API_KEY_NOT_ALLOWED`, …) or another status. The session routes don't go through the base query.
 
@@ -183,7 +196,8 @@ The re-auth in the base query (`src/shared/api/base-query.ts`, F1.7):
   cases](#failure--edge-cases)).
 - Callers: start-up, the proactive timer, the base query, the socket's `connect_error
 'unauthorized'` ([`realtime.md`](realtime.md)) and **Retry** on "Can't reach Relay". Sign-out
-  doesn't call it, but runs inside the same lock ([§7](#7-sign-out-all-devices)).
+  and sign-in don't call it, but run inside the same lock ([§7](#7-sign-out-all-devices),
+  [§1](#1-sign-in-login)).
 
 ```mermaid
 sequenceDiagram
@@ -231,12 +245,15 @@ of [§6](#6-one-refresh-at-a-time-in-every-tab):
 
 Then go to `/login`. Steps 2–6 run even when step 1 fails or never answers: this browser is signed
 out either way (SESSION-16). The logout request has its own deadline, `SIGN_OUT_CLIENT_TIMEOUT_MS`
-(45 s, three times the refresh deadline): the handler may call the API three times in a row
-(logout, refresh, logout, 10 s each), and a request cut short never reads its `Set-Cookie`, so the
-cookie would survive the sign-out. The token is read inside the lock, so a refresh that just
-finished lends its new token. If the lock itself can't be had (the lock manager rejects), the same
-steps run without it, the logout call included: revoking without the lock is a smaller risk than
-leaving the cookie live.
+(35 s: three handler calls to the API, 10 s each, plus 5 s): the handler may call the API three
+times in a row (logout, refresh, logout), and a request cut short never reads its `Set-Cookie`, so
+the cookie would survive the sign-out. The token is read inside the lock, so a refresh that just
+finished lends its new token. If the lock itself can't be had (the lock manager rejects before
+granting it), the same steps run without it, the logout call included: revoking without the lock is
+a smaller risk than leaving the cookie live (`withSessionLockOrWithout`). Once the steps have
+started under the lock they never run a second time, whatever fails after that: the run's own
+outcome stands, or `endSession()` rejects with its error. A second run would send a token-less
+logout and report a `revoked: false` that isn't true.
 
 `endSession()` resolves `{ cookieCleared, revoked }`. `cookieCleared` is `true` only when the
 logout handler answered `2xx`, which it does only after clearing the cookie. Another status, no
@@ -305,7 +322,17 @@ path>`, no message (the user did it themselves).
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
   `router.replace(withReturnPath('/login', pathname + search))` (SHELL-07).
 - **`RedirectIfSignedIn`** (`/login`, `/register`): status `signed-in` →
-  `router.replace(safeReturnPath(next))` (AUTH-11).
+  `router.replace(safeReturnPath(next))` (AUTH-11). When it mounts already signed in and `next` is
+  a safe return path (`safeReturnPath(next) === next`), it first calls `refreshSession()` once:
+  `'signed-out'` ends the session (`endSessionHere`, `expired`), so the form shows with "Your
+  session has ended. Please sign in again." and nothing is replaced; a session or `'unavailable'`
+  goes on to `next`. A status that turns `signed-in` on the page (a sign-in), no `next`, or an
+  unsafe one replaces at once. _Why: the proxy sends a tab there with a `next` when the request
+  carried no cookie, which a tab signed in from memory can meet (a sign-out of all devices whose
+  refresh `401` cleared the cookie in another tab, cleared site data, a refused cookie). Replacing
+  to `next` would be sent straight back with the same `next`, the effect would never run again,
+  and the loader would stay until the next refresh or a reload. A page load of `/login?next=…`
+  with a live cookie pays one more refresh for it._
 - The real check is the start-up refresh: a cookie that exists but is dead passes the proxy and is
   caught in [§3](#3-start-up-every-page-load-once-per-tab). The refresh handler clears it, so the
   next visit is redirected by the proxy.
@@ -340,9 +367,12 @@ This repo's own API, under `/app/api/session/`. Each route file only re-exports 
   `403 FORBIDDEN`, no API call (SESSION-06).
   Browsers send `Origin` on every `POST`, so refusing a missing one costs the app nothing.
 - API calls: `fetch` to `NEXT_PUBLIC_API_URL` + the `/auth/*` path, `Content-Type:
-application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`; the value lives in the
-  slice's `config`). _Why 10 s: long enough for an Argon2 check under load, short enough that a hung
-  API doesn't hold the `relay-refresh` lock, and every tab with it._
+application/json`, no cookies, aborted after 10 s (`AbortSignal.timeout`). The value,
+  `RELAY_AUTH_TIMEOUT_MS`, lives in `src/shared/config/session-timeouts.ts` with the browser
+  deadlines derived from it: each is the handler's worst case plus 5 s, so a responsive handler
+  always answers before the browser gives up (a test fails if one drops below). _Why 10 s: long
+  enough for an Argon2 check under load, short enough that a hung API doesn't hold the
+  `relay-refresh` lock, and every tab with it._
 - What an API error becomes is in each handler's own table, not shared: Login passes a Relay
   envelope through unchanged (status, body, and `Retry-After` when present: SESSION-02); Refresh
   passes `401` and `429` through and answers `503` for anything else; Logout passes no error on
@@ -468,7 +498,7 @@ stateDiagram-v2
 - The refresh token lives only in the refresh cookie (`relay_rt`, `__Host-relay_rt` in production),
   and in a handler's memory during one call.
 - Every refresh in the browser runs under the `relay-refresh` lock, and within a tab callers share
-  one promise. The server-side refresh inside logout runs while the client holds the same lock.
+  one promise. Sign-out and sign-in run under it too; a sign-in waits for it at most 15 s. The server-side refresh inside logout runs while the client holds the same lock.
 - A handler that received a new refresh token from the API sets the cookie before any later step
   that can fail.
 - Only a `401` from the refresh handler ends a session. Its `429` and `503` mean "try again
@@ -536,14 +566,17 @@ the feature that shows it.
 | `sessionStorage` throws (private mode, a full quota, blocked storage)                                                                | The kind stays in the page's memory only; nothing is thrown                                                                                                                                                                                                                                                   | The warning, unless the page reloaded before it could show                                         |
 | Two sign-out controls clicked at once (the user menu and the account page's button)                                                  | One sign-out per tab: the second click is ignored while the first runs, so no token-less logout follows the first                                                                                                                                                                                             | Both read "Signing out…"; one outcome, one warning at most                                         |
 | The logout handler answers `200 { revoked: false }`: the API was down, refused or limited it, or the retry failed                    | This browser is signed out and its cookie cleared, but every other device keeps its refresh token. `endSession()` resolves `{ cookieCleared: true, revoked: false }`. Signing in and out again revokes them once the API answers                                                                              | `/login` and the `revoked: false` copy ([Copy](#copy))                                             |
-| The lock manager rejects at sign-out                                                                                                 | The logout call and steps 2–6 run without the lock; `cookieCleared` and `revoked` follow the logout's answer. A refresh in another tab may race it                                                                                                                                                            | `/login`; the `cookieCleared: false` or `revoked: false` copy, as the answer says                  |
+| The lock manager rejects at sign-out before granting the lock                                                                        | The logout call and steps 2–6 run without the lock; `cookieCleared` and `revoked` follow the logout's answer. A refresh in another tab may race it                                                                                                                                                            | `/login`; the `cookieCleared: false` or `revoked: false` copy, as the answer says                  |
+| The lock fails, or a step throws, after the sign-out started under the lock                                                          | Nothing runs again: no second logout, no second broadcast. A lock failure after the steps leaves their outcome as the result; a step that throws makes `endSession()` reject with its error                                                                                                                   | `/login`, with the outcome's copy, if any                                                          |
 | Sign-out clicked in tab B while tab A runs one, and A's broadcast lands in B before B gets the lock                                  | B holds no token and is `signed-out-elsewhere`: nothing is sent and `endSession()` resolves `{ cookieCleared: true, revoked: true }`. A reports its own outcome. Had the grant landed first, B's logout carries its still-valid token and gets `204`                                                          | In B, `/login` with no warning                                                                     |
 | Sign-out clicked while a refresh's `401` ends the session (`expired`) before the lock is granted                                     | The logout goes without a token; the cookie is already cleared, so the handler answers `200 { revoked: false }`. The warning is true: nothing was revoked                                                                                                                                                     | `/login` and the `revoked: false` copy                                                             |
 | A refresh queued behind this tab's sign-out, and the logout never reached the server                                                 | Accepted. The refresh runs once the lock is free, finds the cookie live, and its token signs the tab back in. The `cookieCleared: false` copy has already told the user to sign out again                                                                                                                     | The copy, then signed in again                                                                     |
-| Sign-in in tab B while tab A runs "Sign out (all devices)"                                                                           | Accepted. B may end signed out by A's broadcast, or A's clearing `Set-Cookie` may land after B's login cookie, so B's next refresh finds no cookie                                                                                                                                                            | In B, the sign-in page, now or at the next refresh. Sign in again                                  |
+| Sign-in in tab B while tab A runs "Sign out (all devices)"                                                                           | Accepted. B's sign-in waits for A's sign-out under the lock, at most 15 s, so A's clearing `Set-Cookie` lands before B's login cookie unless A's logout runs longer. B may still end signed out by A's broadcast, or, past the wait, find no cookie at its next refresh                                       | In B, the sign-in page, now or at the next refresh. Sign in again                                  |
+| Sign-in in tab B while tab A refreshes with a cookie revoked elsewhere                                                               | B's sign-in waits for A's refresh under the lock: A's `401` clears the old cookie first, then B's login sets the new one. A ends `expired`; B, and A after a reload, are signed in                                                                                                                            | In B, the page it signed in for                                                                    |
+| Sign-in while a stuck tab holds the lock (paused in a debugger, its script hung)                                                     | After `SIGN_IN_LOCK_WAIT_MS` (15 s) the sign-in goes without the lock                                                                                                                                                                                                                                         | "Signing in…" up to 15 s longer, then signed in                                                    |
 | API down at start-up, with a cookie                                                                                                  | `503` → `'unavailable'` → full page with Retry; Retry calls `refreshSession()` again                                                                                                                                                                                                                          | "Can't reach Relay. Check your connection." and Retry                                              |
 | API down at start-up, no cookie                                                                                                      | The refresh handler answers `401` without calling the API: the form shows; signing in then gets `503`                                                                                                                                                                                                         | The sign-in page; on submit, "Can't reach Relay. Check your connection."                           |
-| API down mid-session                                                                                                                 | Refreshes give `'unavailable'`; still signed in; proactive retry every 15 s while the token is valid; requests fail as network errors                                                                                                                                                                         | "Can't reach Relay. Check your connection." in each failing view, with Retry                       |
+| API down mid-session                                                                                                                 | Refreshes give `'unavailable'`; still signed in; proactive retry every 15 s while the token is valid; requests fail as network errors. A request's `401` within 15 s of the last `'unavailable'` fails at once, without a refresh, so refetches can't spend the refresh budget                                | "Can't reach Relay. Check your connection." in each failing view, with Retry                       |
 | `429` from the refresh handler (60 a minute per address; deployed, every user shares the Next server's address: M11)                 | `'unavailable'`, never signed out                                                                                                                                                                                                                                                                             | At start-up the "Can't reach Relay" page; mid-session the network copy                             |
 | `429` on sign-in (10 a minute per address)                                                                                           | The `Retry-After` countdown; the button ignores presses until it ends (AUTH-04)                                                                                                                                                                                                                               | "Too many requests — try again in {N} s."                                                          |
 | Register `201`, then the sign-in gets `429` or `503`                                                                                 | `/login?next=…`, email prefilled; nothing retried automatically (AUTH-09)                                                                                                                                                                                                                                     | "Your account is ready. Sign in to continue."                                                      |
@@ -571,6 +604,7 @@ the feature that shows it.
 | The browser's clock is off from the API's, ahead or behind, by any amount                                                            | No effect: timers and "still valid" count the token's lifetime from its receipt on this clock, and never compare `exp` with it. One refresh per lifetime, as usual                                                                                                                                            | Nothing                                                                                            |
 | A dead cookie (revoked or expired) on a dashboard URL                                                                                | The proxy lets it through; start-up gets `'signed-out'`; the handler cleared the cookie, so the next visit is redirected by the proxy                                                                                                                                                                         | The loader, then the sign-in page                                                                  |
 | The cookie is gone while a tab is still signed in from memory (another tab's refresh got `401`, site cookies cleared)                | A click inside the app is a client navigation: its RSC fetch isn't a page load, so the proxy lets it through and `RequireSession` keeps the page. Requests work with the token in memory until the next refresh finds no cookie (`401` → `expired`). A reload is a page load, sent to `/login`                | The page; at the next refresh "Your session has ended. Please sign in again."                      |
+| A tab signed in from memory, its cookie gone, is sent by the proxy to `/login?next=…`                                                | `RedirectIfSignedIn` mounts signed in with that `next` and refreshes once: no cookie → `401` → `'signed-out'` → `sessionEnded({ reason: 'expired' })`. It never replaces back to `next`                                                                                                                       | The loader, then "Your session has ended. Please sign in again."                                   |
 | `next=//evil.com`, `next=/\evil.com`, `next=/%09/evil.com`, `next=https://evil.com`, `next=/api/session/logout`, `next=/.//evil.com` | `safeReturnPath` gives `/`                                                                                                                                                                                                                                                                                    | The overview after sign-in                                                                         |
 | `Origin` missing or foreign on a handler                                                                                             | `403 FORBIDDEN`, no API call. The app's own pages never trigger it                                                                                                                                                                                                                                            | Sign-in: "Something went wrong. Reference: {requestId}"                                            |
 | A production build served over plain HTTP on a host other than `localhost`                                                           | The `Secure` cookie is refused and Web Locks are missing: signed in until the next reload. Deployed means HTTPS ([`integration.md` §5](../relay/integration.md#5-deployment))                                                                                                                                 | The sign-in page after every reload                                                                |
@@ -662,12 +696,20 @@ commit the line numbers below point into:
 - **Code:**
   - `src/shared/types` — `AuthUser`, `SignedIn` (C1, F1.2); server-safe, so the handlers use them.
   - `src/shared/config/session-routes.ts` — `SESSION_ROUTES` (C2, F1.1, L12);
-    `src/shared/config/realtime.ts` — `PROACTIVE_REFRESH_LEAD_MS`, `REFRESH_RETRY_MS` (C3, F1.1), `REFRESH_CLIENT_TIMEOUT_MS` (F1.7), `SIGN_OUT_CLIENT_TIMEOUT_MS` (F2.2).
+    `src/shared/config/realtime.ts` — `PROACTIVE_REFRESH_LEAD_MS`, `REFRESH_RETRY_MS` (C3, F1.1);
+    `src/shared/config/session-timeouts.ts` — the handlers' `RELAY_AUTH_TIMEOUT_MS` (10 s) and the
+    browser deadlines derived from it, `REFRESH_CLIENT_TIMEOUT_MS` (15 s, sign-in, refresh and
+    register) and `SIGN_OUT_CLIENT_TIMEOUT_MS` (35 s).
   - `src/shared/api/session/**` — the token holder, `refreshSession`, `withSessionLock`, the channel,
-    `sessionEnded`, `RefreshResult` (C7, F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
+    `sessionEnded`, `endSessionHere` (clear the holder, then `sessionEnded`), `RefreshResult` (C7,
+    F1.2, F1.7); `src/shared/api/base-query.ts` — Bearer and
     re-auth (C4, F1.7).
   - `src/shared/lib/{url,jwt,validation}` — `safeReturnPath`, `withReturnPath`, `withSafeReturnPath`,
-    `decodeJwtPayload`, `emailSchema`, `passwordSchema` (C9, F1.2).
+    `decodeJwtPayload`, `emailSchema`, `passwordSchema` (C9, F1.2); `jwt/claims.ts` — `authUserFromToken` (`{ id: sub, email, role }`,
+    or `null` when a claim is missing or the role isn't `USER` or `ADMIN`) and `readNumericClaim`,
+    used by the browser's runtime and the refresh handler alike; `auth/signed-in.ts` — `readSignedIn`,
+    the one reader of a `{ accessToken, user }` body (the role checked with `isAuthRole`, the user
+    kept as sent), used by `refreshSession`, the sign-in client and the login handler.
   - `src/entities/session` — the slice (F1.5); `api/session.ts` (`register`),
     `api/session-route-client.ts` (`requestSignIn`, `requestSignOut`),
     `model/use-{sign-in,register,end-session}.ts` (`useSignIn`, `useRegister`, `useEndSession`)
@@ -700,8 +742,8 @@ leave open.
 | `src/features/session-server/index.ts`            | The public API: `handleLogin`, `handleRefresh`, `handleLogout`, `handleProxy`, each `(request: NextRequest) => NextResponse` (the first three async)                                                                                                  |
 | `src/features/session-server/model/handle-*.ts`   | The four functions above                                                                                                                                                                                                                              |
 | `src/features/session-server/api/relay-auth.ts`   | `relayLogin`, `relayRefresh`, `relayLogout`: `fetch` to `NEXT_PUBLIC_API_URL` + `API_ROUTES.AUTH.*`, aborted by `AbortSignal.timeout(10 s)`; each answers `success`, `failure` (an API error envelope, its status and `Retry-After`) or `unavailable` |
-| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (its role checked with `isAuthRole` from `@/shared/lib`), the response builders and `logSessionError`               |
-| `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `RELAY_AUTH_TIMEOUT_MS` (10 000), `LOGIN_BODY_MAX_BYTES` (60 000)                                                                                               |
+| `src/features/session-server/lib/*.ts`            | The cookie (`readRefreshCookie`, `setRefreshCookie`, `clearRefreshCookie`), `readBodyText`, `isSameOrigin`, `userFromAccessToken` (`authUserFromToken` from `@/shared/lib`), the response builders and `logSessionError`                              |
+| `src/features/session-server/config/*.ts`         | `REFRESH_COOKIE_NAME` (`relay_rt`), `SECURE_REFRESH_COOKIE_NAME` (`__Host-relay_rt`), `LOGIN_BODY_MAX_BYTES` (60 000). `RELAY_AUTH_TIMEOUT_MS` (10 000) is in `@/shared/config`, beside the browser deadlines that must outlast it                    |
 
 **Where the build differs from the tables above** (both from the F2.1 security review):
 
@@ -728,8 +770,9 @@ PAYLOAD_TOO_LARGE`, no API call, cookie untouched. Next sets no body limit on ro
   none. They never send a cookie.
 - **Login.** A body that isn't a JSON object (an array, a string, `null`, an empty body) is
   `400 BAD_REQUEST` too. A `200` counts as "without the tokens" unless it holds non-empty
-  `accessToken` and `refreshToken` and a `user` with string `id` and `email` and a role of `USER` or
-  `ADMIN`; the `user` is then answered as sent (`createdAt` and `updatedAt` included).
+  `accessToken` and `refreshToken` and a `user` with non-empty `id` and `email`, a role of `USER`
+  or `ADMIN` and, when present, a non-empty `createdAt` (`readSignedIn`, the browser's own reader);
+  the `user` is then answered as sent (`createdAt` and `updatedAt` included).
 - **Refresh.** An empty cookie counts as absent. The `401` without an API call writes no
   `Set-Cookie`: clearing a cookie the request didn't carry could erase one another tab's sign-in has
   just set. A `200` without a `refreshToken` stores nothing and answers `503`; a `200` whose
@@ -824,10 +867,9 @@ Built by F2.3, in `src/app/providers/`:
 | `session/startup-refresh.ts`         | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                          |
 | `session/session-runtime.ts`         | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
 | `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
-| `session/viewer-from-token.ts`       | `{ id: sub, email, role }` decoded from an access token, or `null` when a claim is missing or the role isn't `USER` or `ADMIN`                                                                |
 | `session/startup-unavailable.tsx`    | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                             |
 | `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                |
-| `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                      |
+| `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))`, a refresh first if it mounted signed in with a safe `next`. Used by `app/(auth)/layout.tsx` |
 | `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `Provider.tsx`                     |
 
 **No children on the server.** `SessionGate` renders `PageLoading` during SSR and static
@@ -911,7 +953,9 @@ after the session ended, a gate mounted after the token changed refreshes that t
 `lifetime − 60 s` after it mounted; the start-up guard sends one request and keeps the user without
 the token, after a retry too; a modal open under `RequireSession` closes when the session ends;
 `RequireSession`'s encoded `next`, also after the start-up refresh answers `401`;
-`RedirectIfSignedIn` to a safe `next`, to `/` for unsafe ones, and after a sign-in on the page.
+`RedirectIfSignedIn` to a safe `next`, to `/` for unsafe ones, and after a sign-in on the page;
+mounted signed in with a safe `next`, one refresh first: a session or `503` → `next`, `401` → the
+form, `expired`, the holder empty and no redirect.
 
 ## Open questions
 
