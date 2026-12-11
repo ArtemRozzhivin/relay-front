@@ -3,20 +3,10 @@ import type { JSX } from 'react';
 import { formatCount } from '@/shared/lib';
 import { type Fact, FactList, Text } from '@/shared/ui';
 
+import { JOB_PAYLOAD_LABELS } from '../config/job-labels';
+import { formatCents, formatMs } from '../lib/format-units';
 import type { Job } from '../model/job';
 import { SkuList } from './sku-list';
-
-const PAYLOAD_LABELS = {
-	steps: 'Steps',
-	durationMs: 'Duration',
-	failureRate: 'Failure rate',
-	amountCents: 'Amount',
-	reference: 'Charge reference',
-	delayMs: 'Delay',
-	key: 'File key',
-	skus: 'Skus',
-	pipelineId: 'Pipeline',
-} as const;
 
 const PERCENT_FORMAT = new Intl.NumberFormat('en-US', {
 	style: 'percent',
@@ -27,10 +17,6 @@ type JobPayloadViewProps = {
 	job: Job;
 	className?: string;
 };
-
-function milliseconds(value: number): string {
-	return `${formatCount(value)} ms`;
-}
 
 function code(value: string): JSX.Element {
 	return (
@@ -47,35 +33,38 @@ function payloadFacts(job: Job): Fact[] {
 			return [
 				{
 					key: 'steps',
-					label: PAYLOAD_LABELS.steps,
+					label: JOB_PAYLOAD_LABELS.steps,
 					value: formatCount(steps),
 				},
 				{
 					key: 'durationMs',
-					label: PAYLOAD_LABELS.durationMs,
-					value: milliseconds(durationMs),
+					label: JOB_PAYLOAD_LABELS.durationMs,
+					value: formatMs(durationMs),
 				},
 				{
 					key: 'failureRate',
-					label: PAYLOAD_LABELS.failureRate,
+					label: JOB_PAYLOAD_LABELS.failureRate,
 					value: PERCENT_FORMAT.format(failureRate),
 				},
 			];
 		}
 		case 'CHARGE': {
 			const { amountCents, reference, delayMs } = job.payload;
-			// The payload names no currency, so the amount stays in cents.
 			return [
 				{
 					key: 'amountCents',
-					label: PAYLOAD_LABELS.amountCents,
-					value: `${formatCount(amountCents)} cents`,
+					label: JOB_PAYLOAD_LABELS.amountCents,
+					value: formatCents(amountCents),
 				},
-				{ key: 'reference', label: PAYLOAD_LABELS.reference, value: reference },
+				{
+					key: 'reference',
+					label: JOB_PAYLOAD_LABELS.reference,
+					value: reference,
+				},
 				{
 					key: 'delayMs',
-					label: PAYLOAD_LABELS.delayMs,
-					value: milliseconds(delayMs),
+					label: JOB_PAYLOAD_LABELS.delayMs,
+					value: formatMs(delayMs),
 				},
 			];
 		}
@@ -83,7 +72,7 @@ function payloadFacts(job: Job): Fact[] {
 			return [
 				{
 					key: 'key',
-					label: PAYLOAD_LABELS.key,
+					label: JOB_PAYLOAD_LABELS.key,
 					value: code(job.payload.key),
 					wide: true,
 				},
@@ -94,8 +83,8 @@ function payloadFacts(job: Job): Fact[] {
 			return [
 				{
 					key: 'skus',
-					label: `${PAYLOAD_LABELS.skus} (${formatCount(skus.length)})`,
-					value: <SkuList skus={skus} label={PAYLOAD_LABELS.skus} />,
+					label: `${JOB_PAYLOAD_LABELS.skus} (${formatCount(skus.length)})`,
+					value: <SkuList skus={skus} label={JOB_PAYLOAD_LABELS.skus} />,
 					wide: true,
 				},
 			];
@@ -104,7 +93,7 @@ function payloadFacts(job: Job): Fact[] {
 			return [
 				{
 					key: 'pipelineId',
-					label: PAYLOAD_LABELS.pipelineId,
+					label: JOB_PAYLOAD_LABELS.pipelineId,
 					value: code(job.payload.pipelineId),
 					wide: true,
 				},

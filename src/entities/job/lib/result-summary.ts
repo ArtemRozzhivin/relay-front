@@ -2,6 +2,7 @@ import { formatCount } from '@/shared/lib';
 
 import { JOB_RESULT_LABELS } from '../config/job-labels';
 import type { InvalidRowSample, Job } from '../model/job';
+import { formatCents, formatMs } from './format-units';
 
 export type ResultFact = {
 	key: keyof typeof JOB_RESULT_LABELS;
@@ -85,14 +86,13 @@ export function resultSummary(job: Job): ResultSummary | null {
 		case 'MOCK':
 			return {
 				...EMPTY,
-				facts: [fact('sleptMs', `${formatCount(job.result.sleptMs)} ms`)],
+				facts: [fact('sleptMs', formatMs(job.result.sleptMs))],
 			};
 		case 'CHARGE':
-			// The payload names no currency, so the amount stays in cents.
 			return {
 				...EMPTY,
 				facts: [
-					fact('charged', `${formatCount(job.result.charged)} cents`),
+					fact('charged', formatCents(job.result.charged)),
 					fact('reference', job.result.reference),
 				],
 				deduplicated: job.result.deduplicated === true,

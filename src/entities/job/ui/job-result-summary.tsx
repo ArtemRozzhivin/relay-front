@@ -14,22 +14,10 @@ import {
 	TextLink,
 } from '@/shared/ui';
 
+import { JOB_RESULT_COPY } from '../config/job-labels';
 import { resultSummary } from '../lib';
 import type { InvalidRowSample, Job } from '../model/job';
 import { SkuList } from './sku-list';
-
-const RESULT_COPY = {
-	invalidSamples: 'Sample bad rows',
-	invalidSamplesHint:
-		'Line numbers count the header as line 1, as a spreadsheet does.',
-	line: 'Line',
-	reason: 'Reason',
-	notFound: 'Skus not found',
-	deduplicated:
-		'Deduplicated: a retry found this payment already made, so it was charged exactly once.',
-	pipelineSummary: 'This step writes the pipeline’s summary.',
-	viewPipeline: 'View the pipeline',
-} as const;
 
 type JobResultSummaryProps = {
 	job: Job;
@@ -43,21 +31,21 @@ function InvalidSamples({
 }): JSX.Element {
 	return (
 		<div className="flex flex-col gap-2">
-			<Text className="font-medium">{RESULT_COPY.invalidSamples}</Text>
+			<Text className="font-medium">{JOB_RESULT_COPY.invalidSamples}</Text>
 			<Text size="xs" variant="secondary">
-				{RESULT_COPY.invalidSamplesHint}
+				{JOB_RESULT_COPY.invalidSamplesHint}
 			</Text>
 			<Table
-				aria-label={RESULT_COPY.invalidSamples}
-				scrollRegionLabel={RESULT_COPY.invalidSamples}
+				aria-label={JOB_RESULT_COPY.invalidSamples}
+				scrollRegionLabel={JOB_RESULT_COPY.invalidSamples}
 			>
 				<TableHeader>
 					<TableRow>
 						<TableHead>
-							<Text as="span">{RESULT_COPY.line}</Text>
+							<Text as="span">{JOB_RESULT_COPY.line}</Text>
 						</TableHead>
 						<TableHead>
-							<Text as="span">{RESULT_COPY.reason}</Text>
+							<Text as="span">{JOB_RESULT_COPY.reason}</Text>
 						</TableHead>
 					</TableRow>
 				</TableHeader>
@@ -95,22 +83,22 @@ export function JobResultSummary({
 		<div className={cn('flex flex-col gap-4', className)}>
 			<FactList facts={facts} />
 			{deduplicated ? (
-				<Text className="font-medium">{RESULT_COPY.deduplicated}</Text>
+				<Text className="font-medium">{JOB_RESULT_COPY.deduplicated}</Text>
 			) : null}
 			{invalidSamples.length > 0 ? (
 				<InvalidSamples samples={invalidSamples} />
 			) : null}
 			{notFound.length > 0 ? (
 				<div className="flex flex-col gap-2">
-					<Text className="font-medium">{RESULT_COPY.notFound}</Text>
-					<SkuList skus={notFound} label={RESULT_COPY.notFound} />
+					<Text className="font-medium">{JOB_RESULT_COPY.notFound}</Text>
+					<SkuList skus={notFound} label={JOB_RESULT_COPY.notFound} />
 				</div>
 			) : null}
 			{pipelineId !== null ? (
 				<Text>
-					{RESULT_COPY.pipelineSummary}{' '}
+					{JOB_RESULT_COPY.pipelineSummary}{' '}
 					<TextLink href={ROUTING_PATH.PIPELINE_DETAILS(pipelineId)}>
-						{RESULT_COPY.viewPipeline}
+						{JOB_RESULT_COPY.viewPipeline}
 					</TextLink>
 				</Text>
 			) : null}
