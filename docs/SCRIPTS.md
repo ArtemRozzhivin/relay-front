@@ -6,7 +6,7 @@
 npm run dev          # Start dev server with Turbopack on http://localhost:3001
 npm run dev:https    # The same, over HTTPS with a self-signed certificate
 npm run build        # Production build
-npm run analyze      # Production build with the bundle analyzer
+npm run analyze      # Bundle analyzer, served on http://localhost:4000
 npm run start        # Start production server on http://localhost:3001
 ```
 
@@ -15,6 +15,13 @@ npm run start        # Start production server on http://localhost:3001
 ([`docs/relay/README.md`](relay/README.md#run-both-locally)), and set
 `NEXT_PUBLIC_API_URL` in `.env.local` (copied from `.env.example`). Docker
 Compose reads `.env` instead.
+
+**Bundle analysis.** `analyze` runs `next experimental-analyze`, Turbopack's
+analyzer: it compiles the app as a production build would, without writing one,
+and serves a view of each route's client and server modules, their sizes and
+the import chain that pulled each one in. `npm run analyze -- --output` writes
+the same report to `.next/diagnostics/analyze` instead of serving it; copy that
+folder away to compare two runs. Like `build`, it needs `NEXT_PUBLIC_API_URL`.
 
 ---
 
