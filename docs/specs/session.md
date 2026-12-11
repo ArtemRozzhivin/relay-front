@@ -53,7 +53,15 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 2. The browser `POST`s `{ email, password }` to `/api/session/login` (`SESSION_ROUTES.LOGIN`), same
    origin. Never to the API directly. The request has a deadline, `REFRESH_CLIENT_TIMEOUT_MS`
    (15 s), above the handler's own 10 s on the API. No answer by then reads as no answer: "Can't
-   reach Relay. Check your connection."
+   reach Relay. Check your connection." The request runs inside the `relay-refresh` lock
+   (`withSessionLockOrWithout`), waiting for it at most `SIGN_IN_LOCK_WAIT_MS` (15 s); past that,
+   or if the lock manager refuses, it goes without the lock. _Why the lock: the refresh handler
+   clears the cookie by name when the API answers `401`, so a refresh in another tab with a cookie
+   revoked elsewhere, answered after this sign-in's `Set-Cookie`, would erase the new cookie. Why
+   the bound: every holder gives the lock up within its own deadline (a refresh 15 s, a sign-out
+   35 s), so only a stuck tab (paused in a debugger, its script hung) holds it longer, and a
+   sign-in must not hang behind it._ The wait bounds only the cross-tab lock: without
+   `navigator.locks` only this tab's own holders queue, each with its own deadline.
 3. The handler checks `Origin`, calls API `POST /auth/login`, stores the refresh token in the
    refresh cookie and answers `200 { accessToken, user }` ([the handlers](#the-route-handlers)).
 4. The browser puts the access token in the token holder and dispatches `signedIn` with the full
@@ -185,7 +193,8 @@ The re-auth in the base query (`src/shared/api/base-query.ts`, F1.7):
   cases](#failure--edge-cases)).
 - Callers: start-up, the proactive timer, the base query, the socket's `connect_error
 'unauthorized'` ([`realtime.md`](realtime.md)) and **Retry** on "Can't reach Relay". Sign-out
-  doesn't call it, but runs inside the same lock ([§7](#7-sign-out-all-devices)).
+  and sign-in don't call it, but run inside the same lock ([§7](#7-sign-out-all-devices),
+  [§1](#1-sign-in-login)).
 
 ```mermaid
 sequenceDiagram
@@ -464,7 +473,7 @@ stateDiagram-v2
 - The refresh token lives only in the refresh cookie (`relay_rt`, `__Host-relay_rt` in production),
   and in a handler's memory during one call.
 - Every refresh in the browser runs under the `relay-refresh` lock, and within a tab callers share
-  one promise. The server-side refresh inside logout runs while the client holds the same lock.
+  one promise. Sign-out and sign-in run under it too; a sign-in waits for it at most 15 s. The server-side refresh inside logout runs while the client holds the same lock.
 - A handler that received a new refresh token from the API sets the cookie before any later step
   that can fail.
 - Only a `401` from the refresh handler ends a session. Its `429` and `503` mean "try again
@@ -536,7 +545,9 @@ the feature that shows it.
 | Sign-out clicked in tab B while tab A runs one, and A's broadcast lands in B before B gets the lock                                  | B holds no token and is `signed-out-elsewhere`: nothing is sent and `endSession()` resolves `{ cookieCleared: true, revoked: true }`. A reports its own outcome. Had the grant landed first, B's logout carries its still-valid token and gets `204`                                                          | In B, `/login` with no warning                                                                     |
 | Sign-out clicked while a refresh's `401` ends the session (`expired`) before the lock is granted                                     | The logout goes without a token; the cookie is already cleared, so the handler answers `200 { revoked: false }`. The warning is true: nothing was revoked                                                                                                                                                     | `/login` and the `revoked: false` copy                                                             |
 | A refresh queued behind this tab's sign-out, and the logout never reached the server                                                 | Accepted. The refresh runs once the lock is free, finds the cookie live, and its token signs the tab back in. The `cookieCleared: false` copy has already told the user to sign out again                                                                                                                     | The copy, then signed in again                                                                     |
-| Sign-in in tab B while tab A runs "Sign out (all devices)"                                                                           | Accepted. B may end signed out by A's broadcast, or A's clearing `Set-Cookie` may land after B's login cookie, so B's next refresh finds no cookie                                                                                                                                                            | In B, the sign-in page, now or at the next refresh. Sign in again                                  |
+| Sign-in in tab B while tab A runs "Sign out (all devices)"                                                                           | Accepted. B's sign-in waits for A's sign-out under the lock, at most 15 s, so A's clearing `Set-Cookie` lands before B's login cookie unless A's logout runs longer. B may still end signed out by A's broadcast, or, past the wait, find no cookie at its next refresh                                       | In B, the sign-in page, now or at the next refresh. Sign in again                                  |
+| Sign-in in tab B while tab A refreshes with a cookie revoked elsewhere                                                               | B's sign-in waits for A's refresh under the lock: A's `401` clears the old cookie first, then B's login sets the new one. A ends `expired`; B, and A after a reload, are signed in                                                                                                                            | In B, the page it signed in for                                                                    |
+| Sign-in while a stuck tab holds the lock (paused in a debugger, its script hung)                                                     | After `SIGN_IN_LOCK_WAIT_MS` (15 s) the sign-in goes without the lock                                                                                                                                                                                                                                         | "Signing in…" up to 15 s longer, then signed in                                                    |
 | API down at start-up, with a cookie                                                                                                  | `503` → `'unavailable'` → full page with Retry; Retry calls `refreshSession()` again                                                                                                                                                                                                                          | "Can't reach Relay. Check your connection." and Retry                                              |
 | API down at start-up, no cookie                                                                                                      | The refresh handler answers `401` without calling the API: the form shows; signing in then gets `503`                                                                                                                                                                                                         | The sign-in page; on submit, "Can't reach Relay. Check your connection."                           |
 | API down mid-session                                                                                                                 | Refreshes give `'unavailable'`; still signed in; proactive retry every 15 s while the token is valid; requests fail as network errors. A request's `401` within 15 s of the last `'unavailable'` fails at once, without a refresh, so refetches can't spend the refresh budget                                | "Can't reach Relay. Check your connection." in each failing view, with Retry                       |

@@ -1,10 +1,15 @@
-import { getRelayError, parseRetryAfter } from '@/shared/api';
+import {
+	getRelayError,
+	parseRetryAfter,
+	withSessionLockOrWithout,
+} from '@/shared/api';
 import {
 	FETCH_QUERY_ERROR_STATUS,
 	HTTP_HEADERS,
 	HTTP_METHODS,
 	REFRESH_CLIENT_TIMEOUT_MS,
 	SESSION_ROUTES,
+	SIGN_IN_LOCK_WAIT_MS,
 	SIGN_OUT_CLIENT_TIMEOUT_MS,
 } from '@/shared/config';
 import { readSignedIn } from '@/shared/lib';
@@ -55,7 +60,7 @@ function failure(response: Response, data: unknown): Failure {
 	};
 }
 
-export async function requestSignIn({
+async function sendSignIn({
 	email,
 	password,
 }: SignInRequest): Promise<Result<SignedIn>> {
@@ -73,6 +78,15 @@ export async function requestSignIn({
 	const session = response.ok ? readSignedIn(body) : null;
 
 	return session ? { ok: true, data: session } : failure(response, body);
+}
+
+export async function requestSignIn(
+	credentials: SignInRequest,
+): Promise<Result<SignedIn>> {
+	// A refresh in another tab whose API answers 401 clears the cookie by name: it would erase the one this sets.
+	return await withSessionLockOrWithout(() => sendSignIn(credentials), {
+		waitMs: SIGN_IN_LOCK_WAIT_MS,
+	});
 }
 
 export async function requestSignOut(

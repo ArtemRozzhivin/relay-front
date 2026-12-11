@@ -10,3 +10,6 @@ export const REFRESH_CLIENT_TIMEOUT_MS =
 // The logout handler may call the API three times in a row: logout, refresh, logout.
 export const SIGN_OUT_CLIENT_TIMEOUT_MS =
 	3 * RELAY_AUTH_TIMEOUT_MS + HANDLER_MARGIN_MS;
+
+// A refresh holding the lock gives it up within its own deadline; a holder past that is stuck.
+export const SIGN_IN_LOCK_WAIT_MS = REFRESH_CLIENT_TIMEOUT_MS;

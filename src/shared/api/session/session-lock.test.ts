@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FakeLockManager } from '@/__tests__/mocks/web-locks';
+
 import {
 	resetSessionLockForTests,
 	SESSION_LOCK_NAME,
@@ -167,6 +169,49 @@ describe('withSessionLockOrWithout', () => {
 		await expect(withSessionLockOrWithout(fn)).rejects.toThrow(
 			'subscriber bug',
 		);
+		expect(fn).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('withSessionLock — a bounded wait', () => {
+	function controlTheWait() {
+		const wait = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, 'timeout')
+			.mockReturnValue(wait.signal);
+		return {
+			timeout,
+			expire: () => wait.abort(new DOMException('timed out', 'TimeoutError')),
+		};
+	}
+
+	it("WHEN the lock isn't granted within waitMs THEN the wait ends with the deadline's reason and fn never runs", async () => {
+		installLocks(new FakeLockManager());
+		const { timeout, expire } = controlTheWait();
+		void withSessionLock(() => new Promise<void>(() => undefined));
+		const fn = vi.fn(async () => 'late');
+
+		const waiting = withSessionLock(fn, { waitMs: 15_000 });
+		await settle();
+		expire();
+
+		await expect(waiting).rejects.toMatchObject({ name: 'TimeoutError' });
+		expect(fn).not.toHaveBeenCalled();
+		expect(timeout).toHaveBeenCalledWith(15_000);
+	});
+
+	it('WHEN the wait passes before the grant THEN withSessionLockOrWithout runs fn once, without the lock', async () => {
+		installLocks(new FakeLockManager());
+		const { expire } = controlTheWait();
+		void withSessionLock(() => new Promise<void>(() => undefined));
+		const fn = vi.fn(async () => 'without the lock');
+
+		const running = withSessionLockOrWithout(fn, { waitMs: 15_000 });
+		await settle();
+		expect(fn).not.toHaveBeenCalled();
+		expire();
+
+		await expect(running).resolves.toBe('without the lock');
 		expect(fn).toHaveBeenCalledTimes(1);
 	});
 });

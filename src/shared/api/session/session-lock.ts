@@ -28,25 +28,38 @@ function enqueue<T>(fn: () => Promise<T>): Promise<T> {
 	return run;
 }
 
+type SessionLockOptions = { waitMs?: number };
+
 /** Never await refreshSession() inside fn: it waits for this lock, so the two would deadlock. */
-export async function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+export async function withSessionLock<T>(
+	fn: () => Promise<T>,
+	{ waitMs }: SessionLockOptions = {},
+): Promise<T> {
 	const locks = lockManager();
 
-	if (locks) return await locks.request(SESSION_LOCK_NAME, () => fn());
+	if (locks) {
+		if (waitMs === undefined) {
+			return await locks.request(SESSION_LOCK_NAME, () => fn());
+		}
+		const signal = AbortSignal.timeout(waitMs);
+		return await locks.request(SESSION_LOCK_NAME, { signal }, () => fn());
+	}
 
 	warnOnce();
+	// No wait bound here: only this tab's own holders queue, and each has its own deadline.
 	return await enqueue(fn);
 }
 
-/** Runs fn under the lock, or without it when the lock fails before granting it. Never runs fn twice. */
+/** Runs fn under the lock, or without it when the lock fails or waitMs passes before the grant. Never runs fn twice. */
 export async function withSessionLockOrWithout<T>(
 	fn: () => Promise<T>,
+	options: SessionLockOptions = {},
 ): Promise<T> {
 	let started: Promise<T> | null = null;
 	const run = (): Promise<T> => (started ??= fn());
 
 	try {
-		return await withSessionLock(run);
+		return await withSessionLock(run, options);
 	} catch {
 		// Once fn has started, its own outcome stands: a second run would send its request again.
 		return await (started ?? run());

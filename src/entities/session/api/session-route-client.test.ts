@@ -1,14 +1,17 @@
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { withSessionLock } from '@/shared/api';
 import { fail, server, sessionUrl, TEST_REQUEST_ID } from '@/shared/api/msw';
 import {
 	NETWORK_ERROR_MESSAGE,
 	REFRESH_CLIENT_TIMEOUT_MS,
 	SESSION_ROUTES,
+	SIGN_IN_LOCK_WAIT_MS,
 } from '@/shared/config';
 
 import { fakeAccessToken, relayUser } from '@/__tests__/fixtures';
+import { type FakeLockManager, installFakeLocks } from '@/__tests__/test-utils';
 
 import { requestSignIn, requestSignOut } from './session-route-client';
 
@@ -17,6 +20,30 @@ const LOGOUT_URL = `${sessionUrl}${SESSION_ROUTES.LOGOUT}`;
 const CREDENTIALS = { email: 'seller@example.com', password: 'correct-horse' };
 
 const settle = () => new Promise<void>((done) => setTimeout(done, 20));
+
+type Deferred = { promise: Promise<void>; resolve: () => void };
+
+function deferred(): Deferred {
+	let resolve!: () => void;
+	const promise = new Promise<void>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
+function countSignIns(): unknown[] {
+	const bodies: unknown[] = [];
+	server.use(
+		http.post(LOGIN_URL, async ({ request }) => {
+			bodies.push(await request.json());
+			return HttpResponse.json({
+				accessToken: fakeAccessToken(),
+				user: relayUser(),
+			});
+		}),
+	);
+	return bodies;
+}
 
 function controlTheDeadline() {
 	const deadline = new AbortController();
@@ -202,6 +229,59 @@ describe('requestSignIn', () => {
 			ok: false,
 			error: { kind: 'unknown', status: 502, code: 'UNKNOWN_ERROR' },
 		});
+	});
+});
+
+describe('requestSignIn — the session lock', () => {
+	it("WHEN another holder has the 'relay-refresh' lock THEN the sign-in waits until it is free, then posts", async () => {
+		const locks = installFakeLocks<FakeLockManager>();
+		const signIns = countSignIns();
+		const held = deferred();
+		const otherHolder = withSessionLock(() => held.promise);
+
+		const pending = requestSignIn(CREDENTIALS);
+		await settle();
+		expect(signIns).toHaveLength(0);
+
+		held.resolve();
+		await otherHolder;
+
+		await expect(pending).resolves.toMatchObject({ ok: true });
+		expect(signIns).toStrictEqual([CREDENTIALS]);
+		expect(locks.requested).toStrictEqual(['relay-refresh', 'relay-refresh']);
+	});
+
+	it('WHEN the holder never lets go THEN the sign-in posts without the lock once SIGN_IN_LOCK_WAIT_MS has passed', async () => {
+		installFakeLocks<FakeLockManager>();
+		void withSessionLock(() => new Promise<void>(() => undefined));
+		const wait = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, 'timeout')
+			.mockImplementationOnce(() => wait.signal);
+		const signIns = countSignIns();
+
+		const pending = requestSignIn(CREDENTIALS);
+		await settle();
+		expect(signIns).toHaveLength(0);
+		expect(timeout).toHaveBeenNthCalledWith(1, SIGN_IN_LOCK_WAIT_MS);
+
+		wait.abort(new DOMException('timed out', 'TimeoutError'));
+
+		await expect(pending).resolves.toMatchObject({ ok: true });
+		expect(signIns).toStrictEqual([CREDENTIALS]);
+	});
+
+	it('WHEN the lock manager refuses THEN the sign-in still posts, once', async () => {
+		installFakeLocks({
+			request: () =>
+				Promise.reject(new DOMException('denied', 'SecurityError')),
+		} as unknown as LockManager);
+		const signIns = countSignIns();
+
+		await expect(requestSignIn(CREDENTIALS)).resolves.toMatchObject({
+			ok: true,
+		});
+		expect(signIns).toStrictEqual([CREDENTIALS]);
 	});
 });
 
