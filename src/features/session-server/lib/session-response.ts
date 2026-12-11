@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import {
 	API_ERROR_CODES,
 	type ApiErrorCode,
+	HTTP_HEADERS,
 	HTTP_STATUS_CODES,
 } from '@/shared/config';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
@@ -70,7 +71,7 @@ export function passedThroughErrorResponse({
 		headers:
 			retryAfter === null
 				? NO_STORE
-				: { ...NO_STORE, 'Retry-After': retryAfter },
+				: { ...NO_STORE, [HTTP_HEADERS.RETRY_AFTER]: retryAfter },
 	});
 }
 

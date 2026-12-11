@@ -1,6 +1,7 @@
 import {
 	API_ROUTES,
 	getPublicApiBaseUrl,
+	HTTP_HEADERS,
 	HTTP_METHODS,
 	RELAY_AUTH_TIMEOUT_MS,
 } from '@/shared/config';
@@ -79,7 +80,7 @@ async function postAuth(
 		kind: 'failure',
 		status: response.status,
 		body,
-		retryAfter: response.headers.get('Retry-After'),
+		retryAfter: response.headers.get(HTTP_HEADERS.RETRY_AFTER),
 	};
 }
 

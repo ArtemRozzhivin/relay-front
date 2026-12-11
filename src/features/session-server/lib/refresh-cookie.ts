@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from 'next/server';
 
-import { decodeJwtPayload } from '@/shared/lib';
+import { decodeJwtPayload, readNumericClaim } from '@/shared/lib';
 
 import { REFRESH_COOKIE_NAME, SECURE_REFRESH_COOKIE_NAME } from '../config';
 
@@ -20,8 +20,9 @@ function cookieAttributes() {
 }
 
 function secondsUntilExpiry(token: string): number | null {
-	const exp = decodeJwtPayload(token)?.exp;
-	if (typeof exp !== 'number' || !Number.isFinite(exp)) return null;
+	const claims = decodeJwtPayload(token);
+	const exp = claims ? readNumericClaim(claims, 'exp') : null;
+	if (exp === null) return null;
 
 	const seconds = Math.floor(exp - Date.now() / 1000);
 	return seconds > 0 ? seconds : null;

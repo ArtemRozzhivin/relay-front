@@ -1,6 +1,7 @@
 import type { NextRequest, NextResponse } from 'next/server';
 
 import { API_ERROR_CODES, HTTP_STATUS_CODES } from '@/shared/config';
+import { authUserFromToken } from '@/shared/lib';
 
 import { relayRefresh } from '../api';
 import {
@@ -13,7 +14,6 @@ import {
 	sessionErrorResponse,
 	setRefreshCookie,
 	signedInResponse,
-	userFromAccessToken,
 } from '../lib';
 
 export async function handleRefresh(
@@ -47,7 +47,7 @@ export async function handleRefresh(
 	if (result.kind === 'unavailable') return relayUnavailableResponse();
 
 	const { accessToken } = result.data;
-	const user = accessToken ? userFromAccessToken(accessToken) : null;
+	const user = accessToken ? authUserFromToken(accessToken) : null;
 	const response =
 		accessToken && user
 			? signedInResponse({ accessToken, user })
