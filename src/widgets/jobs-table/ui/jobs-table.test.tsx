@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@/entities/job';
 
+import { api } from '@/shared/api';
 import {
 	apiUrl,
 	fail,
@@ -276,6 +277,43 @@ describe('JobsTable', () => {
 		).toStrictEqual(['Mock job', 'Charge', 'Import']);
 		expect(searches).toStrictEqual(['', '?cursor=c1']);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+	});
+
+	it('WHEN Load more is pressed while a live update asks the list again THEN the button is busy and the next page is asked once that answer is in (X-LIST-01)', async () => {
+		const user = userEvent.setup();
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let firstPages = 0;
+		const searches: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async ({ request }) => {
+				const url = new URL(request.url);
+				searches.push(url.search);
+				if (url.searchParams.has('cursor')) {
+					return ok(page([job({ type: 'CHARGE' })]));
+				}
+				if (++firstPages > 1) await held;
+				return ok(page([job({ type: 'MOCK' })], 'c1'));
+			}),
+		);
+		const { store } = renderTable();
+		await screen.findByText('Mock job');
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags([{ type: 'Job', id: 'LIST' }]));
+		});
+		await waitFor(() => expect(searches).toHaveLength(2));
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+		await waitFor(() => expect(loadMore).toHaveAttribute('aria-busy', 'true'));
+		await user.click(loadMore);
+		expect(searches).toStrictEqual(['', '']);
+
+		release();
+
+		expect(await screen.findByText('Charge')).toBeInTheDocument();
+		expect(searches).toStrictEqual(['', '', '?cursor=c1']);
 	});
 
 	it('WHEN rows show THEN no total is written (JOBS-01)', async () => {

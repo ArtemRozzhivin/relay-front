@@ -1,4 +1,4 @@
-import { formatCount } from '@/entities/job';
+import { formatCount } from '@/shared/lib';
 
 import { FAILED_COUNT_LIMIT } from '../config';
 

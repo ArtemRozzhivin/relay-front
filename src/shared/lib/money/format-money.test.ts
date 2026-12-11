@@ -11,10 +11,8 @@ describe('formatMoney', () => {
 		expect(formatMoney(199_900 / 100, 'JPY')).toBe('¥1,999');
 	});
 
-	it('WHEN a EUR price with a German locale THEN the locale decides the form', () => {
-		expect(formatMoney(1234.5, 'EUR', { locale: 'de-DE' })).toMatch(
-			/^1\.234,50\s€$/,
-		);
+	it('WHEN a EUR price THEN the display locale decides the form, not the currency', () => {
+		expect(formatMoney(1234.5, 'EUR')).toBe('€1,234.50');
 	});
 
 	it('WHEN a tiny AI cost with maximumFractionDigits 4 THEN the cents do not hide it', () => {

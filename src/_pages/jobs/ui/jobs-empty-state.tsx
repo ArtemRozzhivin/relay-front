@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { SearchX } from 'lucide-react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button, EmptyState, useFocusRescue } from '@/shared/ui';
+import { useFocusRescue } from '@/shared/lib/hooks';
+import { Button, EmptyState } from '@/shared/ui';
 
 export function NoJobsYet(): JSX.Element {
 	return (

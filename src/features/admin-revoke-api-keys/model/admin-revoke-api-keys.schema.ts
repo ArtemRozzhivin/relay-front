@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { ADMIN_REVOKE_COPY, EVERY_ACCOUNT_PHRASE } from '../config';
 

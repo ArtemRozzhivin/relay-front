@@ -36,7 +36,7 @@ afterwards.
 - **Steps:** press **New key** → type a name and tick **Read**, **Write** or both → **Create key**
   → the secret shows once → **Copy key** → **Done**.
 - **Result:** the new key appears in the list as Active, without its secret. **New key** turns
-  disabled.
+  disabled, so closing the dialog puts focus on the new key's **Revoke**.
 - **Next:** put the secret in the script's settings and try the example under "Using your key".
 - **Blocked when:** a key is already active; the list hasn't loaded yet; too many keys were made
   in the last hour; the server has API keys turned off (the form says so).
@@ -51,7 +51,8 @@ close it while the secret shows.
 - **Goal:** stop a key from working, for example when it may have leaked.
 - **Steps:** **Revoke** → read "Revoke this API key?" → **Revoke key** (or **Cancel**).
 - **Result:** "API key revoked." The row now reads Revoked with the day, and **New key** turns
-  enabled. Anything using the key fails from its very next request. This can't be undone.
+  enabled. Focus goes back to **Revoke** and, once the row reloads without it, to **New key**.
+  Anything using the key fails from its very next request. This can't be undone.
 - **Next:** create a new key if a script still needs one.
 - **Blocked when:** —
 

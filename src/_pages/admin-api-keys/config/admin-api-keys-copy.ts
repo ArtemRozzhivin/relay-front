@@ -1,5 +1,7 @@
 import type { AdminApiKeyStatus } from '@/entities/api-key';
 
+import { formatCount } from '@/shared/lib';
+
 export const ADMIN_API_KEY_STATUSES = [
 	'active',
 	'revoked',
@@ -39,10 +41,8 @@ export const ADMIN_API_KEYS_COPY = {
 		'No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters.',
 } as const;
 
-const COUNT_FORMAT = new Intl.NumberFormat('en-US');
-
 export function apiKeysShown(count: number, hasMore: boolean): string {
 	if (count === 0) return 'No keys to show.';
-	const keys = `${COUNT_FORMAT.format(count)} ${count === 1 ? 'key' : 'keys'} shown`;
+	const keys = `${formatCount(count)} ${count === 1 ? 'key' : 'keys'} shown`;
 	return hasMore ? `${keys}, more to load.` : `${keys}.`;
 }

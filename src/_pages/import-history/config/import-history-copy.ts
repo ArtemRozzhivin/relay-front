@@ -29,8 +29,6 @@ export const IMPORT_HISTORY_COPY = {
 			: ` for ${fileName}, started ${startedAgo}`,
 	loadingPipeline: 'Loading its pipeline…',
 	pipelineError: 'Couldn’t load its pipeline.',
-	reference: 'Reference:',
-	copyReference: 'Copy reference',
 	retry: 'Retry',
 	noImports: 'No imports yet',
 	noImportsDescription:

@@ -30,9 +30,12 @@ vi.mock('./session-gate', async () => {
 	};
 });
 
+const route = vi.hoisted(() => ({ pathname: '/' }));
+
 vi.mock('next/navigation', async (importOriginal) => ({
 	...(await importOriginal<typeof import('next/navigation')>()),
 	useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+	usePathname: () => route.pathname,
 }));
 
 vi.mock('./realtime-provider', async () => {
@@ -79,6 +82,7 @@ function Throws(): never {
 
 beforeEach(() => {
 	gate.open = true;
+	route.pathname = '/';
 	// jsdom has no matchMedia, which next-themes and sonner read.
 	vi.stubGlobal(
 		'matchMedia',
@@ -267,5 +271,23 @@ describe('AppProvider', () => {
 			screen.getByRole('heading', { name: 'Something went wrong' }),
 		).toBeVisible();
 		expect(screen.getByRole('button', { name: 'Reload page' })).toBeVisible();
+	});
+	it('WHEN the address changes after a page threw, as Back does THEN the new page renders', () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		route.pathname = '/jobs/1';
+		const { rerender } = render(
+			<AppProvider>
+				<Throws />
+			</AppProvider>,
+		);
+
+		route.pathname = '/jobs';
+		rerender(
+			<AppProvider>
+				<p>Jobs</p>
+			</AppProvider>,
+		);
+
+		expect(screen.getByText('Jobs')).toBeVisible();
 	});
 });

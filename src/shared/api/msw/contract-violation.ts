@@ -1,6 +1,8 @@
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 
+import { isRecord } from '@/shared/lib';
+
 import relayOpenApi from './relay-openapi.json';
 
 type Schema = { [keyword: string]: unknown };
@@ -198,7 +200,7 @@ function resolveRef(schema: Schema): Schema {
 
 // OpenAPI 3.0 schemas are a dialect of JSON Schema draft 4/5: rewrite their own keywords to draft 7.
 function toJsonSchema(schema: unknown, resolving: string[] = []): unknown {
-	if (!isSchema(schema)) return schema;
+	if (!isRecord(schema)) return schema;
 
 	if (typeof schema.$ref === 'string') {
 		if (resolving.includes(schema.$ref)) {
@@ -285,10 +287,6 @@ function describeError(error: ErrorObject): string {
 		default:
 			return `${error.message ?? error.keyword}${got}`;
 	}
-}
-
-function isSchema(value: unknown): value is Schema {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isJson(contentType: string | null): boolean {

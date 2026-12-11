@@ -3,7 +3,8 @@
 import type { JSX } from 'react';
 import { KeyRound, MailWarning, SearchX } from 'lucide-react';
 
-import { Button, EmptyState, useFocusRescue } from '@/shared/ui';
+import { useFocusRescue } from '@/shared/lib/hooks';
+import { Button, EmptyState } from '@/shared/ui';
 
 import { ADMIN_API_KEYS_COPY } from '../config';
 

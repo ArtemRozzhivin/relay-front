@@ -13,6 +13,44 @@ function bodyTextSizes(): string[] {
 	);
 }
 
+const THEME_FAMILIES: Record<string, { prefix: string; stock: string }> = {
+	'max-width': { prefix: 'max-w', stock: 'max-w-sm' },
+	text: { prefix: 'text', stock: 'text-xs' },
+	shadow: { prefix: 'shadow', stock: 'shadow-sm' },
+	animate: { prefix: 'animate', stock: 'animate-spin' },
+	color: { prefix: 'bg', stock: 'bg-white' },
+	radius: { prefix: 'rounded', stock: 'rounded-none' },
+	font: { prefix: 'font', stock: 'font-serif' },
+};
+
+function themeBlocks(css: string): string[] {
+	const blocks: string[] = [];
+	for (const match of css.matchAll(/@theme\b[^{]*\{/g)) {
+		let depth = 1;
+		let end = match.index + match[0].length;
+		while (depth > 0 && end < css.length) {
+			if (css[end] === '{') depth += 1;
+			if (css[end] === '}') depth -= 1;
+			end += 1;
+		}
+		blocks.push(css.slice(match.index + match[0].length, end - 1));
+	}
+	return blocks;
+}
+
+function themeTokens(): string[] {
+	const css = readFileSync(GLOBALS_CSS, 'utf8');
+	return themeBlocks(css).flatMap((block) =>
+		[...block.matchAll(/^\s*--([\w-]+)\s*:/gm)].map((match) => match[1]),
+	);
+}
+
+function familyOf(token: string): string | undefined {
+	return Object.keys(THEME_FAMILIES)
+		.filter((family) => token.startsWith(`${family}-`))
+		.sort((a, b) => b.length - a.length)[0];
+}
+
 describe('cn', () => {
 	it('WHEN a body size meets a colour THEN both are kept (CCR-W1a-4)', () => {
 		expect(cn('text-body-sm', 'text-muted-foreground')).toBe(
@@ -42,6 +80,29 @@ describe('cn', () => {
 		expect(cn('shadow-card', 'shadow-primary')).toBe(
 			'shadow-card shadow-primary',
 		);
+	});
+
+	it('WHEN globals.css declares a theme token THEN cn merges its class with the stock class of its family', () => {
+		const tokens = themeTokens();
+		const unmapped = tokens.filter((token) => familyOf(token) === undefined);
+		const unmerged = tokens.flatMap((token) => {
+			const family = familyOf(token);
+			if (family === undefined) return [];
+			const { prefix, stock } = THEME_FAMILIES[family];
+			const tokenClass = `${prefix}-${token.slice(family.length + 1)}`;
+			return cn(stock, tokenClass) === tokenClass ? [] : [tokenClass];
+		});
+
+		expect(tokens.length).toBeGreaterThan(0);
+		expect(unmapped).toStrictEqual([]);
+		expect(unmerged).toStrictEqual([]);
+	});
+
+	it('WHEN max-w-container meets another max width THEN the later one wins', () => {
+		expect(cn('max-w-container', 'max-w-container-sm')).toBe(
+			'max-w-container-sm',
+		);
+		expect(cn('max-w-3xl', 'max-w-container')).toBe('max-w-container');
 	});
 
 	it('WHEN two colours meet THEN the later one wins, as before', () => {

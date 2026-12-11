@@ -1,5 +1,17 @@
 import { createEnv } from '@t3-oss/env-nextjs';
-import { z } from 'zod';
+import * as z from 'zod';
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+// Not URL.canParse: Next's default browser targets (Chrome 111, Safari 16.4) lack it.
+function isPlainHttpOffLoopback(value: string): boolean {
+	try {
+		const { protocol, hostname } = new URL(value);
+		return protocol === 'http:' && !LOOPBACK_HOSTS.has(hostname);
+	} catch {
+		return false;
+	}
+}
 
 export const env = createEnv({
 	server: {
@@ -9,7 +21,15 @@ export const env = createEnv({
 	},
 	client: {
 		// The protocol check refuses `localhost:3000`, which `new URL()` reads as the scheme `localhost:`.
-		NEXT_PUBLIC_API_URL: z.url({ protocol: /^https?$/ }),
+		// The session handlers send passwords here from the server, where no mixed-content block applies.
+		NEXT_PUBLIC_API_URL: z
+			.url({ protocol: /^https?$/ })
+			.refine(
+				(value) =>
+					process.env.NODE_ENV !== 'production' ||
+					!isPlainHttpOffLoopback(value),
+				'A production build needs an https:// API URL, unless its host is localhost.',
+			),
 		NEXT_PUBLIC_TEST_JOB_TYPES: z
 			.stringbool({ truthy: ['true'], falsy: ['false'] })
 			.default(false),

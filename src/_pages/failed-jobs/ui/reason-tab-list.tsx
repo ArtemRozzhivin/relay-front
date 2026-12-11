@@ -9,9 +9,10 @@ import {
 	type DeadLetterErrorCode,
 } from '@/entities/job';
 
+import { formatCount } from '@/shared/lib';
 import { Badge, TabsList, TabsTrigger } from '@/shared/ui';
 
-import { FAILED_JOBS_COPY, formatCount } from '../config';
+import { FAILED_JOBS_COPY } from '../config';
 import type { ReasonCount } from '../model';
 
 function CountBadge({ count, isLoading }: ReasonCount): JSX.Element | null {

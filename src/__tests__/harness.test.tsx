@@ -46,7 +46,7 @@ import {
 	TEST_REQUEST_ID,
 } from '@/shared/api/msw';
 import { API_ROUTES, SESSION_ROUTES } from '@/shared/config';
-import type { Page, SignedIn } from '@/shared/types';
+import type { ApiSuccessResponse, Page, SignedIn } from '@/shared/types';
 import { Button, useModal } from '@/shared/ui';
 
 import {
@@ -84,7 +84,8 @@ const probeApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		harnessJobs: build.query<Page<Job>, void>({
 			query: () => API_ROUTES.JOBS.LIST,
-			transformResponse: (response: { data: Page<Job> }) => response.data,
+			transformResponse: (response: ApiSuccessResponse<Page<Job>>) =>
+				response.data,
 		}),
 	}),
 });

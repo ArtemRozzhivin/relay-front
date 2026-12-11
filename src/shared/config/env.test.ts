@@ -39,3 +39,38 @@ describe('TEST_JOB_TYPES_ENABLED', () => {
 		},
 	);
 });
+
+async function loadApiUrl(nodeEnv: string, url: string) {
+	vi.stubEnv('NODE_ENV', nodeEnv);
+	vi.stubEnv('NEXT_PUBLIC_API_URL', url);
+	vi.resetModules();
+	const { env } = await import('./env');
+	return env.NEXT_PUBLIC_API_URL;
+}
+
+describe('NEXT_PUBLIC_API_URL', () => {
+	it.each(['http://api.example.com', 'http://10.0.0.5:3000'])(
+		'WHEN a production build names %j THEN the env is refused',
+		async (url) => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			await expect(loadApiUrl('production', url)).rejects.toThrow(
+				'Invalid environment variables',
+			);
+		},
+	);
+
+	it.each([
+		'https://api.example.com',
+		'http://localhost:3000',
+		'http://127.0.0.1:3000',
+	])('WHEN a production build names %j THEN it is accepted', async (url) => {
+		expect(await loadApiUrl('production', url)).toBe(url);
+	});
+
+	it('WHEN a development build names an http:// API off localhost THEN it is accepted', async () => {
+		expect(await loadApiUrl('development', 'http://api.example.com')).toBe(
+			'http://api.example.com',
+		);
+	});
+});

@@ -2,6 +2,9 @@ import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
+// Not jsdom's default 3000, the API's origin: a relative /api/session/* call must reach the app.
+const TEST_APP_URL = 'http://localhost:3001';
+
 export default defineConfig({
 	plugins: [tsconfigPaths(), react()],
 	test: {
@@ -10,9 +13,9 @@ export default defineConfig({
 		env: {
 			NEXT_PUBLIC_API_URL: 'http://localhost:3000',
 			NEXT_PUBLIC_TEST_JOB_TYPES: 'true',
+			TEST_APP_URL,
 		},
-		// Not jsdom's default 3000, the API's origin: a relative /api/session/* call must reach the app.
-		environmentOptions: { jsdom: { url: 'http://localhost:3001' } },
+		environmentOptions: { jsdom: { url: TEST_APP_URL } },
 		setupFiles: './src/__tests__/setup.ts',
 		exclude: [...configDefaults.exclude, '.claude/worktrees/**', 'e2e/**'],
 		coverage: {

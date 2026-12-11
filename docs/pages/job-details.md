@@ -78,7 +78,9 @@ comes back to this job after signing in.
 - **Result:** "Queued to run again." or "Queued to start over from the first row." (for an AI or
   image batch of a pipeline, also "If its pipeline has already finished, the products update but
   the pipeline's status and summary stay as they are."). The job shows **Waiting**, its attempts
-  start again from 0 and its error goes; the AI cost it had is kept.
+  start again from 0 and its error goes; the AI cost it had is kept. Focus stays on the button
+  while it reads **Retrying…** (closing the dialog gives it back), then moves to the nearest
+  control once the buttons go.
 - **Next:** follow it live.
 - **Blocked when:** see the retry messages under States & messages.
 

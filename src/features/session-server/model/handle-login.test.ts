@@ -14,7 +14,7 @@ import {
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiErrorResponse } from '@/shared/types';
 
-import { relayLogin, relayUser } from '@/__tests__/fixtures';
+import { loginAnswer, relayUser } from '@/__tests__/fixtures';
 
 import { handleLogin } from './handle-login';
 
@@ -85,7 +85,7 @@ afterEach(() => {
 
 describe('handleLogin', () => {
 	it('WHEN the API signs in THEN 200 with the access token and the full user, never the refresh token', async () => {
-		const session = relayLogin();
+		const session = loginAnswer();
 		answerLogin(() => ok(session));
 
 		const response = await handleLogin(loginRequest());
@@ -107,7 +107,7 @@ describe('handleLogin', () => {
 			jti: 'r1',
 			exp: NOW_MS / 1000 + THIRTY_DAYS_S,
 		});
-		answerLogin(() => ok({ ...relayLogin(), refreshToken }));
+		answerLogin(() => ok({ ...loginAnswer(), refreshToken }));
 
 		const response = await handleLogin(loginRequest());
 
@@ -130,7 +130,7 @@ describe('handleLogin', () => {
 
 	it('WHEN running in production THEN the cookie is Secure and named __Host-relay_rt, with Path=/ and no Domain, so a sibling subdomain cannot plant one', async () => {
 		vi.stubEnv('NODE_ENV', 'production');
-		const session = relayLogin();
+		const session = loginAnswer();
 		answerLogin(() => ok(session));
 
 		const response = await handleLogin(loginRequest());
@@ -149,7 +149,7 @@ describe('handleLogin', () => {
 	});
 
 	it("WHEN the refresh token's exp can't be read THEN the cookie is set without Max-Age, for the browser session", async () => {
-		const session = relayLogin();
+		const session = loginAnswer();
 		answerLogin(() => ok(session));
 
 		const response = await handleLogin(loginRequest());
@@ -161,7 +161,7 @@ describe('handleLogin', () => {
 	});
 
 	it('WHEN the body holds other keys THEN only email and password reach the API, as JSON', async () => {
-		const calls = answerLogin(() => ok(relayLogin()));
+		const calls = answerLogin(() => ok(loginAnswer()));
 
 		await handleLogin(
 			loginRequest({
@@ -249,7 +249,7 @@ describe('handleLogin', () => {
 	])(
 		'WHEN the Origin is %s THEN 403 FORBIDDEN as an envelope, and the API is never called',
 		async (_label, origin) => {
-			const calls = answerLogin(() => ok(relayLogin()));
+			const calls = answerLogin(() => ok(loginAnswer()));
 
 			const response = await handleLogin(loginRequest({ origin }));
 
@@ -270,7 +270,7 @@ describe('handleLogin', () => {
 	])(
 		'WHEN the body is %s THEN 400 BAD_REQUEST and the API is never called',
 		async (_label, body) => {
-			const calls = answerLogin(() => ok(relayLogin()));
+			const calls = answerLogin(() => ok(loginAnswer()));
 
 			const response = await handleLogin(loginRequest({ body }));
 
@@ -283,7 +283,7 @@ describe('handleLogin', () => {
 	);
 
 	it('WHEN the body is over 60 000 bytes THEN 413 PAYLOAD_TOO_LARGE, and the API is never called', async () => {
-		const calls = answerLogin(() => ok(relayLogin()));
+		const calls = answerLogin(() => ok(loginAnswer()));
 
 		const response = await handleLogin(
 			loginRequest({ body: credentialsPaddedTo(60_001) }),
@@ -298,7 +298,7 @@ describe('handleLogin', () => {
 	});
 
 	it('WHEN the body is exactly 60 000 bytes THEN it is read and the credentials reach the API', async () => {
-		const calls = answerLogin(() => ok(relayLogin()));
+		const calls = answerLogin(() => ok(loginAnswer()));
 
 		const response = await handleLogin(
 			loginRequest({ body: credentialsPaddedTo(60_000) }),
@@ -313,7 +313,7 @@ describe('handleLogin', () => {
 	});
 
 	it('WHEN a chunked body never ends THEN reading stops past 60 000 bytes and the answer is 413, with no API call', async () => {
-		const calls = answerLogin(() => ok(relayLogin()));
+		const calls = answerLogin(() => ok(loginAnswer()));
 		const chunk = new TextEncoder().encode(' '.repeat(16_384));
 		let pulls = 0;
 		let cancelled = false;
@@ -350,14 +350,14 @@ describe('handleLogin', () => {
 			'a 200 has an unknown role',
 			offContract(() =>
 				ok({
-					...relayLogin(),
+					...loginAnswer(),
 					user: { ...relayUser(), role: 'OWNER' },
 				}),
 			),
 		],
 		[
 			'a 200 is not an envelope',
-			offContract(() => HttpResponse.json(relayLogin())),
+			offContract(() => HttpResponse.json(loginAnswer())),
 		],
 	])(
 		'WHEN %s THEN 503 SERVICE_UNAVAILABLE and no cookie',
@@ -381,7 +381,7 @@ describe('handleLogin', () => {
 			.mockImplementation(() => realTimeout(20));
 		answerLogin(async () => {
 			await delay('infinite');
-			return ok(relayLogin());
+			return ok(loginAnswer());
 		});
 
 		const response = await handleLogin(loginRequest());

@@ -1,8 +1,8 @@
 import { API_ROUTES, getPublicApiBaseUrl, HTTP_METHODS } from '@/shared/config';
+import { isAuthRole, isRecord, isText } from '@/shared/lib';
 import type { ApiErrorResponse, SignedIn } from '@/shared/types';
 
 import { RELAY_AUTH_TIMEOUT_MS } from '../config';
-import { isAuthRole } from '../lib';
 
 export type RelayAuthFailure = {
 	kind: 'failure';
@@ -24,19 +24,11 @@ export type RelaySession = {
 
 export type RelayTokens = { accessToken: string | null; refreshToken: string };
 
-type Loose = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Loose =>
-	typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isText = (value: unknown): value is string =>
-	typeof value === 'string' && value !== '';
-
 function isErrorEnvelope(body: unknown): body is ApiErrorResponse {
 	return (
-		isObject(body) &&
+		isRecord(body) &&
 		body.success === false &&
-		isObject(body.error) &&
+		isRecord(body.error) &&
 		isText(body.error.code) &&
 		typeof body.error.message === 'string' &&
 		typeof body.requestId === 'string'
@@ -45,7 +37,7 @@ function isErrorEnvelope(body: unknown): body is ApiErrorResponse {
 
 async function postAuth(
 	path: string,
-	init: { body?: Loose; authorization?: string },
+	init: { body?: Record<string, unknown>; authorization?: string },
 ): Promise<RelayAuthResult<unknown>> {
 	const headers = new Headers();
 	if (init.body) headers.set('Content-Type', 'application/json');
@@ -75,7 +67,7 @@ async function postAuth(
 
 	if (response.ok) {
 		if (body === null) return { kind: 'success', data: null };
-		return isObject(body) && body.success === true
+		return isRecord(body) && body.success === true
 			? { kind: 'success', data: body.data }
 			: { kind: 'unavailable' };
 	}
@@ -92,10 +84,10 @@ async function postAuth(
 
 function readSession(data: unknown): RelaySession | null {
 	if (
-		!isObject(data) ||
+		!isRecord(data) ||
 		!isText(data.accessToken) ||
 		!isText(data.refreshToken) ||
-		!isObject(data.user)
+		!isRecord(data.user)
 	) {
 		return null;
 	}
@@ -113,7 +105,7 @@ function readSession(data: unknown): RelaySession | null {
 }
 
 function readTokens(data: unknown): RelayTokens | null {
-	if (!isObject(data) || !isText(data.refreshToken)) return null;
+	if (!isRecord(data) || !isText(data.refreshToken)) return null;
 
 	return {
 		accessToken: isText(data.accessToken) ? data.accessToken : null,

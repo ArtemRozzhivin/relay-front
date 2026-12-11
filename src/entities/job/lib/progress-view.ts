@@ -1,5 +1,6 @@
+import { formatCount } from '@/shared/lib';
+
 import type { Job } from '../model/job';
-import { formatCount } from './format-count';
 import { isJobFinal } from './job-status-view';
 
 export type ProgressView =

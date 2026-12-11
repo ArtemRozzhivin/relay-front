@@ -69,9 +69,7 @@ function FailedBatchGroup({
 
 	return (
 		<section aria-labelledby={headingId} className="flex flex-col gap-3">
-			<H3 id={headingId} className="text-base">
-				{BATCH_GROUP_TITLES[type]}
-			</H3>
+			<H3 id={headingId}>{BATCH_GROUP_TITLES[type]}</H3>
 			{isWaiting ? (
 				<DeadLettersTableSkeleton showPipelineLink={false} />
 			) : errorState !== null && batches.length === 0 ? (
@@ -115,9 +113,7 @@ export function FailedBatches({
 	return (
 		<section aria-labelledby={headingId} className="flex flex-col gap-4">
 			<div className="flex flex-col gap-1">
-				<H2 id={headingId} className="text-xl">
-					{COPY.failedBatches}
-				</H2>
+				<H2 id={headingId}>{COPY.failedBatches}</H2>
 				<Text variant="secondary">{COPY.failedBatchesScanNote}</Text>
 			</div>
 			<ul className="flex list-disc flex-col gap-1 pl-5">

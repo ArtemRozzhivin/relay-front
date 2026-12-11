@@ -24,6 +24,7 @@ function apiError(
 		details: [],
 		requestId: REQUEST_ID,
 		retryAfterSeconds: null,
+		receivedAt: null,
 		isCap: false,
 		...extra,
 	};
@@ -37,6 +38,7 @@ const NETWORK: RelayError = {
 	details: [],
 	requestId: null,
 	retryAfterSeconds: null,
+	receivedAt: null,
 	isCap: false,
 };
 

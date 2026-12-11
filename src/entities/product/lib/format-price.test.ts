@@ -17,16 +17,6 @@ describe('formatPrice — PROD-03, X-FMT-01', () => {
 		expect(formatPrice({ priceCents: 2000, currency: 'USD' })).toBe('$20.00');
 	});
 
-	it('WHEN a locale is given THEN it decides the form', () => {
-		// \s: ICU puts a no-break space before the sign.
-		expect(
-			formatPrice(
-				{ priceCents: 123_450, currency: 'EUR' },
-				{ locale: 'de-DE' },
-			),
-		).toMatch(/^1\.234,50\s€$/);
-	});
-
 	it('WHEN the price is zero THEN it is shown, not hidden', () => {
 		expect(formatPrice({ priceCents: 0, currency: 'USD' })).toBe('$0.00');
 	});

@@ -1,4 +1,4 @@
-import { formatCount } from '@/entities/job';
+import { formatCount } from '@/shared/lib';
 
 import type { FailedBatchType } from './scan-limits';
 
@@ -11,7 +11,6 @@ export const PIPELINE_PAGE_COPY = {
 	created: 'Created',
 	finished: 'Finished',
 	reference: 'Reference',
-	copyReference: 'Copy reference',
 	importJob: 'Import',
 	viewImportJob: 'View import job',
 	stages: 'Stages',

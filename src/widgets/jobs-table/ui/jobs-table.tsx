@@ -2,10 +2,10 @@
 
 import type { JSX, ReactNode } from 'react';
 
-import { formatCount, type GetJobsFilters, useJobs } from '@/entities/job';
+import { type GetJobsFilters, useJobs } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import { cn } from '@/shared/lib';
+import { cn, formatCount } from '@/shared/lib';
 import {
 	ErrorState,
 	LoadMoreButton,
@@ -41,8 +41,16 @@ export function JobsTable({
 	emptyState,
 	className,
 }: JobsTableProps): JSX.Element {
-	const { jobs, hasMore, loadMore, isLoading, isLoadingMore, error, refetch } =
-		useJobs(filters, { limit });
+	const {
+		jobs,
+		hasMore,
+		loadMore,
+		isLoading,
+		isLoadingMore,
+		isRefreshing,
+		error,
+		refetch,
+	} = useJobs(filters, { limit });
 
 	const announcer = (
 		<ResultsAnnouncer
@@ -108,8 +116,9 @@ export function JobsTable({
 				) : null}
 				{showLoadMore ? (
 					<LoadMoreButton
-						hasNextPage={hasMore}
-						isFetchingNextPage={isLoadingMore}
+						hasMore={hasMore}
+						isLoadingMore={isLoadingMore}
+						isRefreshing={isRefreshing}
 						onLoadMore={loadMore}
 						loadedCount={jobs.length}
 						className="self-center"

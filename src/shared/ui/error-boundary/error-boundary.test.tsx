@@ -48,4 +48,67 @@ describe('ErrorBoundary', () => {
 			expect(element.getAttribute('class') ?? '').not.toMatch(PALETTE_CLASS);
 		}
 	});
+	it('WHEN a child throws THEN focus moves to the "Something went wrong" heading', () => {
+		render(
+			<>
+				<button type="button">Retry</button>
+				<ErrorBoundary>
+					<Boom />
+				</ErrorBoundary>
+			</>,
+		);
+
+		expect(
+			screen.getByRole('heading', { name: 'Something went wrong' }),
+		).toHaveFocus();
+	});
+
+	it('WHEN the fallback shows THEN it offers a full load of the overview', () => {
+		render(
+			<ErrorBoundary>
+				<Boom />
+			</ErrorBoundary>,
+		);
+
+		expect(
+			screen.getByRole('link', { name: 'Go to the overview' }),
+		).toHaveAttribute('href', '/');
+	});
+
+	it('WHEN the reset key changes after a crash THEN the children render again', () => {
+		const { rerender } = render(
+			<ErrorBoundary resetKey="/jobs/1">
+				<Boom />
+			</ErrorBoundary>,
+		);
+
+		rerender(
+			<ErrorBoundary resetKey="/jobs">
+				<p>Jobs</p>
+			</ErrorBoundary>,
+		);
+
+		expect(screen.getByText('Jobs')).toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', { name: 'Something went wrong' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN it re-renders with the same reset key after a crash THEN the fallback stays', () => {
+		const { rerender } = render(
+			<ErrorBoundary resetKey="/jobs/1">
+				<Boom />
+			</ErrorBoundary>,
+		);
+
+		rerender(
+			<ErrorBoundary resetKey="/jobs/1">
+				<p>Job</p>
+			</ErrorBoundary>,
+		);
+
+		expect(
+			screen.getByRole('heading', { name: 'Something went wrong' }),
+		).toBeInTheDocument();
+	});
 });

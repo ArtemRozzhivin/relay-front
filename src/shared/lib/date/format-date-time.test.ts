@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatDateTime } from './format-date-time';
+async function loadFormatDateTime(timeZone: string) {
+	vi.stubEnv('TZ', timeZone);
+	vi.resetModules();
+	const { formatDateTime } = await import('./format-date-time');
+	return formatDateTime;
+}
 
 describe('formatDateTime', () => {
 	afterEach(() => {
@@ -13,14 +18,16 @@ describe('formatDateTime', () => {
 		['America/New_York', 'Dec 1, 2026, 4:00:00 AM EST'],
 	])(
 		'WHEN the viewer is in %s THEN the moment shows in their time zone, named: "%s"',
-		(timeZone, expected) => {
-			vi.stubEnv('TZ', timeZone);
+		async (timeZone, expected) => {
+			const formatDateTime = await loadFormatDateTime(timeZone);
 
 			expect(formatDateTime('2026-12-01T09:00:00.000Z')).toBe(expected);
 		},
 	);
 
-	it('WHEN the value is not a date THEN an empty string', () => {
+	it('WHEN the value is not a date THEN an empty string', async () => {
+		const formatDateTime = await loadFormatDateTime('UTC');
+
 		expect(formatDateTime('not-a-date')).toBe('');
 	});
 });

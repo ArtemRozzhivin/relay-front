@@ -150,17 +150,23 @@ toast, unless the caller handles that error code itself.
 - **Mutation hooks never throw.** They return `Promise<Result<T>>`: the data on
   success, the `RelayError` on failure. They toast a failure unless its `code`
   is in `handledCodes`, and never toast a `kind: 'network'` failure:
-  `fetchErrorToastMiddleware` (`@/shared/api`) already did.
+  `fetchErrorToastMiddleware` (`@/shared/api`) already did. Error toasts stay
+  until closed, except that one: the middleware dismisses it at the next
+  answer from Relay (data or an API error, to a query or a mutation).
 - `getRelayError(e)` (`@/shared/api`) reads any caught error into a
   `RelayError`: `kind`, `status`, `code`, `message`, `details`, `requestId`,
-  `retryAfterSeconds`, `isCap`. It never throws, and returns a `RelayError` it
-  is given as is. `Result<T>` and `RelayError` are types from `@/shared/types`:
+  `retryAfterSeconds`, `receivedAt` (when the answer came, stamped by the base
+  query; `null` without one), `isCap`. It never throws, and returns a
+  `RelayError` it is given as is. `Result<T>` and `RelayError` are types from
+  `@/shared/types`:
   `Result<T> = { ok: true; data: T } | { ok: false; error: RelayError }`.
   `RelayError.code` is always a string: the API's code for `kind: 'api'`,
   `'NETWORK_ERROR'` for `network` and `'UNKNOWN_ERROR'` for `unknown`
   (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
   works for every kind. `RelayError.message` is the shared copy **without** the
-  "Reference: …" line: show it beside the `requestId`, as `ErrorState` does.
+  "Reference: …" line: show it beside the `requestId`, as `ErrorState` does. A
+  rate limit's message names no seconds either ("Too many requests — try again
+  shortly."): a number stored with it would never count down.
 - `getErrorMessage(e, options?)` (`@/shared/api`) gives one line with the
   reference folded in, for a toast or a form. Both options are optional:
   `copy` overrides the wording per code (a string, or `(error) => string`);
@@ -173,13 +179,15 @@ toast, unless the caller handles that error code itself.
   (`ERROR_COPY`) through `getErrorMessage`, which never shows a framework
   error's raw message (Nest's "Cannot GET /x"); show `error.message` only where
   [`docs/relay/domain.md`](relay/domain.md) says to.
-- **`429`.** With `retryAfterSeconds` it is a rate limit
-  (`TOO_MANY_REQUESTS`): disable the action that hit it with
-  `useRetryAfterCountdown` (`@/shared/lib/hooks`). A query's error holds its
-  Retry the same way: pass `retryAfterSeconds={rateLimitWait(error)}` to
-  `ErrorState`. Without it, `isCap` is true:
-  an account cap; show the copy or `error.message` and **never retry on a
-  timer**. A `429` never means signed out.
+- **`429`.** `TOO_MANY_REQUESTS` is the rate limit: with `retryAfterSeconds`,
+  disable the action that hit it with `useRetryAfterCountdown`
+  (`@/shared/lib/hooks`). A query's error holds its Retry the same way: pass
+  `retryAfterSeconds={rateLimitWait(error)}` to `ErrorState`. `rateLimitWait`
+  gives the wait still left, counted from `receivedAt`, so an error shown again
+  after a remount carries on with its wait instead of starting it over. The
+  four cap codes (`CAP_ERROR_CODES`, `@/shared/config`) set `isCap`: an account
+  cap, sent without a wait; show the copy or `error.message` and **never retry
+  on a timer**. A `429` never means signed out.
 - **`401 UNAUTHORIZED`** is handled by the base query (refresh, retry once,
   or end the session) before any hook sees it. A hook never refreshes or signs
   out on its own.
@@ -384,9 +392,14 @@ is a plain array and a plain query. Scaffold one with
   `api.util.selectCachedArgsForQuery(state, endpoint)` lists the argument sets
   in the cache.
 - The shaped hook returns
-  `{ items, hasMore, loadMore, isLoading, isLoadingMore, error, refetch }`. The
-  UI shows "Load more" with `LoadMoreButton` (hidden when there is no next
-  page). No totals, page numbers or "showing 20 of N".
+  `{ items, hasMore, loadMore, isLoading, isLoadingMore, isRefreshing, error, refetch }`.
+  The UI shows "Load more" with `LoadMoreButton`, which takes `hasMore`,
+  `isLoadingMore`, `isRefreshing` and `onLoadMore={loadMore}` (hidden when
+  there is no next page). No totals, page numbers or "showing 20 of N".
+- `isRefreshing` (`isFetching && !isFetchingNextPage`) is required: RTK drops
+  a `fetchNextPage()` while the loaded pages are being asked again (a socket
+  invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
+  made then once the refresh settles.
 
 ### Template
 
@@ -434,6 +447,7 @@ export function useGetXs(args: GetXsArgs): UseGetXsReturn {
 		// currentData, not data: after an argument change the old argument's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
 			void refetch();
@@ -825,7 +839,7 @@ directly; the hook is the seam.
 
 ```typescript
 // src/features/create-x/model/create-x.schema.ts
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { emailSchema } from '@/shared/lib';
 
@@ -1065,6 +1079,29 @@ export const ROUTING_PATH = {
 
 ---
 
+## Keeping focus on the page
+
+Focus that falls to `<body>` sends a screen reader back to the top of the page.
+One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
+
+- **A control that removes itself once used** (Retry on a row that stops
+  failing, Load more on the last page, Clear filters):
+  `ref={useFocusRescue<HTMLButtonElement>()}`. When it goes while focused,
+  focus lands on the nearest control around it, its own row or section first
+  (the one before it, else after), or else on the nearest region left.
+- **A panel that data replaces** (`ErrorState`): `useFocusRescue('region')`,
+  so focus stays on the region where the content arrives.
+- **A control that stays put while busy** (Load more, ErrorState's Retry, a
+  dialog's trigger that reads "Checking…"): `aria-disabled` and ignore presses
+  while pending, not `disabled`. A disabled control drops focus to the body,
+  and a dialog it opens then has nothing to give focus back to.
+- **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
+  control that opened them; if that is disabled or gone by then, to the
+  nearest control around it; if it leaves later (a refetch removes its row),
+  focus follows to its neighbour. A dialog needs no code of its own for this.
+
+---
+
 ## Styling & Typography
 
 _Authoritative home for the styling and typography conventions. CLAUDE.md and the `fsd` skill carry one-line summaries that point here._
@@ -1073,7 +1110,8 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 
 - **Design tokens only.** Use Tailwind v4 token classes — never raw hex, `rgb()`, or arbitrary values (`bg-[#0f172a]`, `rounded-[7px]`). The tokens themselves are defined with `@theme` in `src/app/styles/globals.css` (there is no `tailwind.config.js`) — that file is the single source of truth for token _names_; don't enumerate them elsewhere, read them from there.
 - **No inline `style=`** unless there is genuinely no token/utility alternative (e.g. a computed transform, or a runtime percentage such as the fill of `Progress`).
-- **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props.
+- **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props. Headings carry the app's sizes (`H1` a page title, `H2` a section, `H3` a sub-section), so a call site doesn't set a heading's size.
+- **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled` and ignores its own click while it is set. `Button` styles `aria-disabled` like `disabled`, so the caller adds no class for it.
 - **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings. `cn` is the only class-merging helper (`clsx` + `tailwind-merge`).
 
 ### Adding a shadcn primitive

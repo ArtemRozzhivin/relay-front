@@ -17,6 +17,7 @@ interface Use{{pascalCase name}}Return {
 	loadMore: () => void;
 	isLoading: boolean;
 	isLoadingMore: boolean;
+	isRefreshing: boolean;
 	error: RelayError | null;
 	refetch: () => void;
 }
@@ -46,6 +47,7 @@ export function use{{pascalCase name}}(args: {{pascalCase name}}Args = {}): Use{
 		// currentData, not data: after an argument change the old argument's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,
+		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {
 			void refetch();

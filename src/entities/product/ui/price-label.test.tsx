@@ -18,14 +18,6 @@ describe('PriceLabel', () => {
 		expect(screen.getByText('$19.99')).toBeInTheDocument();
 	});
 
-	it('WHEN a locale is given THEN it decides the form', () => {
-		renderWithProviders(
-			<PriceLabel priceCents={123_450} currency="EUR" locale="de-DE" />,
-		);
-
-		expect(screen.getByText(/^1\.234,50\s€$/)).toBeInTheDocument();
-	});
-
 	it('WHEN the price is zero THEN it is shown, not hidden', () => {
 		renderWithProviders(<PriceLabel priceCents={0} currency="USD" />);
 

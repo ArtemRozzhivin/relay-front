@@ -20,6 +20,8 @@ export type ErrorCopy =
 
 export type ErrorCopyKind = ErrorCopy['kind'];
 
+export const UPLOADS_PER_DAY = 20;
+
 const text = (value: string): ErrorCopy => ({ kind: 'text', text: value });
 const REFERENCE: ErrorCopy = { kind: 'reference' };
 
@@ -72,7 +74,7 @@ export const ERROR_COPY = {
 		'A pipeline is already running. Wait for it to finish.',
 	),
 	TOO_MANY_UPLOADS: text(
-		"You've reached today's upload limit (20 in 24 hours).",
+		`You've reached today's upload limit (${UPLOADS_PER_DAY} in 24 hours).`,
 	),
 	TOO_MANY_API_KEYS: text('Revoke your current key to create a new one.'),
 

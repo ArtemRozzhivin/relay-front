@@ -24,8 +24,16 @@ import { ImportsTableSkeleton } from './imports-table-skeleton';
 const IMPORTS: GetJobsFilters = { type: 'import.csv' };
 
 function ImportList(): JSX.Element {
-	const { jobs, hasMore, loadMore, isLoading, isLoadingMore, error, refetch } =
-		useJobs(IMPORTS, { limit: IMPORTS_PAGE_SIZE });
+	const {
+		jobs,
+		hasMore,
+		loadMore,
+		isLoading,
+		isLoadingMore,
+		isRefreshing,
+		error,
+		refetch,
+	} = useJobs(IMPORTS, { limit: IMPORTS_PAGE_SIZE });
 
 	if (isLoading) return <ImportsTableSkeleton />;
 
@@ -61,8 +69,9 @@ function ImportList(): JSX.Element {
 				/>
 			) : null}
 			<LoadMoreButton
-				hasNextPage={hasMore}
-				isFetchingNextPage={isLoadingMore}
+				hasMore={hasMore}
+				isLoadingMore={isLoadingMore}
+				isRefreshing={isRefreshing}
 				onLoadMore={loadMore}
 				loadedCount={jobs.length}
 				className="self-center"

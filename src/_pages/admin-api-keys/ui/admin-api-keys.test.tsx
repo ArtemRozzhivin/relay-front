@@ -10,7 +10,7 @@ import { http, HttpResponse } from 'msw';
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AdminApiKey } from '@/entities/api-key';
+import { type AdminApiKey, apiKeyApi } from '@/entities/api-key';
 import type { Viewer } from '@/entities/session';
 
 import {
@@ -195,6 +195,44 @@ describe('AdminApiKeysPage: the list', () => {
 		expect(
 			screen.queryByRole('button', { name: 'Load more' }),
 		).not.toBeInTheDocument();
+	});
+
+	it('WHEN Load more is pressed while the list is asked again THEN the next page is asked once that answer is in', async () => {
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const queries: string[] = [];
+		server.use(
+			http.get(LIST_URL, async ({ request }) => {
+				const query = new URL(request.url).searchParams;
+				queries.push(query.toString());
+				if (query.has('cursor')) return ok(page([ALICE_KEY], null));
+				if (queries.length > 1) await held;
+				return ok(page([BOB_KEY], 'cursor-2'));
+			}),
+		);
+		const { user, store } = renderPage();
+		await table();
+
+		act(() => {
+			store.dispatch(
+				apiKeyApi.util.invalidateTags([{ type: 'ApiKey', id: 'ADMIN_LIST' }]),
+			);
+		});
+		await waitFor(() => expect(queries).toHaveLength(2));
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+		await waitFor(() => expect(loadMore).toHaveAttribute('aria-busy', 'true'));
+		await user.click(loadMore);
+		expect(queries).toStrictEqual(['', '']);
+		release();
+
+		await waitFor(() =>
+			expect(
+				within(screen.getByRole('table')).getAllByRole('row'),
+			).toHaveLength(3),
+		);
+		expect(queries).toStrictEqual(['', '', 'cursor=cursor-2']);
 	});
 
 	it('WHEN no account has a key THEN the empty state says so', async () => {

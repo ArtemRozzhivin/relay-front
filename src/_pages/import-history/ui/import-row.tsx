@@ -3,10 +3,10 @@
 import type { JSX } from 'react';
 import Link from 'next/link';
 
-import { formatCount, type Job, JobStatusBadge } from '@/entities/job';
+import { type Job, JobStatusBadge } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDateTime, formatRelativeTime } from '@/shared/lib';
+import { formatCount, formatDateTime, formatRelativeTime } from '@/shared/lib';
 import {
 	TableCell,
 	TableRow,

@@ -1,4 +1,6 @@
-export type RelayErrorKind = 'api' | 'network' | 'unknown';
+export const RELAY_ERROR_KINDS = ['api', 'network', 'unknown'] as const;
+
+export type RelayErrorKind = (typeof RELAY_ERROR_KINDS)[number];
 
 export type RelayError = {
 	kind: RelayErrorKind;
@@ -8,5 +10,6 @@ export type RelayError = {
 	details: string[];
 	requestId: string | null;
 	retryAfterSeconds: number | null;
+	receivedAt: number | null;
 	isCap: boolean;
 };

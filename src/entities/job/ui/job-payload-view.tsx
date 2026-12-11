@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
 
+import { formatCount } from '@/shared/lib';
 import { Text } from '@/shared/ui';
 
-import { formatCount } from '../lib/format-count';
 import type { Job } from '../model/job';
 import { type Fact, FactList } from './fact-list';
 import { SkuList } from './sku-list';

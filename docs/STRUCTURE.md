@@ -151,7 +151,8 @@ src/app/
 src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
-            #   ErrorState, EmptyState, LoadMoreButton, CopyButton, toast
+            #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
+            #   CopyableReference (a request id or reference with its copy button), toast
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound,
@@ -168,6 +169,9 @@ src/shared/
             #   date (format-date, format-date-time, format-relative-time,
             #   compare-date, format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
+            #   use-focus-rescue, use-return-focus (focus that would fall to the
+            #   body), use-idempotency-key, use-retry-after-countdown,
+            #   use-retry-after-wait
             #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
             #   use-click-outside, use-debounced-callback, use-debounced-effect
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH),

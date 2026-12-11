@@ -13,6 +13,7 @@ import type {
 } from '@/entities/job';
 
 import { fakeUuid, FIXTURE_TIMES, FIXTURE_USER_ID } from './ids';
+import { pipelineSummary } from './pipeline';
 
 type CommonJobFields = Omit<JobOfType<'MOCK'>, 'type' | 'payload' | 'result'>;
 
@@ -81,11 +82,7 @@ const RESULTS: {
 	'pipeline.finalize': ({ pipelineId }) => ({
 		pipelineId: pipelineId ?? fakeUuid(),
 		status: 'COMPLETED',
-		summary: {
-			import: { rows: 120, imported: 118, invalid: 2 },
-			enrich: { batches: 6, failedBatches: 0, enriched: 118, failed: 0 },
-			images: { batches: 3, failedBatches: 0, processed: 118, failed: 0 },
-		},
+		summary: pipelineSummary('COMPLETED'),
 	}),
 };
 
@@ -177,7 +174,7 @@ export function job<TType extends JobType = 'MOCK'>(
 				? maxAttempts
 				: 1;
 
-	const job = {
+	const built = {
 		id: fakeUuid(),
 		userId,
 		type,
@@ -212,7 +209,7 @@ export function job<TType extends JobType = 'MOCK'>(
 	};
 
 	// TypeScript can't follow a generic TType through the per-type tables into the union.
-	return job as unknown as JobOfType<TType>;
+	return built as unknown as JobOfType<TType>;
 }
 
 export function jobOfEachType(status: JobStatus = 'QUEUED'): Job[] {

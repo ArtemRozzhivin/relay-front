@@ -9,8 +9,17 @@ import type {
 
 export const apiUrl = getPublicApiBaseUrl();
 
-// Must match the jsdom url in vitest.config.mts.
-export const appUrl = 'http://localhost:3001';
+function readTestAppUrl(): string {
+	const url = process.env.TEST_APP_URL;
+	if (!url) {
+		throw new Error(
+			'TEST_APP_URL is unset: run the tests with vitest.config.mts',
+		);
+	}
+	return url;
+}
+
+export const appUrl = readTestAppUrl();
 
 export const sessionUrl = appUrl;
 

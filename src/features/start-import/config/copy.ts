@@ -1,3 +1,5 @@
+import { UPLOADS_PER_DAY } from '@/shared/config';
+
 export const CSV_CHECK_COPY = {
 	notCsv: 'Choose a CSV file: its name must end in .csv.',
 	empty: 'This file is empty.',
@@ -13,7 +15,7 @@ export function missingColumnsMessage(missing: readonly string[]): string {
 	return `The first row must name the columns sku, name, price and currency. Missing: ${missing.join(', ')}.`;
 }
 
-const ANOTHER_UPLOAD = "it uses another of today's 20 uploads";
+const ANOTHER_UPLOAD = `it uses another of today's ${UPLOADS_PER_DAY} uploads`;
 
 export const UPLOAD_COPY = {
 	expired: `The upload link expired before the upload started. Try again: ${ANOTHER_UPLOAD}.`,

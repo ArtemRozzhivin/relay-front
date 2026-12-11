@@ -1,6 +1,7 @@
+import { formatCount } from '@/shared/lib';
+
 import { JOB_RESULT_LABELS } from '../config/job-labels';
 import type { InvalidRowSample, Job } from '../model/job';
-import { formatCount } from './format-count';
 
 export type ResultFact = {
 	key: keyof typeof JOB_RESULT_LABELS;

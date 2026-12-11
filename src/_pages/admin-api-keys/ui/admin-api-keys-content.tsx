@@ -60,9 +60,7 @@ export function AdminApiKeysContent(): JSX.Element {
 				aria-labelledby={REVOKE_HEADING_ID}
 				className="flex flex-col gap-2"
 			>
-				<H2 id={REVOKE_HEADING_ID} className="text-xl">
-					{ADMIN_API_KEYS_COPY.revokeHeading}
-				</H2>
+				<H2 id={REVOKE_HEADING_ID}>{ADMIN_API_KEYS_COPY.revokeHeading}</H2>
 				{revokeTarget === null ? (
 					<Text variant="secondary">
 						{ADMIN_API_KEYS_COPY.revokeBlockedByEmail}
@@ -87,6 +85,7 @@ export function AdminApiKeysContent(): JSX.Element {
 					hasMore={list.hasMore}
 					isLoading={list.isLoading}
 					isLoadingMore={list.isLoadingMore}
+					isRefreshing={list.isRefreshing}
 					error={list.error}
 					emptyState={
 						hasFilters ? (

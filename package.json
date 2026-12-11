@@ -2,6 +2,12 @@
 	"name": "relay-front",
 	"version": "0.1.0",
 	"private": true,
+	"sideEffects": [
+		"*.css",
+		"./src/app/**",
+		"./src/shared/config/env.ts",
+		"./src/__tests__/setup.ts"
+	],
 	"scripts": {
 		"dev": "next dev --turbopack -p 3001",
 		"dev:https": "next dev --turbopack --experimental-https -p 3001",

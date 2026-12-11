@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { API_KEY_NAME_MAX_LENGTH, API_KEY_SCOPES } from '@/entities/api-key';
 

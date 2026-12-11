@@ -5,9 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { BADGE_TONES } from './badge';
 
 const GLOBALS_CSS = path.resolve(process.cwd(), 'src/app/styles/globals.css');
+const SHARED_UI = path.resolve(process.cwd(), 'src/shared/ui');
 const AA_SMALL_TEXT = 4.5;
 const AA_NON_TEXT = 3;
 const SURFACES = ['--background', '--card', '--popover', '--muted'];
+// An invalid control draws its edge in --destructive-text, a checked one in --primary-text.
+const CONTROL_EDGES = [
+	'--control-border',
+	'--destructive-text',
+	'--primary-text',
+];
 const NON_TEXT_PAIRS: Array<[string, string]> = [
 	...[...SURFACES, '--accent'].map((surface): [string, string] => [
 		surface,
@@ -15,8 +22,21 @@ const NON_TEXT_PAIRS: Array<[string, string]> = [
 	]),
 	['--sidebar', '--sidebar-ring'],
 	['--sidebar-accent', '--sidebar-ring'],
-	...SURFACES.map((surface): [string, string] => [surface, '--control-border']),
+	...SURFACES.flatMap((surface) =>
+		CONTROL_EDGES.map((edge): [string, string] => [surface, edge]),
+	),
 ];
+const EDGED_CONTROLS = [
+	'input',
+	'textarea',
+	'select',
+	'checkbox',
+	'button',
+	'badge',
+	'tabs',
+];
+const STATE_EDGE_CLASS =
+	/(?:aria-invalid|data-checked|data-active):(?:[\w-]+:)*border-([\w/-]+)/g;
 
 type Tokens = Map<string, string>;
 type Rgb = [number, number, number];
@@ -52,6 +72,22 @@ function resolve(tokens: Tokens, name: string): string {
 	if (value === undefined) throw new Error(`${name} is not declared`);
 	const reference = /^var\(\s*(--[\w-]+)\s*\)$/.exec(value);
 	return reference ? resolve(tokens, reference[1]) : value;
+}
+
+const BUTTON = "[data-slot='button']";
+const BUTTON_COLORS = [
+	'primary',
+	...[
+		...css.matchAll(/\[data-slot='button'\]\[data-color='([\w-]+)'\]\s*\{/g),
+	].map(([, color]) => color),
+];
+
+function buttonTokens(theme: Tokens, color: string): Tokens {
+	const own =
+		color === 'primary'
+			? new Map()
+			: readTokens(`${BUTTON}[data-color='${color}']`);
+	return new Map([...theme, ...readTokens(BUTTON), ...own]);
 }
 
 function parseOklch(value: string): { l: number; c: number; h: number } {
@@ -113,6 +149,21 @@ function contrast(first: string, second: string): number {
 		luminance(oklchToSrgb(second)),
 	].sort((x, y) => y - x);
 	return (lighter + 0.05) / (darker + 0.05);
+}
+
+function hoverFill(button: Tokens): string {
+	const mix =
+		/^color-mix\(in oklch, var\(--btn-bg\) ([\d.]+)%, oklch\(0 0 none\)\)$/.exec(
+			button.get('--btn-bg-hover') ?? '',
+		);
+	if (!mix) {
+		throw new Error(
+			'--btn-bg-hover is no longer --btn-bg darkened with black: teach the guard to read it',
+		);
+	}
+	const share = Number(mix[1]) / 100;
+	const { l, c, h } = parseOklch(resolve(button, '--btn-bg'));
+	return `oklch(${l * share} ${c * share} ${h})`;
 }
 
 function pairsOf(tokens: Tokens): Array<[string, string]> {
@@ -192,6 +243,21 @@ describe.each([
 			).toBeGreaterThanOrEqual(AA_NON_TEXT);
 		},
 	);
+
+	it.each(BUTTON_COLORS)(
+		`WHEN a solid %s button is at rest or hovered THEN its label keeps at least ${AA_SMALL_TEXT}:1`,
+		(color) => {
+			const button = buttonTokens(tokens, color);
+			const label = resolve(button, '--btn-fg');
+
+			expect(
+				contrast(resolve(button, '--btn-bg'), label),
+			).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+			expect(contrast(hoverFill(button), label)).toBeGreaterThanOrEqual(
+				AA_SMALL_TEXT,
+			);
+		},
+	);
 });
 
 describe('the status tones', () => {
@@ -207,4 +273,34 @@ describe('the status tones', () => {
 			}
 		},
 	);
+});
+
+describe('the control edges', () => {
+	it.each(EDGED_CONTROLS)(
+		'WHEN %s marks a control invalid, checked or selected THEN its edge is a guarded edge token, never a translucent one',
+		(control) => {
+			const source = readFileSync(
+				path.join(SHARED_UI, control, `${control}.tsx`),
+				'utf8',
+			);
+			const edges = [...source.matchAll(STATE_EDGE_CLASS)]
+				.map(([, token]) => `--${token}`)
+				.filter((edge) => edge !== '--transparent');
+
+			expect(edges).not.toHaveLength(0);
+			for (const edge of edges) expect(CONTROL_EDGES).toContain(edge);
+		},
+	);
+});
+
+describe('the solid button', () => {
+	it('WHEN it is hovered THEN it paints the --btn-bg-hover fill the palettes are checked with', () => {
+		const source = readFileSync(
+			path.join(SHARED_UI, 'button', 'button.tsx'),
+			'utf8',
+		);
+
+		expect(source).toContain('hover:bg-(--btn-bg-hover)');
+		expect(source).not.toMatch(/hover:bg-\(--btn-bg\)\//);
+	});
 });

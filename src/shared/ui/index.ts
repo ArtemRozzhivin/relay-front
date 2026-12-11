@@ -28,5 +28,5 @@ export * from './toast';
 export * from './tooltip';
 
 export * from './status-announcer';
-export * from './focus-rescue';
+export * from './copyable-reference';
 // plop:component

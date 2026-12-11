@@ -33,9 +33,7 @@ type SectionProps = {
 function Section({ id, title, children }: SectionProps): JSX.Element {
 	return (
 		<section aria-labelledby={id} className="flex flex-col gap-3">
-			<H2 id={id} className="text-xl">
-				{title}
-			</H2>
+			<H2 id={id}>{title}</H2>
 			{children}
 		</section>
 	);

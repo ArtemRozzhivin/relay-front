@@ -1,11 +1,14 @@
-export function formatMonthDay(date: Date): string {
-	return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
+import { DISPLAY_LOCALE } from '../display-locale';
+
+const DATE_FORMAT = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+	month: 'short',
+	day: 'numeric',
+	year: 'numeric',
+});
 
 export function formatDate(iso: string): string {
-	return new Date(iso).toLocaleDateString('en-US', {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-	});
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+
+	return DATE_FORMAT.format(date);
 }

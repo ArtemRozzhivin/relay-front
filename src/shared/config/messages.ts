@@ -11,13 +11,15 @@ export const SESSION_ENDED_MESSAGE =
 export const RATE_LIMIT_FALLBACK_MESSAGE =
 	'Too many requests — try again shortly.';
 
-const MINUTES_FROM_SECONDS = 120;
+const SECONDS_PER_MINUTE = 60;
+
+const SHOW_MINUTES_FROM_SECONDS = 2 * SECONDS_PER_MINUTE;
 
 export function formatRetryAfter(seconds: number): string {
 	const whole = Number.isFinite(seconds) ? Math.max(0, Math.ceil(seconds)) : 0;
 
-	if (whole < MINUTES_FROM_SECONDS) return `${whole} s`;
-	return `${Math.ceil(whole / 60)} min`;
+	if (whole < SHOW_MINUTES_FROM_SECONDS) return `${whole} s`;
+	return `${Math.ceil(whole / SECONDS_PER_MINUTE)} min`;
 }
 
 export function rateLimitMessage(seconds?: number | null): string {

@@ -1,9 +1,9 @@
+import { formatCount } from '@/shared/lib';
+
 import type { RevokeTarget } from '../model/revoke-target';
 
-const COUNT_FORMAT = new Intl.NumberFormat('en-US');
-
 const keys = (count: number): string =>
-	`${COUNT_FORMAT.format(count)} ${count === 1 ? 'key' : 'keys'}`;
+	`${formatCount(count)} ${count === 1 ? 'key' : 'keys'}`;
 
 export const EVERY_ACCOUNT_PHRASE = 'revoke every key';
 
@@ -50,6 +50,6 @@ export const doneMessage = (
 	const changed =
 		revoked === counted
 			? ''
-			: ` The check counted ${COUNT_FORMAT.format(counted)}: keys changed in between.`;
+			: ` The check counted ${formatCount(counted)}: keys changed in between.`;
 	return `Revoked ${keys(revoked)} ${whose}.${changed}`;
 };

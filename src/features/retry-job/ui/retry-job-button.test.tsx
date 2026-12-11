@@ -134,9 +134,12 @@ describe('RetryJobButton: retrying', () => {
 		await user.dblClick(screen.getByRole('button', { name: 'Retry' }));
 
 		const retrying = screen.getByRole('button', { name: 'Retrying…' });
-		expect(retrying).toBeDisabled();
+		expect(retrying).toHaveAttribute('aria-disabled', 'true');
 		expect(retrying).toHaveAttribute('aria-busy', 'true');
-		expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Start over' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 		release();
 		await waitFor(() => expect(container).toBeEmptyDOMElement());
 		expect(searches).toStrictEqual(['']);
@@ -236,6 +239,46 @@ describe('RetryJobButton: the warning', () => {
 
 		await waitFor(() => expect(container).toBeEmptyDOMElement());
 		expect(searches).toStrictEqual(['']);
+	});
+
+	it('WHEN "Retry anyway" is confirmed THEN focus goes back to the button while it reads Retrying…, and once the buttons go, to the control before them', async () => {
+		const user = userEvent.setup();
+		const dead = job({
+			type: 'import.csv',
+			status: 'DEAD_LETTERED',
+			pipelineId: crypto.randomUUID(),
+		});
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.RETRY(dead.id)}`, async () => {
+				await held;
+				return ok(requeued(dead), { status: 202 });
+			}),
+		);
+		renderWithProviders(
+			<div>
+				<a href="#job">Import job</a>
+				<RetryJobButton job={dead} warning={WARNING} />
+			</div>,
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+		await user.click(
+			within(screen.getByRole('dialog')).getByRole('button', {
+				name: 'Retry anyway',
+			}),
+		);
+
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveFocus(),
+		);
+		release();
+		await waitFor(() =>
+			expect(screen.getByRole('link', { name: 'Import job' })).toHaveFocus(),
+		);
 	});
 
 	it('WHEN a warning is given THEN Start over asks too, and its confirmation sends from=start', async () => {
@@ -371,7 +414,13 @@ describe('RetryJobButton: refusals', () => {
 				'Too many requests — try again in 45 s.',
 			),
 		);
-		expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled();
-		expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Retry' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
+		expect(screen.getByRole('button', { name: 'Start over' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 	});
 });
