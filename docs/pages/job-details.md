@@ -180,8 +180,8 @@ control still on the page.
   `JobStatusBadge` (`showDetail={false}`, as `JobErrorMessage` sits beside it),
   `JobStatusAnnouncer`, `JobProgressBar`, `JobErrorMessage`, `FactList` (through the page's
   `ui/job-facts.tsx`), `JobResultSummary`, `JobPayloadView`; `JobActions` composes
-  `CancelJobButton`, `RetryJobButton` and `DownloadErrorReportButton`. Route file
-  `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
+  `CancelJobButton`, `RetryJobButton` and `DownloadErrorReportButton`. `FactList` and `DateTime`
+  come from `@/shared/ui`. Route file `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
 - **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`. For a dead-lettered
   `import.csv` with a `pipelineId` only, `useImportRetryWarning` (`model/`) reads `useGetPipeline`
   → `GET /pipelines/:id` (`{Pipeline,id}`): `FAILED` → the warning, `RUNNING`, an unknown status or
@@ -204,4 +204,5 @@ control still on the page.
   - "Finished" and "Took" show only for a final status: an event doesn't touch `finishedAt`, so a
     job retried elsewhere still holds its old one until the final refetch.
   - The id goes through `isUuid` (the API's own `z.uuid()` check), so a bad address sends no
-    request.
+    request. An upper-case id redirects to the lower-case address: Relay matches either case but
+    answers and sends events with the lower-case id, which is the cache key.
