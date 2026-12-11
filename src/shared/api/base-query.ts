@@ -132,7 +132,7 @@ function refreshUnavailable(
 ): QueryReturnValue<unknown, RelayQueryError, FetchBaseQueryMeta> {
 	return {
 		error: {
-			status: FETCH_QUERY_ERROR_STATUS,
+			status: FETCH_QUERY_ERROR_STATUS.FETCH_ERROR,
 			error: 'The session refresh got no usable answer',
 			requestId: null,
 			retryAfterSeconds: null,

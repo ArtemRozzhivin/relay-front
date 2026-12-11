@@ -62,7 +62,7 @@ async function readBody(response: Response): Promise<unknown> {
 function noAnswer(): Failure {
 	return {
 		ok: false,
-		error: getRelayError({ status: FETCH_QUERY_ERROR_STATUS }),
+		error: getRelayError({ status: FETCH_QUERY_ERROR_STATUS.FETCH_ERROR }),
 	};
 }
 

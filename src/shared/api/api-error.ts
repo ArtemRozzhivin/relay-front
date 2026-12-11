@@ -44,8 +44,8 @@ export type GetErrorMessageOptions = {
 const RELAY_ERROR_KIND_SET: ReadonlySet<unknown> = new Set(RELAY_ERROR_KINDS);
 
 const NO_ANSWER_STATUSES: ReadonlySet<unknown> = new Set([
-	FETCH_QUERY_ERROR_STATUS,
-	'TIMEOUT_ERROR',
+	FETCH_QUERY_ERROR_STATUS.FETCH_ERROR,
+	FETCH_QUERY_ERROR_STATUS.TIMEOUT_ERROR,
 ]);
 
 const INVALID_PATH_ID_DETAIL = 'Invalid UUID';
@@ -158,7 +158,7 @@ export function getRelayError(e: unknown): RelayError {
 			: unknownError(status, requestId);
 	}
 
-	if (status === 'PARSING_ERROR') {
+	if (status === FETCH_QUERY_ERROR_STATUS.PARSING_ERROR) {
 		const original =
 			typeof e.originalStatus === 'number' ? e.originalStatus : null;
 		return unknownError(original, trimmedText(e.requestId));
