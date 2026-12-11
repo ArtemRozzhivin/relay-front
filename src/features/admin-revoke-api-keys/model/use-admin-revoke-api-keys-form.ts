@@ -1,5 +1,6 @@
 'use client';
 
+import type { RefObject } from 'react';
 import {
 	type Control,
 	type FieldErrors,
@@ -7,6 +8,8 @@ import {
 	useWatch,
 } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+
+import { useFocusFirstInvalid } from '@/shared/lib/hooks';
 
 import {
 	adminRevokeApiKeysDefaultValues,
@@ -21,6 +24,7 @@ interface UseAdminRevokeApiKeysFormOptions {
 }
 
 interface UseAdminRevokeApiKeysFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<AdminRevokeApiKeysValues>;
 	errors: FieldErrors<AdminRevokeApiKeysValues>;
 	canConfirm: boolean;
@@ -34,11 +38,13 @@ export function useAdminRevokeApiKeysForm({
 	const {
 		control,
 		handleSubmit,
-		formState: { errors },
+		formState: { errors, submitCount },
 	} = useForm<AdminRevokeApiKeysValues>({
 		resolver: zodResolver(adminRevokeApiKeysSchema(requiresPhrase)),
 		defaultValues: adminRevokeApiKeysDefaultValues,
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const phrase = useWatch({ control, name: 'phrase' });
 
 	const onSubmit = handleSubmit(async (values) => {
@@ -46,6 +52,7 @@ export function useAdminRevokeApiKeysForm({
 	});
 
 	return {
+		formRef,
 		control,
 		errors,
 		canConfirm: !requiresPhrase || isEveryAccountPhrase(phrase),

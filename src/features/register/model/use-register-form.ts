@@ -1,6 +1,6 @@
 'use client';
 
-import { type BaseSyntheticEvent, useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,7 +13,10 @@ import {
 	VALIDATION_ERROR_MESSAGE,
 } from '@/shared/config';
 import { applyServerFieldErrors, safeReturnPath } from '@/shared/lib';
-import { useRetryAfterCountdown } from '@/shared/lib/hooks';
+import {
+	useFocusFirstInvalid,
+	useRetryAfterCountdown,
+} from '@/shared/lib/hooks';
 
 import { registerFailureMessage } from '../lib';
 import {
@@ -31,6 +34,7 @@ export type UseRegisterFormOptions = {
 };
 
 export interface UseRegisterFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<RegisterValues>;
 	errors: FieldErrors<RegisterValues>;
 	formError: string | null;
@@ -49,12 +53,14 @@ export function useRegisterForm({
 		control,
 		handleSubmit,
 		setError,
-		formState: { errors, isSubmitting },
+		formState: { errors, isSubmitting, submitCount },
 	} = useForm<RegisterValues>({
 		resolver: zodResolver(registerSchema),
 		defaultValues: registerDefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
 	const [isEmailTaken, setIsEmailTaken] = useState(false);
 	const { register: createAccount } = useRegister();
@@ -105,6 +111,7 @@ export function useRegisterForm({
 	};
 
 	return {
+		formRef,
 		control,
 		errors,
 		formError: countdown.isBlocked

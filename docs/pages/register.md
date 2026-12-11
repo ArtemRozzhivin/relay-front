@@ -135,3 +135,6 @@ The browser tab reads "Create an account · Relay".
   - While creating or blocked the button is `aria-disabled`, never `disabled`, so keyboard focus
     stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an Enter
     then. The end of the wait is read from a `StatusAnnouncer` mounted with the form.
+  - A field error, ours or Relay's, moves focus to the first invalid field once its `aria-invalid`
+    and message have rendered (`useFocusFirstInvalid`), so a screen reader reads the error with the
+    field. A failure that names no field leaves focus on the button.

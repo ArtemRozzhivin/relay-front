@@ -150,3 +150,6 @@ The browser tab reads "Sign in · Relay".
   - While signing in or blocked the button is `aria-disabled`, never `disabled`, so keyboard focus
     stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an Enter
     then.
+  - A field error, ours or Relay's, moves focus to the first invalid field once its `aria-invalid`
+    and message have rendered (`useFocusFirstInvalid`), so a screen reader reads the error with the
+    field. A failure that names no field leaves focus on the button.

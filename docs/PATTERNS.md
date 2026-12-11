@@ -801,7 +801,14 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   `applyServerFieldErrors(setError, error.details, fieldMap?)` (`@/shared/lib`):
   it puts each detail under its field (`fieldMap` renames an API path such as
   `payload.skus` to the form's field) and returns the messages it couldn't place,
-  which the form shows above its submit button.
+  which the form shows above its submit button. It moves no focus.
+- **Focus on errors.** `useForm({ …, shouldFocusError: false })`, and the
+  `<form>`'s `ref` from `useFocusFirstInvalid(formState.submitCount)`
+  (`@/shared/lib/hooks`). React Hook Form's own focus, like `setError`'s
+  `shouldFocus`, lands before React renders the field's `aria-invalid` and
+  message, so a screen reader reads the field as valid. The hook focuses the
+  first `aria-invalid` control after that render, for client-side and server
+  errors alike.
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
   `handledCodes`, call `start(error.retryAfterSeconds)` on
   `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
@@ -868,14 +875,14 @@ export const createXDefaultValues: CreateXValues = {
 // src/features/create-x/model/use-create-x-form.ts
 'use client';
 
-import { type BaseSyntheticEvent, useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { useCreateX } from '@/entities/x';
 import { API_ERROR_CODES } from '@/shared/config';
 import { applyServerFieldErrors } from '@/shared/lib';
-import { useIdempotencyKey } from '@/shared/lib/hooks';
+import { useFocusFirstInvalid, useIdempotencyKey } from '@/shared/lib/hooks';
 import { toast } from '@/shared/ui';
 
 import {
@@ -888,6 +895,7 @@ import {
 const HANDLED_CODES = [API_ERROR_CODES.VALIDATION_FAILED];
 
 interface UseCreateXFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<CreateXValues>;
 	errors: FieldErrors<CreateXValues>;
 	formError: string | null;
@@ -901,12 +909,14 @@ export function useCreateXForm(): UseCreateXFormResult {
 		handleSubmit,
 		reset,
 		setError,
-		formState: { errors },
+		formState: { errors, submitCount },
 	} = useForm<CreateXValues>({
 		resolver: zodResolver(createXSchema),
 		defaultValues: createXDefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
 	// Only forms that start work (POST /jobs, POST /pipelines) hold a key.
 	const idempotencyKey = useIdempotencyKey();
@@ -942,7 +952,7 @@ export function useCreateXForm(): UseCreateXFormResult {
 		else void submit(event);
 	};
 
-	return { control, errors, formError, onSubmit, isLoading };
+	return { formRef, control, errors, formError, onSubmit, isLoading };
 }
 ```
 
@@ -959,10 +969,16 @@ import { Button, Input, Label, Text } from '@/shared/ui';
 import { useCreateXForm } from '../model/use-create-x-form';
 
 export function CreateXForm() {
-	const { control, errors, formError, onSubmit, isLoading } = useCreateXForm();
+	const { formRef, control, errors, formError, onSubmit, isLoading } =
+		useCreateXForm();
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-4"
+		>
 			<Controller
 				name="name"
 				control={control}
@@ -1100,8 +1116,8 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **A panel that data replaces** (`ErrorState`): `useFocusRescue('region')`,
   so focus stays on the region where the content arrives.
 - **A control that stays put while busy** (Load more, ErrorState's Retry, a
-  dialog's trigger that reads "Checking…"): `aria-disabled` and ignore presses
-  while pending, not `disabled`. A disabled control drops focus to the body,
+  dialog's trigger that reads "Checking…", a form's submit button):
+  `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
   and a dialog it opens then has nothing to give focus back to.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the

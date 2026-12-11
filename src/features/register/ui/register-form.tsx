@@ -24,6 +24,7 @@ export function RegisterForm({
 	signInHref,
 }: RegisterFormProps): JSX.Element {
 	const {
+		formRef,
 		control,
 		errors,
 		formError,
@@ -34,7 +35,12 @@ export function RegisterForm({
 	} = useRegisterForm({ next, signInHref });
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-4"
+		>
 			<Controller
 				name="email"
 				control={control}

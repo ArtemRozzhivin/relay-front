@@ -99,6 +99,21 @@ function fillAndSubmit(email = EMAIL, password = PASSWORD) {
 	fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 }
 
+// What a screen reader reads at the moment focus lands on the field.
+function recordFocusLandings(field: HTMLElement) {
+	const landings: { invalid: string | null; description: string }[] = [];
+	field.addEventListener('focusin', () => {
+		const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+		landings.push({
+			invalid: field.getAttribute('aria-invalid'),
+			description: ids
+				.map((id) => document.getElementById(id)?.textContent)
+				.join(' '),
+		});
+	});
+	return landings;
+}
+
 afterEach(() => {
 	router.replace.mockReset();
 	router.push.mockReset();
@@ -287,6 +302,47 @@ describe('RegisterForm', () => {
 			'true',
 		);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN register refuses the password (400 VALIDATION_FAILED) THEN focus lands on Password only once it is marked invalid and carries the message', async () => {
+		answerRegister(() =>
+			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
+				details: [
+					'password: Too small: expected string to have >=8 characters',
+				],
+			}),
+		);
+		renderForm();
+		const password = screen.getByLabelText('Password');
+		const landings = recordFocusLandings(password);
+
+		fillAndSubmit();
+
+		await waitFor(() => expect(password).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{
+				invalid: 'true',
+				description:
+					'At least 8 characters. Too small: expected string to have >=8 characters',
+			},
+		]);
+	});
+
+	it('WHEN the password is too short THEN focus lands on Password only once it is marked invalid and described', async () => {
+		renderForm();
+		const password = screen.getByLabelText('Password');
+		const landings = recordFocusLandings(password);
+
+		fillAndSubmit(EMAIL, 'short');
+
+		await waitFor(() => expect(password).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{
+				invalid: 'true',
+				description:
+					'At least 8 characters. Passwords have at least 8 characters.',
+			},
+		]);
 	});
 
 	it('WHEN VALIDATION_FAILED carries a detail without a known field THEN "Some fields aren\'t valid."', async () => {

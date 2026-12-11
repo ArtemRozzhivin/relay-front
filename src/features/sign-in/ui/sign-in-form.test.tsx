@@ -73,6 +73,21 @@ function fillAndSubmit(email: string, password = PASSWORD) {
 	fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
+// What a screen reader reads at the moment focus lands on the field.
+function recordFocusLandings(field: HTMLElement) {
+	const landings: { invalid: string | null; description: string }[] = [];
+	field.addEventListener('focusin', () => {
+		const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+		landings.push({
+			invalid: field.getAttribute('aria-invalid'),
+			description: ids
+				.map((id) => document.getElementById(id)?.textContent)
+				.join(' '),
+		});
+	});
+	return landings;
+}
+
 afterEach(() => {
 	router.replace.mockReset();
 	router.push.mockReset();
@@ -313,6 +328,37 @@ describe('SignInForm', () => {
 			'aria-invalid',
 			'true',
 		);
+	});
+
+	it('WHEN the form is sent empty THEN focus lands on Email only once it is marked invalid and described', async () => {
+		renderForm();
+		const email = screen.getByLabelText('Email');
+		const landings = recordFocusLandings(email);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+		await waitFor(() => expect(email).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{ invalid: 'true', description: 'Enter your email address.' },
+		]);
+	});
+
+	it('WHEN the handler refuses the email (400 VALIDATION_FAILED) THEN focus lands on Email only once it is marked invalid and carries the message', async () => {
+		answerLogin(() =>
+			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
+				details: ['email: Invalid email address'],
+			}),
+		);
+		renderForm();
+		const email = screen.getByLabelText('Email');
+		const landings = recordFocusLandings(email);
+
+		fillAndSubmit('seller@example.com');
+
+		await waitFor(() => expect(email).toHaveFocus());
+		expect(landings).toStrictEqual([
+			{ invalid: 'true', description: 'Invalid email address' },
+		]);
 	});
 
 	it('WHEN the email is malformed and the password short THEN our copy under each and no request', async () => {

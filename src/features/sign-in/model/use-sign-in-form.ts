@@ -1,6 +1,6 @@
 'use client';
 
-import { type BaseSyntheticEvent, useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
@@ -14,7 +14,10 @@ import {
 	VALIDATION_ERROR_MESSAGE,
 } from '@/shared/config';
 import { applyServerFieldErrors, safeReturnPath } from '@/shared/lib';
-import { useRetryAfterCountdown } from '@/shared/lib/hooks';
+import {
+	useFocusFirstInvalid,
+	useRetryAfterCountdown,
+} from '@/shared/lib/hooks';
 
 import { signInFailureMessage } from '../lib';
 import {
@@ -27,6 +30,7 @@ import {
 const SERVER_FIELDS = { email: 'email', password: 'password' } as const;
 
 export interface UseSignInFormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<SignInValues>;
 	errors: FieldErrors<SignInValues>;
 	formError: string | null;
@@ -43,12 +47,14 @@ export function useSignInForm(next: string | null): UseSignInFormResult {
 		control,
 		handleSubmit,
 		setError,
-		formState: { errors, isSubmitting },
+		formState: { errors, isSubmitting, submitCount },
 	} = useForm<SignInValues>({
 		resolver: zodResolver(signInSchema),
 		defaultValues: { ...signInDefaultValues, email: rememberedEmail ?? '' },
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
 	const { signIn } = useSignIn();
 	const countdown = useRetryAfterCountdown();
@@ -91,6 +97,7 @@ export function useSignInForm(next: string | null): UseSignInFormResult {
 	};
 
 	return {
+		formRef,
 		control,
 		errors,
 		formError: countdown.isBlocked

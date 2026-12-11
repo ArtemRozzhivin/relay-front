@@ -17,6 +17,7 @@ export type SignInFormProps = {
 
 export function SignInForm({ next }: SignInFormProps): JSX.Element {
 	const {
+		formRef,
 		control,
 		errors,
 		formError,
@@ -27,7 +28,12 @@ export function SignInForm({ next }: SignInFormProps): JSX.Element {
 	} = useSignInForm(next);
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form
+			ref={formRef}
+			onSubmit={onSubmit}
+			noValidate
+			className="flex flex-col gap-4"
+		>
 			{isAccountReady ? (
 				<div role="status" className="rounded-lg bg-muted px-3 py-2">
 					<Text>Your account is ready. Sign in to continue.</Text>

@@ -3,11 +3,7 @@ import type { ErrorOption } from 'react-hook-form';
 import { parseValidationDetails } from './parse-validation-details';
 
 // Typed by shape: inferring the form back through UseFormSetError<T>'s field paths fails.
-export type SetFieldError = (
-	name: never,
-	error: ErrorOption,
-	options?: { shouldFocus: boolean },
-) => void;
+export type SetFieldError = (name: never, error: ErrorOption) => void;
 
 export type ServerFieldName<TSetError extends SetFieldError> =
 	Parameters<TSetError>[0];
@@ -16,11 +12,7 @@ export type ServerFieldMap<TSetError extends SetFieldError> = Readonly<
 	Record<string, ServerFieldName<TSetError>>
 >;
 
-type PlaceFieldError = (
-	name: string,
-	error: ErrorOption,
-	options: { shouldFocus: boolean },
-) => void;
+type PlaceFieldError = (name: string, error: ErrorOption) => void;
 
 const hasOwn = (object: object, key: string): boolean =>
 	Object.prototype.hasOwnProperty.call(object, key);
@@ -60,11 +52,8 @@ export function applyServerFieldErrors<TSetError extends SetFieldError>(
 		}
 		if (placed.has(name)) continue;
 
-		place(
-			name,
-			{ type: 'server', message },
-			{ shouldFocus: placed.size === 0 },
-		);
+		// No focus here: useFocusFirstInvalid moves it once the error has rendered.
+		place(name, { type: 'server', message });
 		placed.add(name);
 	}
 

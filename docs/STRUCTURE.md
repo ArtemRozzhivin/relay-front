@@ -169,8 +169,9 @@ src/shared/
             #   date (format-date, format-date-time, format-relative-time,
             #   compare-date, format-duration), format-number, get-initials, rtk
             # hooks/: client-only, imported from @/shared/lib/hooks —
-            #   use-focus-rescue, use-return-focus (focus that would fall to the
-            #   body), use-idempotency-key, use-retry-after-countdown,
+            #   use-focus-first-invalid (a form's first invalid field, once its
+            #   error renders), use-focus-rescue, use-return-focus (focus that
+            #   would fall to the body), use-idempotency-key, use-retry-after-countdown,
             #   use-retry-after-wait
             #   use-idempotency-key, use-retry-after-countdown, use-retry-after-wait,
             #   use-click-outside, use-debounced-callback, use-debounced-effect
