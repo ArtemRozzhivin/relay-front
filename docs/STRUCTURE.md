@@ -157,7 +157,8 @@ src/shared/
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
             #   CopyableReference (a request id or reference with its copy button), toast,
             #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
-            #   destructive message box), RelativeTime ("3 minutes ago" with the date in a tooltip,
+            #   destructive message box), TableColumnsHeader and TableSkeleton (a list table's header and
+            #   its loading placeholder), RelativeTime ("3 minutes ago" with the date in a tooltip,
             #   refreshed each minute)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
@@ -174,7 +175,7 @@ src/shared/
             #   form (applyServerFieldErrors, parseValidationDetails),
             #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
-            #   money (formatMoney), format-number (formatCount), date (format-date,
+            #   money (formatMoney), format-number (formatCount, formatShownCount), date (format-date,
             #   format-date-time, format-relative-time, format-duration); all
             #   format in DISPLAY_LOCALE (display-locale), with cached Intl formatters
             # hooks/: client-only, imported from @/shared/lib/hooks —

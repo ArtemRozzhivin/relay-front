@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCount } from './format-number';
+import { formatCount, formatShownCount } from './format-number';
 
 describe('formatCount', () => {
 	it.each([
@@ -11,4 +11,20 @@ describe('formatCount', () => {
 	])('WHEN the count is %d THEN "%s"', (value, expected) => {
 		expect(formatCount(value)).toBe(expected);
 	});
+});
+
+describe('formatShownCount', () => {
+	const JOB = { one: 'job', other: 'jobs' };
+
+	it.each([
+		[0, false, 'No jobs to show.'],
+		[1, false, '1 job shown.'],
+		[20, true, '20 jobs shown, more to load.'],
+		[1_200, false, '1,200 jobs shown.'],
+	])(
+		'WHEN %d rows are loaded and more to load is %s THEN "%s"',
+		(count, hasMore, expected) => {
+			expect(formatShownCount(count, hasMore, JOB)).toBe(expected);
+		},
+	);
 });

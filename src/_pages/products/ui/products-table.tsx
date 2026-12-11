@@ -2,11 +2,10 @@ import type { JSX } from 'react';
 
 import type { Product } from '@/entities/product';
 
-import { Table, TableBody } from '@/shared/ui';
+import { Table, TableBody, TableColumnsHeader } from '@/shared/ui';
 
-import { PRODUCTS_COPY } from '../config';
+import { PRODUCTS_COPY, PRODUCTS_TABLE_COLUMNS } from '../config';
 import { ProductRow } from './product-row';
-import { ProductsTableHeader } from './products-table-header';
 
 type ProductsTableProps = {
 	products: readonly Product[];
@@ -23,7 +22,7 @@ export function ProductsTable({
 }: ProductsTableProps): JSX.Element {
 	return (
 		<Table aria-label={PRODUCTS_COPY.tableLabel}>
-			<ProductsTableHeader />
+			<TableColumnsHeader columns={PRODUCTS_TABLE_COLUMNS} />
 			<TableBody>
 				{products.map((product) => (
 					<ProductRow

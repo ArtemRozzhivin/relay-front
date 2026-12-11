@@ -17,13 +17,12 @@ import {
 	ErrorState,
 	LoadMoreButton,
 	ResultsAnnouncer,
-	Skeleton,
 	Table,
 	TableBody,
 	TableCell,
-	TableHead,
-	TableHeader,
+	TableColumnsHeader,
 	TableRow,
+	TableSkeleton,
 	Text,
 } from '@/shared/ui';
 
@@ -40,42 +39,6 @@ const COLUMNS = [
 ] as const;
 
 const SKELETON_ROWS = 3;
-
-function AdminApiKeysTableHeader(): JSX.Element {
-	return (
-		<TableHeader>
-			<TableRow>
-				{COLUMNS.map((column) => (
-					<TableHead key={column}>{column}</TableHead>
-				))}
-			</TableRow>
-		</TableHeader>
-	);
-}
-
-function AdminApiKeysTableSkeleton(): JSX.Element {
-	return (
-		<div aria-busy="true">
-			<Text as="span" role="status" className="sr-only">
-				{ADMIN_API_KEYS_COPY.loading}
-			</Text>
-			<Table aria-hidden="true">
-				<AdminApiKeysTableHeader />
-				<TableBody>
-					{Array.from({ length: SKELETON_ROWS }, (_, row) => (
-						<TableRow key={row}>
-							{COLUMNS.map((column) => (
-								<TableCell key={column}>
-									<Skeleton className="h-4 w-full min-w-16" />
-								</TableCell>
-							))}
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
-		</div>
-	);
-}
 
 function AdminApiKeyRow({ apiKey }: { apiKey: AdminApiKey }): JSX.Element {
 	return (
@@ -151,7 +114,11 @@ export function AdminApiKeysTable({
 		return (
 			<>
 				{announcer}
-				<AdminApiKeysTableSkeleton />
+				<TableSkeleton
+					columns={COLUMNS}
+					loadingLabel={ADMIN_API_KEYS_COPY.loading}
+					rows={SKELETON_ROWS}
+				/>
 			</>
 		);
 	}
@@ -182,7 +149,7 @@ export function AdminApiKeysTable({
 					aria-label={ADMIN_API_KEYS_COPY.tableLabel}
 					scrollRegionLabel={ADMIN_API_KEYS_COPY.tableLabel}
 				>
-					<AdminApiKeysTableHeader />
+					<TableColumnsHeader columns={COLUMNS} />
 					<TableBody>
 						{apiKeys.map((apiKey) => (
 							<AdminApiKeyRow key={apiKey.id} apiKey={apiKey} />
