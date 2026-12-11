@@ -52,14 +52,15 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 
 - Start the file with the `// @vitest-environment node` docblock, build a `NextRequest` (from `next/server`) and call the handler; MSW answers for the API (`server.use(...)` with the envelope helpers, as above). The `features/session-server` import guard covers the slice's source files only, so its tests may import `@/shared/api/msw`.
 - Read and set cookies through `request.cookies` / `response.cookies` in assertions; the handlers never use `cookies()` from `next/headers`.
-- A test that loads `next/experimental/testing/server` sets `globalThis.AsyncLocalStorage` first, in `vi.hoisted`. Test the proxy matcher with `unstable_doesMiddlewareMatch` (`unstable_doesProxyMatch` doesn't exist in Next 16.3.0).
+- Setup sets `globalThis.AsyncLocalStorage`, which `NextRequest`, `NextResponse` and `next/experimental/testing/server` need. Test the proxy matcher with `unstable_doesMiddlewareMatch` (`unstable_doesProxyMatch` doesn't exist in Next 16.3.0).
 
 ### Browser APIs jsdom lacks or gets wrong
 
 - `navigator.locks`: setup installs a FIFO fake before each jsdom test. `removeLocks()` (from `@/__tests__/test-utils`) takes it away; `installFakeLocks(manager)` installs your own. Both go through a `Proxy` on `navigator`: a plain object breaks jsdom's getters.
-- `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test and builds the body under the stub.
+- `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test (`await installNodeFormData()` from `@/__tests__/test-utils`) and builds the body under the stub.
 - Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
 - Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.
+- Already stubbed by setup, so don't stub them again: pointer capture and `scrollIntoView` (Radix Select), `ResizeObserver`, a `Request` that takes jsdom's `AbortSignal`, and a no-op `cancelAnimationFrame` fallback on the global prototype, which a late RTK store notification finds after Vitest has deleted jsdom's globals (no wait is needed at the end of a file).
 
 ### Structure & naming
 
@@ -94,6 +95,8 @@ Test what a user sees and can do, not internals. Do NOT write tautological tests
 ### Async
 
 Always `await` `userEvent` interactions; use `findBy*`/`waitFor` for async updates; never use arbitrary `setTimeout` delays.
+
+A toast shows its text at opacity 0 and turns visible one render later (Sonner's mount effect): check it with `await waitFor(() => expect(screen.getByText(…)).toBeVisible())`, not with `toBeVisible()` on what a `findBy…` returned.
 
 ## E2E tests (Playwright)
 

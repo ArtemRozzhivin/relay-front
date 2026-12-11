@@ -18,7 +18,7 @@ It is not where a seller manages their own key: that is the [API keys](api-keys.
 Admins only. The **Admin · API keys** entry shows in the navigation only for an Admin account.
 Anyone else who opens the address sees "You don't have access to this page." and no keys, filters
 or buttons; Relay refuses them anyway. If Relay refuses the list although the dashboard takes the
-account for an Admin, the page shows the same message and nothing else.
+account for an Admin, the page shows its title and the same message, and nothing else.
 
 An account becomes an Admin only when Relay's operator changes it in Relay's database. The change
 shows here after the account's next sign-in or session refresh (within 15 minutes). Signed-out
@@ -33,8 +33,8 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Steps:** open the page; the list loads; press **Load more** at the bottom for more.
 - **Result:** every key of every account, newest first, revoked ones included, each with its
   owner's email. **Load more** adds the next ones under them and disappears after the last one.
-  Screen readers hear how many came ("Loaded 20 more."); when it disappears, focus moves to the
-  last row.
+  Screen readers hear how many came ("Loaded 20 more.", with "Nothing more to load." after the
+  last ones); when it disappears, focus moves to the table.
 - **Next:** filter the list, or revoke keys in bulk.
 - **Blocked when:** the list can't load: the error shows with **Retry**.
 
@@ -133,6 +133,8 @@ under it.
 The page never shows a key's secret: Relay doesn't keep it. The list shows each key's first 12
 characters only.
 
+The browser tab reads "Admin · API keys · Relay".
+
 ## Fields, filters & statuses
 
 | Name         | Type   | Required                    | Rules / meaning                                                                                                                                                               |
@@ -152,7 +154,7 @@ characters only.
 
 | State                           | When                                                                                       | What the user sees                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| No access                       | The account isn't an Admin, or Relay refuses the list                                      | "You don't have access to this page." and nothing else                                                                                                                                                                                                                                                                                                                               |
+| No access                       | The account isn't an Admin, or Relay refuses the list                                      | The title, then "You don't have access to this page.", and nothing else                                                                                                                                                                                                                                                                                                              |
 | Loading                         | The list hasn't loaded yet                                                                 | Placeholder rows ("Loading API keys…" for screen readers)                                                                                                                                                                                                                                                                                                                            |
 | Empty                           | No account has ever made a key                                                             | "No API keys yet" — "No account has made an API key."                                                                                                                                                                                                                                                                                                                                |
 | No match                        | The filters match no key                                                                   | "No keys match these filters" — "Check the email, or clear the filters." **Clear filters**                                                                                                                                                                                                                                                                                           |
@@ -178,8 +180,9 @@ characters only.
 | Outcome unknown                 | The answer to a revoke is lost: no answer, an answer that isn't Relay's, or a server error | In the dialog: "It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking."; also a notification ("Something went wrong. Reference: {reference}" or "Can't reach Relay. Check your connection."); the list reloads                                              |
 | Unexpected failure              | The count fails for another reason, or Relay refuses the revoke in another way             | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first                                                                                                                                                                                  |
 
-After a filter change, what the list now shows is read out to screen readers once it loads ("1 key
-shown.", "No keys to show.").
+The table is announced to screen readers as "API keys of every account", and the keyboard can
+reach it to scroll it sideways. After a filter change, what the list now shows is read out to
+screen readers once it loads ("1 key shown.", "No keys to show.").
 
 ## Known limitations
 

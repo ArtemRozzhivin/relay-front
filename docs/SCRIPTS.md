@@ -88,7 +88,7 @@ npm run lint:fsd     # Feature-Sliced Design structural checks
 ### Scaffolding (plop)
 
 ```bash
-npm run g            # Generate an FSD slice (entity/feature/widget/page/shared-ui)
+npm run g            # Generate an FSD slice, a hook, an @x API, an endpoint or a test
 npm run plop         # The same generator under its own name
 ```
 
@@ -127,8 +127,8 @@ npm run e2e:report       # Open the HTML report of the last run (traces of faile
 ```
 
 They run against the real stack (the API with `RATE_LIMITS=false`, its worker with
-`LLM_PROVIDER=fake`, and the dashboard on 3001). Browsers once per machine:
-`npx playwright install chromium firefox webkit`. In CI, `.github/workflows/e2e.yml` starts that
+`LLM_PROVIDER=fake`, and the dashboard on 3001 with `NEXT_PUBLIC_TEST_JOB_TYPES=true`).
+Browsers once per machine: `npx playwright install chromium firefox webkit`. In CI, `.github/workflows/e2e.yml` starts that
 stack with `e2e/stack/stack.sh up` (relay-api's images, Postgres, Redis, an S3 store) and runs
 the whole suite. Setup, the `E2E_*` switches, CI and how to read a report: README → End-to-end
 tests.
@@ -141,7 +141,8 @@ tests.
 npm run clean            # Clean .next and cache
 npm run clean:all        # Remove node_modules and builds
 npm run reinstall        # Full cleanup + reinstall dependencies
-npm run prepare-hooks    # Setup git hooks (manual)
+npm run prepare          # Husky: points Git at .husky/ (npm install runs it)
+npm run prepare-hooks    # Legacy: writes basic hooks to .git/hooks, which Git ignores under Husky
 ```
 
 ---
@@ -235,13 +236,14 @@ npm ci                   # Clean install
 npm run type-check       # Check types
 npm run lint             # ESLint + FSD boundaries
 npm run lint:fsd         # Steiger (FSD architecture)
-npm run format:check     # Check formatting
 npm run test             # Run unit tests
+npm run format:check     # Check formatting
 npm run build            # Build project
 ```
 
 The same steps run in `.github/workflows/ci.yml` (Node 24) on every pull request and push to
-`main`. E2E needs the running API stack, so CI doesn't run it.
+`main`. `.github/workflows/e2e.yml` runs the e2e suite on the same events and on demand, against a
+Relay stack it starts (README → End-to-end tests → In CI).
 
 ```bash
 npm run e2e              # E2E, by hand against the running API (RATE_LIMITS=false)

@@ -94,6 +94,8 @@ pipeline hint when one runs, and, while a start is under way, its status line, t
 progress and any failure. On the right: "What the file needs", with the sample download and the
 file's rules, and "Importing again".
 
+The browser tab reads "New import · Relay".
+
 The rules, word for word:
 
 - "The first row names the columns: sku, name, price and currency are required, description and

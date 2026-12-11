@@ -29,7 +29,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
   retries**, **Workers lost it**); read the list; press **Load more** at the bottom for more.
 - **Result:** the list shows that reason's failed jobs, the one that failed first at the top. **Load
   more** adds the next ones under them and disappears once the last one is shown. Screen readers
-  hear how many came ("Loaded 20 more."); when it disappears, focus moves to the last row.
+  hear how many came ("Loaded 20 more.", with "Nothing more to load." after the last ones); when it
+  disappears, focus moves to the last row.
 - **Next:** open a job or its pipeline, retry a job, or retry them all.
 - **Blocked when:** a **Retry all** is running (the tabs can't be changed until it ends).
 
@@ -124,6 +125,8 @@ pipeline when it belongs to one, and **Retry** (plus **Start over** for an impor
 sits under the list while more remain. The list never says how many jobs it holds; only the tabs
 count.
 
+The browser tab reads "Failed jobs · Relay".
+
 ## Fields, filters & statuses
 
 | Name          | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                            |
@@ -175,7 +178,8 @@ count.
 The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's
 **Retry**, **Start over** and **View pipeline** name its job for them ("Retry the Import job that
 failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
-once it loads ("1 failed job shown.", "No failed jobs to show.").
+once it loads ("1 failed job shown.", "No failed jobs to show."). When **Clear filters** goes away
+while it has the keyboard focus, focus moves to the nearest control still on the page.
 
 ## Known limitations
 
