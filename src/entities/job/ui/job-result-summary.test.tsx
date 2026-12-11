@@ -183,8 +183,9 @@ describe('JobResultSummary', () => {
 		);
 
 		expect(screen.queryByRole('term')).not.toBeInTheDocument();
-		expect(
-			screen.getByRole('link', { name: 'View the pipeline' }),
-		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(pipelineId));
+		expect(screen.getByRole('link', { name: 'View pipeline' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.PIPELINE_DETAILS(pipelineId),
+		);
 	});
 });

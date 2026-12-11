@@ -111,7 +111,7 @@ export const JOB_RESULT_COPY = {
 	deduplicated:
 		'Deduplicated: a retry found this payment already made, so it was charged exactly once.',
 	pipelineSummary: 'This step writes the pipeline’s summary.',
-	viewPipeline: 'View the pipeline',
+	viewPipeline: 'View pipeline',
 } as const;
 
 export const JOB_PROGRESS_LABEL = 'Progress';

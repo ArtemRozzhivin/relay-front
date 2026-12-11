@@ -97,8 +97,7 @@ comes back to this job after signing in.
 
 ### Open the job's pipeline
 
-- **Starts from:** **View pipeline** under Details (and **View the pipeline** in the result of a
-  Summary step).
+- **Starts from:** **View pipeline** under Details (and in the result of a Summary step).
 - **Goal:** see the whole catalog run this job belongs to.
 - **Steps:** click the link.
 - **Result:** the pipeline's page opens.
