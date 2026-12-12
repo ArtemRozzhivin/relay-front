@@ -138,15 +138,17 @@ export function StartImport({
 						{START_IMPORT_COPY.importOnly}
 					</Button>
 				</div>
-				<Text size="sm" variant="secondary">
-					{START_IMPORT_COPY.choices}
-				</Text>
+				{/* One slot of about the same length: the lookup answers late and mustn't push the rules down. */}
 				{runningPipelineId ? (
 					<Text id={runningHintId} size="sm">
 						{START_IMPORT_COPY.pipelineRunning}{' '}
 						<RunningPipelineLink id={runningPipelineId} />
 					</Text>
-				) : null}
+				) : (
+					<Text size="sm" variant="secondary">
+						{START_IMPORT_COPY.choices}
+					</Text>
+				)}
 			</div>
 
 			<div role="status" className="flex flex-col gap-2 empty:sr-only">

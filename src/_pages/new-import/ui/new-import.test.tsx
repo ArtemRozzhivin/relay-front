@@ -129,6 +129,7 @@ describe('NewImportPage', () => {
 
 		expect(runningHint()).toBeNull();
 		expect(runningPipelineLink()).toBeNull();
+		expect(screen.getByText(/Import only imports them\./)).toBeVisible();
 		expect(enrichButton()).toHaveAttribute('aria-disabled', 'false');
 		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});

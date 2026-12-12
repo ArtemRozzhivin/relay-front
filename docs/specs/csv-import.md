@@ -106,7 +106,8 @@ The two choices are the two Start buttons: one click both chooses and starts.
 
 - **Import and enrich** → `POST /pipelines { key }`. Disabled, with a link to the running pipeline,
   when the current-pipeline lookup finds one running (IMPORT-14): the page passes its id to
-  `StartImport` as `runningPipelineId`.
+  `StartImport` as `runningPipelineId`. The hint then takes the place of the line that explains
+  the two choices, a line of about its length, so its late arrival doesn't push the page down.
 - **Import only** → `POST /jobs { type: 'import.csv', payload: { key } }`. Never blocked by a running
   pipeline; the API caps unfinished imports at three.
 
