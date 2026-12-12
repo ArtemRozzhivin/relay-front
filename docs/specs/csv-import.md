@@ -240,7 +240,9 @@ and `beforeunload` asks before leaving.
 | any busy state                    | the component unmounts (in-app navigation)                                         | —                                 | the upload is aborted; no later step runs, no navigation                                                                                                                                                                |
 
 A `TOO_MANY_REQUESTS` with `Retry-After` shows the live countdown while it runs, then nothing: the
-buttons are back. Start and Try again are refused while the countdown runs.
+buttons are back. Start and Try again are refused while the countdown runs. The countdown stays on
+screen for as long as it runs, even after another file is chosen. Screen readers hear it once, when
+it appears, not on every tick, and hear "You can try again now." when it ends.
 
 ## Rules & invariants
 
@@ -286,7 +288,8 @@ one was used: that's another of today's 20 uploads.") and the running-pipeline h
 is already running: Import and enrich waits until it finishes. Import only still works." + "Open
 the running pipeline"), the may-have-started warning ("Your last start may have gone through.
 Check Jobs before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more
-columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
+columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it
+ends, screen readers hear the shared "You can try again now."
 
 | Step   | When                                                                | Copy                                                                                                                                                                                                                       |
 | ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -396,6 +396,28 @@ describe('useStartImport', () => {
 			expect(result.current.canStart).toBe(false);
 		});
 
+		it('WHEN another file is chosen during the wait THEN the wait still shows while Start stays off', async () => {
+			answerFlow({
+				slip: [
+					() =>
+						fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+							headers: { 'Retry-After': '30' },
+						}),
+				],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+
+			await pick(result, csvFile(CSV, 'other.csv'));
+
+			expect(result.current.failure).toBe(
+				'Too many requests — try again in 30 s.',
+			);
+			expect(result.current.isWaiting).toBe(true);
+			expect(result.current.canStart).toBe(false);
+		});
+
 		it('WHEN the file is larger than the slip’s maxBytes THEN nothing is uploaded and it says the file is too large', async () => {
 			const flow = answerFlow({
 				slip: [() => ok(uploadSlip({ url: BUCKET_URL, maxBytes: 10 }))],

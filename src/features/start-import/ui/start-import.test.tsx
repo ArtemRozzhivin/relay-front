@@ -1,9 +1,15 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiUrl, ok, server } from '@/shared/api/msw';
+import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
@@ -77,6 +83,10 @@ beforeEach(async () => {
 	// The check reads the file with arrayBuffer(), which jsdom's Blob lacks.
 	await installNodeFormData();
 	router.push.mockReset();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 describe('StartImport', () => {
@@ -258,5 +268,40 @@ describe('StartImport', () => {
 		expect(
 			screen.queryByRole('button', { name: 'Try again' }),
 		).not.toBeInTheDocument();
+	});
+
+	it('WHEN a start is rate limited THEN the wait is announced once, its countdown ticks unannounced, and the end of the wait is read out', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		answerFlow({
+			slip: () =>
+				fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+					headers: { 'Retry-After': '3' },
+				}),
+		});
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+
+		await user.click(importOnlyButton());
+
+		const alert = await screen.findByRole('alert');
+		const countdown = within(alert).getByText(
+			'Too many requests — try again in 3 s.',
+		);
+		expect(countdown).toHaveAttribute('aria-live', 'off');
+		act(() => vi.advanceTimersByTime(1000));
+		expect(countdown).toHaveTextContent(
+			'Too many requests — try again in 2 s.',
+		);
+		expect(screen.queryByText('You can try again now.')).toBeNull();
+
+		act(() => vi.advanceTimersByTime(2000));
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(
+			screen
+				.getAllByRole('status')
+				.some((status) => status.textContent === 'You can try again now.'),
+		).toBe(true);
 	});
 });

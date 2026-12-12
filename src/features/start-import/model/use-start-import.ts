@@ -93,13 +93,15 @@ function failureMessage(
 	state: StartImportState,
 	waitSeconds: number,
 ): string | null {
+	// Shown for as long as it blocks Start, even after another file was chosen.
+	if (waitSeconds > 0) return rateLimitMessage(waitSeconds);
 	if (state.status !== 'failed') return null;
 	if (
 		state.step !== 'upload' &&
 		state.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS &&
 		(state.error.retryAfterSeconds ?? 0) > 0
 	) {
-		return waitSeconds > 0 ? rateLimitMessage(waitSeconds) : null;
+		return null;
 	}
 	return startImportFailureMessage(state);
 }
@@ -108,6 +110,7 @@ export interface UseStartImportReturn {
 	state: StartImportState;
 	fileProblem: string | null;
 	failure: string | null;
+	isWaiting: boolean;
 	lastStartUnsure: boolean;
 	isBusy: boolean;
 	canStart: boolean;
@@ -359,6 +362,7 @@ export function useStartImport(): UseStartImportReturn {
 		state,
 		fileProblem: state.status === 'idle' ? problemMessage(state.problem) : null,
 		failure: failureMessage(state, waitSeconds),
+		isWaiting: isBlocked,
 		lastStartUnsure,
 		isBusy,
 		canStart: !isBlocked && canStartFrom(state),

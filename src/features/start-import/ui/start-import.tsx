@@ -2,9 +2,13 @@
 
 import { type JSX, type MouseEvent, useId } from 'react';
 
-import { API_ERROR_CODES, ROUTING_PATH } from '@/shared/config';
+import {
+	API_ERROR_CODES,
+	RATE_LIMIT_OVER_MESSAGE,
+	ROUTING_PATH,
+} from '@/shared/config';
 import { cn } from '@/shared/lib';
-import { Button, Progress, Text, TextLink } from '@/shared/ui';
+import { Button, Progress, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
 import { START_IMPORT_COPY } from '../config';
 import {
@@ -53,6 +57,7 @@ export function StartImport({
 		state,
 		fileProblem,
 		failure,
+		isWaiting,
 		lastStartUnsure,
 		isBusy,
 		canStart,
@@ -151,7 +156,12 @@ export function StartImport({
 
 			{failure ? (
 				<Text role="alert" className="text-destructive-text">
-					{failure}
+					{isWaiting ? (
+						// Announced once when it appears, not on every tick of the countdown.
+						<span aria-live="off">{failure}</span>
+					) : (
+						failure
+					)}
 					{refusedForRunningPipeline && runningPipelineId ? (
 						<>
 							{' '}
@@ -174,6 +184,7 @@ export function StartImport({
 					{START_IMPORT_COPY.tryAgain}
 				</Button>
 			) : null}
+			<StatusAnnouncer message={isWaiting ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</div>
 	);
 }
