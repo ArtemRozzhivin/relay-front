@@ -118,7 +118,7 @@ export function useRedriveDeadLetters({
 						dryRun: false,
 					});
 					if (result.ok) redriven += result.data.redriven;
-					// A route React keeps hidden can be shown again, so the run must not stay 'running'.
+					// Unmounted: send nothing more. Hidden under cacheComponents (off here): come back stopped.
 					if (!isMounted()) break;
 
 					if (!result.ok) {
