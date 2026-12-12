@@ -1139,8 +1139,10 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
   and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
   (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
-  while a wait blocks it, and `pending` names the task under way. When its
-  label changes while it holds focus ("Stopping…", "Preparing download…"), a
+  while a wait blocks it, and `pending` names the task under way. `isInFlight()` says so before
+  `pending` renders, and `isMounted()` turns false once the component unmounts or is hidden, so a
+  task still awaiting drops its answer (the bulk flows: Retry all, the admin revoke, the import).
+  When its label changes while it holds focus ("Stopping…", "Preparing download…"), a
   `StatusAnnouncer` mounted with it reads the new label: screen readers don't
   reliably re-read a focused control's new name.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the

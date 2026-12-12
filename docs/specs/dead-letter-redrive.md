@@ -194,9 +194,9 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
   - `src/features/redrive-dead-letters` — `RedriveButton` (`filter`, `disabled`, `onFinished`,
     `onRunningChange`, true when a loop starts and false when it stops, ends or unmounts);
     `useRedriveDeadLetters` (the run: dry run, dialog, loop, stop, Resume; the one-run guard and
-    the unmount flag, on which a loop ends stopped and a dry run idle; the `Retry-After` wait
-    through `useRetryAfterCountdown`); `fixRedriveWindow` (the fixed end, `COMMIT_LAG_MARGIN_MS`
-    before now at the latest, and the empty window).
+    the unmount flag from `useSingleFlight`, on which a loop ends stopped and a dry run idle; the
+    `Retry-After` wait through `useRetryAfterCountdown`); `fixRedriveWindow` (the fixed end,
+    `COMMIT_LAG_MARGIN_MS` before now at the latest, and the empty window).
   - From `@/entities/job`: `useRetryDeadLetters` (the mutation; it toasts every failure except
     `TOO_MANY_REQUESTS`, which the button shows itself, and a network failure, which
     `fetchErrorToastMiddleware` toasts) and `useCountDeadLetters` (the counts, a query kept 60 s).

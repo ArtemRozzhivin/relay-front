@@ -52,6 +52,46 @@ describe('useSingleFlight', () => {
 		expect(result.current.pending).toBeNull();
 	});
 
+	it('WHEN run starts a task THEN isInFlight says so at once, before pending renders, and stops when it ends', async () => {
+		const { result } = renderHook(() => useSingleFlight<'save'>());
+		const held = deferred();
+		let seenAtStart: boolean | undefined;
+
+		let running!: Promise<string | undefined>;
+		act(() => {
+			running = result.current.run('save', () => {
+				seenAtStart = result.current.isInFlight();
+				return held.promise;
+			});
+		});
+		expect(seenAtStart).toBe(true);
+		await act(async () => {
+			held.resolve();
+			await running;
+		});
+
+		expect(result.current.isInFlight()).toBe(false);
+	});
+
+	it('WHEN the component unmounts while a task awaits THEN isMounted turns false for it', async () => {
+		const { result, unmount } = renderHook(() => useSingleFlight<'save'>());
+		const held = deferred();
+		const { isMounted } = result.current;
+		expect(isMounted()).toBe(true);
+
+		let running!: Promise<boolean | undefined>;
+		act(() => {
+			running = result.current.run('save', async () => {
+				await held.promise;
+				return isMounted();
+			});
+		});
+		unmount();
+		held.resolve();
+
+		await expect(running).resolves.toBe(false);
+	});
+
 	it('WHEN blocked THEN run ignores the call until the block lifts', async () => {
 		const task = vi.fn(() => Promise.resolve('done'));
 		const { result, rerender } = renderHook(
