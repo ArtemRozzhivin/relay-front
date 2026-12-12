@@ -11,29 +11,29 @@ import {
 	localInputToInstant,
 } from '../lib';
 
-type Edge = keyof InstantRange;
+export type DateEdge = keyof InstantRange;
 
 // About the pause between two keys typed into one part of a date: "45" asks the list once.
 const APPLY_DELAY_MS = 400;
 
-export type DateInputDraft = { value: string; isIncomplete: boolean };
+type DateInputDraft = { value: string; isIncomplete: boolean };
 
 // The text of each input whose date is half typed, as the browser reports it.
-type HalfTyped = Partial<Record<Edge, string>>;
+type HalfTyped = Partial<Record<DateEdge, string>>;
 
 const hasHalfTyped = (halfTyped: HalfTyped): boolean =>
 	halfTyped.from !== undefined || halfTyped.to !== undefined;
 
 // The half-typed inputs that were left so; only those show their error, not one still being typed.
-type Flagged = Partial<Record<Edge, true>>;
+type Flagged = Partial<Record<DateEdge, true>>;
 
-interface UseDateRangeDraftReturn {
-	inputs: Record<Edge, DateInputDraft>;
+export interface UseDateRangeDraftReturn {
+	inputs: Record<DateEdge, DateInputDraft>;
 	inputsKey: number;
 	isInverted: boolean;
 	isIncomplete: boolean;
-	change: (edge: Edge, localValue: string, isBadInput: boolean) => void;
-	leave: (edge: Edge) => void;
+	change: (edge: DateEdge, localValue: string, isBadInput: boolean) => void;
+	leave: (edge: DateEdge) => void;
 	reset: () => void;
 }
 
@@ -62,7 +62,7 @@ export function useDateRangeDraft(
 		discardHalfTyped();
 	}
 
-	const inputOf = (edge: Edge): DateInputDraft => ({
+	const inputOf = (edge: DateEdge): DateInputDraft => ({
 		value: halfTyped[edge] ?? instantToLocalInput(draft[edge]),
 		isIncomplete: halfTyped[edge] !== undefined && flagged[edge] === true,
 	});

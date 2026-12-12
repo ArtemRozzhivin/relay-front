@@ -13,28 +13,25 @@ import { useFocusRescue } from '@/shared/lib/hooks';
 import { Button, FilterSelect, Input, Label, Text } from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
-import type { InstantRange } from '../lib';
-import type { DateInputDraft } from '../model';
+import type { DateEdge, UseDateRangeDraftReturn } from '../model';
 
-type Edge = keyof InstantRange;
-
-const DATE_LABELS: Record<Edge, string> = {
+const DATE_LABELS: Record<DateEdge, string> = {
 	from: FAILED_JOBS_COPY.failedFrom,
 	to: FAILED_JOBS_COPY.failedBefore,
 };
 
-const EDGES: readonly Edge[] = ['from', 'to'];
+const EDGES: readonly DateEdge[] = ['from', 'to'];
 
 type FailedJobsFilterBarProps = {
 	type: JobType | undefined;
-	dates: Record<Edge, DateInputDraft>;
-	datesKey: number;
+	dates: UseDateRangeDraftReturn['inputs'];
+	datesKey: UseDateRangeDraftReturn['inputsKey'];
 	isRangeInverted: boolean;
 	canClear: boolean;
 	disabled: boolean;
 	onTypeChange: (type: JobType | null) => void;
-	onDateChange: (edge: Edge, localValue: string, isBadInput: boolean) => void;
-	onDateLeave: (edge: Edge) => void;
+	onDateChange: UseDateRangeDraftReturn['change'];
+	onDateLeave: UseDateRangeDraftReturn['leave'];
 	onClearFilters: () => void;
 	className?: string;
 };
@@ -58,12 +55,12 @@ export function FailedJobsFilterBar({
 	const fromErrorId = useId();
 	const toErrorId = useId();
 	const rangeErrorId = useId();
-	const ids: Record<Edge, { input: string; error: string }> = {
+	const ids: Record<DateEdge, { input: string; error: string }> = {
 		from: { input: fromId, error: fromErrorId },
 		to: { input: toId, error: toErrorId },
 	};
 
-	const dateInput = (edge: Edge): JSX.Element => {
+	const dateInput = (edge: DateEdge): JSX.Element => {
 		const { isIncomplete } = dates[edge];
 		const describedBy = [
 			isIncomplete ? ids[edge].error : null,
