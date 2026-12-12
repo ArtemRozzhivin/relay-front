@@ -8,11 +8,12 @@ import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
 import type { DistributiveOmit } from '@/shared/types';
 
-import { fixRedriveWindow, redriveFilterKey } from '../lib';
-import type {
-	FixedRedriveFilter,
-	RedriveFilter,
-	RedriveOutcome,
+import { fixRedriveWindow } from '../lib';
+import {
+	type FixedRedriveFilter,
+	type RedriveFilter,
+	redriveFilterKey,
+	type RedriveOutcome,
 } from './redrive-filter';
 
 const LOOP_LIMIT = 500;
@@ -51,6 +52,8 @@ interface UseRedriveDeadLettersOptions {
 
 interface UseRedriveDeadLettersReturn {
 	view: RedriveView;
+	isSending: boolean;
+	isRunning: boolean;
 	waitSeconds: number;
 	start: () => Promise<void>;
 	confirm: () => Promise<void>;
@@ -183,5 +186,14 @@ export function useRedriveDeadLetters({
 		setRun((current) => (current.phase === 'confirming' ? IDLE : current));
 	}, []);
 
-	return { view: run, waitSeconds, start, confirm, dismiss, resume };
+	return {
+		view: run,
+		isSending: isSending(run),
+		isRunning: run.phase === 'running',
+		waitSeconds,
+		start,
+		confirm,
+		dismiss,
+		resume,
+	};
 }

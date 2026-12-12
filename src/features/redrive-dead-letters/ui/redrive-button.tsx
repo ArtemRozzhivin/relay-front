@@ -61,10 +61,17 @@ export function RedriveButton({
 	onRunningChange,
 	className,
 }: RedriveButtonProps): JSX.Element {
-	const { view, waitSeconds, start, confirm, dismiss, resume } =
-		useRedriveDeadLetters({ filter, onFinished });
+	const {
+		view,
+		isSending,
+		isRunning,
+		waitSeconds,
+		start,
+		confirm,
+		dismiss,
+		resume,
+	} = useRedriveDeadLetters({ filter, onFinished });
 	const onRunningChangeRef = useRef(onRunningChange);
-	const isRunning = view.phase === 'running';
 	// Kept after the dialog closes, so its title doesn't change while it fades out.
 	const [shownRemaining, setShownRemaining] = useState(0);
 	if (view.phase === 'confirming' && view.remaining !== shownRemaining) {
@@ -83,7 +90,6 @@ export function RedriveButton({
 	}, [isRunning]);
 
 	const isWaiting = waitSeconds > 0;
-	const isSending = view.phase === 'counting' || isRunning;
 	// aria-disabled, not disabled, while busy: focus stays on it, so its dialog can give it back.
 	const isBusy = isWaiting || isSending;
 

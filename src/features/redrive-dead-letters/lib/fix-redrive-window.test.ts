@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fixRedriveWindow, redriveFilterKey } from './fix-redrive-window';
+import { fixRedriveWindow } from './fix-redrive-window';
 
 const NOW = Date.parse('2026-12-07T10:00:00.000Z');
 
@@ -100,18 +100,4 @@ describe('fixRedriveWindow', () => {
 			).toBeNull();
 		},
 	);
-});
-
-describe('redriveFilterKey', () => {
-	it('WHEN two filters hold the same values THEN their keys match, whatever the key order', () => {
-		expect(
-			redriveFilterKey({ type: 'MOCK', errorCode: 'TERMINAL_FAILURE' }),
-		).toBe(redriveFilterKey({ errorCode: 'TERMINAL_FAILURE', type: 'MOCK' }));
-	});
-
-	it('WHEN any value differs THEN the keys differ', () => {
-		expect(redriveFilterKey({ errorCode: 'TERMINAL_FAILURE' })).not.toBe(
-			redriveFilterKey({ errorCode: 'ATTEMPTS_EXHAUSTED' }),
-		);
-	});
 });
