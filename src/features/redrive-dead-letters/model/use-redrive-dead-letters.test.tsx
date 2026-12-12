@@ -118,6 +118,7 @@ describe('useRedriveDeadLetters', () => {
 		expect(result.current.view).toMatchObject({
 			phase: 'stopped',
 			redriven: 500,
+			rateLimit: { retryAfterSeconds: 10 },
 		});
 		expect(result.current.waitSeconds).toBe(10);
 

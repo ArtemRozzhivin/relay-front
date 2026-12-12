@@ -17,6 +17,7 @@ import {
 import {
 	type RedriveFilter,
 	type RedriveOutcome,
+	type RedriveRateLimit,
 	type RedriveView,
 	useRedriveDeadLetters,
 } from '../model';
@@ -29,22 +30,59 @@ type RedriveButtonProps = {
 	className?: string;
 };
 
-function statusMessage(view: RedriveView): string | null {
+type StatusText = { shown: string; heard: string };
+
+const SILENT: StatusText = { shown: '', heard: '' };
+
+const sentences = (...parts: string[]): string =>
+	parts.filter((part) => part !== '').join(' ');
+
+function rateLimitText(
+	rateLimit: RedriveRateLimit | null,
+	isWaiting: boolean,
+): StatusText {
+	if (rateLimit === null) return SILENT;
+	const { retryAfterSeconds } = rateLimit;
+	if (retryAfterSeconds === null || retryAfterSeconds <= 0) {
+		return { shown: rateLimitMessage(null), heard: '' };
+	}
+	// The timer counts the wait down unannounced; the status reads its first value, once.
+	return {
+		shown: '',
+		heard: isWaiting ? rateLimitMessage(retryAfterSeconds) : '',
+	};
+}
+
+function statusText(view: RedriveView, isWaiting: boolean): StatusText {
 	switch (view.phase) {
+		// Screen readers don't reliably re-read a focused button's new name, so the status does.
+		case 'counting':
+			return { shown: '', heard: REDRIVE_COPY.checking };
 		case 'nothing':
-			return REDRIVE_COPY.nothingToRetry;
+			return { shown: REDRIVE_COPY.nothingToRetry, heard: '' };
+		case 'limited':
+			return rateLimitText(view.rateLimit, isWaiting);
 		case 'running':
-			return progressMessage(view.redriven);
-		case 'stopped':
-			return stoppedMessage(view.redriven);
+			return { shown: '', heard: REDRIVE_COPY.retrying };
+		case 'stopped': {
+			const reason = rateLimitText(view.rateLimit, isWaiting);
+			return {
+				shown: sentences(stoppedMessage(view.redriven), reason.shown),
+				heard: reason.heard,
+			};
+		}
 		case 'done':
-			return doneMessage(view.redriven);
+			return { shown: doneMessage(view.redriven), heard: '' };
 		case 'caps-full':
-			return view.redriven > 0
-				? `${doneMessage(view.redriven)} ${capsFullMessage(view.remaining)}`
-				: capsFullMessage(view.remaining);
+			return {
+				shown: sentences(
+					view.redriven > 0 ? doneMessage(view.redriven) : '',
+					capsFullMessage(view.remaining),
+				),
+				heard: '',
+			};
 		default:
-			return null;
+			return SILENT;
 	}
 }
 
@@ -92,6 +130,7 @@ export function RedriveButton({
 
 	const isWaiting = waitSeconds > 0;
 	const isUnavailable = disabled || isWaiting || isSending;
+	const status = statusText(view, isWaiting);
 
 	// One element for Retry all and Resume, aria-disabled rather than disabled: it keeps focus
 	// through every phase, and a run that empties the list doesn't drop it to the body.
@@ -109,11 +148,24 @@ export function RedriveButton({
 			>
 				{actionLabel(view)}
 			</Button>
-			<Text role="status" variant="secondary" className="empty:sr-only">
-				{statusMessage(view)}
+			{/* aria-live spelled out: a closing dialog still aria-hides everything else but [aria-live]. */}
+			<Text
+				role="status"
+				aria-live="polite"
+				variant="secondary"
+				className={cn(status.shown === '' && 'sr-only')}
+			>
+				{status.shown}
+				{status.heard === '' ? null : (
+					<span className="sr-only"> {status.heard}</span>
+				)}
 			</Text>
+			{/* Outside the status: a run is read out when it starts and ends, not on every call. */}
+			{view.phase === 'running' ? (
+				<Text variant="secondary">{progressMessage(view.redriven)}</Text>
+			) : null}
 			{isWaiting ? (
-				<Text role="timer" variant="secondary">
+				<Text role="timer" aria-live="off" variant="secondary">
 					{rateLimitMessage(waitSeconds)}
 				</Text>
 			) : null}

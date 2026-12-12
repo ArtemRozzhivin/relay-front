@@ -20,9 +20,13 @@ const LOOP_LIMIT = 500;
 
 const HANDLED_CODES: readonly string[] = [API_ERROR_CODES.TOO_MANY_REQUESTS];
 
+// Null when no Retry-After could be read: there is no wait to count down.
+export type RedriveRateLimit = { retryAfterSeconds: number | null };
+
 type Run =
 	| { phase: 'idle' }
 	| { phase: 'counting' | 'nothing'; key: string }
+	| { phase: 'limited'; key: string; rateLimit: RedriveRateLimit }
 	| {
 			phase: 'confirming';
 			key: string;
@@ -30,10 +34,17 @@ type Run =
 			remaining: number;
 	  }
 	| {
-			phase: 'running' | 'stopped';
+			phase: 'running';
 			key: string;
 			request: FixedRedriveFilter;
 			redriven: number;
+	  }
+	| {
+			phase: 'stopped';
+			key: string;
+			request: FixedRedriveFilter;
+			redriven: number;
+			rateLimit: RedriveRateLimit | null;
 	  }
 	| { phase: 'done'; key: string; redriven: number }
 	| { phase: 'caps-full'; key: string; redriven: number; remaining: number };
@@ -97,6 +108,7 @@ export function useRedriveDeadLetters({
 		): Promise<void> => {
 			await runOnce('loop', async () => {
 				let redriven = redrivenBefore;
+				let rateLimit: RedriveRateLimit | null = null;
 				setRun({ phase: 'running', key: runKey, request, redriven });
 
 				for (;;) {
@@ -111,7 +123,8 @@ export function useRedriveDeadLetters({
 
 					if (!result.ok) {
 						if (result.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
-							waitOut(result.error.retryAfterSeconds);
+							rateLimit = { retryAfterSeconds: result.error.retryAfterSeconds };
+							waitOut(rateLimit.retryAfterSeconds);
 						}
 						break;
 					}
@@ -134,7 +147,13 @@ export function useRedriveDeadLetters({
 					});
 					return;
 				}
-				setRun({ phase: 'stopped', key: runKey, request, redriven });
+				setRun({
+					phase: 'stopped',
+					key: runKey,
+					request,
+					redriven,
+					rateLimit,
+				});
 			});
 		},
 		[runOnce, isMounted, retryDeadLetters, waitOut],
@@ -156,10 +175,13 @@ export function useRedriveDeadLetters({
 			}
 
 			if (!result.ok) {
-				if (result.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
-					waitOut(result.error.retryAfterSeconds);
+				if (result.error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS) {
+					setRun(IDLE);
+					return;
 				}
-				setRun(IDLE);
+				const { retryAfterSeconds } = result.error;
+				waitOut(retryAfterSeconds);
+				setRun({ phase: 'limited', key, rateLimit: { retryAfterSeconds } });
 				return;
 			}
 

@@ -354,7 +354,7 @@ describe('RedriveButton: the loop', () => {
 		expect(loops).toHaveLength(1);
 	});
 
-	it('WHILE the loop runs THEN the button reads Retrying…, is disabled, and the progress says "Retried 500 so far" (FAIL-15)', async () => {
+	it('WHILE the loop runs THEN the button reads Retrying… and can\'t be pressed, and "Retried 500 so far" shows outside the status, which reads Retrying… until the outcome (FAIL-15)', async () => {
 		const user = userEvent.setup();
 		const held = deferred();
 		answerRedrive({ redriven: 0, remaining: 600 }, [
@@ -368,17 +368,16 @@ describe('RedriveButton: the loop', () => {
 
 		await confirmAll(user);
 
-		expect(await screen.findByText('Retried 500 so far')).toHaveAttribute(
-			'role',
-			'status',
-		);
+		const progress = await screen.findByText('Retried 500 so far');
+		expect(progress.closest('[role="status"], [aria-live]')).toBeNull();
+		const status = screen.getByRole('status');
+		expect(status).toHaveTextContent(/^Retrying…$/);
 		const running = screen.getByRole('button', { name: 'Retrying…' });
 		expect(running).toHaveAttribute('aria-disabled', 'true');
 		expect(running).toHaveAttribute('aria-busy', 'true');
 		held.release();
-		expect(await screen.findByRole('status')).toHaveTextContent(
-			'Retried 600 failed jobs.',
-		);
+		expect(await screen.findByText('Retried 600 failed jobs.')).toBe(status);
+		expect(screen.queryByText('Retried 500 so far')).not.toBeInTheDocument();
 	});
 
 	it('WHEN Retry all is pressed and confirmed THEN it keeps focus while it reads Checking…, and focus goes back to it while it reads Retrying…', async () => {
@@ -715,12 +714,13 @@ describe('RedriveButton: rate limits', () => {
 
 		await confirmAll(user);
 
-		expect(await screen.findByRole('timer')).toHaveTextContent(
-			'Too many requests — try again in 30 s.',
-		);
-		expect(screen.getByRole('status')).toHaveTextContent(
-			'Stopped. Retried 500 so far.',
-		);
+		const timer = await screen.findByRole('timer');
+		expect(timer).toHaveTextContent('Too many requests — try again in 30 s.');
+		expect(timer).toHaveAttribute('aria-live', 'off');
+		const status = screen.getByRole('status');
+		const stoppedForWait =
+			/^Stopped\. Retried 500 so far\. Too many requests — try again in 30 s\.$/;
+		expect(status).toHaveTextContent(stoppedForWait);
 		const resume = screen.getByRole('button', { name: 'Resume' });
 		expect(resume).toHaveAttribute('aria-disabled', 'true');
 		await waitFor(() => expect(resume).toHaveFocus());
@@ -730,6 +730,7 @@ describe('RedriveButton: rate limits', () => {
 		expect(screen.getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 1 s.',
 		);
+		expect(status).toHaveTextContent(stoppedForWait);
 		expect(screen.getByRole('button', { name: 'Resume' })).toHaveAttribute(
 			'aria-disabled',
 			'true',
@@ -753,6 +754,82 @@ describe('RedriveButton: rate limits', () => {
 			dryRuns[0].deadLetteredTo,
 		]);
 		expect(dryRuns).toHaveLength(1);
+	});
+
+	it('WHEN the dry run is rate limited THEN the status reads the wait once while the timer counts it down unannounced', async () => {
+		const user = userEvent.setup();
+		answerRedrive(rateLimited(20));
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		const timer = await screen.findByRole('timer');
+		expect(timer).toHaveAttribute('aria-live', 'off');
+		const status = screen.getByRole('status');
+		expect(status).toHaveTextContent(
+			/^Too many requests — try again in 20 s\.$/,
+		);
+
+		act(() => vi.advanceTimersByTime(5_000));
+		expect(timer).toHaveTextContent('Too many requests — try again in 15 s.');
+		expect(status).toHaveTextContent(
+			/^Too many requests — try again in 20 s\.$/,
+		);
+
+		act(() => vi.advanceTimersByTime(15_000));
+		expect(status).toBeEmptyDOMElement();
+	});
+
+	it('WHEN the dry run is rate limited without a readable Retry-After THEN it says "try again shortly" and Retry all can be pressed again, with no toast', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { dryRuns } = answerRedrive(() =>
+			fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests'),
+		);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		await waitFor(() =>
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/^Too many requests — try again shortly\.$/,
+			),
+		);
+		expect(screen.getByRole('status')).toBeVisible();
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Retry all' })).toHaveAttribute(
+			'aria-disabled',
+			'false',
+		);
+		expect(error).not.toHaveBeenCalled();
+		expect(dryRuns).toHaveLength(1);
+	});
+
+	it('WHEN a loop call is rate limited without a readable Retry-After THEN it says it stopped and why, and Resume can be pressed at once', async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { loops } = answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() =>
+				fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests'),
+			{ redriven: 400, remaining: 0 },
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await confirmAll(user);
+
+		await waitFor(() =>
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/^Stopped\. Retried 500 so far\. Too many requests — try again shortly\.$/,
+			),
+		);
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(error).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Resume' }));
+
+		expect(await screen.findByText('Retried 900 failed jobs.')).toBeVisible();
+		expect(loops).toHaveLength(3);
 	});
 
 	it('WHEN the dry run is rate limited THEN Retry all is disabled with the wait copy until Retry-After passes, and nothing is toasted (FAIL-11)', async () => {
