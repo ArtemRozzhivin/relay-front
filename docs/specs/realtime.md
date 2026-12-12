@@ -342,8 +342,10 @@ The provider counts every `job.updated` and every `connect` in a module counter
 compare the counts when a request was sent with the counts when it landed; nothing resets them, so
 a comparison can't be fooled by a reset in between.
 
-- **A pipeline.** When a `startPipeline` answer, or a `getPipeline` read sent while the entry had no
-  copy, lands; the counts moved while it was out; and the pipeline is unfinished (as R8 decides) →
+- **A pipeline.** When a `startPipeline` answer, or a `getPipeline` read sent while the entry held
+  no copy or a final one (a page's first read, or a refetch of a finished pipeline after a retry or
+  a reconnect), lands; the counts moved while it was out; and the pipeline is unfinished (as R8
+  decides) →
   one more `GET /pipelines/:id`, unsubscribed, the copy shown meanwhile. Repeated while the counts
   keep moving during each read and the pipeline stays unfinished, at most 3 times; then R8 refreshes
   the copy on events as usual. Never after a failed read: events never retry one, which would poll a
@@ -354,7 +356,11 @@ a comparison can't be fooled by a reset in between.
   answer and would replace it, as for a job's answer
   ([An event before the answer](#an-event-before-the-answer)), so one forced read follows the
   answer whatever the counts and the status, and RTK drops the older read's answer; it counts as
-  one of the 3. A copy that has data when its refetch is sent is R8's alone. _Why: an all-bad
+  one of the 3. A refetch of an unfinished copy is R8's alone: R8 refreshes that copy on every
+  event, those during the refetch included. R8 skips a final copy, so without the check the events
+  during its refetch would be lost: a batch retried after its pipeline finished, which claims and
+  finishes while the retry's refetch is out, would leave the copy `QUEUED` and its stage Running for
+  good. _Why: an all-bad
   import fails its pipeline within milliseconds on an idle worker (the import's dead letter enqueues
   the summary step, which writes `FAILED` before its own `SUCCEEDED` event:
   `relay-api/src/jobs/engine/job-transition.service.ts:120-139`,
@@ -379,7 +385,7 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `retryDeadLetters`                                        | —                                           | nothing on a dry run; otherwise `{Job,'LIST'}` and `'Pipeline'`                                |
 | `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                              |
 | `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                              |
-| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read the counts moved during reads again, at most 3 times                              |
+| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, at most 3 times  |
 | `startPipeline`                                           | —                                           | `{Job,'LIST'}`; upserts `getPipeline`, then reads it while the counts moved, at most 3 times   |
 | `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                              |
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |

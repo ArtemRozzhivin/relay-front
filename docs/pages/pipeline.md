@@ -178,8 +178,9 @@ focus moves to the nearest control before it instead of being lost.
   (`lib/`), their limits in `config/scan-limits.ts`. Route file
   `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.
 - **Data:** `useGetPipeline(id)` → `GET /pipelines/:id` (`{Pipeline,id}`; refetched by the realtime
-  provider's R8 while unfinished; a first read, or the start's answer, that job events or a
-  reconnect overtook is read again while unfinished, up to 3 times, and a failed read never is:
+  provider's R8 while unfinished; a first read, a final copy's refetch, or the start's answer,
+  that job events or a reconnect overtook is read again while unfinished, up to 3 times, and a
+  failed read never is:
   `rereadWhileOvertaken` in `src/entities/pipeline/api/pipeline.ts`); `useJob(importJobId)` →
   `GET /jobs/:id` (patched by job events). Failed batches and the summary step: `useDeadLetters`
   with `type`, `deadLetteredFrom` (the pipeline's `createdAt`) and `limit: 100` →

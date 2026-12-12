@@ -15,7 +15,7 @@ import {
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import {
 	fakeAccessToken,
 	fakeUuid,
@@ -288,6 +288,62 @@ describe('getPipeline: job events and a first read', () => {
 		await settle();
 
 		expect(reads).toHaveLength(1);
+	});
+
+	it('WHEN events land while a final copy is refetched and the refetch lands unfinished THEN it is read once more', async () => {
+		const store = makeStore();
+		const done = pipeline({ status: 'COMPLETED_WITH_ERRORS' });
+		const retried: Pipeline = {
+			...done,
+			jobs: { ...done.jobs, 'ai.enrich': { SUCCEEDED: 5, QUEUED: 1 } },
+		};
+		const settled: Pipeline = {
+			...done,
+			jobs: { ...done.jobs, 'ai.enrich': { SUCCEEDED: 6 } },
+		};
+		const refetch = deferred();
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(done.id)}`, async () => {
+				const answer = [done, retried][reads.length] ?? settled;
+				reads.push(answer);
+				if (answer === retried) await refetch.promise;
+				return ok(answer);
+			}),
+		);
+		await read(store, done.id);
+
+		store.dispatch(
+			api.util.invalidateTags([{ type: 'Pipeline', id: done.id }]),
+		);
+		await waitFor(() => expect(reads).toHaveLength(2));
+		countJobEvent();
+		refetch.resolve();
+
+		await waitFor(() =>
+			expect(cachedPipeline(store, done.id)).toStrictEqual(settled),
+		);
+		await settle();
+		expect(reads).toStrictEqual([done, retried, settled]);
+	});
+
+	it('WHEN a final copy is refetched and lands final while events land THEN it is not read again', async () => {
+		const store = makeStore();
+		const done = pipeline({ status: 'COMPLETED' });
+		const reads = answerReads(done.id, [done]);
+		await read(store, done.id);
+
+		const refetched = store.dispatch(
+			pipelineApi.endpoints.getPipeline.initiate(done.id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
+		);
+		countJobEvent();
+		await refetched;
+		await settle();
+
+		expect(reads).toHaveLength(2);
 	});
 
 	it('WHEN a connect’s refetch is already out as an overtaken first read lands THEN no read is started on it, and the last event during that refetch still reads it again', async () => {

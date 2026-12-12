@@ -82,9 +82,10 @@ export const pipelineApi = api.injectEndpoints({
 			providesTags: (_result, _error, id) => [{ type: 'Pipeline', id }],
 			async onQueryStarted(id, lifecycle) {
 				const { getState, queryFulfilled } = lifecycle;
-				// Once the entry holds a copy, every job event refreshes it while it is unfinished.
-				if (pipelineApi.endpoints.getPipeline.select(id)(getState()).data)
-					return;
+				const cached =
+					pipelineApi.endpoints.getPipeline.select(id)(getState()).data;
+				// Job events refresh an unfinished copy, during this read too, but leave a final one alone.
+				if (cached !== undefined && isPipelineUnfinished(cached)) return;
 
 				const sentAt = realtimeCounts();
 				try {
