@@ -219,6 +219,10 @@ export function useStartImport(): UseStartImportReturn {
 							idempotencyKey: key,
 						});
 			if (!isCurrent()) return;
+			// An answered submit ends the doubt about an earlier one; a run that never submits leaves it.
+			if (result.ok || !isAmbiguousSubmitFailure(result.error)) {
+				setLastStartUnsure(false);
+			}
 
 			if (result.ok) {
 				pending.current = null;
@@ -347,7 +351,6 @@ export function useStartImport(): UseStartImportReturn {
 					}
 				} finally {
 					if (upload.current === controller) upload.current = null;
-					if (isCurrent()) setLastStartUnsure(false);
 				}
 			});
 		},

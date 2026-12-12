@@ -130,10 +130,12 @@ There is no separate AI or images switch, and no column mapping on the API side 
   Choosing the **same file** again (same name, size and last-modified time) changes nothing: the
   resend is kept and Try again stays the only action. Dropping **several files** takes none and
   keeps the resend too, with "Drop one file at a time.". Choosing a **different file** is allowed:
-  the resend is dropped, Start comes back, and a warning stays on screen until the next run ends:
-  "Your last start may have gone through. Check Jobs before you start again." with a link to
-  `/jobs`. The server has no one-pipeline-per-upload rule, so after a finished first pipeline a
-  second start would run, and bill, again.
+  the resend is dropped, Start comes back, and a warning stays on screen until a later submit is
+  answered (`202`, or a refusal below `500`): "Your last start may have gone through. Check Jobs
+  before you start again." with a link to `/jobs`. A run that ends before it submits (at the slip
+  or the upload), or whose submit gets no answer either, leaves the warning: the doubt about the
+  earlier submit is still there. The server has no one-pipeline-per-upload rule, so after a
+  finished first pipeline a second start would run, and bill, again.
 - From the click until the flow ends (slip, upload, submit), leaving the page asks for
   confirmation (`beforeunload`, L22). Leaving the screen inside the app (the component unmounts)
   aborts an upload through its `AbortSignal`, and no later step runs: no upload after a slip that
@@ -246,7 +248,7 @@ and `beforeunload` asks before leaving.
 | submitting                        | `TOO_MANY_*` refusal                                                               | failed (submit, `canRetrySubmit`) | Try again and the Start buttons; `TOO_MANY_REQUESTS` starts the countdown, which blocks both                                                                                                                            |
 | submitting                        | other refusal                                                                      | failed (submit)                   | copy per code; `IDEMPOTENCY_KEY_REUSED` drops the key                                                                                                                                                                   |
 | failed (submit, `canRetrySubmit`) | Try again                                                                          | submitting                        | the same body and key; no slip, no upload                                                                                                                                                                               |
-| requesting-slip … submitting      | the run ends (done or failed)                                                      | —                                 | the may-have-started warning is cleared                                                                                                                                                                                 |
+| submitting                        | the submit is answered: `202`, or a refusal below `500`                            | —                                 | the may-have-started warning is cleared                                                                                                                                                                                 |
 | any busy state                    | the component unmounts (in-app navigation)                                         | —                                 | the upload is aborted; no later step runs, no navigation                                                                                                                                                                |
 
 A `TOO_MANY_REQUESTS` with `Retry-After` shows the live countdown while it runs, then nothing: the
@@ -261,7 +263,7 @@ it appears, not on every tick, and hear "You can try again now." when it ends.
 - One Idempotency-Key per Start click, made at the click, reused by every resend of that submit,
   replaced only after `IDEMPOTENCY_KEY_REUSED` or for a new click. While an ambiguous submit may
   have started the work, no new click is possible with the same file; a different file is allowed,
-  under a warning to check Jobs first, until the next run ends.
+  under a warning to check Jobs first, until a later submit is answered.
 - A slip is requested only after the check passed, right before its upload, and used for one
   upload attempt.
 - Every slip the flow requests is visible to the user as an upload spent: an automatic second slip
@@ -352,7 +354,7 @@ ends, screen readers hear the shared "You can try again now."
 | Upload | The user leaves the tab or reloads                                                                         | `beforeunload` asks first; if they go, the upload stops, nothing is submitted, the slip is spent                                                                                                                                                                                                       | The browser's own "Leave site?" dialog                             |
 | Upload | The user navigates inside the app (the component unmounts)                                                 | The upload is aborted through its signal; nothing submitted. A slip that answers after the unmount isn't used                                                                                                                                                                                          | The new page                                                       |
 | Upload | A late S3 answer after the abort                                                                           | Ignored: the upload already settled as `aborted`                                                                                                                                                                                                                                                       | Nothing                                                            |
-| Submit | No answer, timeout, `5xx`                                                                                  | Ambiguous: **Try again** resends the same body and key, no upload; a first attempt that went through comes back as `replayed: true`. The Start buttons stay off; the same file chosen again keeps it so; a different file brings Start back under the may-have-started warning until the next run ends | "Can't reach Relay. Check your connection." / Reference, Try again |
+| Submit | No answer, timeout, `5xx`                                                                                  | Ambiguous: **Try again** resends the same body and key, no upload; a first attempt that went through comes back `replayed: true`. The Start buttons stay off; the same file chosen again keeps it so; a different file brings Start back under the may-have-started warning until a submit is answered | "Can't reach Relay. Check your connection." / Reference, Try again |
 | Submit | `replayed: true`                                                                                           | Success                                                                                                                                                                                                                                                                                                | The pipeline or job page                                           |
 | Submit | `422 UPLOAD_NOT_FOUND` (not stored, or older than 7 days)                                                  | Ends; the file must be chosen again (a new click, a new key)                                                                                                                                                                                                                                           | The upload-not-found copy                                          |
 | Submit | `429 TOO_MANY_RUNNING_PIPELINES` (another tab, or a pipeline the lookup missed)                            | Ends; the file stays uploaded; Try again (same key, no upload) is the user's, never a timer's; Import only is a new click (new key, slip and upload)                                                                                                                                                   | The running-pipeline copy and link                                 |

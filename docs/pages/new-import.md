@@ -86,7 +86,8 @@ import** quick action, and **Import your first CSV** on an empty Products page.
   same file again changes nothing; dropping several files only shows "Drop one file at a time.".
   Choosing another file brings the start buttons back, with
   "Your last start may have gone through. Check Jobs before you start again." (**Jobs** opens the
-  jobs list) until the next start ends.
+  jobs list) until a later start gets an answer from Relay, even a refusal. A start that stops
+  before it reaches Relay (at the upload, say) leaves it.
 
 ## What's on the page
 

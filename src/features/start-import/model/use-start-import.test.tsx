@@ -642,7 +642,7 @@ describe('useStartImport', () => {
 			expect(result.current.fileProblem).toBeNull();
 		});
 
-		it('WHEN another file is chosen after the submit got no answer THEN Start comes back under a warning that stays until the next run ends', async () => {
+		it('WHEN another file is chosen after the submit got no answer THEN Start comes back under a warning that stays until a later submit is answered', async () => {
 			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
 			const { result } = renderFlow();
 			await pick(result, csvFile(CSV, 'products.csv', 1_700_000_000_000));
@@ -666,6 +666,69 @@ describe('useStartImport', () => {
 			]);
 			expect(result.current.state.status).toBe('done');
 			expect(result.current.lastStartUnsure).toBe(false);
+		});
+
+		it('WHEN the run after a doubtful submit ends before it submits THEN the may-have-started warning stays', async () => {
+			const flow = answerFlow({
+				pipelines: [() => HttpResponse.error()],
+				bucket: [noContent, s3Error(403, 'SignatureDoesNotMatch')],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+			await pick(result, csvFile(CSV, 'other.csv'));
+
+			await act(() => result.current.start('import-only'));
+
+			expect(flow.steps()).toStrictEqual([
+				'slip',
+				'bucket',
+				'pipelines',
+				'slip',
+				'bucket',
+			]);
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'upload',
+			});
+			expect(result.current.lastStartUnsure).toBe(true);
+		});
+
+		it('WHEN a later submit is refused for good THEN the may-have-started warning clears', async () => {
+			answerFlow({
+				pipelines: [() => HttpResponse.error()],
+				jobs: [() => fail(422, 'UPLOAD_NOT_FOUND', 'Upload not found')],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+			await pick(result, csvFile(CSV, 'other.csv'));
+			expect(result.current.lastStartUnsure).toBe(true);
+
+			await act(() => result.current.start('import-only'));
+
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'submit',
+				error: { code: 'UPLOAD_NOT_FOUND' },
+			});
+			expect(result.current.lastStartUnsure).toBe(false);
+		});
+
+		it('WHEN a later submit gets no answer either THEN the may-have-started warning stays beside its Try again', async () => {
+			answerFlow({
+				pipelines: [() => HttpResponse.error()],
+				jobs: [() => HttpResponse.error()],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+			await pick(result, csvFile(CSV, 'other.csv'));
+
+			await act(() => result.current.start('import-only'));
+
+			expect(result.current.canRetrySubmit).toBe(true);
+			expect(result.current.lastStartUnsure).toBe(true);
 		});
 
 		it('WHEN Try again is clicked twice at once THEN one resend goes out', async () => {
