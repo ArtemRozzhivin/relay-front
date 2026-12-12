@@ -293,4 +293,47 @@ describe('ErrorState', () => {
 			'tabindex',
 		);
 	});
+
+	it('WHEN the size is compact THEN the title, message, reference and Retry show with no icon and no alert', () => {
+		const { container } = render(
+			<ErrorState
+				size="compact"
+				title="Couldn’t load its pipeline."
+				message="Something went wrong. Please try again."
+				requestId={REQUEST_ID}
+				onRetry={() => {}}
+			/>,
+		);
+
+		const state = container.querySelector('[data-slot="error-state"]');
+		expect(state).toHaveTextContent(
+			`Couldn’t load its pipeline.Something went wrong. Please try again.Reference: ${REQUEST_ID}`,
+		);
+		expect(state?.querySelector(':scope > svg')).toBeNull();
+		expect(retryButton()).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('WHEN a compact state waits out a rate limit THEN the countdown is not read out on each tick and Retry ignores presses until it ends', () => {
+		vi.useFakeTimers();
+		const onRetry = vi.fn();
+		render(
+			<ErrorState
+				size="compact"
+				message="Too many requests — try again shortly."
+				requestId={REQUEST_ID}
+				onRetry={onRetry}
+				retryAfterSeconds={2}
+			/>,
+		);
+
+		const countdown = screen.getByText('Too many requests — try again in 2 s.');
+		expect(countdown).toHaveAttribute('aria-live', 'off');
+		fireEvent.click(retryButton());
+		expect(onRetry).not.toHaveBeenCalled();
+
+		act(() => vi.advanceTimersByTime(2_000));
+		fireEvent.click(retryButton());
+		expect(onRetry).toHaveBeenCalledTimes(1);
+	});
 });

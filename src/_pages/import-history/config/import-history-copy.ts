@@ -29,7 +29,6 @@ export const IMPORT_HISTORY_COPY = {
 			: ` for ${fileName}, started ${startedAgo}`,
 	loadingPipeline: 'Loading its pipeline…',
 	pipelineError: 'Couldn’t load its pipeline.',
-	retry: 'Retry',
 	noImports: 'No imports yet',
 	noImportsDescription:
 		'Imports you start show up here, newest first, with how many rows each one imported.',

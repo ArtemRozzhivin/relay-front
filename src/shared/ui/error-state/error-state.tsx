@@ -8,7 +8,7 @@ import { useFocusRescue, useRetryAfterWait } from '@/shared/lib/hooks';
 
 import { Button } from '../button';
 import { CopyableReference } from '../copyable-reference';
-import { StatePanel } from '../state-panel';
+import { StatePanel, type StatePanelSize } from '../state-panel';
 import { Text } from '../text';
 
 interface ErrorStateBaseProps {
@@ -17,6 +17,7 @@ interface ErrorStateBaseProps {
 	// A page whose only content is this state needs its title as the page's H1.
 	titleAs?: 'p' | 'h1' | 'h2';
 	requestId?: string | null;
+	size?: StatePanelSize;
 	className?: string;
 }
 
@@ -41,6 +42,7 @@ export function ErrorState({
 	title,
 	titleAs = 'p',
 	requestId,
+	size = 'default',
 	className,
 	variant = 'error',
 	onRetry,
@@ -52,20 +54,26 @@ export function ErrorState({
 	const waitLeft = useRetryAfterWait(retryAfterSeconds, requestId);
 	const isWaiting = waitLeft > 0;
 	const isNotFound = variant === 'not-found';
+	const isCompact = size === 'compact';
 
 	return (
 		<StatePanel
 			ref={rescueFocus}
 			data-slot="error-state"
 			data-variant={variant}
-			role={isNotFound ? undefined : 'alert'}
+			// compact sits in a list's rows, where an alert per failed row would drown the page.
+			role={isNotFound || isCompact ? undefined : 'alert'}
 			icon={isNotFound ? SearchX : CircleAlert}
 			tone={isNotFound ? 'muted' : 'destructive'}
 			title={title}
 			titleAs={titleAs}
+			size={size}
 			className={className}
 		>
-			<Text size="sm">
+			<Text
+				size={isCompact ? 'xs' : 'sm'}
+				variant={isCompact ? 'secondary' : undefined}
+			>
 				{retryAfterSeconds ? (
 					// Announced once when it appears, not on every tick of the countdown.
 					<span aria-live="off">{rateLimitMessage(waitLeft)}</span>
@@ -82,7 +90,7 @@ export function ErrorState({
 				<Button
 					type="button"
 					variant="outline"
-					size="sm"
+					size={isCompact ? 'xs' : 'sm'}
 					// aria-disabled, not disabled, so keyboard focus stays on it through the wait.
 					aria-disabled={isWaiting}
 					onClick={() => {

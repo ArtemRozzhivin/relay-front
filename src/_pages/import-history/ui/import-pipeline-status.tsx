@@ -5,56 +5,10 @@ import type { JSX } from 'react';
 import { PipelineStatusBadge, useGetPipeline } from '@/entities/pipeline';
 
 import { rateLimitWait } from '@/shared/api';
-import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
-import { useRetryAfterWait } from '@/shared/lib/hooks';
-import type { RelayError } from '@/shared/types';
-import { Button, CopyableReference, Skeleton, Text } from '@/shared/ui';
+import { API_ERROR_CODES } from '@/shared/config';
+import { ErrorState, Skeleton, Text } from '@/shared/ui';
 
 import { IMPORT_HISTORY_COPY } from '../config';
-
-type PipelineLookupErrorProps = {
-	error: RelayError;
-	onRetry: () => void;
-};
-
-function PipelineLookupError({
-	error,
-	onRetry,
-}: PipelineLookupErrorProps): JSX.Element {
-	const retryAfterSeconds = rateLimitWait(error);
-	const waitLeft = useRetryAfterWait(retryAfterSeconds, error.requestId);
-	const isWaiting = waitLeft > 0;
-
-	return (
-		<span className="flex max-w-xs flex-col items-start gap-1 whitespace-normal">
-			<Text as="span" size="xs" className="font-medium text-destructive-text">
-				{IMPORT_HISTORY_COPY.pipelineError}
-			</Text>
-			<Text as="span" size="xs" variant="secondary">
-				{retryAfterSeconds ? rateLimitMessage(waitLeft) : error.message}
-			</Text>
-			{error.requestId ? (
-				<Text as="span" size="xs" variant="secondary">
-					<CopyableReference value={error.requestId} withPrefix />
-				</Text>
-			) : null}
-			{error.code === API_ERROR_CODES.PIPELINE_NOT_FOUND ? null : (
-				<Button
-					type="button"
-					variant="outline"
-					size="xs"
-					// aria-disabled, not disabled, so keyboard focus stays on it through the wait.
-					aria-disabled={isWaiting}
-					onClick={() => {
-						if (!isWaiting) onRetry();
-					}}
-				>
-					{IMPORT_HISTORY_COPY.retry}
-				</Button>
-			)}
-		</span>
-	);
-}
 
 type ImportPipelineStatusProps = {
 	pipelineId: string;
@@ -78,7 +32,30 @@ export function ImportPipelineStatus({
 		);
 	}
 
-	if (error) return <PipelineLookupError error={error} onRetry={refetch} />;
+	if (isNotFound) {
+		return (
+			<ErrorState
+				size="compact"
+				variant="not-found"
+				title={IMPORT_HISTORY_COPY.pipelineError}
+				message={error.message}
+				requestId={error.requestId}
+			/>
+		);
+	}
+
+	if (error) {
+		return (
+			<ErrorState
+				size="compact"
+				title={IMPORT_HISTORY_COPY.pipelineError}
+				message={error.message}
+				requestId={error.requestId}
+				retryAfterSeconds={rateLimitWait(error)}
+				onRetry={refetch}
+			/>
+		);
+	}
 
 	return pipeline ? <PipelineStatusBadge status={pipeline.status} /> : null;
 }
