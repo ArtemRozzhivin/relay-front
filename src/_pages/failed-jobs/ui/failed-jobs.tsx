@@ -61,6 +61,7 @@ export function FailedJobsPage(): JSX.Element {
 					disabled={isRedriving}
 					onTypeChange={filters.setType}
 					onDateChange={range.change}
+					onDateLeave={range.leave}
 					onClearFilters={clearFilters}
 				/>
 				<Tabs

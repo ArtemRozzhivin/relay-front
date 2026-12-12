@@ -682,7 +682,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		['its year is still being typed', '0202-12-01T10:00', false],
 		['its year is still being typed, as 0002', '0002-12-01T10:00', false],
 	])(
-		'WHEN "Failed from" is half typed, as when %s THEN its bound stays in the URL and the list, it says so, and Retry all is disabled until it is finished (FAIL-04)',
+		'WHEN "Failed from" is half typed, as when %s THEN its bound stays in the URL and the list and Retry all is disabled; WHEN it is left so THEN it says so, until it is finished (FAIL-04)',
 		async (_case, value, badInput) => {
 			process.env.TZ = 'Europe/Kyiv';
 			answerBulkRetry();
@@ -693,15 +693,21 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 			await screen.findByRole('table', { name: 'Failed jobs' });
 			await waitFor(() => expect(retryAll()).toBeEnabled());
 			const updates = onUrlUpdate.mock.calls.length;
+			const from = screen.getByLabelText('Failed from');
 
 			setDate('Failed from', value, { badInput });
 
+			expect(from).toHaveValue(value);
+			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+			expect(from).not.toHaveAttribute('aria-invalid');
+			expect(retryAll()).toBeDisabled();
+
+			fireEvent.blur(from);
+
 			const message = '“Failed from” needs a full date and time.';
 			expect(screen.getByRole('alert')).toHaveTextContent(message);
-			const from = screen.getByLabelText('Failed from');
 			expect(from).toHaveAttribute('aria-invalid', 'true');
 			expect(from).toHaveAccessibleDescription(message);
-			expect(from).toHaveValue(value);
 			expect(screen.getByLabelText('Failed before')).not.toHaveAttribute(
 				'aria-invalid',
 			);

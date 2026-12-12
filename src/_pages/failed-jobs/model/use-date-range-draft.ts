@@ -19,12 +19,16 @@ type HalfTyped = Partial<Record<Edge, string>>;
 const hasHalfTyped = (halfTyped: HalfTyped): boolean =>
 	halfTyped.from !== undefined || halfTyped.to !== undefined;
 
+// The half-typed inputs that were left so; only those show their error, not one still being typed.
+type Flagged = Partial<Record<Edge, true>>;
+
 interface UseDateRangeDraftReturn {
 	inputs: Record<Edge, DateInputDraft>;
 	inputsKey: number;
 	isInverted: boolean;
 	isIncomplete: boolean;
 	change: (edge: Edge, localValue: string, isBadInput: boolean) => void;
+	leave: (edge: Edge) => void;
 	reset: () => void;
 }
 
@@ -34,12 +38,14 @@ export function useDateRangeDraft(
 ): UseDateRangeDraftReturn {
 	const [draft, setDraft] = useState<InstantRange>(applied);
 	const [halfTyped, setHalfTyped] = useState<HalfTyped>({});
+	const [flagged, setFlagged] = useState<Flagged>({});
 	const [inputsKey, setInputsKey] = useState(0);
 	const [synced, setSynced] = useState<InstantRange>(applied);
 
 	const discardHalfTyped = (): void => {
 		if (!hasHalfTyped(halfTyped)) return;
 		setHalfTyped({});
+		setFlagged({});
 		// A half-typed input reads '' to React, so only new inputs stop showing what was typed.
 		setInputsKey((key) => key + 1);
 	};
@@ -52,7 +58,7 @@ export function useDateRangeDraft(
 
 	const inputOf = (edge: Edge): DateInputDraft => ({
 		value: halfTyped[edge] ?? instantToLocalInput(draft[edge]),
-		isIncomplete: halfTyped[edge] !== undefined,
+		isIncomplete: halfTyped[edge] !== undefined && flagged[edge] === true,
 	});
 
 	return {
@@ -71,9 +77,17 @@ export function useDateRangeDraft(
 			};
 			setDraft(next);
 			setHalfTyped(nextHalfTyped);
+			if (nextHalfTyped[edge] === undefined && flagged[edge]) {
+				setFlagged({ ...flagged, [edge]: undefined });
+			}
 			// A date half typed or out of order stays on screen with its error; the list keeps the last
 			// valid range.
 			if (!hasHalfTyped(nextHalfTyped) && !isInvertedRange(next)) apply(next);
+		},
+		leave: (edge) => {
+			if (halfTyped[edge] !== undefined && !flagged[edge]) {
+				setFlagged({ ...flagged, [edge]: true });
+			}
 		},
 		reset: () => {
 			setDraft({});

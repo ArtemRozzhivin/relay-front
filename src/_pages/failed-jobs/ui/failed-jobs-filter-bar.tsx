@@ -34,6 +34,7 @@ type FailedJobsFilterBarProps = {
 	disabled: boolean;
 	onTypeChange: (type: JobType | null) => void;
 	onDateChange: (edge: Edge, localValue: string, isBadInput: boolean) => void;
+	onDateLeave: (edge: Edge) => void;
 	onClearFilters: () => void;
 	className?: string;
 };
@@ -47,6 +48,7 @@ export function FailedJobsFilterBar({
 	disabled,
 	onTypeChange,
 	onDateChange,
+	onDateLeave,
 	onClearFilters,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
@@ -83,6 +85,7 @@ export function FailedJobsFilterBar({
 							event.target.validity.badInput,
 						)
 					}
+					onBlur={() => onDateLeave(edge)}
 					disabled={disabled}
 					aria-invalid={isIncomplete || isRangeInverted || undefined}
 					aria-describedby={
