@@ -76,6 +76,17 @@ describe('getSessionGeneration', () => {
 
 		expect(getSessionGeneration()).toBe(before + 1);
 	});
+
+	it("WHEN a refresh brings another account's token THEN the generation moves on", () => {
+		setAccessToken(ACCESS_TOKEN);
+		const before = getSessionGeneration();
+
+		setAccessToken(
+			fakeAccessToken({ sub: 'another-user', iat: IAT + 60, exp: IAT + 960 }),
+		);
+
+		expect(getSessionGeneration()).toBe(before + 1);
+	});
 });
 
 describe('subscribeAccessToken', () => {

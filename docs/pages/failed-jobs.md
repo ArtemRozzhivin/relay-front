@@ -139,7 +139,7 @@ The browser tab reads "Failed jobs · Relay".
 | Type          | Column | Always      | The job's type, as in the Type filter. A link to the job's page                                                                                                                                                                                                                                            |
 | Reason        | Column | Always      | Why it failed in plain words (the tab's name), then Relay's own message, as it is. "Most of the first rows are invalid: this is probably the wrong file." for an import that was mostly bad rows. A reason this version of the dashboard doesn't know shows "Something went wrong. Reference: {reference}" |
 | Attempts      | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                                                                                          |
-| Failed        | Column | Always      | How long ago it failed ("5 minutes ago"). Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                                                                                           |
+| Failed        | Column | Always      | How long ago it failed ("5 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                                                                    |
 | Pipeline      | Column | Conditional | **View pipeline**, a link to the pipeline the job belongs to. Empty for a job outside a pipeline                                                                                                                                                                                                           |
 | Actions       | Column | Always      | **Retry**; also **Start over** for an import. Both go once the job is queued again                                                                                                                                                                                                                         |
 
@@ -155,7 +155,7 @@ The browser tab reads "Failed jobs · Relay".
 | Empty               | nothing failed for the chosen reason, and no filter is set                                                                               | "No failed jobs for this reason" — "Jobs that fail for this reason show up here."                                                                                                                                                                                                        |
 | Empty               | a filter is set and nothing in the chosen tab matches                                                                                    | "No failed jobs match these filters" — "Try another type or time, or clear the filters." and **Clear filters**                                                                                                                                                                           |
 | Error               | the list can't be loaded                                                                                                                 | the error ("Something went wrong. Please try again.", "Can't reach Relay. Check your connection.", or "Too many requests — try again in {N} s." counting down), "Reference: {reference}" with a copy button when Relay answered, and **Retry**, which can't be pressed until a wait ends |
-| Error               | loading more jobs fails                                                                                                                  | the jobs already shown stay; the error, its reference and **Retry** show under them                                                                                                                                                                                                      |
+| Error               | loading more jobs fails                                                                                                                  | the jobs already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                                                      |
 | Error               | a count can't be loaded                                                                                                                  | "Couldn't load the counts." with the reason and "Reference: {reference}" when Relay answered; that tab keeps the number it last had, or shows none if it never had one                                                                                                                   |
 | Rate limited        | the counts are asked for too often                                                                                                       | "Too many requests — try again in {N} s." ("… in {M} min." from 2 minutes), counting down; **Refresh counts** can't be pressed until then, or until that number loads after all. Coming back to the page doesn't bring back a wait from an earlier visit                                 |
 | Rate limited        | the counts are asked for too often and Relay doesn't say how long to wait                                                                | "Couldn't load the counts. Too many requests — try again shortly." with "Reference: {reference}"; **Refresh counts** can be pressed at once                                                                                                                                              |
@@ -175,9 +175,9 @@ The browser tab reads "Failed jobs · Relay".
 | Ignored             | the address holds a value the dashboard doesn't know, a date Relay wouldn't take (no seconds, 30 February, 24:00), or dates out of order | the list shows as if that value weren't there; a filter that can't be read reads **Any type** or stays empty; dates out of order show the message above                                                                                                                                  |
 | Ignored             | the address asks for Mock job or Charge where test jobs are off                                                                          | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                                              |
 
-The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's
-**Retry**, **Start over** and **View pipeline** name its job for them ("Retry the Import job that
-failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
+The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's type
+link adds when it failed for them ("Import, failed 5 minutes ago"), and its **Retry**, **Start
+over** and **View pipeline** name its job ("Retry the Import job that failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
 once it loads ("1 failed job shown.", "No failed jobs to show."). When **Clear filters** goes away
 while it has the keyboard focus, focus moves to the nearest control still on the page.
 
@@ -224,8 +224,8 @@ while it has the keyboard focus, focus moves to the nearest control still on the
   nuqs: `errorCode` with the default `TERMINAL_FAILURE`, `type` from `pickableJobTypes()`, `from`,
   `to`); the date inputs
   keep a draft in `useDateRangeDraft`; the counts and their 429 wait are `useReasonCounts`. The
-  JOB-19 warning is `importRetryWarning` (`ui/import-retry-warning.tsx`), passed to the table as
-  `retryWarning`. Route file `app/(dashboard)/failed/page.tsx`.
+  JOB-19 warning is built in `ui/reason-panel.tsx` with `ImportRetryWarning` from
+  `@/features/retry-job` and passed to the table as `retryWarning`. Route file `app/(dashboard)/failed/page.tsx`.
 - **Data:** `useDeadLetters` → the `getDeadLetters` infinite query, `GET /jobs/dead-letters` with
   `errorCode`, `type`, `deadLetteredFrom`, `deadLetteredTo`, `cursor` (the API's default `limit`,
   20); it provides `{Job,'LIST'}`. Three `useCountDeadLetters({ errorCode })` → `countDeadLetters`,
@@ -266,5 +266,3 @@ while it has the keyboard focus, focus moves to the nearest control still on the
   - This page has no socket code: a job that leaves the dead letters reaches the list through the
     realtime provider's batched `{Job,'LIST'}` invalidation (`src/app/providers`). The counts provide
     no tag, so events never refetch them.
-  - The route file wraps the page in `<Suspense>`: the page reads the URL with nuqs, and without it
-    `next build` would prerender that read.

@@ -11,8 +11,14 @@ import { PipelineStatusAnnouncer } from '@/entities/pipeline';
 
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDateTime } from '@/shared/lib';
-import { Button, EmptyState, ErrorState, Skeleton, Text } from '@/shared/ui';
+import {
+	Button,
+	DateTime,
+	EmptyState,
+	ErrorState,
+	Skeleton,
+	Text,
+} from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
 import { OverviewSection, SectionLink } from './overview-section';
@@ -75,10 +81,7 @@ export function CurrentPipelineCard({
 			description={
 				pipeline ? (
 					<>
-						{COPY.created}{' '}
-						<time dateTime={pipeline.createdAt}>
-							{formatDateTime(pipeline.createdAt)}
-						</time>
+						{COPY.created} <DateTime iso={pipeline.createdAt} />
 					</>
 				) : null
 			}

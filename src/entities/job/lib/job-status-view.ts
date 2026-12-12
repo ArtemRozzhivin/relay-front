@@ -6,11 +6,7 @@ import {
 	type JobDisplayState,
 } from '../config/job-labels';
 import type { Job, JobError } from '../model/job';
-import {
-	FINAL_JOB_STATUSES,
-	type FinalJobStatus,
-	type JobStatus,
-} from '../model/job-status';
+import { isStopping } from '../model/job-status';
 import { attemptsLabel } from './attempts-label';
 
 export type JobStatusView = {
@@ -19,16 +15,6 @@ export type JobStatusView = {
 	tone: BadgeTone;
 	detail: string | null;
 };
-
-export function isJobFinal(status: JobStatus): status is FinalJobStatus {
-	return (FINAL_JOB_STATUSES as readonly JobStatus[]).includes(status);
-}
-
-export function isStopping(
-	job: Pick<Job, 'status' | 'cancelRequested'>,
-): boolean {
-	return job.cancelRequested && !isJobFinal(job.status);
-}
 
 function view(
 	state: JobDisplayState,

@@ -6,6 +6,9 @@ const relativeTimeFormatter = new Intl.RelativeTimeFormat(DISPLAY_LOCALE, {
 
 const JUST_NOW_SECONDS = 45;
 
+// Its wording moves on by the minute at most, so a shown relative time needs no finer refresh.
+export const RELATIVE_TIME_REFRESH_MS = 60_000;
+
 // The viewer's clock may run behind the API's, so a moment it sees slightly ahead has just happened.
 const CLOCK_SKEW_SECONDS = 2 * 60;
 

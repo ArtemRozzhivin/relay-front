@@ -6,26 +6,13 @@ import type { AdminApiKeyStatus } from '@/entities/api-key';
 
 import { cn, emailSchema } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
-import {
-	Button,
-	Input,
-	Label,
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-	Text,
-} from '@/shared/ui';
+import { Button, FilterSelect, Input, Label, Text } from '@/shared/ui';
 
 import {
 	ADMIN_API_KEY_STATUS_LABELS,
 	ADMIN_API_KEY_STATUSES,
 	ADMIN_API_KEYS_COPY,
 } from '../config';
-
-// Radix Select refuses an empty item value, so "no filter" needs a value of its own.
-const ANY = 'any';
 
 type AdminApiKeysFilterBarProps = {
 	emailInput: string;
@@ -60,7 +47,6 @@ export function AdminApiKeysFilterBar({
 	const emailId = useId();
 	const emailHintId = useId();
 	const emailErrorId = useId();
-	const statusId = useId();
 	const [draft, setDraft] = useState(emailInput);
 	const [error, setError] = useState<string | null>(() =>
 		isEmailInvalid ? emailError(emailInput) : null,
@@ -119,33 +105,15 @@ export function AdminApiKeysFilterBar({
 						{ADMIN_API_KEYS_COPY.applyEmail}
 					</Button>
 				</form>
-				<div className="flex flex-col gap-2">
-					<Label htmlFor={statusId}>{ADMIN_API_KEYS_COPY.status}</Label>
-					<Select
-						value={status ?? ANY}
-						disabled={disabled}
-						onValueChange={(picked) => {
-							onStatusChange(
-								ADMIN_API_KEY_STATUSES.find((known) => known === picked) ??
-									null,
-							);
-						}}
-					>
-						<SelectTrigger id={statusId} className="min-w-44">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={ANY}>
-								{ADMIN_API_KEYS_COPY.anyStatus}
-							</SelectItem>
-							{ADMIN_API_KEY_STATUSES.map((known) => (
-								<SelectItem key={known} value={known}>
-									{ADMIN_API_KEY_STATUS_LABELS[known]}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
+				<FilterSelect
+					label={ADMIN_API_KEYS_COPY.status}
+					anyLabel={ADMIN_API_KEYS_COPY.anyStatus}
+					values={ADMIN_API_KEY_STATUSES}
+					labels={ADMIN_API_KEY_STATUS_LABELS}
+					value={status}
+					onChange={onStatusChange}
+					disabled={disabled}
+				/>
 				{canClear ? (
 					<Button
 						ref={rescueFocus}

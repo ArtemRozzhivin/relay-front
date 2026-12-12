@@ -173,7 +173,7 @@ focus moves to the nearest control before it instead of being lost.
   summary step's Retry passed as `summaryAction`), `DeadLettersTable` and
   `DeadLettersTableSkeleton` (`src/widgets/dead-letters-table`, with `showPipelineLink={false}`,
   which drops the Pipeline column) and `RetryJobButton` (`src/features/retry-job`). The header and
-  summary facts use `FactList` from `@/entities/job`. The scans are `usePipelineFailedBatches`
+  summary facts use `FactList` from `@/shared/ui`. The scans are `usePipelineFailedBatches`
   and `usePipelineAiCost` (`model/`), their stop rules `scanFailedBatches` and `scanAiCost`
   (`lib/`), their limits in `config/scan-limits.ts`. Route file
   `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.
@@ -192,6 +192,9 @@ focus moves to the nearest control before it instead of being lost.
 - **Gotchas:**
   - The error decides before the data: a `404` on a refetch keeps the last pipeline in the cache.
     A non-UUID id never reaches the API (it would answer `400`).
+  - An address with upper-case letters redirects to its lower-case form before anything is read.
+    Relay matches an id in any case but answers in lower case, so an upper-case cache key would
+    miss every answer and tag that names the pipeline by the id Relay gave it.
   - The entity's list hooks can't be skipped, so a scan runs exactly while its component is
     mounted: `FailedBatchGroup` per type with dead letters, `SummaryStepRetry` while the summary
     step is dead-lettered, `EnrichFactsWithCost` once final with AI batches.

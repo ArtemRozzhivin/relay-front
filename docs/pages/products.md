@@ -134,7 +134,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
 | Error         | too many requests                               | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
 | Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
 | Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
-| Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them                                                                                                                                                                             |
+| Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                             |
 | Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                   |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
@@ -166,8 +166,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
   (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
   and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog, the default
   tooltip in the list. The row thumbnail's `alt` is empty (the name is in the same row); the
-  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`, with no
-  `<Suspense>`: the page doesn't read the address.
+  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
   filter is `lib/filter-products.ts`, over the loaded rows (M4).
@@ -184,9 +183,14 @@ A reason shows when the status is hovered or focused in the list, and written ou
   trailing refetch when the gap ends, and none runs if no call came. It awaits
   `useProducts().refetch`, whose promise settles once every loaded page is back or the refetch
   failed, and never rejects. Unmounting cancels a pending trailing refetch.
-- **Live refresh (PROD-11) comes with F3.4.** This page has no socket code: the realtime provider
-  runs `refreshProductsOnJobEvent` (R9), which schedules `{Product,'LIST'}` through the invalidation
-  batcher (one window per loaded page). Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+- **Live refresh (PROD-11).** This page has no socket code: the realtime connection
+  (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
+  which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
+  may write products (any type but Mock job and Charge, or a type the cache doesn't know). That
+  tag's window is one second per loaded page of every cached product list (each `getProducts`
+  entry, added up), and at least one second (`src/app/providers/realtime/invalidation-window.ts`,
+  `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
+  Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** none; the page writes nothing.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each

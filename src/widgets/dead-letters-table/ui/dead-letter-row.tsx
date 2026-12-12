@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import { type JSX, memo, type ReactNode } from 'react';
 
 import { RetryJobButton } from '@/features/retry-job';
 
@@ -13,16 +13,9 @@ import {
 } from '@/entities/job';
 
 import { referenceErrorMessage, ROUTING_PATH } from '@/shared/config';
-import { formatDateTime, formatRelativeTime } from '@/shared/lib';
-import {
-	TableCell,
-	TableRow,
-	Text,
-	TextLink,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@/shared/ui';
+import { formatRelativeTime, RELATIVE_TIME_REFRESH_MS } from '@/shared/lib';
+import { useNow } from '@/shared/lib/hooks';
+import { RelativeTime, TableCell, TableRow, Text, TextLink } from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
 
@@ -49,43 +42,30 @@ function FailureReason({ job }: { job: Job }): JSX.Element | null {
 	);
 }
 
-function FailedAt({ iso }: { iso: string | null }): JSX.Element | null {
-	if (iso === null) return null;
-
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>
-				<Text as="span" tabIndex={0}>
-					<time dateTime={iso}>{formatRelativeTime(iso)}</time>
-				</Text>
-			</TooltipTrigger>
-			<TooltipContent>{formatDateTime(iso)}</TooltipContent>
-		</Tooltip>
-	);
-}
-
 type DeadLetterRowProps = {
 	job: Job;
-	retryWarning?: ReactNode;
+	// The function, not its element: a new element each render would defeat memo.
+	retryWarning?: (job: Job) => ReactNode | undefined;
 	showPipelineLink?: boolean;
 };
 
-export function DeadLetterRow({
+export const DeadLetterRow = memo(function DeadLetterRow({
 	job,
 	retryWarning,
 	showPipelineLink = true,
 }: DeadLetterRowProps): JSX.Element {
-	const failedAgo =
-		job.finishedAt === null
-			? ''
-			: ` that failed ${formatRelativeTime(job.finishedAt)}`;
-	const rowName = `the ${jobTypeLabel(job.type)} job${failedAgo}`;
+	// The row's name for screen readers says how long ago it failed.
+	useNow(RELATIVE_TIME_REFRESH_MS);
+	const failedWhen =
+		job.finishedAt === null ? '' : ` ${formatRelativeTime(job.finishedAt)}`;
+	const rowName = `the ${jobTypeLabel(job.type)} job${failedWhen === '' ? '' : ` that failed${failedWhen}`}`;
 
 	return (
 		<TableRow>
 			<TableCell className="align-top">
 				<TextLink href={ROUTING_PATH.JOB_DETAILS(job.id)} underline="hover">
 					<JobTypeLabel type={job.type} className="text-primary-text" />
+					<span className="sr-only">{`, failed${failedWhen}`}</span>
 				</TextLink>
 			</TableCell>
 			<TableCell className="max-w-md min-w-64 align-top whitespace-normal">
@@ -95,7 +75,7 @@ export function DeadLetterRow({
 				<AttemptsLabel job={job} />
 			</TableCell>
 			<TableCell className="align-top">
-				<FailedAt iso={job.finishedAt} />
+				{job.finishedAt === null ? null : <RelativeTime iso={job.finishedAt} />}
 			</TableCell>
 			{showPipelineLink ? (
 				<TableCell className="align-top">
@@ -113,8 +93,12 @@ export function DeadLetterRow({
 				</TableCell>
 			) : null}
 			<TableCell className="align-top">
-				<RetryJobButton job={job} warning={retryWarning} context={rowName} />
+				<RetryJobButton
+					job={job}
+					warning={retryWarning?.(job)}
+					context={rowName}
+				/>
 			</TableCell>
 		</TableRow>
 	);
-}
+});

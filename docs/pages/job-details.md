@@ -86,7 +86,8 @@ comes back to this job after signing in.
 
 ### Download an import's bad rows
 
-- **Starts from:** **Download error report**, shown for a finished import with invalid rows.
+- **Starts from:** **Download error report**, shown for an import that is Done and has invalid
+  rows.
 - **Goal:** get the rows Relay refused, with why.
 - **Steps:** press **Download error report**. It reads **Preparing download…** until the file
   starts downloading.
@@ -96,8 +97,7 @@ comes back to this job after signing in.
 
 ### Open the job's pipeline
 
-- **Starts from:** **View pipeline** under Details (and **View the pipeline** in the result of a
-  Summary step).
+- **Starts from:** **View pipeline** under Details (and in the result of a Summary step).
 - **Goal:** see the whole catalog run this job belongs to.
 - **Steps:** click the link.
 - **Result:** the pipeline's page opens.
@@ -119,15 +119,15 @@ The browser tab reads "Job details · Relay".
 | Name               | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------ | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Title              | Status | Always      | The job's type: Mock job, Charge, Import, Images, AI enrichment or Summary. A type this version of the dashboard doesn't know shows as Relay names it, with no Input section                                                                                                                                                                                                                                                                                                                         |
-| Status             | Status | Always      | Waiting · Retrying · Running · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                                                                                                                                                                                                                                                                                                                                                                           |
-| Progress           | Status | Conditional | "{done} of {total}" with a bar; "{n} rows read" for an import (a moving bar, as the file's length is unknown) or "{n} processed"; "Stopped at …" for a cancelled job; the job's own progress message under it. Absent before the first report                                                                                                                                                                                                                                                        |
+| Status             | Status | Always      | Waiting · Retrying · Running · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled. A status this version of the dashboard doesn't know shows as Relay names it                                                                                                                                                                                                                                                                                              |
+| Progress           | Status | Conditional | "{done} of {total}" with a bar; without a total, "{n} rows read" for an import (the file's length is unknown) or "{n} processed", with a moving bar while the job waits or runs and no bar once it has ended; "Stopped at …" for a cancelled job; the job's own progress message under it. Absent before the first report                                                                                                                                                                            |
 | What went wrong    | Status | Conditional | Retrying: "Attempt {n} failed: {reason}". Failed: the reason in plain words (**Can't be fixed by retrying**, **Gave up after retries**, **Workers lost it**), what it means, "Most of the first rows are invalid: this is probably the wrong file." for an import that was mostly bad rows, then Relay's own message as it is. A reason this version doesn't know: "Something went wrong. Reference: {reference}". Nothing for a cancelled job                                                       |
 | Attempts           | Field  | Always      | "{n} of {max}". Never more than the maximum                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Created            | Field  | Always      | Date and time, in the computer's time zone                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Latest start       | Field  | Conditional | When the latest attempt started (not the first). Absent until the job has started                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Finished           | Field  | Conditional | When the job ended. Only once it is Done, Failed or Cancelled                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Took               | Field  | Conditional | Finished minus Latest start: the last attempt only ("3.5 s", "2 min 5 s"). Absent for a job that ended without starting                                                                                                                                                                                                                                                                                                                                                                              |
-| AI cost (estimate) | Field  | Conditional | In US dollars, at list price, to four decimals. Only when it isn't zero. It may not be what anyone pays: when the server uses its built-in test model, the figure is nominal. Kept when the job is retried                                                                                                                                                                                                                                                                                           |
+| AI cost (estimate) | Field  | Conditional | In US dollars, at list price, with two to four decimals ("$0.0012", "$1.50"; a cost under $0.00005 shows as "$0.00"). Only when it isn't zero. It may not be what anyone pays: when the server uses its built-in test model, the figure is nominal. Kept when the job is retried                                                                                                                                                                                                                     |
 | AI tokens          | Field  | Conditional | "{in} in · {out} out". Only when not zero                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Pipeline           | Field  | Conditional | **View pipeline**, a link to the pipeline the job belongs to                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Reference          | Field  | Always      | The id of the request that made the job, with a copy button. Give it to support when something looks wrong                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -145,7 +145,7 @@ The browser tab reads "Job details · Relay".
 | Error              | too many requests                                                                           | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
 | Error              | Relay is unavailable, or doesn't answer at all                                              | "Can't reach Relay. Check your connection." and **Retry** (with the reference when Relay answered)                                                                                                                                                                  |
 | Error over the job | the job is on screen and reading it again fails                                             | the error, its reference and **Retry** above the job, which stays as it was last read                                                                                                                                                                               |
-| Busy               | an action's request runs                                                                    | **Stopping…**, **Retrying…**, **Starting over…** or **Preparing download…**; the buttons can't be pressed again                                                                                                                                                     |
+| Busy               | an action's request runs                                                                    | **Stopping…**, **Retrying…**, **Starting over…** or **Preparing download…**, also read out; the button keeps focus but can't be pressed again                                                                                                                       |
 | Success            | the job is stopped, or queued again                                                         | "Job cancelled.", "Stopping at the next safe point.", "This step can't stop midway, so it will finish first.", "Queued to run again." or "Queued to start over from the first row."                                                                                 |
 | Error              | the job finished before the stop arrived                                                    | "This job has already finished."; the buttons go once the job is read again                                                                                                                                                                                         |
 | Error              | the job was already retried elsewhere                                                       | "Only failed jobs can be retried."; the buttons go once the job is read again                                                                                                                                                                                       |
@@ -170,16 +170,18 @@ control still on the page.
 - The AI cost is an estimate at list price, and the page can't say which AI model did the work.
 - A job can't be stopped while it is the import of a pipeline: there is no way to stop a pipeline,
   and stopping its import early would fail the whole pipeline.
-- Neither **Cancel** nor **Start over** asks for confirmation, except the pipeline warning above.
+- Neither **Cancel** nor **Start over** asks for confirmation, except the pipeline warning above,
+  which screen readers hear as the dialog's description.
 
 ## For developers
 
 - **Code:** `src/_pages/job-details` — `JobDetailsPage` (`ui/job-details.tsx`) checks the id with
   `isUuid` and reads `useJob(id | null)`; `JobDetailsView` composes the job entity's
-  `JobStatusBadge` (`showDetail={false}`, as `JobErrorMessage` sits beside it), `JobProgressBar`,
-  `JobErrorMessage`, `FactList`, `JobResultSummary`, `JobPayloadView`; `JobActions` composes
-  `CancelJobButton`, `RetryJobButton` and `DownloadErrorReportButton`. Route file
-  `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
+  `JobStatusBadge` (`showDetail={false}`, as `JobErrorMessage` sits beside it),
+  `JobStatusAnnouncer`, `JobProgressBar`, `JobErrorMessage`, `FactList` (through the page's
+  `ui/job-facts.tsx`), `JobResultSummary`, `JobPayloadView`; `JobActions` composes
+  `CancelJobButton`, `RetryJobButton` and `DownloadErrorReportButton`. `FactList` and `DateTime`
+  come from `@/shared/ui`. Route file `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
 - **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`. For a dead-lettered
   `import.csv` with a `pipelineId` only, `useImportRetryWarning` (`model/`) reads `useGetPipeline`
   → `GET /pipelines/:id` (`{Pipeline,id}`): `FAILED` → the warning, `RUNNING`, an unknown status or
@@ -187,7 +189,8 @@ control still on the page.
   the features: `cancelJob`, `retryJob` (they upsert `getJob` with the answer, or with a newer
   socket event that landed before it:
   [`realtime.md`](../specs/realtime.md#an-event-before-the-answer)) and `getErrorReport`.
-- **Live:** no socket code here. The realtime provider runs `applyJobEvent`, which patches
+- **Live:** no socket code here. The realtime connection
+  (`src/app/providers/realtime/realtime-connection.ts`) runs `applyJobEvent`, which patches
   `getJob` (status, attempts, result, error, progress, cancel request) and, when the job turns
   final, returns `{Job,id}` so the mounted query reads it once more for `finishedAt` and
   `modelUsage`. A reconnect refetches it too. Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
@@ -201,4 +204,5 @@ control still on the page.
   - "Finished" and "Took" show only for a final status: an event doesn't touch `finishedAt`, so a
     job retried elsewhere still holds its old one until the final refetch.
   - The id goes through `isUuid` (the API's own `z.uuid()` check), so a bad address sends no
-    request.
+    request. An upper-case id redirects to the lower-case address: Relay matches either case but
+    answers and sends events with the lower-case id, which is the cache key.

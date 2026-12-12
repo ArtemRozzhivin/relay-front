@@ -1,11 +1,19 @@
 import { type JSX, useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LoadMoreButton } from './load-more-button';
 
 const PAGES = [3, 3, 2];
+
+const RATE_LIMITED_ANSWER = '3f2b8c1e-9d4a-4e7b-8f60-2a1c5d9e7b34';
 
 function PagedList(): JSX.Element {
 	const [pages, setPages] = useState(1);
@@ -35,6 +43,10 @@ function PagedList(): JSX.Element {
 		</div>
 	);
 }
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 describe('LoadMoreButton', () => {
 	it('WHEN the list has no next page THEN no button renders, only an empty status region', () => {
@@ -202,5 +214,68 @@ describe('LoadMoreButton', () => {
 		);
 
 		expect(onLoadMore).not.toHaveBeenCalled();
+	});
+	it('WHEN a rate limit gives a wait THEN the button keeps focus but ignores presses until it ends, then "You can try again now." is read out and a press works', () => {
+		vi.useFakeTimers();
+		const onLoadMore = vi.fn();
+		render(
+			<LoadMoreButton
+				hasMore
+				isLoadingMore={false}
+				isRefreshing={false}
+				loadedCount={20}
+				onLoadMore={onLoadMore}
+				retryAfterSeconds={30}
+				requestId={RATE_LIMITED_ANSWER}
+			/>,
+		);
+		const button = screen.getByRole('button', { name: 'Load more' });
+		expect(button).toHaveAttribute('aria-disabled', 'true');
+		expect(button).toHaveAttribute('aria-busy', 'false');
+		expect(button).toBeEnabled();
+
+		fireEvent.click(button);
+		act(() => vi.advanceTimersByTime(29_000));
+		fireEvent.click(button);
+
+		expect(onLoadMore).not.toHaveBeenCalled();
+		expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+		act(() => vi.advanceTimersByTime(1_000));
+
+		expect(button).toHaveAttribute('aria-disabled', 'false');
+		expect(screen.getByRole('status')).toHaveTextContent(
+			'You can try again now.',
+		);
+		fireEvent.click(button);
+		expect(onLoadMore).toHaveBeenCalledTimes(1);
+	});
+
+	it('WHEN a refresh with a press waiting for it ends in a rate limit THEN the press is dropped', async () => {
+		const user = userEvent.setup();
+		const onLoadMore = vi.fn();
+		const props = {
+			hasMore: true,
+			isLoadingMore: false,
+			onLoadMore,
+			loadedCount: 20,
+		};
+		const { rerender } = render(<LoadMoreButton {...props} isRefreshing />);
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		rerender(
+			<LoadMoreButton
+				{...props}
+				isRefreshing={false}
+				retryAfterSeconds={30}
+				requestId={RATE_LIMITED_ANSWER}
+			/>,
+		);
+
+		expect(onLoadMore).not.toHaveBeenCalled();
+		expect(screen.getByRole('button', { name: 'Load more' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
 	});
 });

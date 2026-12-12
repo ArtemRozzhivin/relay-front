@@ -2,9 +2,8 @@
 
 import { useCallback } from 'react';
 
-import { getErrorMessage, getRelayError } from '@/shared/api';
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import type { Result } from '@/shared/types';
-import { toast } from '@/shared/ui';
 
 import { useRevokeApiKeyMutation } from '../api/api-key';
 import type { ApiKey } from './api-key';
@@ -32,9 +31,7 @@ export function useRevokeApiKey({
 				return { ok: true, data: await mutate(args).unwrap() };
 			} catch (caught) {
 				const error = getRelayError(caught);
-				if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
-					toast.error(getErrorMessage(caught));
-				}
+				toastRequestFailure(error, { handledCodes });
 				return { ok: false, error };
 			}
 		},

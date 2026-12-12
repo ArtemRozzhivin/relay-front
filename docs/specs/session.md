@@ -240,7 +240,8 @@ without locks the per-tab queue of [§6](#6-one-refresh-at-a-time-in-every-tab):
    other devices may still be signed in ([the handlers](#logout)).
 2. Clear the token holder.
 3. Dispatch `signedOut` (no reason).
-4. `api.util.resetApiState()`.
+4. `api.util.resetApiState()`. It aborts every request still out; an aborted one is a
+   `kind: 'aborted'` failure, which no hook toasts (`toastRequestFailure`).
 5. The realtime provider sees the status leave `signed-in` and disconnects the socket (RT-13).
 6. Post `{ type: 'signed-out' }` on `BroadcastChannel('relay-auth')`.
 
@@ -291,7 +292,8 @@ a warning that isn't true. After an `expired` end the logout goes as usual, with
 its `revoked: false` warning is true: nothing could be revoked.
 
 **A newer session.** The click records the token holder's session generation, which moves on only
-when a token arrives while none is held (a sign-in), never with a refresh's rotation. If, once the
+when a token arrives while none is held (a sign-in) or names another account (a refresh into the
+account another tab signed in to), never with a refresh's rotation of the same account. If, once the
 steps start, it has moved on, nothing runs either and `endSession()` resolves
 `{ cookieCleared: true, revoked: true }`: a sign-in in this tab overtook the queued click after its
 session ended, and the logout would revoke the session the user just started. With both waits at

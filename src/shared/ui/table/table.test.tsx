@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Table, TableBody, TableCell, TableRow } from './table';
+import { TableSkeleton } from './table-skeleton';
 
 function renderTable(scrollRegionLabel?: string) {
 	return render(
@@ -31,5 +32,27 @@ describe('Table', () => {
 		expect(
 			document.querySelector('[data-slot="table-container"]'),
 		).not.toHaveAttribute('tabindex');
+	});
+});
+
+describe('TableSkeleton', () => {
+	it('WHEN rows are loading THEN placeholder rows show under the columns, out of the accessibility tree, and the loading label is announced', () => {
+		const { container } = render(
+			<TableSkeleton
+				columns={['Type', 'Status']}
+				loadingLabel="Loading jobs…"
+				rows={3}
+			/>,
+		);
+
+		expect(screen.getByRole('status')).toHaveTextContent('Loading jobs…');
+		expect(screen.queryByRole('table')).toBeNull();
+		const table = container.querySelector('table');
+		expect(table).toHaveAttribute('aria-hidden', 'true');
+		expect(
+			[...(table?.querySelectorAll('th') ?? [])].map((th) => th.textContent),
+		).toStrictEqual(['Type', 'Status']);
+		expect(table?.querySelectorAll('tbody tr')).toHaveLength(3);
+		expect(table?.querySelectorAll('tbody td')).toHaveLength(6);
 	});
 });

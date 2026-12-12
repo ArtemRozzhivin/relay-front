@@ -1,4 +1,4 @@
-import type { JSX, MouseEvent } from 'react';
+import { type JSX, memo, type MouseEvent } from 'react';
 
 import {
 	EnrichmentStatus,
@@ -17,7 +17,7 @@ type ProductRowProps = {
 	onExpired: () => void;
 };
 
-export function ProductRow({
+export const ProductRow = memo(function ProductRow({
 	product,
 	processing,
 	onOpen,
@@ -71,4 +71,4 @@ export function ProductRow({
 			</TableCell>
 		</TableRow>
 	);
-}
+});

@@ -12,14 +12,20 @@ import {
 	type RedriveFilter,
 	type RedriveOutcome,
 } from '@/features/redrive-dead-letters';
+import { ImportRetryWarning } from '@/features/retry-job';
 
-import { useDeadLetters } from '@/entities/job';
+import { isPipelineImport, type Job, useDeadLetters } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
 import { ErrorState, ResultsAnnouncer } from '@/shared/ui';
 
 import { failedJobsShown } from '../config';
-import { importRetryWarning } from './import-retry-warning';
+
+// A list row can't tell a FAILED pipeline from one that finished with errors, so every pipeline import warns.
+function importRetryWarning(job: Job): ReactNode | undefined {
+	if (!isPipelineImport(job)) return undefined;
+	return <ImportRetryWarning kind="pipeline-may-have-failed" />;
+}
 
 type ReasonPanelProps = {
 	filter: RedriveFilter;
@@ -86,6 +92,7 @@ export function ReasonPanel({
 						items={jobs}
 						emptyState={emptyState}
 						hasMore={hasMore}
+						error={error}
 						isLoadingMore={isLoadingMore}
 						isRefreshing={isRefreshing}
 						onLoadMore={loadMore}

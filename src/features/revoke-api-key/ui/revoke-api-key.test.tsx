@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 describe('RevokeApiKey', () => {
-	it('WHEN Revoke is pressed THEN a confirmation names the key and warns it cannot be undone, and nothing is sent yet', async () => {
+	it('WHEN Revoke is pressed THEN a confirmation names the key and warns, as its accessible description, that it cannot be undone, and nothing is sent yet', async () => {
 		answerList([[ACTIVE]]);
 		const revoke = answerRevoke(() => ok(ACTIVE_REVOKED));
 
@@ -95,6 +95,9 @@ describe('RevokeApiKey', () => {
 
 		expect(dialog).toHaveTextContent(
 			"Anything using Shop sync (relay_AbC123…) stops working on its very next request. You can't undo this.",
+		);
+		expect(dialog).toHaveAccessibleDescription(
+			/^Anything using Shop sync .+ stops working on its very next request\. You can't undo this\.$/,
 		);
 		expect(
 			within(dialog).getByRole('button', { name: 'Revoke key' }),

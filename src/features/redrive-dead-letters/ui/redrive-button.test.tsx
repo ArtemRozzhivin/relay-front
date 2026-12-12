@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 describe('RedriveButton: the dry run and the confirm', () => {
-	it('WHEN Retry all is clicked THEN one dry run carries the filter with deadLetteredTo fixed 10 s before now, and the dialog asks "Retry 1,200 failed jobs?" (FAIL-07)', async () => {
+	it('WHEN Retry all is clicked THEN one dry run carries the filter with deadLetteredTo fixed 10 s before now, and the dialog asks "Retry 1,200 failed jobs?", described by what a retry does (FAIL-07)', async () => {
 		const user = userEvent.setup();
 		const { dryRuns, loops } = answerRedrive({ redriven: 0, remaining: 1200 });
 		renderWithProviders(<RedriveButton filter={TAB} />);
@@ -97,7 +97,7 @@ describe('RedriveButton: the dry run and the confirm', () => {
 		const dialog = await openConfirm(user);
 
 		expect(dialog).toHaveAccessibleName('Retry 1,200 failed jobs?');
-		expect(dialog).toHaveTextContent(
+		expect(dialog).toHaveAccessibleDescription(
 			"Each job resumes where it stopped. Jobs that fail from now on aren't included, and retried pipeline batches count against your limits, so some may have to wait for running jobs to finish.",
 		);
 		expect(dryRuns).toStrictEqual([

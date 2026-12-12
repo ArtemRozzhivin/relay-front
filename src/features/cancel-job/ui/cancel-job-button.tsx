@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { canCancel, isStopping, type Job } from '@/entities/job';
 
 import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button } from '@/shared/ui';
+import { Button, StatusAnnouncer } from '@/shared/ui';
 
 import { CANCEL_JOB_LABELS } from '../config';
 import { useCancelJobAction } from '../model';
@@ -30,33 +30,29 @@ export function CancelJobButton({
 	const stopping = isStopping(current) && !current.effectCommitted;
 	if (!stopping && !canCancel(current)) return null;
 
-	if (stopping || isCancelling) {
-		return (
+	const showsStopping = stopping || isCancelling;
+
+	// aria-disabled, not disabled: focus stays on it while it reads Stopping… or waits out a 429.
+	return (
+		<>
 			<Button
 				ref={rescueFocus}
 				type="button"
 				variant="outline"
-				color="secondary"
-				disabled
+				color={showsStopping ? 'secondary' : 'destructive'}
+				aria-disabled={showsStopping || isBlocked}
 				aria-busy={isCancelling}
+				onClick={() => {
+					if (!showsStopping) void cancel();
+				}}
 				className={className}
 			>
-				{CANCEL_JOB_LABELS.stopping}
+				{showsStopping ? CANCEL_JOB_LABELS.stopping : CANCEL_JOB_LABELS.cancel}
 			</Button>
-		);
-	}
-
-	return (
-		<Button
-			ref={rescueFocus}
-			type="button"
-			variant="outline"
-			color="destructive"
-			disabled={isBlocked}
-			onClick={() => void cancel()}
-			className={className}
-		>
-			{CANCEL_JOB_LABELS.cancel}
-		</Button>
+			{/* Screen readers don't reliably re-read a focused button's new name, so a live region does. */}
+			<StatusAnnouncer
+				message={isCancelling ? CANCEL_JOB_LABELS.stopping : ''}
+			/>
+		</>
 	);
 }

@@ -1,10 +1,7 @@
-import { formatCount } from '@/shared/lib';
+import { formatShownCount } from '@/shared/lib';
 
-export function failedJobsShown(count: number, hasMore: boolean): string {
-	if (count === 0) return 'No failed jobs to show.';
-	const jobs = `${formatCount(count)} failed ${count === 1 ? 'job' : 'jobs'} shown`;
-	return hasMore ? `${jobs}, more to load.` : `${jobs}.`;
-}
+export const failedJobsShown = (count: number, hasMore: boolean): string =>
+	formatShownCount(count, hasMore, { one: 'failed job', other: 'failed jobs' });
 
 export const dateIncomplete = (label: string): string =>
 	`“${label}” needs a full date and time.`;
@@ -31,8 +28,4 @@ export const FAILED_JOBS_COPY = {
 	noMatchingFailedJobs: 'No failed jobs match these filters',
 	noMatchingFailedJobsDescription:
 		'Try another type or time, or clear the filters.',
-	importRetryWarning:
-		"If this import's pipeline failed, retrying saves the products but starts no batches.",
-	startNewImport: 'Start a new import',
-	startNewImportSuffix: ' instead.',
 } as const;

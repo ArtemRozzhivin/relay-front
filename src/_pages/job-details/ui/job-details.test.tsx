@@ -560,7 +560,7 @@ describe('JobDetailsPage: live updates', () => {
 		answerJob(running.id, running);
 		const { store } = renderPage(running.id);
 		await title('Mock job');
-		const announcement = screen.getByText(
+		const [announcement] = screen.getAllByText(
 			(_, element) =>
 				element?.getAttribute('role') === 'status' &&
 				element.closest('header') !== null,

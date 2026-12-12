@@ -12,14 +12,18 @@ import {
 	LoadMoreButton,
 	Table,
 	TableBody,
+	TableColumnsHeader,
+	TableSkeleton,
 	Text,
 } from '@/shared/ui';
 
-import { IMPORT_HISTORY_COPY, IMPORTS_PAGE_SIZE } from '../config';
+import {
+	IMPORT_HISTORY_COLUMNS,
+	IMPORT_HISTORY_COPY,
+	IMPORTS_PAGE_SIZE,
+} from '../config';
 import { NoImportsYet } from './import-history-empty-state';
 import { ImportRow } from './import-row';
-import { ImportsTableHeader } from './imports-table-header';
-import { ImportsTableSkeleton } from './imports-table-skeleton';
 
 const IMPORTS: GetJobsFilters = { type: 'import.csv' };
 
@@ -35,7 +39,14 @@ function ImportList(): JSX.Element {
 		refetch,
 	} = useJobs(IMPORTS, { limit: IMPORTS_PAGE_SIZE });
 
-	if (isLoading) return <ImportsTableSkeleton />;
+	if (isLoading) {
+		return (
+			<TableSkeleton
+				columns={IMPORT_HISTORY_COLUMNS}
+				loadingLabel={IMPORT_HISTORY_COPY.loading}
+			/>
+		);
+	}
 
 	if (jobs.length === 0) {
 		return error ? (
@@ -53,7 +64,7 @@ function ImportList(): JSX.Element {
 	return (
 		<div className="flex flex-col gap-4">
 			<Table aria-label={IMPORT_HISTORY_COPY.tableLabel}>
-				<ImportsTableHeader />
+				<TableColumnsHeader columns={IMPORT_HISTORY_COLUMNS} />
 				<TableBody>
 					{jobs.map((job) => (
 						<ImportRow key={job.id} job={job} />
@@ -74,6 +85,8 @@ function ImportList(): JSX.Element {
 				isRefreshing={isRefreshing}
 				onLoadMore={loadMore}
 				loadedCount={jobs.length}
+				retryAfterSeconds={rateLimitWait(error)}
+				requestId={error?.requestId}
 				className="self-center"
 			/>
 		</div>

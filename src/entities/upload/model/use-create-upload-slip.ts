@@ -4,9 +4,8 @@ import { useCallback, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 
-import { getErrorMessage, getRelayError } from '@/shared/api';
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import type { Result } from '@/shared/types';
-import { toast } from '@/shared/ui';
 
 import { uploadApi } from '../api/upload';
 import type { UploadSlip } from './upload';
@@ -43,9 +42,7 @@ export function useCreateUploadSlip({
 			return { ok: true, data };
 		} catch (caught) {
 			const error = getRelayError(caught);
-			if (error.kind !== 'network' && !handledCodes.includes(error.code)) {
-				toast.error(getErrorMessage(caught));
-			}
+			toastRequestFailure(error, { handledCodes });
 			return { ok: false, error };
 		} finally {
 			setInFlight((count) => count - 1);

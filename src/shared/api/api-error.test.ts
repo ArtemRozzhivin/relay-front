@@ -194,6 +194,24 @@ describe('getRelayError — no answer, or not the envelope', () => {
 	);
 });
 
+describe('getRelayError — an aborted request', () => {
+	it.each([
+		['what unwrap() rejects with', { name: 'AbortError', message: 'Aborted' }],
+		['a DOMException', new DOMException('Aborted', 'AbortError')],
+	])(
+		"WHEN it is %s THEN kind is 'aborted' with code ABORTED",
+		(_label, error) => {
+			expect(getRelayError(error)).toMatchObject({
+				kind: 'aborted',
+				status: null,
+				code: 'ABORTED',
+				requestId: null,
+				isCap: false,
+			});
+		},
+	);
+});
+
 describe('framework codes never show their message', () => {
 	const RAW = 'Cannot GET /jobz';
 
