@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ import {
 } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
-import { settle } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import { apiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -237,14 +237,11 @@ describe('RevokeApiKey', () => {
 		).toBeVisible();
 	});
 
-	it('WHEN the revoke is in flight THEN the confirm button is disabled, so a second press sends nothing', async () => {
+	it('WHEN the revoke is in flight THEN the confirm reads Revoking…, keeps focus, is read out, and a press or Enter sends nothing more', async () => {
 		answerList([[ACTIVE], [ACTIVE_REVOKED]]);
-		let release!: () => void;
-		const answered = new Promise<void>((resolve) => {
-			release = resolve;
-		});
+		const held = deferred();
 		const revoke = answerRevoke(async () => {
-			await answered;
+			await held.promise;
 			return ok(ACTIVE_REVOKED);
 		});
 
@@ -257,13 +254,37 @@ describe('RevokeApiKey', () => {
 		const pending = await within(dialog).findByRole('button', {
 			name: 'Revoking…',
 		});
-		expect(pending).toBeDisabled();
+		expect(pending).toHaveAttribute('aria-disabled', 'true');
+		expect(pending).toBeEnabled();
+		expect(pending).toHaveFocus();
+		expect(within(dialog).getByRole('status')).toHaveTextContent('Revoking…');
 		await user.click(pending);
+		await user.keyboard('{Enter}');
+		expect(pending).toHaveFocus();
 
-		release();
+		held.resolve();
 		await waitFor(() =>
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
 		);
+		expect(revoke.calls()).toBe(1);
+	});
+
+	it('WHEN the confirm is pressed twice before it re-renders THEN one revoke is sent', async () => {
+		answerList([[ACTIVE], [ACTIVE_REVOKED]]);
+		const revoke = answerRevoke(() => ok(ACTIVE_REVOKED));
+
+		const { user } = renderRows();
+		const dialog = await openConfirm(user);
+		const button = within(dialog).getByRole('button', { name: 'Revoke key' });
+		act(() => {
+			button.click();
+			button.click();
+		});
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		await settle();
 		expect(revoke.calls()).toBe(1);
 	});
 

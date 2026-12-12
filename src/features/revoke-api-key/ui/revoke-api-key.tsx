@@ -8,9 +8,11 @@ import {
 	isApiKeyActive,
 } from '@/entities/api-key';
 
-import { Button, Modal, Text } from '@/shared/ui';
+import { Button, Modal, StatusAnnouncer, Text } from '@/shared/ui';
 
 import { useRevokeApiKeyConfirm } from '../model';
+
+const REVOKING_LABEL = 'Revoking…';
 
 interface RevokeApiKeyProps {
 	apiKey: Pick<ApiKey, 'id' | 'name' | 'prefix' | 'revokedAt'>;
@@ -71,11 +73,15 @@ export function RevokeApiKey({
 						<Button
 							type="button"
 							color="destructive"
+							// aria-disabled, not disabled: focus stays on it while it reads Revoking….
+							aria-disabled={isRevoking}
+							aria-busy={isRevoking}
 							onClick={() => void confirm()}
-							disabled={isRevoking}
 						>
-							{isRevoking ? 'Revoking…' : 'Revoke key'}
+							{isRevoking ? REVOKING_LABEL : 'Revoke key'}
 						</Button>
+						{/* Screen readers don't reliably re-read a focused button's new name, so a live region does. */}
+						<StatusAnnouncer message={isRevoking ? REVOKING_LABEL : ''} />
 					</>
 				}
 			/>

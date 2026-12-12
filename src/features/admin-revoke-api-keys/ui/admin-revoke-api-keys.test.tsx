@@ -447,7 +447,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		expect(button).toHaveFocus();
 	});
 
-	it('WHEN the revoke is running THEN Escape and Cancel leave the dialog open', async () => {
+	it('WHEN the revoke is running THEN Escape and Cancel leave the dialog open, and Cancel keeps focus', async () => {
 		const held = deferred();
 		answerRevoke(async (body) => {
 			if (!body.dryRun) await held.promise;
@@ -460,11 +460,14 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 
 		await user.click(confirmButton(dialog));
 		await user.keyboard('{Escape}');
+		const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+		await user.click(cancel);
+		await user.keyboard('{Enter}');
 
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
-		expect(
-			within(dialog).getByRole('button', { name: 'Cancel' }),
-		).toBeDisabled();
+		expect(cancel).toHaveAttribute('aria-disabled', 'true');
+		expect(cancel).toBeEnabled();
+		expect(cancel).toHaveFocus();
 		held.resolve();
 		await screen.findByText('Revoked 3 keys of bob@example.com.');
 	});

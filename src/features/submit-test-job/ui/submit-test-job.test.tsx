@@ -15,6 +15,7 @@ import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES, ROUTING_PATH } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
 
+import { deferred } from '@/__tests__/async';
 import { jobUpdatedEvent, submittedJob } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -266,6 +267,44 @@ describe('SubmitTestJob: double submit', () => {
 		release();
 		await within(mockCard()).findByText('Job submitted.');
 		expect(sent).toHaveLength(1);
+	});
+
+	it('WHEN the same request is being sent again THEN Send again reads Sending…, keeps focus, is read out, and a press or Enter sends nothing more', async () => {
+		const answer = submittedJob({ type: 'MOCK' });
+		const held = deferred();
+		const sent = answerSubmits(accepted(answer), async () => {
+			await held.promise;
+			return ok(
+				{ ...answer, replayed: true },
+				{
+					status: HTTP_STATUS_CODES.ACCEPTED,
+				},
+			);
+		});
+		const { user } = renderPlayground();
+		await user.click(submitMock());
+		await within(mockCard()).findByText('Job submitted.');
+		const sendAgain = within(mockCard()).getByRole('button', {
+			name: 'Send the same request again',
+		});
+
+		await user.click(sendAgain);
+
+		expect(sendAgain).toHaveAccessibleName('Sending…');
+		expect(sendAgain).toHaveAttribute('aria-disabled', 'true');
+		expect(sendAgain).toBeEnabled();
+		expect(sendAgain).toHaveFocus();
+		expect(
+			within(mockCard())
+				.getAllByRole('status')
+				.map((region) => region.textContent),
+		).toContain('Sending…');
+		await user.click(sendAgain);
+		await user.keyboard('{Enter}');
+		held.resolve();
+		expect(await within(mockCard()).findByText(REPLAYED)).toBeInTheDocument();
+		expect(sendAgain).toHaveFocus();
+		expect(sent).toHaveLength(2);
 	});
 
 	it("WHEN a double click's second click lands after a fast answer THEN it starts nothing", async () => {

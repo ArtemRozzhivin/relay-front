@@ -109,7 +109,8 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
    next request. You can't undo this.", with "Cancel" and "Revoke key". Nothing is sent until
    "Revoke key".
 3. "Revoke key" sends `POST /api-keys/:id/revoke` through `useRevokeApiKey`; it reads "Revoking…"
-   and is disabled until the answer.
+   until the answer, read out once, and is `aria-disabled` (so it keeps focus) and ignores presses,
+   a double click's second one included.
 4. **200** → the dialog closes, "API key revoked." is toasted, and the answer invalidates that key's
    tag, so the list refetches and shows it revoked. "New key" becomes enabled once the list shows
    no unrevoked key.

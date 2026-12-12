@@ -13,7 +13,7 @@ import {
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button, Text, TextLink } from '@/shared/ui';
+import { Button, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
 import { SUBMIT_TEST_JOB_COPY } from '../config';
 import type { TestJobAction, TestJobOutcome } from '../model';
@@ -92,7 +92,8 @@ export function SubmittedTestJob({
 					variant="outline"
 					color="secondary"
 					className="self-start"
-					disabled={pending !== null || isBlocked}
+					// aria-disabled, not disabled: focus stays on it while it sends or a wait runs.
+					aria-disabled={pending !== null || isBlocked}
 					aria-busy={pending === 'send-again'}
 					aria-describedby={sendAgainHintId}
 					onClick={onSendAgain}
@@ -104,6 +105,12 @@ export function SubmittedTestJob({
 				<Text id={sendAgainHintId} size="sm" variant="secondary">
 					{SUBMIT_TEST_JOB_COPY.sendAgainHint}
 				</Text>
+				{/* Screen readers don't reliably re-read a focused button's new name, so a live region does. */}
+				<StatusAnnouncer
+					message={
+						pending === 'send-again' ? SUBMIT_TEST_JOB_COPY.sendingAgain : ''
+					}
+				/>
 			</div>
 		</div>
 	);

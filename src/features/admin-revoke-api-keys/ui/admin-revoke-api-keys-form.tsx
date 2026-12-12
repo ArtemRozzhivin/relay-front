@@ -113,7 +113,8 @@ export function AdminRevokeApiKeysForm({
 					type="button"
 					variant="outline"
 					color="secondary"
-					disabled={isSending}
+					// aria-disabled, not disabled: focus stays on it while the revoke is answered.
+					aria-disabled={isSending}
 					onClick={onCancel}
 				>
 					{ADMIN_REVOKE_COPY.cancel}

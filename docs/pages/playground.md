@@ -56,7 +56,8 @@ found." instead. Relay itself must have test jobs on as well, or it refuses both
 - **Starts from:** **Send the same request again**, under a submitted job.
 - **Goal:** see that Relay never starts the same request twice.
 - **Steps:** read the hint under it ("It carries the same Idempotency-Key, so Relay answers with
-  this job instead of starting another.") → press it ("Sending…" while it runs).
+  this job instead of starting another.") → press it ("Sending…" while it runs; it keeps focus,
+  ignores presses, and screen readers hear "Sending…").
 - **Result:** Relay answers with the same job instead of a new one: "Relay already had this
   request; here is the same job." is highlighted, and **Open the job** still leads to that job.
 - **Next:** —
@@ -108,7 +109,7 @@ The browser tab reads "Playground · Relay".
 | Success                    | A job was started                                                | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows every attempt, and lets you cancel it."), **Send the same request again**                                                      |
 | Same job                   | Relay had already received this request                          | "Relay already had this request; here is the same job." highlighted, with that job                                                                                                                                              |
 | Charged exactly once       | A charge ended Done after a retry found the payment already made | "Charged exactly once: a retry found this payment already made, so Relay didn't charge it again." highlighted                                                                                                                   |
-| Too many requests, waiting | Too many jobs were started in the last minute                    | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons look disabled and ignore presses, and **Send the same request again** is disabled, until it ends                                    |
+| Too many requests, waiting | Too many jobs were started in the last minute                    | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons and **Send the same request again** look disabled and ignore presses until it ends                                                  |
 | Wait over                  | The countdown ends                                               | The message goes; a screen reader hears "You can try again now." once, for both cards                                                                                                                                           |
 | Too many requests, no wait | Relay refuses without saying how long to wait                    | "Too many requests — try again shortly."; the button stays usable                                                                                                                                                               |
 | No answer                  | The connection failed, or Relay failed on its side               | "Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}"), then "Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one." |

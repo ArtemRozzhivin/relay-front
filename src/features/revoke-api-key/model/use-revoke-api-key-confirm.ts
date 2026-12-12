@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { useGetApiKeys, useRevokeApiKey } from '@/entities/api-key';
 
 import { API_ERROR_CODES } from '@/shared/config';
+import { useSingleFlight } from '@/shared/lib/hooks';
 import { toast } from '@/shared/ui';
 
 interface UseRevokeApiKeyConfirmReturn {
@@ -19,14 +20,16 @@ export function useRevokeApiKeyConfirm(
 	id: string,
 ): UseRevokeApiKeyConfirmReturn {
 	const [isOpen, setIsOpen] = useState(false);
-	const { revokeApiKey, isLoading } = useRevokeApiKey();
+	const { revokeApiKey } = useRevokeApiKey();
 	const { refetch: refetchKeys } = useGetApiKeys();
+	const { pending, run } = useSingleFlight<'revoke'>();
 
 	const open = useCallback(() => setIsOpen(true), []);
 	const close = useCallback(() => setIsOpen(false), []);
 
 	const confirm = useCallback(async () => {
-		const result = await revokeApiKey({ id });
+		const result = await run('revoke', () => revokeApiKey({ id }));
+		if (result === undefined) return;
 
 		if (result.ok) {
 			setIsOpen(false);
@@ -39,7 +42,7 @@ export function useRevokeApiKeyConfirm(
 			// A refused revoke invalidates no tag, so the stale row stays until the list is fetched again.
 			refetchKeys();
 		}
-	}, [id, revokeApiKey, refetchKeys]);
+	}, [id, revokeApiKey, refetchKeys, run]);
 
-	return { isOpen, open, close, confirm, isRevoking: isLoading };
+	return { isOpen, open, close, confirm, isRevoking: pending !== null };
 }
