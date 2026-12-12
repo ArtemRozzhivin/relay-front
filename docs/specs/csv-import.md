@@ -118,10 +118,13 @@ There is no separate AI or images switch, and no column mapping on the API side 
   of it (IMPORT-05, X-IDEM-01). It is dropped on success and after `IDEMPOTENCY_KEY_REUSED`
   (X-IDEM-03). A click is only possible once the previous run ended, and a run that ended before
   its submit never sent its key, so a new key per click never turns a resend into a second start.
-- Start is disabled from the click until the flow navigates or fails (IMPORT-18). The flow ignores
-  a second start while one is running, so a double click that lands before the button disables
-  still runs once; the buttons also ignore the second click of a double click, which could land
-  after a fast failure had enabled them again.
+- Start is disabled from the click until the flow navigates or fails (IMPORT-18). The Start
+  buttons and **Try again** are `aria-disabled`, not `disabled`, and ignore presses while off: the
+  pressed one keeps keyboard focus through the run and any wait. **Try again** stays on screen
+  through its own resend; if the answer removes it, focus moves to the nearest control. The flow
+  ignores a second start while one is running, so a double click that lands before the button
+  turns off still runs once; the buttons also ignore the second click of a double click, which
+  could land after a fast failure had turned them on again.
 - **After an ambiguous submit failure the Start buttons stay disabled:** the work may have started,
   and a new click would make a new key. The way on is **Try again** (same body, same key).
   Choosing the **same file** again (same name, size and last-modified time) changes nothing: the

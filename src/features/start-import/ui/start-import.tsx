@@ -8,6 +8,7 @@ import {
 	ROUTING_PATH,
 } from '@/shared/config';
 import { cn } from '@/shared/lib';
+import { useFocusRescue } from '@/shared/lib/hooks';
 import { Button, Progress, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
 import { checkedStatus, START_IMPORT_COPY } from '../config';
@@ -67,23 +68,28 @@ export function StartImport({
 		isBusy,
 		canStart,
 		canRetrySubmit,
+		isResending,
 		chooseFiles,
 		start,
 		retrySubmit,
 	} = useStartImport();
 	const runningHintId = useId();
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+	const isPipelineHeld = runningPipelineId !== null;
 	const checked = 'csv' in state ? state : null;
 	const slipRenewed = 'slipRenewed' in state && state.slipRenewed;
-	const status = statusLine(state, runningPipelineId !== null);
+	const status = statusLine(state, isPipelineHeld);
 	const refusedForRunningPipeline =
 		state.status === 'failed' &&
 		state.step === 'submit' &&
 		state.error.code === API_ERROR_CODES.TOO_MANY_RUNNING_PIPELINES;
 
-	// The second click of a double click can land after a fast failure has enabled the button again.
 	const startOnce =
-		(choice: ImportChoice) => (event: MouseEvent<HTMLButtonElement>) => {
-			if (event.detail <= 1) void start(choice);
+		(choice: ImportChoice, isOff: boolean) =>
+		(event: MouseEvent<HTMLButtonElement>) => {
+			// The second click of a double click can land after a fast failure has made the button usable again.
+			if (isOff || event.detail > 1) return;
+			void start(choice);
 		};
 
 	return (
@@ -112,20 +118,21 @@ export function StartImport({
 						{START_IMPORT_COPY.lastStartUnsureEnd}
 					</Text>
 				) : null}
+				{/* aria-disabled, not disabled: the pressed button keeps focus through the run and any wait. */}
 				<div className="flex flex-wrap gap-3">
 					<Button
 						type="button"
-						disabled={!canStart || runningPipelineId !== null}
-						aria-describedby={runningPipelineId ? runningHintId : undefined}
-						onClick={startOnce('pipeline')}
+						aria-disabled={!canStart || isPipelineHeld}
+						aria-describedby={isPipelineHeld ? runningHintId : undefined}
+						onClick={startOnce('pipeline', !canStart || isPipelineHeld)}
 					>
 						{START_IMPORT_COPY.importAndEnrich}
 					</Button>
 					<Button
 						type="button"
 						variant="outline"
-						disabled={!canStart}
-						onClick={startOnce('import-only')}
+						aria-disabled={!canStart}
+						onClick={startOnce('import-only', !canStart)}
 					>
 						{START_IMPORT_COPY.importOnly}
 					</Button>
@@ -177,14 +184,18 @@ export function StartImport({
 				</Text>
 			) : null}
 
-			{state.status === 'failed' && state.canRetrySubmit ? (
+			{/* Kept through its own resend, so focus stays on it; the rescue covers an answer that removes it. */}
+			{(state.status === 'failed' && state.canRetrySubmit) || isResending ? (
 				<Button
+					ref={rescueFocus}
 					type="button"
 					variant="outline"
 					className="self-start"
-					disabled={!canRetrySubmit}
+					aria-disabled={!canRetrySubmit}
+					aria-busy={isResending}
 					onClick={(event) => {
-						if (event.detail <= 1) void retrySubmit();
+						if (!canRetrySubmit || event.detail > 1) return;
+						void retrySubmit();
 					}}
 				>
 					{START_IMPORT_COPY.tryAgain}

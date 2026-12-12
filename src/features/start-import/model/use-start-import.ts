@@ -115,6 +115,7 @@ export interface UseStartImportReturn {
 	isBusy: boolean;
 	canStart: boolean;
 	canRetrySubmit: boolean;
+	isResending: boolean;
 	chooseFiles: (files: readonly File[]) => Promise<void>;
 	start: (choice: ImportChoice) => Promise<void>;
 	retrySubmit: () => Promise<void>;
@@ -136,6 +137,7 @@ export function useStartImport(): UseStartImportReturn {
 		start: waitOut,
 	} = useRetryAfterCountdown();
 	const {
+		pending: runningTask,
 		run: runOnce,
 		isInFlight,
 		isMounted,
@@ -368,6 +370,7 @@ export function useStartImport(): UseStartImportReturn {
 		canStart: !isBlocked && canStartFrom(state),
 		canRetrySubmit:
 			!isBlocked && state.status === 'failed' && state.canRetrySubmit,
+		isResending: runningTask === 'retry-submit',
 		chooseFiles,
 		start,
 		retrySubmit,

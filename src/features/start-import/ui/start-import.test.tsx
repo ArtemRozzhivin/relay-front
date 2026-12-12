@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
+import { deferred } from '@/__tests__/async';
 import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
 import {
 	installNodeFormData,
@@ -93,8 +94,8 @@ describe('StartImport', () => {
 	it('WHEN the drop zone is reached with the keyboard and a file is chosen THEN the preview shows its cells as text and both choices turn on', async () => {
 		const user = userEvent.setup();
 		renderStartImport();
-		expect(enrichButton()).toBeDisabled();
-		expect(importOnlyButton()).toBeDisabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'true');
 
 		await user.tab();
 		expect(fileInput()).toHaveFocus();
@@ -107,8 +108,8 @@ describe('StartImport', () => {
 		expect(screen.getByRole('cell', { name: '<b>Mug</b>' })).toBeVisible();
 		expect(table.querySelector('b')).toBeNull();
 		expect(screen.getByText('products.csv')).toBeInTheDocument();
-		expect(enrichButton()).toBeEnabled();
-		expect(importOnlyButton()).toBeEnabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the drop zone is read THEN its title is its name and its hint its description, each read once', () => {
@@ -153,7 +154,7 @@ describe('StartImport', () => {
 		expect(screen.getAllByRole('columnheader').length).toBeLessThanOrEqual(24);
 		expect(screen.getAllByRole('cell').length).toBeLessThanOrEqual(24);
 		expect(screen.getByText('+ 64980 more columns')).toBeVisible();
-		expect(importOnlyButton()).toBeEnabled();
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN a file is dropped THEN it is checked like a chosen one', async () => {
@@ -194,8 +195,8 @@ describe('StartImport', () => {
 		await user.upload(fileInput(), csvFile());
 		await screen.findByRole('table');
 
-		expect(enrichButton()).toBeDisabled();
-		expect(importOnlyButton()).toBeEnabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 		expect(
 			screen.getByRole('link', { name: 'Open the running pipeline' }),
 		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(runningId));
@@ -230,8 +231,8 @@ describe('StartImport', () => {
 		await user.click(enrichButton());
 
 		expect(await screen.findByText('Getting an upload link…')).toBeVisible();
-		expect(enrichButton()).toBeDisabled();
-		expect(importOnlyButton()).toBeDisabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(fileInput()).toBeDisabled();
 		await user.click(importOnlyButton());
 		release();
@@ -262,8 +263,8 @@ describe('StartImport', () => {
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			"Can't reach Relay. Check your connection.",
 		);
-		expect(enrichButton()).toBeDisabled();
-		expect(importOnlyButton()).toBeDisabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'true');
 		await user.click(screen.getByRole('button', { name: 'Try again' }));
 		await waitFor(() =>
 			expect(router.push).toHaveBeenCalledExactlyOnceWith(
@@ -295,7 +296,9 @@ describe('StartImport', () => {
 			'href',
 			ROUTING_PATH.JOBS,
 		);
-		await waitFor(() => expect(importOnlyButton()).toBeEnabled());
+		await waitFor(() =>
+			expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		expect(
 			screen.queryByRole('button', { name: 'Try again' }),
 		).not.toBeInTheDocument();
@@ -334,5 +337,92 @@ describe('StartImport', () => {
 				.getAllByRole('status')
 				.some((status) => status.textContent === 'You can try again now.'),
 		).toBe(true);
+	});
+
+	it('WHEN Import only is pressed from the keyboard THEN it keeps focus through the run and ignores presses until the run ends', async () => {
+		const slip = deferred();
+		const sent = answerFlow({
+			slip: async () => {
+				await slip.promise;
+				return ok(uploadSlip({ url: BUCKET_URL }));
+			},
+		});
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+
+		importOnlyButton().focus();
+		await user.keyboard('{Enter}');
+
+		expect(await screen.findByText('Getting an upload link…')).toBeVisible();
+		expect(importOnlyButton()).toHaveFocus();
+		expect(importOnlyButton()).not.toBeDisabled();
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'true');
+		await user.keyboard('{Enter}');
+		slip.resolve();
+		await screen.findByRole('alert');
+		expect(sent).toStrictEqual(['slip', 'bucket', 'jobs']);
+	});
+
+	it('WHEN Try again is pressed THEN it stays on the page, with focus, until its resend is answered', async () => {
+		const resend = deferred();
+		let attempts = 0;
+		const started = startedPipeline();
+		answerFlow({
+			pipelines: async () => {
+				attempts += 1;
+				if (attempts === 1) return HttpResponse.error();
+				await resend.promise;
+				return ok({ ...started, replayed: true }, { status: 202 });
+			},
+		});
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(enrichButton());
+		const tryAgain = await screen.findByRole('button', { name: 'Try again' });
+
+		tryAgain.focus();
+		await user.keyboard('{Enter}');
+
+		expect(await screen.findByText('Starting the import…')).toBeVisible();
+		expect(tryAgain).toBeInTheDocument();
+		expect(tryAgain).toHaveFocus();
+		expect(tryAgain).toHaveAttribute('aria-disabled', 'true');
+		await user.keyboard('{Enter}');
+		resend.resolve();
+		await waitFor(() =>
+			expect(router.push).toHaveBeenCalledExactlyOnceWith(
+				ROUTING_PATH.PIPELINE_DETAILS(started.id),
+			),
+		);
+		expect(attempts).toBe(2);
+	});
+
+	it('WHEN the resend is refused for good THEN Try again goes and focus lands on a start button, not the page', async () => {
+		let attempts = 0;
+		answerFlow({
+			pipelines: () =>
+				(attempts += 1) === 1
+					? HttpResponse.error()
+					: fail(422, 'UPLOAD_NOT_FOUND', 'Upload not found'),
+		});
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(enrichButton());
+		(await screen.findByRole('button', { name: 'Try again' })).focus();
+
+		await user.keyboard('{Enter}');
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Try again' }),
+			).not.toBeInTheDocument(),
+		);
+		await waitFor(() => expect(importOnlyButton()).toHaveFocus());
 	});
 });
