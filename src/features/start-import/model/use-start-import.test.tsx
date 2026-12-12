@@ -290,6 +290,31 @@ describe('useStartImport', () => {
 			expect(flow.steps()).toStrictEqual(['slip', 'bucket', 'pipelines']);
 		});
 
+		it('WHEN the file was saved over, moved or deleted after its check THEN no slip is asked for and it asks for the file again', async () => {
+			const flow = answerFlow();
+			const { result } = renderFlow();
+			const file = csvFile();
+			await pick(result, file);
+			Object.defineProperty(file, 'slice', {
+				value: () => ({
+					arrayBuffer: () =>
+						Promise.reject(new DOMException('Changed', 'NotReadableError')),
+				}),
+			});
+
+			await act(() => result.current.start('pipeline'));
+
+			expect(flow.steps()).toStrictEqual([]);
+			expect(result.current.state).toStrictEqual({
+				status: 'idle',
+				problem: { kind: 'unreadable' },
+			});
+			expect(result.current.fileProblem).toBe(
+				"This file couldn't be read. Choose it again.",
+			);
+			expect(result.current.isBusy).toBe(false);
+		});
+
 		it('WHEN the flow is busy THEN Start is off, a second start sends nothing, and leaving the page asks first', async () => {
 			const upload = hold(noContent);
 			const flow = answerFlow({ bucket: [upload.answer] });

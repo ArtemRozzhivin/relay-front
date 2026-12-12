@@ -28,6 +28,7 @@ import {
 	checkCsvFile,
 	csvProblemMessage,
 	isAmbiguousSubmitFailure,
+	isFileReadable,
 	isSameFile,
 	startImportFailureMessage,
 } from '../lib';
@@ -267,8 +268,16 @@ export function useStartImport(): UseStartImportReturn {
 				let base: AttemptBase = { file, csv, choice, slipRenewed: false };
 
 				try {
+					setState({ status: 'requesting-slip', ...base });
+					// Saved over, moved or deleted since its check, it would fail at S3 as a network error after spending a slip.
+					const isReadable = await isFileReadable(file);
+					if (!isCurrent()) return;
+					if (!isReadable) {
+						setState({ status: 'idle', problem: { kind: 'unreadable' } });
+						return;
+					}
+
 					for (;;) {
-						setState({ status: 'requesting-slip', ...base });
 						const askedAt = performance.now();
 						const slip = await createUploadSlip();
 						if (!isCurrent()) return;
@@ -324,6 +333,7 @@ export function useStartImport(): UseStartImportReturn {
 								: sent.failure;
 						if (failure.kind === 'expired' && !base.slipRenewed) {
 							base = { ...base, slipRenewed: true };
+							setState({ status: 'requesting-slip', ...base });
 							continue;
 						}
 						setState({
