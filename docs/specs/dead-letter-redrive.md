@@ -49,8 +49,8 @@ Covers FAIL-03, FAIL-07..11 and FAIL-15..17, with FAIL-05/06 and JOB-08/10 throu
    **Refresh counts** asks again, and a finished Retry all asks again for its own tab.
 4. A `429` on a count, answered while the page is open, shows the wait copy and disables
    **Refresh counts** until `Retry-After` has passed, or until that count loads after all. A `429`
-   cached from an earlier visit starts no wait: the page tells answers apart by their
-   `requestId`.
+   cached from an earlier visit shows only what is left of its wait, counted from when it was
+   answered (`receivedAt`).
 
 ### 2. Retry one job
 

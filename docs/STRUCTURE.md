@@ -157,7 +157,7 @@ src/shared/
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
             #   CopyableReference (a request id or reference with its copy button), toast,
             #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
-            #   destructive message box), FilterSelect (an "Any …" filter), TableColumnsHeader and TableSkeleton (a list table's header and
+            #   destructive message box), FilterSelect (an "Any …" filter), ClearFiltersButton (focus-rescued), TableColumnsHeader and TableSkeleton (a list table's header and
             #   its loading placeholder), RelativeTime ("3 minutes ago" with the date in a tooltip,
             #   refreshed each minute),
             #   FactList and FactListSkeleton (labelled facts on a grid), DateTime (an instant as <time>)

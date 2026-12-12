@@ -40,7 +40,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Goal:** narrow the list to one type of job, or to the jobs that failed in a time window.
 - **Steps:** pick a type (**Any type** removes it); pick a date and time in **Failed from**, **Failed
   before**, or both. Times are in the computer's own time zone.
-- **Result:** the list starts again from the first failed job that matches. The tab, the type and
+- **Result:** the list starts again from the first failed job that matches. A date counts a moment
+  (0.4 s) after the last key typed into it, or as soon as its input is left. The tab, the type and
   the dates are kept in the page's address, so a filtered list survives a reload and can be
   bookmarked or shared. **Retry all** uses the same filters.
 - **Next:** browse, retry, or press **Clear filters** to remove the type and the dates (the tab
@@ -48,9 +49,10 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Blocked when:** "Failed from" isn't before "Failed before": the message "“Failed from” must be
   before “Failed before”." shows under the dates, nothing is asked of Relay, and the list keeps
   the last dates that were in order until the dates are fixed. A date is half typed (a part of it
-  cleared, or its year still being typed, below 1000): "“Failed from” needs a full date and time."
-  (or "“Failed before” …") shows under the dates, and likewise nothing is asked and the list keeps
-  the last full dates; only a date emptied whole removes it. A **Retry all** is running: the
+  cleared, or its year still being typed, below 1000): nothing is asked, the list keeps the last
+  full dates, and **Retry all** can't be pressed; once that date is left half typed, "“Failed from”
+  needs a full date and time." (or "“Failed before” …") shows under the dates. Only a date emptied
+  whole removes it. A **Retry all** is running: the
   filters can't be changed until it ends.
 
 ### See how many failed for each reason
@@ -135,7 +137,7 @@ The browser tab reads "Failed jobs · Relay".
 | Type          | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. Mock job and Charge only in a dashboard built with test jobs on (local runs and demos), never in production. One at a time. Kept in the address                                                                    |
 | Failed from   | Filter | Optional    | A date and time in the computer's time zone, to the minute. Jobs that failed at that moment or later. Kept in the address with its time zone, so a shared link means the same moment everywhere                                                                                                            |
 | Failed before | Filter | Optional    | A date and time in the computer's time zone. Jobs that failed before that moment (not at it). Must be after "Failed from". Kept in the address                                                                                                                                                             |
-| Count         | Status | Conditional | The number on each tab: the jobs that failed for that reason, whatever their type or date. A spinner until the tab's first number arrives. A refresh keeps the shown number until the new one arrives, and one that fails keeps it; a tab whose number never loaded shows none                             |
+| Count         | Status | Conditional | The number on each tab: the jobs that failed for that reason, whatever their type or date. A spinner in its place until the tab's first number arrives. A refresh keeps the shown number until the new one arrives, and one that fails keeps it; a tab whose number never loaded shows a dash              |
 | Type          | Column | Always      | The job's type, as in the Type filter. A link to the job's page                                                                                                                                                                                                                                            |
 | Reason        | Column | Always      | Why it failed in plain words (the tab's name), then Relay's own message, as it is. "Most of the first rows are invalid: this is probably the wrong file." for an import that was mostly bad rows. A reason this version of the dashboard doesn't know shows "Something went wrong. Reference: {reference}" |
 | Attempts      | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                                                                                          |
@@ -148,7 +150,7 @@ The browser tab reads "Failed jobs · Relay".
 | State               | When                                                                                                                                     | What the user sees                                                                                                                                                                                                                                                                       |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading             | the page opens, or a tab or filter changes                                                                                               | placeholder rows in the shape of the list; screen readers hear "Loading failed jobs…". **Retry all** can't be pressed yet                                                                                                                                                                |
-| Loading counts      | the page opens, or **Refresh counts** is pressed                                                                                         | a spinner beside each tab's name that has no number yet; a tab that has one keeps it until the new one arrives, and **Refresh counts** can't be pressed meanwhile                                                                                                                        |
+| Loading counts      | the page opens, or **Refresh counts** is pressed                                                                                         | a spinner in the number's place beside each tab's name that has none yet; a tab that has one keeps it until the new one arrives, and **Refresh counts** can't be pressed meanwhile                                                                                                       |
 | Loading more        | **Load more** is pressed                                                                                                                 | a spinner in the button, which can't be pressed again until the jobs arrive                                                                                                                                                                                                              |
 | Refreshing the list | a job changes or Retry all is running, so the list is asked again                                                                        | **Load more** shows a spinner; a press meanwhile loads more as soon as the list is in                                                                                                                                                                                                    |
 | Empty               | nothing failed for any reason, and no filter is set                                                                                      | "No failed jobs" — "Jobs that fail for good show up here, grouped by why they failed."                                                                                                                                                                                                   |
@@ -156,11 +158,11 @@ The browser tab reads "Failed jobs · Relay".
 | Empty               | a filter is set and nothing in the chosen tab matches                                                                                    | "No failed jobs match these filters" — "Try another type or time, or clear the filters." and **Clear filters**                                                                                                                                                                           |
 | Error               | the list can't be loaded                                                                                                                 | the error ("Something went wrong. Please try again.", "Can't reach Relay. Check your connection.", or "Too many requests — try again in {N} s." counting down), "Reference: {reference}" with a copy button when Relay answered, and **Retry**, which can't be pressed until a wait ends |
 | Error               | loading more jobs fails                                                                                                                  | the jobs already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                                                      |
-| Error               | a count can't be loaded                                                                                                                  | "Couldn't load the counts." with the reason and "Reference: {reference}" when Relay answered; that tab keeps the number it last had, or shows none if it never had one                                                                                                                   |
-| Rate limited        | the counts are asked for too often                                                                                                       | "Too many requests — try again in {N} s." ("… in {M} min." from 2 minutes), counting down; **Refresh counts** can't be pressed until then, or until that number loads after all. Coming back to the page doesn't bring back a wait from an earlier visit                                 |
+| Error               | a count can't be loaded                                                                                                                  | "Couldn't load the counts." with the reason and "Reference: {reference}" when Relay answered; that tab keeps the number it last had, or shows a dash if it never had one                                                                                                                 |
+| Rate limited        | the counts are asked for too often                                                                                                       | "Too many requests — try again in {N} s." ("… in {M} min." from 2 minutes), counting down; **Refresh counts** can't be pressed until then, or until that number loads after all. Coming back to the page during a wait shows what is left of it                                          |
 | Rate limited        | the counts are asked for too often and Relay doesn't say how long to wait                                                                | "Couldn't load the counts. Too many requests — try again shortly." with "Reference: {reference}"; **Refresh counts** can be pressed at once                                                                                                                                              |
 | Invalid             | "Failed from" is not before "Failed before"                                                                                              | "“Failed from” must be before “Failed before”." under the dates, both marked invalid; **Retry all** can't be pressed                                                                                                                                                                     |
-| Invalid             | a date is half typed: a part of it cleared, or its year still being typed, below 1000                                                    | "“Failed from” needs a full date and time." (or "“Failed before” …") under the dates, that date marked invalid; the list keeps the last full dates and **Retry all** can't be pressed. A date emptied whole is removed                                                                   |
+| Invalid             | a date is half typed: a part of it cleared, or its year still being typed, below 1000                                                    | the list keeps the last full dates and **Retry all** can't be pressed; once the date is left so, "“Failed from” needs a full date and time." (or "“Failed before” …") under the dates, that date marked invalid. A date emptied whole is removed                                         |
 | Confirm             | **Retry** or **Start over** on an import that belongs to a pipeline                                                                      | the dialog with "If this import's pipeline failed, retrying saves the products but starts no batches. Start a new import instead." and **Back** / **Retry anyway** (**Start over anyway**)                                                                                               |
 | Success             | one job is queued again                                                                                                                  | "Queued to run again." or "Queued to start over from the first row."                                                                                                                                                                                                                     |
 | Error               | the job was already retried elsewhere                                                                                                    | "Only failed jobs can be retried."; the row's buttons go once the job is read again                                                                                                                                                                                                      |
@@ -170,16 +172,21 @@ The browser tab reads "Failed jobs · Relay".
 | Retry all: running  | **Retry all** is working                                                                                                                 | **Retrying…** and "Retried {n} so far"; the tabs, filters, **Clear filters** and **Refresh counts** can't be used                                                                                                                                                                        |
 | Retry all: done     | every matching job was retried                                                                                                           | "Retried {n} failed jobs." ("Retried 1 failed job.")                                                                                                                                                                                                                                     |
 | Retry all: full     | the account's limits on running work are reached                                                                                         | "Retried {n} failed jobs. {m} more can be retried once running jobs finish." (only the second sentence when none was retried)                                                                                                                                                            |
-| Retry all: stopped  | Relay says to wait                                                                                                                       | "Stopped. Retried {n} so far." and "Too many requests — try again in {N} s."; **Resume** replaces **Retry all** and can be pressed once the wait is over. Nothing goes on by itself                                                                                                      |
+| Retry all: waiting  | Relay says to wait while it counts                                                                                                       | "Too many requests — try again in {N} s." under **Retry all**, which can be pressed again once the wait is over; "… try again shortly." when Relay doesn't say how long, and it can be pressed at once                                                                                   |
+| Retry all: stopped  | Relay says to wait                                                                                                                       | "Stopped. Retried {n} so far." and "Too many requests — try again in {N} s."; **Resume** replaces **Retry all** and can be pressed once the wait is over. Nothing goes on by itself; when Relay doesn't say how long, "… try again shortly." and **Resume** can be pressed at once       |
 | Retry all: stopped  | Relay can't be reached, or answers with an error                                                                                         | "Stopped. Retried {n} so far." and the message ("Can't reach Relay. Check your connection." or "Something went wrong. Reference: {reference}"); **Resume** carries on                                                                                                                    |
 | Ignored             | the address holds a value the dashboard doesn't know, a date Relay wouldn't take (no seconds, 30 February, 24:00), or dates out of order | the list shows as if that value weren't there; a filter that can't be read reads **Any type** or stays empty; dates out of order show the message above                                                                                                                                  |
 | Ignored             | the address asks for Mock job or Charge where test jobs are off                                                                          | the same: the list shows every type, and the Type filter reads **Any type**                                                                                                                                                                                                              |
 
 The table is announced to screen readers as "Failed jobs", the tabs as "Reasons". A row's type
 link adds when it failed for them ("Import, failed 5 minutes ago"), and its **Retry**, **Start
-over** and **View pipeline** name its job ("Retry the Import job that failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
+over** and **View pipeline** name its job ("Retry the Import job that failed 5 minutes ago"; "Retry the Mock job that failed …", with "job" once). After a filter change, what the tab's list now shows is read out to them
 once it loads ("1 failed job shown.", "No failed jobs to show."). When **Clear filters** goes away
-while it has the keyboard focus, focus moves to the nearest control still on the page.
+while it has the keyboard focus, focus moves to the nearest control still on the page. **Refresh
+counts** keeps the focus while the numbers are on their way or a wait runs. When the counts are
+asked for too often, screen readers hear the wait once as it starts, not each second, then "You can
+try again now." as it ends. They hear **Retry all** start ("Checking…", "Retrying…") and how it
+ended, not each batch; a wait that stops it is read out once, with the reason.
 
 ## Known limitations
 
@@ -218,9 +225,10 @@ while it has the keyboard focus, focus moves to the nearest control still on the
 ## For developers
 
 - **Code:** `src/_pages/failed-jobs` composes `DeadLettersTable` and `DeadLettersTableSkeleton`
-  (`src/widgets/dead-letters-table`, which renders `RetryJobButton` per row) and `RedriveButton`
+  (`src/widgets/dead-letters-table`, which renders `RetryJobButton` and the entity's
+  `JobErrorMessage variant="compact"` per row) and `RedriveButton`
   (`src/features/redrive-dead-letters`) per reason tab (Radix `Tabs`; only the chosen tab's panel
-  mounts). The address is read by `useFailedJobsFilters` (`model/use-failed-jobs-filters.ts`,
+  mounts, and each panel's filter carries its own tab's `errorCode`). The address is read by `useFailedJobsFilters` (`model/use-failed-jobs-filters.ts`,
   nuqs: `errorCode` with the default `TERMINAL_FAILURE`, `type` from `pickableJobTypes()`, `from`,
   `to`); the date inputs
   keep a draft in `useDateRangeDraft`; the counts and their 429 wait are `useReasonCounts`. The
@@ -250,16 +258,25 @@ while it has the keyboard focus, focus moves to the nearest control still on the
   - A half-typed `datetime-local` reports `''` with `validity.badInput`, and a year being typed
     comes as `0002`, `0020`, `0202`: `useDateRangeDraft` keeps that input's text, writes nothing
     to the address, and only a `''` without `badInput` removes the date. Because such an input
-    reads `''` to React, Clear filters (or an address change) remounts the filter bar
-    (`inputsKey`) to clear what it shows.
-  - `RedriveButton` stays mounted when the list empties (disabled), so its result and its `Resume`
+    reads `''` to React, Clear filters (or an address change) remounts the two date inputs
+    (`inputsKey`) to clear what they show. Only those: the Type filter stays, so the focus Clear
+    filters leaves behind lands on it, not outside the filters.
+  - A finished date reaches the address through `useDebouncedCallback` (`@/shared/lib/hooks`,
+    400 ms), flushed when its input is left (`leave`) and dropped on Clear filters, or when the draft
+    turns half typed or out of order: applied after that, it would reset the draft under the user's
+    typing. A half-typed date shows its error only once its input is left so.
+  - `RedriveButton` stays mounted when the list empties (`aria-disabled`, one button through
+    every phase, so it keeps the focus), so its result and its `Resume`
     outlive the rows. `onRunningChange` locks the tabs, the filters and **Refresh counts** while the
     loop runs, so its filter can't change under it. `onFinished` refetches that tab's count only.
-  - Each count has its own `Retry-After` wait (`useReasonCounts`); **Refresh counts** waits for the
-    longest. A `429` starts it only when its `requestId` isn't the one cached when the page opened:
-    RTK stamps no time on a failure, and a fast answer can skip the render that shows it on its
-    way. So coming back doesn't restart an old wait, and that count's next success ends its own.
-    A `429` without a readable `Retry-After` has nothing to count down: it is the counts' `error`.
+  - Each count has its own `Retry-After` wait (`useReasonCounts`, on the shared `rateLimitWait` and
+    `useRetryAfterWait`); **Refresh counts** waits for the longest. The wait runs from when the
+    `429` was received (`receivedAt`), so a `429` cached from an earlier visit shows only what is
+    left of it, and that count's next success ends it. A `429` without a readable `Retry-After` has
+    nothing to count down: it is the counts' `error`.
+  - Each tab's number sits in a badge that is there from the first render, with the spinner, then
+    the number or a dash, inside it, at least three digits wide (`min-w-10`): a badge that came
+    with the number widened the tabs, wrapped them and moved the panel below them.
   - A count is re-asked on every mount until it has loaded once (RTK refetches an entry that was
     never fulfilled). One that loaded and then failed a refresh isn't: it keeps its number, and its
     error shows again on return.

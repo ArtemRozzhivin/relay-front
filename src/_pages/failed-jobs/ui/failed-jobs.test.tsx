@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { type ComponentProps, StrictMode } from 'react';
 import {
 	act,
 	fireEvent,
@@ -26,7 +26,7 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { FailedJobsPage } from './failed-jobs';
 
-const flags = vi.hoisted(() => ({ testJobTypes: true }));
+const flags = vi.hoisted(() => ({ testJobTypes: true, mountAllPanels: false }));
 
 vi.mock('@/shared/config', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@/shared/config')>()),
@@ -34,6 +34,19 @@ vi.mock('@/shared/config', async (importOriginal) => ({
 		return flags.testJobTypes;
 	},
 }));
+
+vi.mock('@/shared/ui', async (importOriginal) => {
+	const original = await importOriginal<typeof import('@/shared/ui')>();
+	return {
+		...original,
+		TabsContent: (props: ComponentProps<typeof original.TabsContent>) => (
+			<original.TabsContent
+				{...props}
+				forceMount={flags.mountAllPanels || undefined}
+			/>
+		),
+	};
+});
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -203,6 +216,7 @@ function rowOf(subject: Job): HTMLElement {
 afterEach(() => {
 	process.env.TZ = ORIGINAL_TZ;
 	flags.testJobTypes = true;
+	flags.mountAllPanels = false;
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -235,6 +249,31 @@ describe('FailedJobsPage: counts per reason', () => {
 			expect(Object.keys(body).sort()).toStrictEqual(['dryRun', 'errorCode']);
 			expect(body.dryRun).toBe(true);
 		}
+	});
+
+	it('WHEN a count is on its way THEN its tab already holds the badge, with a spinner in it, which screen readers skip', async () => {
+		const held = deferred();
+		answerBulkRetry({
+			count: (errorCode) => async () => {
+				await held.promise;
+				return ok(
+					{ redriven: 0, remaining: COUNTS[errorCode] },
+					{ status: 202 },
+				);
+			},
+		});
+		answerDeadLetters();
+
+		renderPage();
+
+		const badge = tab('TERMINAL_FAILURE').querySelector('[data-slot="badge"]');
+		expect(badge?.querySelector('svg')).toBeInTheDocument();
+		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
+		held.resolve();
+		await countsShown();
+		expect(tab('TERMINAL_FAILURE').querySelector('[data-slot="badge"]')).toBe(
+			badge,
+		);
 	});
 
 	it('WHEN the tab, the type and the dates change THEN no dry run is sent again (FAIL-03)', async () => {
@@ -299,6 +338,78 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(counts).toHaveLength(6);
 	});
 
+	it('WHEN Refresh counts is pressed THEN it keeps the focus and reads as unavailable until the counts are in, and a press meanwhile asks nothing', async () => {
+		const held = deferred();
+		let hold = false;
+		const { counts } = answerBulkRetry({
+			count: (errorCode) =>
+				hold
+					? async () => {
+							await held.promise;
+							return ok(
+								{ redriven: 0, remaining: COUNTS[errorCode] },
+								{ status: 202 },
+							);
+						}
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		hold = true;
+
+		await user.click(refreshCounts());
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true'),
+		);
+
+		expect(refreshCounts()).toHaveFocus();
+		expect(refreshCounts()).toBeEnabled();
+		expect(counts).toHaveLength(6);
+		await user.click(refreshCounts());
+		held.resolve();
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(refreshCounts()).toHaveFocus();
+		await settle();
+		expect(counts).toHaveLength(6);
+	});
+
+	it('WHEN Refresh counts meets a rate limit THEN the wait is read out as it starts, not on each tick, and its end is read out', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let limited = false;
+		answerBulkRetry({
+			count: (errorCode) =>
+				limited && errorCode === 'TERMINAL_FAILURE'
+					? () =>
+							fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+								headers: { 'Retry-After': '40' },
+							})
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		limited = true;
+
+		await user.click(refreshCounts());
+
+		const news = await screen.findByText(
+			'Too many requests — try again in 40 s.',
+			{ selector: '[role="status"]' },
+		);
+		expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+		act(() => vi.advanceTimersByTime(1_000));
+		expect(screen.getByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 39 s.',
+		);
+		expect(news).toHaveTextContent('Too many requests — try again in 40 s.');
+
+		act(() => vi.advanceTimersByTime(39_000));
+		expect(news).toHaveTextContent('You can try again now.');
+	});
+
 	it('WHEN a count is rate limited THEN the wait copy shows and Refresh counts stays disabled until Retry-After passes, with nothing sent meanwhile (FAIL-11)', async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 		const error = vi.spyOn(toast, 'error');
@@ -317,10 +428,8 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(await screen.findByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 40 s.',
 		);
-		expect(refreshCounts()).toBeDisabled();
-		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
-			/^Can't be fixed by retrying$/,
-		);
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
+		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(error).not.toHaveBeenCalled();
 
@@ -328,11 +437,11 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(screen.getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 1 s.',
 		);
-		expect(refreshCounts()).toBeDisabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
 
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-		expect(refreshCounts()).toBeEnabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 		expect(counts).toHaveLength(3);
 
 		await user.click(refreshCounts());
@@ -366,11 +475,11 @@ describe('FailedJobsPage: counts per reason', () => {
 		await countsShown();
 		await act(settle);
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-		expect(refreshCounts()).toBeEnabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 		expect(counts).toHaveLength(6);
 	});
 
-	it('WHEN a count fails on the server THEN the counts say so with the reference, and that tab shows no number', async () => {
+	it('WHEN a count fails on the server THEN the counts say so with the reference, and that tab shows a dash for its number, which screen readers skip', async () => {
 		answerBulkRetry({
 			count: (errorCode) =>
 				errorCode === 'DELIVERY_ABANDONED'
@@ -385,8 +494,13 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(alert).toHaveTextContent(/^Couldn't load the counts\. /);
 		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
 		await screen.findByRole('tab', { name: `${TAB.TERMINAL_FAILURE} 2` });
-		expect(tab('DELIVERY_ABANDONED')).toHaveTextContent(/^Workers lost it$/);
-		expect(refreshCounts()).toBeEnabled();
+		expect(tab('DELIVERY_ABANDONED')).toHaveAccessibleName(
+			TAB.DELIVERY_ABANDONED,
+		);
+		expect(tab('DELIVERY_ABANDONED')).toHaveTextContent(
+			`${TAB.DELIVERY_ABANDONED} –`,
+		);
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN a count is rate limited without Retry-After THEN the counts say "try again shortly" with the reference, no wait shows, and Refresh counts stays enabled (FAIL-11)', async () => {
@@ -406,10 +520,8 @@ describe('FailedJobsPage: counts per reason', () => {
 		);
 		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
-			/^Can't be fixed by retrying$/,
-		);
-		expect(refreshCounts()).toBeEnabled();
+		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the dead-letter list is invalidated, as a job event does THEN the list is asked again and the counts are not (FAIL-12)', async () => {
@@ -446,6 +558,24 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		);
 		expect(screen.getByLabelText('Failed from')).toHaveValue('');
 		expect(screen.getByLabelText('Failed before')).toHaveValue('');
+	});
+
+	it('WHEN every reason panel is mounted at once THEN each lists its own reason, with the other filters', async () => {
+		flags.mountAllPanels = true;
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+
+		renderPage('?type=ai.enrich');
+
+		await waitFor(() =>
+			expect(new Set(searches)).toStrictEqual(
+				new Set([
+					'?errorCode=TERMINAL_FAILURE&type=ai.enrich',
+					'?errorCode=ATTEMPTS_EXHAUSTED&type=ai.enrich',
+					'?errorCode=DELIVERY_ABANDONED&type=ai.enrich',
+				]),
+			),
+		);
 	});
 
 	it('WHEN a tab is picked THEN the URL holds its errorCode and the list is asked for that reason (FAIL-02)', async () => {
@@ -556,6 +686,24 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		expect(onUrlUpdate.mock.lastCall?.[0].queryString).toContain('%2B02:00');
 	});
 
+	it('WHEN "45" is typed into the minutes of a date THEN the list is asked once, for :45', async () => {
+		process.env.TZ = 'Europe/Kyiv';
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		renderPage(`?from=${encodeURIComponent(FROM)}`);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		setDate('Failed from', '2026-12-01T00:04');
+		setDate('Failed from', '2026-12-01T00:45');
+
+		await waitFor(() => expect(searches).toHaveLength(2));
+		await settle();
+		expect(searches).toHaveLength(2);
+		expect(searches[1]).toBe(
+			'?errorCode=TERMINAL_FAILURE&deadLetteredFrom=2026-12-01T00%3A45%3A00%2B02%3A00',
+		);
+	});
+
 	it('WHEN "Failed from" is set at or after "Failed before" THEN the error shows on both inputs and nothing is sent until it is fixed (FAIL-04)', async () => {
 		process.env.TZ = 'Europe/Kyiv';
 		answerBulkRetry();
@@ -600,7 +748,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		['its year is still being typed', '0202-12-01T10:00', false],
 		['its year is still being typed, as 0002', '0002-12-01T10:00', false],
 	])(
-		'WHEN "Failed from" is half typed, as when %s THEN its bound stays in the URL and the list, it says so, and Retry all is disabled until it is finished (FAIL-04)',
+		'WHEN "Failed from" is half typed, as when %s THEN its bound stays in the URL and the list and Retry all is disabled; WHEN it is left so THEN it says so, until it is finished (FAIL-04)',
 		async (_case, value, badInput) => {
 			process.env.TZ = 'Europe/Kyiv';
 			answerBulkRetry();
@@ -613,15 +761,21 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 				expect(retryAll()).toHaveAttribute('aria-disabled', 'false'),
 			);
 			const updates = onUrlUpdate.mock.calls.length;
+			const from = screen.getByLabelText('Failed from');
 
 			setDate('Failed from', value, { badInput });
 
+			expect(from).toHaveValue(value);
+			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+			expect(from).not.toHaveAttribute('aria-invalid');
+			expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
+
+			fireEvent.blur(from);
+
 			const message = '“Failed from” needs a full date and time.';
 			expect(screen.getByRole('alert')).toHaveTextContent(message);
-			const from = screen.getByLabelText('Failed from');
 			expect(from).toHaveAttribute('aria-invalid', 'true');
 			expect(from).toHaveAccessibleDescription(message);
-			expect(from).toHaveValue(value);
 			expect(screen.getByLabelText('Failed before')).not.toHaveAttribute(
 				'aria-invalid',
 			);
@@ -674,6 +828,21 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(screen.getByLabelText('Failed from')).not.toBe(halfTyped);
 		expect(screen.getByLabelText('Failed from')).toHaveValue('');
+	});
+
+	it('WHEN Clear filters is pressed from the keyboard while a date is half typed THEN focus stays in the filters, on the Type filter', async () => {
+		answerBulkRetry();
+		answerDeadLetters();
+		const { user } = renderPage(`?from=${encodeURIComponent(FROM)}`);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		const type = screen.getByRole('combobox', { name: 'Type' });
+		setDate('Failed from', '', { badInput: true });
+		screen.getByRole('button', { name: 'Clear filters' }).focus();
+
+		await user.keyboard('{Enter}');
+
+		await waitFor(() => expect(type).toHaveFocus());
+		expect(screen.getByRole('combobox', { name: 'Type' })).toBe(type);
 	});
 
 	it('WHEN Clear filters is pressed THEN the type and the dates leave the URL and the tab stays', async () => {
@@ -990,7 +1159,9 @@ describe('FailedJobsPage: retrying', () => {
 		);
 
 		await screen.findByRole('button', { name: 'Retrying…' });
-		await waitFor(() => expect(refreshCounts()).toBeDisabled());
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true'),
+		);
 		for (const code of Object.keys(TAB) as DeadLetterErrorCode[]) {
 			expect(tab(code)).toBeDisabled();
 		}
@@ -1000,7 +1171,7 @@ describe('FailedJobsPage: retrying', () => {
 		expect(
 			screen.getByRole('button', { name: 'Clear filters' }),
 		).toBeDisabled();
-		expect(refreshCounts()).toBeDisabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
 
 		held.resolve();
 
@@ -1011,7 +1182,9 @@ describe('FailedJobsPage: retrying', () => {
 		expect(screen.getByRole('combobox', { name: 'Type' })).toBeEnabled();
 		expect(screen.getByLabelText('Failed from')).toBeEnabled();
 		await waitFor(() => expect(counts).toHaveLength(4));
-		await waitFor(() => expect(refreshCounts()).toBeEnabled());
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		await act(settle);
 		expect(counts).toHaveLength(4);
 		expect(counts[3]).toStrictEqual({

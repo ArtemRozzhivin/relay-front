@@ -3,8 +3,7 @@
 import type { JSX } from 'react';
 import { KeyRound, MailWarning, SearchX } from 'lucide-react';
 
-import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, EmptyState } from '@/shared/ui';
+import { ClearFiltersButton, EmptyState } from '@/shared/ui';
 
 import { ADMIN_API_KEYS_COPY } from '../config';
 
@@ -23,23 +22,12 @@ export function NoMatchingApiKeys({
 }: {
 	onClearFilters: () => void;
 }): JSX.Element {
-	const rescueFocus = useFocusRescue<HTMLButtonElement>();
-
 	return (
 		<EmptyState
 			icon={SearchX}
 			title={ADMIN_API_KEYS_COPY.noMatchTitle}
 			description={ADMIN_API_KEYS_COPY.noMatchDescription}
-			action={
-				<Button
-					ref={rescueFocus}
-					type="button"
-					variant="outline"
-					onClick={onClearFilters}
-				>
-					{ADMIN_API_KEYS_COPY.clearFilters}
-				</Button>
-			}
+			action={<ClearFiltersButton onClick={onClearFilters} />}
 		/>
 	);
 }
@@ -49,23 +37,12 @@ export function EmailFilterNotValid({
 }: {
 	onClearFilters: () => void;
 }): JSX.Element {
-	const rescueFocus = useFocusRescue<HTMLButtonElement>();
-
 	return (
 		<EmptyState
 			icon={MailWarning}
 			title={ADMIN_API_KEYS_COPY.invalidEmailTitle}
 			description={ADMIN_API_KEYS_COPY.invalidEmailDescription}
-			action={
-				<Button
-					ref={rescueFocus}
-					type="button"
-					variant="outline"
-					onClick={onClearFilters}
-				>
-					{ADMIN_API_KEYS_COPY.clearFilters}
-				</Button>
-			}
+			action={<ClearFiltersButton onClick={onClearFilters} />}
 		/>
 	);
 }

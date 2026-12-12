@@ -15,20 +15,20 @@ import { Badge, TabsList, TabsTrigger } from '@/shared/ui';
 import { FAILED_JOBS_COPY } from '../config';
 import type { ReasonCount } from '../model';
 
-function CountBadge({ count, isLoading }: ReasonCount): JSX.Element | null {
-	if (isLoading) {
-		return (
-			<LoaderCircle
-				aria-hidden="true"
-				className="size-3 text-muted-foreground motion-safe:animate-spin"
-			/>
-		);
-	}
-	if (count === undefined) return null;
-
+// One box from the spinner to the number, wide enough for three digits, so the tabs don't move.
+function CountBadge({ count, isLoading }: ReasonCount): JSX.Element {
 	return (
-		<Badge variant="secondary" className="tabular-nums">
-			{formatCount(count)}
+		<Badge variant="secondary" className="min-w-10 tabular-nums">
+			{isLoading ? (
+				<LoaderCircle
+					aria-hidden="true"
+					className="text-muted-foreground motion-safe:animate-spin"
+				/>
+			) : count === undefined ? (
+				<span aria-hidden="true">–</span>
+			) : (
+				formatCount(count)
+			)}
 		</Badge>
 	);
 }
