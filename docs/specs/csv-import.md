@@ -301,17 +301,17 @@ it appears, not on every tick, and hear "You can try again now." when it ends.
 ### Copy
 
 Shared API copy comes from C3 (`src/shared/config/{error-copy,messages}.ts`); the check and upload
-copy is the feature's own (`src/features/start-import/config/copy.ts`), and so is the screen's
-(`config/start-import-copy.ts`): "Drop one file at a time.", the status lines ("Checking the file…",
-"File checked: {file}. Choose Import and enrich or Import only." (while a pipeline runs: "File
-checked: {file}. Choose Import only: Import and enrich waits until the running pipeline finishes."),
-"Getting an upload link…", "Uploading the file…", "Starting the import…", "Import started. Opening
-it…"), the drop zone's "Chosen file: {file}." (read out only), the renewed-slip note ("The upload
-link expired before the upload started, so a new one was used: that's another of today's 20
-uploads.") and the running-pipeline hint ("A pipeline is already running: Import and enrich waits
-until it finishes. Import only still works." + "Open the running pipeline"), **Cancel upload**, the
-may-have-started warning ("Your last start may have gone through. Check Jobs before you start
-again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns". While a
+copy is the feature's own (`src/features/start-import/config/{csv-check-copy,upload-copy}.ts`), and
+so is the screen's (`config/start-import-copy.ts`): "Drop one file at a time.", the status lines
+("Checking the file…", "File checked: {file}. Choose Import and enrich or Import only." (while a
+pipeline runs: "File checked: {file}. Choose Import only: Import and enrich waits until the running
+pipeline finishes."), "Getting an upload link…", "Uploading the file…", "Starting the import…",
+"Import started. Opening it…"), the drop zone's "Chosen file: {file}." (read out only), the
+renewed-slip note ("The upload link expired before the upload started, so a new one was used: that's
+another of today's 20 uploads.") and the running-pipeline hint ("A pipeline is already running:
+Import and enrich waits until it finishes. Import only still works." + "Open the running pipeline"),
+**Cancel upload**, the may-have-started warning ("Your last start may have gone through. Check Jobs
+before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns". While a
 `TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends, screen
 readers hear the shared "You can try again now."
 
