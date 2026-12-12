@@ -87,7 +87,7 @@ export function useRegisterForm({
 	});
 
 	const onSubmit = (event?: BaseSyntheticEvent): void => {
-		// The button is aria-disabled, not disabled, so a press while busy or blocked still lands here.
+		// A second press can land before the button re-renders aria-disabled.
 		if (isSubmitting || countdown.isBlocked) event?.preventDefault();
 		else void submit(event);
 	};

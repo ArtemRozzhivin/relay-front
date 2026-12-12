@@ -960,7 +960,7 @@ export function useCreateXForm(): UseCreateXFormResult {
 	});
 
 	const onSubmit = (event?: BaseSyntheticEvent): void => {
-		// The button is aria-disabled, not disabled, so a press while busy still lands here.
+		// A second press can land before the button re-renders aria-disabled.
 		if (isLoading) event?.preventDefault();
 		else void submit(event);
 	};
@@ -1137,8 +1137,12 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **A control that stays put while busy** (Load more, ErrorState's Retry, a
   dialog's trigger that reads "Checking…", a form's submit button):
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
-  and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
-  (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
+  and a dialog it opens then has nothing to give focus back to. `Button` ignores a press while
+  `aria-disabled` is set: no `onClick`, no form submit, from a click, `Enter` or `Space`. So set it
+  only when a press does nothing; a press that still does something (Load more queued behind a
+  refresh, a confirm that shows why its typed phrase is wrong) leaves it unset. A second press can
+  land before the re-render that sets it, so the action keeps its own guard,
+  `useSingleFlight(isBlocked)` (`@/shared/lib/hooks`): its `run(key, task)` runs one task at a time and none
   while a wait blocks it, and `pending` names the task under way. `isInFlight()` says so before
   `pending` renders, and `isMounted()` turns false once the component unmounts or is hidden, so a
   task still awaiting drops its answer (the bulk flows: Retry all, the admin revoke, the import).
@@ -1171,7 +1175,7 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Clear filters**, in a filter bar or a no-match empty state, is `ClearFiltersButton` (`onClick`, `disabled`): it carries the copy and the focus rescue for when clearing removes it.
 - **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show.").
 - **A relative time** ("3 minutes ago", the date and time in a tooltip) is `RelativeTime`: it moves on by itself each minute. Text that builds on `formatRelativeTime` elsewhere, such as a row's hidden name, needs `useNow(RELATIVE_TIME_REFRESH_MS)` in its component, or it stays as first rendered. `useNow` runs one timer per interval for every reader.
-- **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled` and ignores its own click while it is set. `Button` styles `aria-disabled` like `disabled`, so the caller adds no class for it.
+- **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled`. `Button` styles `aria-disabled` like `disabled` and ignores a press while it is set (no `onClick`, no submit), so the caller adds no class for it; its handler still guards the second press of a double click, which can land before the re-render.
 - **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings. `cn` is the only class-merging helper (`clsx` + `tailwind-merge`).
 
 ### Adding a shadcn primitive

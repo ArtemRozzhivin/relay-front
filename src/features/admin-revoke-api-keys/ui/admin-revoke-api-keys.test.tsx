@@ -215,7 +215,7 @@ describe('AdminRevokeApiKeys: one account', () => {
 });
 
 describe('AdminRevokeApiKeys: every account', () => {
-	it('WHEN no email is set THEN the dry run has no email, and the confirm shows it needs the typed phrase', async () => {
+	it('WHEN no email is set THEN the dry run has no email, the confirm asks for the typed phrase, and its button takes a press', async () => {
 		const revoke = answerRevoke(() => ok({ matched: 57, revoked: 0 }));
 		const { user } = renderRevoke(EVERYONE);
 
@@ -229,7 +229,7 @@ describe('AdminRevokeApiKeys: every account', () => {
 		expect(
 			within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`),
 		).toHaveValue('');
-		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'true');
+		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN a wrong phrase is typed and submitted with Enter THEN nothing is revoked and the field says what to type', async () => {
@@ -246,7 +246,6 @@ describe('AdminRevokeApiKeys: every account', () => {
 			`Type “${PHRASE}” exactly as shown.`,
 		);
 		expect(phrase).toHaveFocus();
-		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'true');
 		expect(revoke.revokes()).toHaveLength(0);
 		expect(revoke.bodies()).toHaveLength(1);
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -272,7 +271,6 @@ describe('AdminRevokeApiKeys: every account', () => {
 
 		expect(phrase).toHaveAttribute('aria-invalid', 'false');
 		expect(phrase).not.toHaveAccessibleDescription();
-		expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the form is submitted with a wrong phrase anyway THEN the field says so and nothing is sent', async () => {
@@ -333,7 +331,6 @@ describe('AdminRevokeApiKeys: every account', () => {
 		expect(
 			within(second).getByLabelText(`Type “${PHRASE}” to confirm`),
 		).toHaveValue('');
-		expect(confirmButton(second)).toHaveAttribute('aria-disabled', 'true');
 	});
 });
 

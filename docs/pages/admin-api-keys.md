@@ -85,10 +85,10 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Result:** "Revoked {n} keys across every account."; the list reloads. Every seller has to make
   a new key, and so does the Admin.
 - **Next:** tell the sellers.
-- **Blocked when:** the typed phrase isn't exactly `revoke every key`: **Revoke {n} keys** looks
-  disabled, and pressing it or `Enter` shows "Type “revoke every key” exactly as shown." and
-  revokes nothing. Capitals matter; spaces at the ends don't. No account has an active key: "No account
-  has an active key." and no dialog.
+- **Blocked when:** the typed phrase isn't exactly `revoke every key`: pressing **Revoke {n} keys**
+  or `Enter` shows "Type “revoke every key” exactly as shown." and revokes nothing. Capitals
+  matter; spaces at the ends don't. No account has an active key: "No account has an active key."
+  and no dialog.
 
 ### When the count may be out of date
 
@@ -166,7 +166,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Email not valid, in the address | The page's address holds a partial address                                                 | The field shows it with "Enter a valid email address."; "The email filter needs a whole address" — "No keys are listed until the owner email above is a whole, valid address. Fix it, or clear the filters." **Clear filters** replaces the list; "The email filter isn’t a valid address. Fix it or clear it to revoke keys." replaces the revoke button; nothing is asked of Relay |
 | Checking                        | Relay is counting the keys a revoke would take                                             | The button reads **Checking…**, keeps focus and ignores presses                                                                                                                                                                                                                                                                                                                      |
 | Confirm, one account            | The count found keys                                                                       | "Revoke {n} keys?" (or "Revoke 1 key?") — "Every active key of {email} stops working on its next request. You can't undo this." **Cancel** / **Revoke {n} keys**                                                                                                                                                                                                                     |
-| Confirm, every account          | The count found keys and no email filter is set                                            | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys** (dimmed until the phrase matches)                                                                                                                                                                                                                             |
+| Confirm, every account          | The count found keys and no email filter is set                                            | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys**                                                                                                                                                                                                                                                               |
 | Wrong phrase                    | **Revoke {n} keys** or `Enter` with a phrase that doesn't match                            | "Type “revoke every key” exactly as shown." under the field; nothing is revoked                                                                                                                                                                                                                                                                                                      |
 | Checked again                   | The count was over a minute old, or the last try failed                                    | The new number in the title and "Keys may have changed since the first count, so it was checked again. Check the number, then revoke."                                                                                                                                                                                                                                               |
 | Revoking                        | The revoke is running                                                                      | **Revoking…**, keeps focus and ignores presses; **Cancel** and `Escape` wait for the answer                                                                                                                                                                                                                                                                                          |
@@ -230,7 +230,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   - The revoke body is never passed through `compactParams`: it would drop an empty `email` and
     widen the revoke to every account.
   - While revoking or waiting, **Revoke {n} keys** is `aria-disabled`, never `disabled`, so
-    keyboard focus stays on it after a failed attempt and through the wait; the form's `onSubmit`
-    ignores a press or an `Enter` then, before validation. The end of a wait is read from a
-    `StatusAnnouncer` mounted with the form, inside the dialog: Radix hides the rest of the page
-    from screen readers while it is open.
+    keyboard focus stays on it after a failed attempt and through the wait; `Button` ignores a
+    press or an `Enter` then, and the form's `onSubmit` one that lands before that render. A wrong
+    phrase never makes it `aria-disabled`: its press must reach validation. The end of a wait is
+    read from a `StatusAnnouncer` mounted with the form, inside the dialog: Radix hides the rest of
+    the page from screen readers while it is open.

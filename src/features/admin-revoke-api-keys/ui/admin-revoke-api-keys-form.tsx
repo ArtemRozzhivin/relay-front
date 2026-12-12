@@ -42,12 +42,11 @@ export function AdminRevokeApiKeysForm({
 	const requiresPhrase = target.kind === 'every-account';
 	const isWaiting = waitSeconds > 0;
 	const isSending = sending !== null;
-	const { formRef, control, errors, canConfirm, onSubmit } =
-		useAdminRevokeApiKeysForm({
-			requiresPhrase,
-			isBusy: isSending || isWaiting,
-			onConfirm,
-		});
+	const { formRef, control, errors, onSubmit } = useAdminRevokeApiKeysForm({
+		requiresPhrase,
+		isBusy: isSending || isWaiting,
+		onConfirm,
+	});
 	const phraseId = useId();
 	const phraseErrorId = useId();
 
@@ -122,8 +121,8 @@ export function AdminRevokeApiKeysForm({
 				<Button
 					type="submit"
 					color="destructive"
-					// Unlike a send or a wait, a wrong phrase doesn't ignore the press: validation shows why.
-					aria-disabled={isSending || isWaiting || !canConfirm}
+					// Never for a wrong phrase: its press must reach validation, which says what to type.
+					aria-disabled={isSending || isWaiting}
 					aria-busy={isSending}
 				>
 					{submitLabel(sending, matched)}

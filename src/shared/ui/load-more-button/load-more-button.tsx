@@ -77,6 +77,8 @@ export function LoadMoreButton({
 	}, [replays]);
 
 	const isBusy = isLoadingMore || isRefreshing || press?.phase === 'queued';
+	// A refresh alone still takes a press: it is queued and sent once the refresh settles.
+	const ignoresPress = isLoadingMore || isWaiting || press?.phase === 'queued';
 
 	return (
 		<>
@@ -90,9 +92,9 @@ export function LoadMoreButton({
 					variant="outline"
 					aria-busy={isBusy}
 					// aria-disabled, not disabled, so keyboard focus stays on it.
-					aria-disabled={isBusy || isWaiting}
+					aria-disabled={ignoresPress}
 					onClick={() => {
-						if (isLoadingMore || isWaiting || press?.phase === 'queued') return;
+						if (ignoresPress) return;
 						// Emptied first, so "Loaded 20 more." twice in a row is read out twice.
 						setMessage('');
 						if (isRefreshing) {

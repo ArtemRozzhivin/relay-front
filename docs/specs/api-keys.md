@@ -295,10 +295,10 @@ revokes every key in the system, the admin's own included. What the API does is 
    that uses one fails until its owner makes a new key. You can't undo this." plus the field "Type
    “revoke every key” to confirm". A click outside doesn't close the dialog; Cancel and `Escape` do,
    sending nothing.
-5. **The typed phrase** (every account only). "Revoke {n} keys" stays `aria-disabled` until the
-   field, trimmed, equals `revoke every key` (case-sensitive). Submitting anyway (`Enter`) runs the
-   form's Zod check, which fails with "Type “revoke every key” exactly as shown.", and the run's
-   `confirm` checks the phrase again before it sends anything.
+5. **The typed phrase** (every account only). The field, trimmed, must equal `revoke every key`
+   (case-sensitive). "Revoke {n} keys" is never `aria-disabled` for a wrong phrase: a press or
+   `Enter` runs the form's Zod check, which fails with "Type “revoke every key” exactly as shown.",
+   and the run's `confirm` checks the phrase again before it sends anything.
 6. **Freshness.** On "Revoke {n} keys", a count older than 60 s (`COUNT_FRESH_MS`), or one followed
    by a failed revoke, is **checked again first**: a dry run with the snapshot's target, never a
    revoke. Its answer replaces `matched` and the time, the dialog shows "Keys may have changed since
