@@ -638,6 +638,24 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		expect(onUrlUpdate.mock.lastCall?.[0].queryString).toContain('%2B02:00');
 	});
 
+	it('WHEN "45" is typed into the minutes of a date THEN the list is asked once, for :45', async () => {
+		process.env.TZ = 'Europe/Kyiv';
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+		renderPage(`?from=${encodeURIComponent(FROM)}`);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+
+		setDate('Failed from', '2026-12-01T00:04');
+		setDate('Failed from', '2026-12-01T00:45');
+
+		await waitFor(() => expect(searches).toHaveLength(2));
+		await settle();
+		expect(searches).toHaveLength(2);
+		expect(searches[1]).toBe(
+			'?errorCode=TERMINAL_FAILURE&deadLetteredFrom=2026-12-01T00%3A45%3A00%2B02%3A00',
+		);
+	});
+
 	it('WHEN "Failed from" is set at or after "Failed before" THEN the error shows on both inputs and nothing is sent until it is fixed (FAIL-04)', async () => {
 		process.env.TZ = 'Europe/Kyiv';
 		answerBulkRetry();

@@ -40,7 +40,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Goal:** narrow the list to one type of job, or to the jobs that failed in a time window.
 - **Steps:** pick a type (**Any type** removes it); pick a date and time in **Failed from**, **Failed
   before**, or both. Times are in the computer's own time zone.
-- **Result:** the list starts again from the first failed job that matches. The tab, the type and
+- **Result:** the list starts again from the first failed job that matches. A date counts a moment
+  (0.4 s) after the last key typed into it, or as soon as its input is left. The tab, the type and
   the dates are kept in the page's address, so a filtered list survives a reload and can be
   bookmarked or shared. **Retry all** uses the same filters.
 - **Next:** browse, retry, or press **Clear filters** to remove the type and the dates (the tab
@@ -257,6 +258,10 @@ try again now." as it ends.
     reads `''` to React, Clear filters (or an address change) remounts the two date inputs
     (`inputsKey`) to clear what they show. Only those: the Type filter stays, so the focus Clear
     filters leaves behind lands on it, not outside the filters.
+  - A finished date reaches the address through `useDebouncedCallback` (`@/shared/lib/hooks`,
+    400 ms), flushed when its input is left (`leave`) and dropped on Clear filters, or when the draft
+    turns half typed or out of order: applied after that, it would reset the draft under the user's
+    typing. A half-typed date shows its error only once its input is left so.
   - `RedriveButton` stays mounted when the list empties (disabled), so its result and its `Resume`
     outlive the rows. `onRunningChange` locks the tabs, the filters and **Refresh counts** while the
     loop runs, so its filter can't change under it. `onFinished` refetches that tab's count only.

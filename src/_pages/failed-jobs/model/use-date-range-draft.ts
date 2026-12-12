@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { useDebouncedCallback } from '@/shared/lib/hooks';
+
 import {
 	type InstantRange,
 	instantToLocalInput,
@@ -10,6 +12,9 @@ import {
 } from '../lib';
 
 type Edge = keyof InstantRange;
+
+// About the pause between two keys typed into one part of a date: "45" asks the list once.
+const APPLY_DELAY_MS = 400;
 
 export type DateInputDraft = { value: string; isIncomplete: boolean };
 
@@ -41,6 +46,7 @@ export function useDateRangeDraft(
 	const [flagged, setFlagged] = useState<Flagged>({});
 	const [inputsKey, setInputsKey] = useState(0);
 	const [synced, setSynced] = useState<InstantRange>(applied);
+	const delayedApply = useDebouncedCallback(apply, APPLY_DELAY_MS);
 
 	const discardHalfTyped = (): void => {
 		if (!hasHalfTyped(halfTyped)) return;
@@ -81,15 +87,21 @@ export function useDateRangeDraft(
 				setFlagged({ ...flagged, [edge]: undefined });
 			}
 			// A date half typed or out of order stays on screen with its error; the list keeps the last
-			// valid range.
-			if (!hasHalfTyped(nextHalfTyped) && !isInvertedRange(next)) apply(next);
+			// valid range. A range still on its way is dropped too: once applied, it would reset the draft.
+			if (!hasHalfTyped(nextHalfTyped) && !isInvertedRange(next)) {
+				delayedApply.run(next);
+			} else {
+				delayedApply.cancel();
+			}
 		},
 		leave: (edge) => {
+			delayedApply.flush();
 			if (halfTyped[edge] !== undefined && !flagged[edge]) {
 				setFlagged({ ...flagged, [edge]: true });
 			}
 		},
 		reset: () => {
+			delayedApply.cancel();
 			setDraft({});
 			discardHalfTyped();
 		},
