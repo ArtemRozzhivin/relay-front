@@ -17,8 +17,9 @@ it ends, and sends failed batches back to work.
 
 Signed-in users only, and only for their own pipelines: a pipeline of another account looks exactly
 like one that doesn't exist. A signed-out visitor is sent to Sign in and comes back to this page
-after signing in. The page is opened from a link (a job's **View pipeline**, a failed job's
-**View pipeline**, the overview); there is no list of pipelines.
+after signing in. The page is opened from a link: a job's or a failed job's **View pipeline**, an
+Imports row's **View pipeline**, New import's **Open the running pipeline**, the overview, and
+right after **Import and enrich** starts one. There is no list of pipelines.
 
 ## User flows
 
@@ -200,8 +201,10 @@ focus moves to the nearest control before it instead of being lost.
   - The entity's list hooks can't be skipped, so a scan runs exactly while its component is
     mounted: `FailedBatchGroup` per type with dead letters, `SummaryStepRetry` while the summary
     step is dead-lettered, `EnrichFactsWithCost` once final with AI batches.
-  - The scans count loaded pages from the rows (every page but the last holds `limit` rows) and ask
-    for the next one only while nothing is being fetched; a failed page stops the scan until
-    **Retry**.
+  - The scans count loaded pages from the rows (every page but the last holds `limit` rows). The
+    failed-batch scan asks for the next page only while nothing is being fetched, and a failed page
+    stops it until its **Retry**. The AI-cost scan waits only for a next page already on its way and
+    has no Retry: a failed page leaves the cost out ("The AI cost isn't shown: it couldn't be
+    loaded.").
   - `COMPLETED_WITH_ERRORS` may come with no failed batch to show (a batch retried to success
     before the end, or a cancelled one): the section shows only for `DEAD_LETTERED` counts.
