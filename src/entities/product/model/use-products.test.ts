@@ -15,6 +15,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { product } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -68,9 +69,6 @@ type ProductsCacheEntry = ReturnType<
 // The store, not the hook: RTK batches its render notifications, so the hook can lag the promise.
 const productsEntry = (store: AppStore): ProductsCacheEntry =>
 	productApi.endpoints.getProducts.select({})(store.getState());
-
-const settle = () =>
-	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
 function renderProducts(limit?: number) {
 	return renderHookWithProviders(
@@ -146,7 +144,7 @@ describe('useProducts', () => {
 
 		expect(result.current.hasMore).toBe(false);
 		act(() => result.current.loadMore());
-		await settle();
+		await act(settle);
 
 		expect(searches).toStrictEqual(['']);
 		expect(result.current.products).toStrictEqual(FIRST_PAGE);
@@ -238,7 +236,7 @@ describe('useProducts', () => {
 			});
 		});
 		await waitFor(() => expect(searches).toHaveLength(2));
-		await settle();
+		await act(settle);
 		expect(atSettle).toHaveLength(0);
 
 		release();
@@ -291,7 +289,7 @@ describe('useProducts', () => {
 		});
 
 		await waitFor(() => expect(searches).toHaveLength(4));
-		await settle();
+		await act(settle);
 		expect(searches).toStrictEqual([
 			'',
 			SECOND_PAGE_SEARCH,
@@ -311,7 +309,7 @@ describe('useProducts', () => {
 			for (let i = 0; i < 20; i += 1) void result.current.refetch();
 		});
 		await waitFor(() => expect(searches).toHaveLength(4));
-		await settle();
+		await act(settle);
 
 		expect(searches).toHaveLength(4);
 	});
@@ -320,12 +318,12 @@ describe('useProducts', () => {
 		const { store, searches } = await renderTwoLoadedPages();
 
 		store.dispatch(api.util.invalidateTags([{ type: 'Job', id: 'LIST' }]));
-		await settle();
+		await act(settle);
 		expect(searches).toHaveLength(2);
 
 		store.dispatch(api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]));
 		await waitFor(() => expect(searches).toHaveLength(4));
-		await settle();
+		await act(settle);
 		expect(searches.slice(2)).toStrictEqual(['', SECOND_PAGE_SEARCH]);
 	});
 });

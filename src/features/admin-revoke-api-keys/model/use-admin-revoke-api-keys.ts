@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import {
 	isRevokeOutcomeUnknown,
@@ -8,8 +8,8 @@ import {
 } from '@/entities/api-key';
 
 import { API_ERROR_CODES } from '@/shared/config';
-import { useRetryAfterCountdown } from '@/shared/lib/hooks';
-import type { RelayError } from '@/shared/types';
+import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
+import type { DistributiveOmit, RelayError } from '@/shared/types';
 
 import { ADMIN_REVOKE_COPY, COUNT_FRESH_MS } from '../config';
 import { isEveryAccountPhrase } from './admin-revoke-api-keys.schema';
@@ -50,10 +50,6 @@ type Run =
 			revoked: number;
 	  };
 
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
-	? Omit<T, K>
-	: never;
-
 export type AdminRevokeView = DistributiveOmit<Run, 'checkedAt'>;
 
 const IDLE: Run = { phase: 'idle' };
@@ -92,18 +88,11 @@ export function useAdminRevokeApiKeys({
 		isBlocked,
 		start: waitOut,
 	} = useRetryAfterCountdown();
+	const { run: runOnce, isMounted } = useSingleFlight<'check' | 'revoke'>(
+		isBlocked,
+	);
 	const [run, setRun] = useState<Run>(IDLE);
 	const key = revokeTargetKey(target);
-	// The busy state lands a render later: a second click before then must not send again.
-	const busy = useRef(false);
-	const mounted = useRef(false);
-
-	useEffect(() => {
-		mounted.current = true;
-		return () => {
-			mounted.current = false;
-		};
-	}, []);
 
 	// A count belongs to the target it was made for: another target starts over.
 	if (belongsElsewhere(run, key)) {
@@ -123,14 +112,13 @@ export function useAdminRevokeApiKeys({
 	);
 
 	const start = useCallback(async (): Promise<void> => {
-		if (busy.current || isBlocked || run.phase === 'confirming') return;
-		busy.current = true;
+		if (run.phase === 'confirming') return;
 		const snapshot = target;
-		setRun({ phase: 'checking', key, target: snapshot });
 
-		try {
+		await runOnce('check', async () => {
+			setRun({ phase: 'checking', key, target: snapshot });
 			const result = await revokeAdminApiKeys(toRevokeRequest(snapshot, true));
-			if (!mounted.current) {
+			if (!isMounted()) {
 				setRun(IDLE);
 				return;
 			}
@@ -156,14 +144,11 @@ export function useAdminRevokeApiKeys({
 							message: null,
 						},
 			);
-		} finally {
-			busy.current = false;
-		}
-	}, [target, key, isBlocked, run.phase, revokeAdminApiKeys, refusal]);
+		});
+	}, [target, key, run.phase, runOnce, isMounted, revokeAdminApiKeys, refusal]);
 
 	const confirm = useCallback(
 		async (phrase: string): Promise<void> => {
-			if (busy.current || isBlocked) return;
 			if (run.phase !== 'confirming' || run.key !== key) return;
 			if (
 				run.target.kind === 'every-account' &&
@@ -171,22 +156,21 @@ export function useAdminRevokeApiKeys({
 			) {
 				return;
 			}
-
-			busy.current = true;
 			const current = run;
-			const isStale = Date.now() - current.checkedAt > COUNT_FRESH_MS;
-			setRun({
-				...current,
-				sending: isStale ? 'recheck' : 'revoke',
-				message: null,
-			});
 
-			try {
+			await runOnce('revoke', async () => {
+				const isStale = Date.now() - current.checkedAt > COUNT_FRESH_MS;
+				setRun({
+					...current,
+					sending: isStale ? 'recheck' : 'revoke',
+					message: null,
+				});
+
 				// The snapshot, never the current target: the count was made for it.
 				const result = await revokeAdminApiKeys(
 					toRevokeRequest(current.target, isStale),
 				);
-				if (!mounted.current) {
+				if (!isMounted()) {
 					setRun(IDLE);
 					return;
 				}
@@ -229,11 +213,9 @@ export function useAdminRevokeApiKeys({
 					counted: current.matched,
 					revoked: result.data.revoked,
 				});
-			} finally {
-				busy.current = false;
-			}
+			});
 		},
-		[run, key, isBlocked, revokeAdminApiKeys, refusal],
+		[run, key, runOnce, isMounted, revokeAdminApiKeys, refusal],
 	);
 
 	const dismiss = useCallback((): void => {

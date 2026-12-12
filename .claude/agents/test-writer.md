@@ -60,6 +60,7 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 - `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test (`await installNodeFormData()` from `@/__tests__/test-utils`) and builds the body under the stub.
 - Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
 - Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.
+- Holding an answer, or letting one land: `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`. Don't write a local copy.
 - Already stubbed by setup, so don't stub them again: pointer capture and `scrollIntoView` (Radix Select), `ResizeObserver`, `matchMedia` (never matches: stub it in the test that needs a match), a `Request` that takes jsdom's `AbortSignal`, and a no-op `cancelAnimationFrame` fallback on the global prototype, which a late RTK store notification finds after Vitest has deleted jsdom's globals (no wait is needed at the end of a file).
 
 ### Structure & naming

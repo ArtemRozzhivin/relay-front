@@ -8,6 +8,7 @@ import { api, type InvalidationTag } from '@/shared/api';
 import { apiUrl, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { job, jobUpdatedEvent, product } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -61,9 +62,6 @@ async function loadTwoProductPages() {
 	await waitFor(() => expect(mounted.result.current.products).toHaveLength(2));
 	return mounted;
 }
-
-const settle = () =>
-	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
 describe('refreshProductsOnJobEvent', () => {
 	it.each<[JobType | undefined, InvalidationTag[]]>([
@@ -126,7 +124,7 @@ describe('refreshProductsOnJobEvent', () => {
 		store.dispatch(api.util.invalidateTags(tags));
 
 		await waitFor(() => expect(searches).toHaveLength(4));
-		await settle();
+		await act(settle);
 		expect(searches.slice(2)).toStrictEqual(searches.slice(0, 2));
 	});
 
@@ -138,7 +136,7 @@ describe('refreshProductsOnJobEvent', () => {
 		);
 
 		store.dispatch(api.util.invalidateTags(tags));
-		await settle();
+		await act(settle);
 
 		expect(searches).toHaveLength(2);
 	});
@@ -149,7 +147,7 @@ describe('refreshProductsOnJobEvent', () => {
 		for (let i = 0; i < 100; i += 1) {
 			refreshProductsOnJobEvent(eventFor('SUCCEEDED'), undefined);
 		}
-		await settle();
+		await act(settle);
 
 		expect(searches).toHaveLength(2);
 	});

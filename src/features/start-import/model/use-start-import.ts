@@ -14,7 +14,11 @@ import {
 	rateLimitMessage,
 	ROUTING_PATH,
 } from '@/shared/config';
-import { useIdempotencyKey, useRetryAfterCountdown } from '@/shared/lib/hooks';
+import {
+	useIdempotencyKey,
+	useRetryAfterCountdown,
+	useSingleFlight,
+} from '@/shared/lib/hooks';
 import type { Result } from '@/shared/types';
 
 import { type UploadFailure, uploadToPresignedPost } from '../api';
@@ -128,10 +132,12 @@ export function useStartImport(): UseStartImportReturn {
 		isBlocked,
 		start: waitOut,
 	} = useRetryAfterCountdown();
+	const {
+		run: runOnce,
+		isInFlight,
+		isMounted,
+	} = useSingleFlight<'start' | 'retry-submit'>(isBlocked);
 
-	// The busy state lands a render later: a second click before then must not start again.
-	const busy = useRef(false);
-	const mounted = useRef(false);
 	const run = useRef(0);
 	const check = useRef(0);
 	const upload = useRef<AbortController | null>(null);
@@ -139,13 +145,7 @@ export function useStartImport(): UseStartImportReturn {
 
 	const isBusy = BUSY.has(state.status);
 
-	useEffect(() => {
-		mounted.current = true;
-		return () => {
-			mounted.current = false;
-			upload.current?.abort();
-		};
-	}, []);
+	useEffect(() => () => upload.current?.abort(), []);
 
 	useEffect(() => {
 		if (!isBusy) return;
@@ -160,7 +160,7 @@ export function useStartImport(): UseStartImportReturn {
 
 	const chooseFiles = useCallback(
 		async (files: readonly File[]): Promise<void> => {
-			if (busy.current || files.length === 0) return;
+			if (isInFlight() || files.length === 0) return;
 			const unsure = mayHaveStarted(state) && pending.current !== null;
 			// The same file again would let a new click start what Try again may only resend.
 			if (unsure && files.length === 1 && isSameFile(files[0], state.file)) {
@@ -178,7 +178,7 @@ export function useStartImport(): UseStartImportReturn {
 			const [file] = files;
 			setState({ status: 'checking', file });
 			const result = await checkCsvFile(file);
-			if (!mounted.current || check.current !== id || busy.current) return;
+			if (!isMounted() || check.current !== id || isInFlight()) return;
 
 			setState(
 				result.ok
@@ -186,7 +186,7 @@ export function useStartImport(): UseStartImportReturn {
 					: { status: 'idle', problem: result.problem },
 			);
 		},
-		[state],
+		[state, isInFlight, isMounted],
 	);
 
 	const submit = useCallback(
@@ -243,117 +243,117 @@ export function useStartImport(): UseStartImportReturn {
 
 	const start = useCallback(
 		async (choice: ImportChoice): Promise<void> => {
-			if (busy.current || isBlocked || !canStartFrom(state)) return;
-			busy.current = true;
-			const id = ++run.current;
-			const isCurrent = () => mounted.current && run.current === id;
-			const controller = new AbortController();
-			upload.current = controller;
-			pending.current = null;
-			idempotencyKey.reset();
-
+			if (!canStartFrom(state)) return;
 			const { file, csv } = state;
-			let base: AttemptBase = { file, csv, choice, slipRenewed: false };
 
-			try {
-				for (;;) {
-					setState({ status: 'requesting-slip', ...base });
-					const askedAt = performance.now();
-					const slip = await createUploadSlip();
-					if (!isCurrent()) return;
+			await runOnce('start', async () => {
+				const id = ++run.current;
+				const isCurrent = () => isMounted() && run.current === id;
+				const controller = new AbortController();
+				upload.current = controller;
+				pending.current = null;
+				idempotencyKey.reset();
 
-					if (!slip.ok) {
-						if (slip.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
-							waitOut(slip.error.retryAfterSeconds);
+				let base: AttemptBase = { file, csv, choice, slipRenewed: false };
+
+				try {
+					for (;;) {
+						setState({ status: 'requesting-slip', ...base });
+						const askedAt = performance.now();
+						const slip = await createUploadSlip();
+						if (!isCurrent()) return;
+
+						if (!slip.ok) {
+							if (slip.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
+								waitOut(slip.error.retryAfterSeconds);
+							}
+							setState({
+								status: 'failed',
+								step: 'slip',
+								error: slip.error,
+								canRetrySubmit: false,
+								...base,
+							});
+							return;
+						}
+						if (file.size > slip.data.maxBytes) {
+							setState({
+								status: 'failed',
+								step: 'upload',
+								error: { kind: 'too-large' },
+								canRetrySubmit: false,
+								...base,
+							});
+							return;
+						}
+
+						setState({ status: 'uploading', percent: 0, ...base });
+						const slipAge = performance.now() - askedAt;
+						const sent = await uploadToPresignedPost(slip.data, file, {
+							signal: controller.signal,
+							onProgress: (percent) => {
+								if (!isCurrent()) return;
+								setState((current) =>
+									current.status === 'uploading'
+										? { ...current, percent }
+										: current,
+								);
+							},
+						});
+						if (!isCurrent()) return;
+
+						if (sent.ok) {
+							await submit(base, slip.data.key, isCurrent);
+							return;
+						}
+						// S3 says AccessDenied for any policy refusal, so a young slip's is a refusal, not expiry.
+						const failure =
+							sent.failure.kind === 'expired' &&
+							slipAge < SLIP_EXPIRY_PLAUSIBLE_MS
+								? ACCESS_DENIED
+								: sent.failure;
+						if (failure.kind === 'expired' && !base.slipRenewed) {
+							base = { ...base, slipRenewed: true };
+							continue;
 						}
 						setState({
 							status: 'failed',
-							step: 'slip',
-							error: slip.error,
-							canRetrySubmit: false,
-							...base,
-						});
-						return;
-					}
-					if (file.size > slip.data.maxBytes) {
-						setState({
-							status: 'failed',
 							step: 'upload',
-							error: { kind: 'too-large' },
+							error: failure,
 							canRetrySubmit: false,
 							...base,
 						});
 						return;
 					}
-
-					setState({ status: 'uploading', percent: 0, ...base });
-					const slipAge = performance.now() - askedAt;
-					const sent = await uploadToPresignedPost(slip.data, file, {
-						signal: controller.signal,
-						onProgress: (percent) => {
-							if (!isCurrent()) return;
-							setState((current) =>
-								current.status === 'uploading'
-									? { ...current, percent }
-									: current,
-							);
-						},
-					});
-					if (!isCurrent()) return;
-
-					if (sent.ok) {
-						await submit(base, slip.data.key, isCurrent);
-						return;
-					}
-					// S3 says AccessDenied for any policy refusal, so a young slip's is a refusal, not expiry.
-					const failure =
-						sent.failure.kind === 'expired' &&
-						slipAge < SLIP_EXPIRY_PLAUSIBLE_MS
-							? ACCESS_DENIED
-							: sent.failure;
-					if (failure.kind === 'expired' && !base.slipRenewed) {
-						base = { ...base, slipRenewed: true };
-						continue;
-					}
-					setState({
-						status: 'failed',
-						step: 'upload',
-						error: failure,
-						canRetrySubmit: false,
-						...base,
-					});
-					return;
+				} finally {
+					if (upload.current === controller) upload.current = null;
+					if (isCurrent()) setLastStartUnsure(false);
 				}
-			} finally {
-				busy.current = false;
-				if (upload.current === controller) upload.current = null;
-				if (isCurrent()) setLastStartUnsure(false);
-			}
+			});
 		},
-		[state, isBlocked, idempotencyKey, createUploadSlip, waitOut, submit],
+		[
+			state,
+			runOnce,
+			isMounted,
+			idempotencyKey,
+			createUploadSlip,
+			waitOut,
+			submit,
+		],
 	);
 
 	const retrySubmit = useCallback(async (): Promise<void> => {
 		const resend = pending.current;
-		if (
-			busy.current ||
-			isBlocked ||
-			resend === null ||
-			state.status !== 'failed' ||
-			!state.canRetrySubmit
-		) {
+		if (resend === null || state.status !== 'failed' || !state.canRetrySubmit) {
 			return;
 		}
-		busy.current = true;
-		const id = ++run.current;
-		const isCurrent = () => mounted.current && run.current === id;
 
-		try {
+		await runOnce('retry-submit', async () => {
+			const id = ++run.current;
+			const isCurrent = () => isMounted() && run.current === id;
 			await submit(resend.base, resend.uploadKey, isCurrent);
-		} finally {
-			busy.current = false;
-		}
-	}, [state, isBlocked, submit]);
+		});
+	}, [state, runOnce, isMounted, submit]);
 
 	return {
 		state,

@@ -10,6 +10,7 @@ import {
 	SIGN_IN_LOCK_WAIT_MS,
 } from '@/shared/config';
 
+import { deferred, settle } from '@/__tests__/async';
 import { fakeAccessToken, relayUser } from '@/__tests__/fixtures';
 import { type FakeLockManager, installFakeLocks } from '@/__tests__/test-utils';
 
@@ -18,18 +19,6 @@ import { requestSignIn, requestSignOut } from './session-route-client';
 const LOGIN_URL = `${sessionUrl}${SESSION_ROUTES.LOGIN}`;
 const LOGOUT_URL = `${sessionUrl}${SESSION_ROUTES.LOGOUT}`;
 const CREDENTIALS = { email: 'seller@example.com', password: 'correct-horse' };
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
 
 function countSignIns(): unknown[] {
 	const bodies: unknown[] = [];

@@ -15,6 +15,7 @@ import {
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import {
 	fakeAccessToken,
 	fakeUuid,
@@ -29,8 +30,6 @@ import type { Pipeline } from '../model/pipeline';
 import { pipelineApi } from './pipeline';
 
 type Store = ReturnType<typeof makeStore>;
-
-const settle = () => new Promise((done) => setTimeout(done, 50));
 
 function holdRequests(method: 'get' | 'post', path: string, answer: unknown) {
 	const seen: string[] = [];

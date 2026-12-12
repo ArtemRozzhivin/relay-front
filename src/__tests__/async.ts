@@ -1,0 +1,16 @@
+export type Deferred<T = void> = {
+	promise: Promise<T>;
+	resolve: (value: T) => void;
+};
+
+export function deferred<T = void>(): Deferred<T> {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
+// Long enough for MSW to answer and for what the answer sets off; wrap it in act when React renders.
+export const settle = (): Promise<void> =>
+	new Promise((done) => setTimeout(done, 50));

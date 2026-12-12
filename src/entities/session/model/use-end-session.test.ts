@@ -16,6 +16,7 @@ import {
 import { fail, server, sessionUrl } from '@/shared/api/msw';
 import { SESSION_ROUTES, SIGN_OUT_LOCK_WAIT_MS } from '@/shared/config';
 
+import { deferred, settle } from '@/__tests__/async';
 import { fakeAccessToken, signedInAnswer, viewer } from '@/__tests__/fixtures';
 import {
 	type FakeLockManager,
@@ -38,18 +39,6 @@ const probeApi = api.injectEndpoints({
 		}),
 	}),
 });
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 const otherTabs: BroadcastChannel[] = [];
 

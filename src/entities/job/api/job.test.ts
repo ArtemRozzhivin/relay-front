@@ -13,6 +13,7 @@ import {
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import {
 	fakeAccessToken,
 	FIXTURE_TIMES,
@@ -36,8 +37,6 @@ const probeApi = api.injectEndpoints({
 		}),
 	}),
 });
-
-const settle = () => new Promise((done) => setTimeout(done, 50));
 
 function countRequests(method: 'get' | 'post', path: string, answer: unknown) {
 	const seen: Request[] = [];

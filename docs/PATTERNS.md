@@ -144,7 +144,7 @@ toast, unless the caller handles that error code itself.
 | A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                                                                                                |
 | A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                                                                                                       |
 | No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                                                                                                     |
-| A request aborted when the session ended: `kind: 'aborted'`                | Nowhere                                                                      | `resetApiState` aborts every running request when the session ends; the page that sent it is gone                                                                               |
+| A request aborted when the session ended: `kind: 'aborted'`                | Nowhere                                                                      | `resetApiState` aborts every running request when the session ends, and the base query drops a re-auth resend once another session began; the page that sent it is gone         |
 
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
@@ -1139,8 +1139,10 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
   and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
   (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
-  while a wait blocks it, and `pending` names the task under way. When its
-  label changes while it holds focus ("Stopping…", "Preparing download…"), a
+  while a wait blocks it, and `pending` names the task under way. `isInFlight()` says so before
+  `pending` renders, and `isMounted()` turns false once the component unmounts or is hidden, so a
+  task still awaiting drops its answer (the bulk flows: Retry all, the admin revoke, the import).
+  When its label changes while it holds focus ("Stopping…", "Preparing download…"), a
   `StatusAnnouncer` mounted with it reads the new label: screen readers don't
   reliably re-read a focused control's new name.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
@@ -1221,6 +1223,7 @@ The harness (C10), all from `@/__tests__/test-utils` unless named:
 | Cross-tab lock                | a fake `navigator.locks` is installed before each jsdom test; `removeLocks()` takes it away (the no-locks path)                                                                                           |
 | The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
 | `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
+| An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                       |
 
 After each test the setup resets the handlers, the token holder, the in-flight refresh, the job
 events kept for a job not yet cached, the socket mock and every `vi.stubGlobal`, so stub globals

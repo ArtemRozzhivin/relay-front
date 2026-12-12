@@ -428,7 +428,8 @@ revokes every key in the system, the admin's own included. What the API does is 
     (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
     `model/revoke-admin-api-keys.ts`.
   - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),
-    `useAdminRevokeApiKeys` (the run: snapshot, freshness, busy ref; handles `FORBIDDEN`,
+    `useAdminRevokeApiKeys` (the run: snapshot, freshness, one request at a time through
+    `useSingleFlight`; handles `FORBIDDEN`,
     `TOO_MANY_REQUESTS`, `VALIDATION_FAILED`), `useAdminRevokeApiKeysForm` (the phrase),
     `toRevokeRequest`, `COUNT_FRESH_MS`, `EVERY_ACCOUNT_PHRASE`.
   - `src/_pages/admin-api-keys` — the role gate, the URL filters (`useAdminApiKeysFilters`, which

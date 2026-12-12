@@ -16,6 +16,7 @@ import { api } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
+import { deferred } from '@/__tests__/async';
 import {
 	fakeUuid,
 	job,
@@ -76,14 +77,6 @@ function serveCurrentPipeline(current: Pipeline): void {
 			ok(current),
 		),
 	);
-}
-
-function gate(): { wait: Promise<void>; open: () => void } {
-	let open!: () => void;
-	const wait = new Promise<void>((resolve) => {
-		open = resolve;
-	});
-	return { wait, open };
 }
 
 function renderPage() {
@@ -159,9 +152,9 @@ describe('ProductsPage', () => {
 	});
 
 	it('WHEN Load more is pressed while a live update asks the products again THEN the next page is asked once that answer is in (PROD-01)', async () => {
-		const refetched = gate();
+		const refetched = deferred();
 		const searches = serveProducts(async (request) => {
-			if (request === 2) await refetched.wait;
+			if (request === 2) await refetched.promise;
 			return request <= 2
 				? { items: [product({ sku: 'A-1' })], next: 'cursor-2' }
 				: { items: [product({ sku: 'B-2' })] };
@@ -179,7 +172,7 @@ describe('ProductsPage', () => {
 		await waitFor(() => expect(loadMore).toHaveAttribute('aria-busy', 'true'));
 		await user.click(loadMore);
 		expect(searches).toHaveLength(2);
-		refetched.open();
+		refetched.resolve();
 
 		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(2));
 		expect(searches).toStrictEqual([
@@ -481,9 +474,9 @@ describe('ProductsPage expired image links', () => {
 	}
 
 	it('WHEN 20 thumbnails fail to load at once THEN the list is fetched again once, and a failure after that refetch settles fetches it again once the 60 s gap ends (PROD-09, R17)', async () => {
-		const refetchAnswer = gate();
+		const refetchAnswer = deferred();
 		const requestedAt = serveSignedProducts(20, (request) =>
-			request === 2 ? refetchAnswer.wait : Promise.resolve(),
+			request === 2 ? refetchAnswer.promise : Promise.resolve(),
 		);
 		renderWithProviders(<ProductsPage />);
 		await waitUntil(() => expect(thumbnails()).toHaveLength(20));
@@ -493,7 +486,7 @@ describe('ProductsPage expired image links', () => {
 
 		await waitUntil(() => expect(requestedAt).toHaveLength(2));
 		expect(thumbnails()).toHaveLength(0);
-		refetchAnswer.open();
+		refetchAnswer.resolve();
 		await waitUntil(() => expect(thumbnails()).toHaveLength(20));
 		expect(thumbnails()[0].src).toContain('sig-2');
 		expect(requestedAt).toHaveLength(2);

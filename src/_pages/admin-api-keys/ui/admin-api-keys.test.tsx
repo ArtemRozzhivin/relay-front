@@ -23,6 +23,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { adminApiKey, adminViewer, viewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -93,8 +94,6 @@ function renderPage(who: Viewer = adminViewer(), searchParams = '') {
 
 const table = () =>
 	screen.findByRole('table', { name: 'API keys of every account' });
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 afterEach(() => {
 	vi.restoreAllMocks();

@@ -11,6 +11,7 @@ import {
 import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
+import { settle } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
@@ -61,8 +62,6 @@ function spyOnOutputs() {
 		...TOAST_METHODS.map((method) => vi.spyOn(toast, method)),
 	];
 }
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 afterEach(() => {
 	vi.restoreAllMocks();
