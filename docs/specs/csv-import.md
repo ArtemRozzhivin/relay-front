@@ -386,7 +386,8 @@ readers hear the shared "You can try again now."
   50 MB to that one key until it expires (60 s). It is held only by the flow for its one upload:
   never logged, toasted, put in a URL or stored elsewhere. Upload results carry no field of it.
   `useCreateUploadSlip` dispatches the request untracked (`initiate(undefined, { track: false })`),
-  so the slip never lands in the Redux store's mutation cache either.
+  so the slip never lands in the Redux store's mutation cache either; the entity exports no
+  tracked mutation hook (`useCreateUploadSlipMutation`) that would bypass it.
 - **S3's answer is untrusted.** Only the first `<Code>` is read, and only a word of letters and
   digits; anything else is `code: null`. S3's message (which can quote the policy) is never read or
   shown. The code is looked up in a `Map`, so a code such as `constructor` can't match an object
