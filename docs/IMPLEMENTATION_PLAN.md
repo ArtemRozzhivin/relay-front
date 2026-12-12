@@ -1756,7 +1756,7 @@ the caps and the 10-a-minute bulk limit.
   - **Build:** `model/use-redrive-dead-letters.ts` + `ui/RedriveButton` take the full filter
     `{ type?, errorCode, deadLetteredFrom?, deadLetteredTo? }` and send it unchanged in the dry run
     and every loop call (FAIL-07: "with the current filters"), replacing only `deadLetteredTo` with
-    min(the user's "to", now), fixed at the Retry all click, so the dry run counts exactly what the loop retries; dry run → "Retry {remaining} failed jobs?"; loop
+    min(the user's "to", now − 10 s), fixed at the Retry all click before the dry run, so the dry run counts exactly what the loop retries (the 10 s covers Relay stamping a job dead before its write commits); dry run → "Retry {remaining} failed jobs?"; loop
     while `remaining > 0 && redriven > 0` with `limit: 500, dryRun: false` as JSON number and boolean;
     progress "Retried {n} so far"; `redriven: 0` with `remaining > 0` → stop with the caps-full copy;
     429 → stop, countdown, **Resume** after `Retry-After` (U12); network → stop with the count; every
