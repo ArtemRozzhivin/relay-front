@@ -10,7 +10,7 @@ import {
 	JobResultSummary,
 } from '@/entities/job';
 
-import { Progress, Text } from '@/shared/ui';
+import { FactListSkeleton, Progress, Skeleton, Text } from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config';
 import type { BatchStage, ImportStage } from '../lib';
@@ -42,24 +42,83 @@ export function StageDetail({
 	);
 }
 
+const IMPORT_RESULT_FACTS = 3;
+
+// Sized like the body the import's status will bring, so the stages below stay put when it loads.
+function ImportStagePlaceholder({
+	stage,
+	summaryInvalidRows,
+}: {
+	stage: ImportStage;
+	summaryInvalidRows: number | null;
+}): JSX.Element | null {
+	switch (stage.state) {
+		case 'running':
+			return (
+				<div aria-hidden="true" className="flex flex-col gap-1">
+					<Skeleton className="h-1 w-full" />
+					<Skeleton className="h-4 w-24" />
+				</div>
+			);
+		case 'done':
+			return (
+				<div aria-hidden="true" className="flex flex-col gap-3">
+					<div className="flex flex-col gap-4">
+						<FactListSkeleton count={IMPORT_RESULT_FACTS} />
+						{summaryInvalidRows === 0 ? null : (
+							<Skeleton className="h-5 w-32" />
+						)}
+					</div>
+					{summaryInvalidRows === 0 ? null : <Skeleton className="h-9 w-52" />}
+				</div>
+			);
+		case 'failed':
+			return (
+				<div aria-hidden="true" className="flex flex-col gap-1">
+					<Skeleton className="h-5 w-48" />
+					<Skeleton className="h-5 w-full" />
+					<Skeleton className="h-5 w-2/3" />
+				</div>
+			);
+		case 'cancelled':
+			return <Skeleton aria-hidden="true" className="h-4 w-40" />;
+		default:
+			return null;
+	}
+}
+
 type ImportStageBodyProps = {
 	stage: ImportStage;
 	finishing: boolean;
+	loading: boolean;
+	summaryInvalidRows: number | null;
 };
 
 export function ImportStageBody({
 	stage,
 	finishing,
-}: ImportStageBodyProps): JSX.Element {
+	loading,
+	summaryInvalidRows,
+}: ImportStageBodyProps): JSX.Element | null {
 	const { job } = stage;
-	if (job === null) return <StageDetail detail={stage.detail} />;
+	if (job === null) {
+		return loading ? (
+			<ImportStagePlaceholder
+				stage={stage}
+				summaryInvalidRows={summaryInvalidRows}
+			/>
+		) : (
+			<StageDetail detail={stage.detail} />
+		);
+	}
 
 	return (
 		<>
 			{job.status === 'SUCCEEDED' ? null : <JobProgressBar job={job} />}
 			<FinishingImport finishing={finishing} />
 			<JobErrorMessage job={job} />
-			<JobResultSummary job={job} />
+			{/* Collapsed: up to 10 rows appearing would push the batch stages and their Retry buttons. */}
+			<JobResultSummary job={job} collapseSamples />
 			<DownloadErrorReportButton job={job} className="self-start" />
 		</>
 	);

@@ -34,8 +34,9 @@ workarounds are F4.8.
 - The pipeline page reads `GET /pipelines/:id` (`useGetPipeline`) and the import job
   `GET /jobs/{importJobId}` (`useJob`). The overview's card reads the pipeline found by
   `find-current-pipeline` and the import job from its `GET /jobs?type=import.csv` list.
-- `PipelineStages` takes that `pipeline` and, optionally, that `importJob`; without the import job
-  the import stage reads its status from the pipeline's counts and shows no rows or report.
+- `PipelineStages` takes that `pipeline` and, optionally, that `importJob` and `importJobLoading`;
+  without the import job the import stage reads its status from the pipeline's counts and shows no
+  rows or report, and while it loads, placeholders shaped like what that status will bring.
 
 ## Flow
 
@@ -58,6 +59,13 @@ isn't `pipeline.importJobId` is ignored. Without one, the status comes from
 | `DEAD_LETTERED`                   | Failed    | The reason in plain words, its meaning, the `IMPORT_MOSTLY_INVALID` hint, and `error.message`                        | The hint, else the reason                |
 | `CANCELLED`                       | Cancelled | "Stopped at {n} rows read"                                                                                           | The same                                 |
 | A cancel requested, not yet final | Stopping… | As `RUNNING`                                                                                                         | As `RUNNING`                             |
+
+The sample bad rows sit in a disclosure, closed until the user opens it: up to 10 rows appearing
+when the import job lands would push the batch stages, the summary and the failed batches' Retry
+buttons down. While the import job loads, the card holds placeholders for the body its status (from
+the counts) brings: a bar and a line while it runs; the three facts while it is Done, plus the
+disclosure and the download unless the final pipeline's summary counts no invalid row; a few lines
+when it failed; one when cancelled; nothing while it waits.
 
 **AI enrichment / Images** — from `pipeline.jobs['ai.enrich']` / `['image.process']` through
 `countBatchStage` (`@/entities/pipeline`): total = the sum of the counts; done = `SUCCEEDED +
@@ -215,7 +223,8 @@ counts; it never derives or "corrects" one from another.
 
 | Case                                                                                                       | Expected behavior                                                                                                       | User sees                                                      |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| The import job isn't loaded (yet), or failed to load                                                       | The import stage's status comes from the pipeline's counts                                                              | The badge only: no rows, no samples, no download               |
+| The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The badge, and placeholders where the body will be             |
+| The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | The badge only: no rows, no samples, no download               |
 | The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                  |
 | A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary **Failed** |
 | The import fails before the start's answer is handled (an all-bad file, an idle worker)                    | The answer shows, then a read brings `FAILED` ([`realtime.md`](realtime.md) R8)                                         | Running, then "This pipeline failed"                           |

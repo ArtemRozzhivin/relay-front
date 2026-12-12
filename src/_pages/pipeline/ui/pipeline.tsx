@@ -29,6 +29,7 @@ const NOT_FOUND_MESSAGE = resolveErrorCopy(API_ERROR_CODES.PIPELINE_NOT_FOUND);
 function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 	const {
 		job: importJob,
+		isLoading: importJobLoading,
 		error: importJobError,
 		refetch: refetchImportJob,
 	} = useJob(pipeline.importJobId);
@@ -45,6 +46,7 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 			<PipelineStages
 				pipeline={pipeline}
 				importJob={importJob}
+				importJobLoading={importJobLoading}
 				summaryAction={
 					summaryStepFailed ? <SummaryStepRetry pipeline={pipeline} /> : null
 				}

@@ -64,7 +64,7 @@ export function FactListSkeleton({
 	return (
 		<div className={cn(FACT_GRID_CLASS_NAME, className)}>
 			{Array.from({ length: count }, (_, index) => (
-				<Skeleton key={index} className="h-10" />
+				<Skeleton key={index} className="h-10.5" />
 			))}
 		</div>
 	);

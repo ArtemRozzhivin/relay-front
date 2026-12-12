@@ -23,7 +23,7 @@ import { api, countJobEvent } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import {
 	fakeUuid,
 	FIXTURE_TIMES,
@@ -301,6 +301,37 @@ describe('PipelinePage: the import job — PIPE-01, X-STATE-01', () => {
 			await within(stageItem('Import')).findByText('Imported'),
 		).toBeInTheDocument();
 		expect(screen.queryByRole('alert')).toBeNull();
+	});
+});
+
+describe('PipelinePage: the import job loading', () => {
+	it('WHEN the import job is still loading THEN the Import stage holds placeholders until it lands, and the summary below doesn’t wait for it', async () => {
+		const subject = pipeline({ status: 'COMPLETED' });
+		const importJob = deferred();
+		answerPipeline(() => subject);
+		answerAiJobs([[]]);
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.BY_ID(subject.importJobId)}`,
+				async () => {
+					await importJob.promise;
+					return ok(importOf(subject));
+				},
+			),
+		);
+		renderPage(subject.id);
+
+		await screen.findByRole('heading', { level: 2, name: 'Summary' });
+		const stage = stageItem('Import');
+		expect(
+			stage.querySelectorAll('[aria-hidden="true"] [data-slot="skeleton"]'),
+		).toHaveLength(5);
+		expect(within(stage).queryByText('Imported')).toBeNull();
+
+		importJob.resolve();
+
+		expect(await within(stage).findByText('Imported')).toBeInTheDocument();
+		expect(stage.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
 	});
 });
 
