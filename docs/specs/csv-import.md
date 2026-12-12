@@ -410,7 +410,8 @@ readers hear the shared "You can try again now."
     `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
     these constants (`REQUIRED_CSV_COLUMNS_TEXT`); the screen's copy (`START_IMPORT_COPY`,
     `previewCaption`, `moreColumnsNote`). The slice's index also exports `MAX_FILE_MB` and
-    `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use.
+    `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
+    buttons' names, which the Imports page's Kind column uses.
   - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `renameHeader`,
     `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
     `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.

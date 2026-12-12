@@ -1,5 +1,11 @@
+import type { ImportChoice } from '../model';
 import { MAX_FILE_MB } from './csv-file';
 import { ANOTHER_OF_TODAYS_UPLOADS } from './upload-copy';
+
+export const IMPORT_CHOICE_LABELS = {
+	pipeline: 'Import and enrich',
+	'import-only': 'Import only',
+} as const satisfies Record<ImportChoice, string>;
 
 export const START_IMPORT_COPY = {
 	dropTitle: 'Drop a CSV file here, or choose one',
@@ -8,8 +14,8 @@ export const START_IMPORT_COPY = {
 	checking: 'Checking the file…',
 	previewTitle: 'Preview',
 	noRows: 'The file has a header row but no products under it.',
-	importAndEnrich: 'Import and enrich',
-	importOnly: 'Import only',
+	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,
+	importOnly: IMPORT_CHOICE_LABELS['import-only'],
 	choices:
 		'Import and enrich imports the products, then categorises and tags them with AI and stores their images. Import only imports them.',
 	pipelineRunning:
