@@ -378,6 +378,8 @@ is a plain array and a plain query. Scaffold one with
   `compactParams`, so the first page sends no cursor.
 - The filters (and `limit`) are the query argument, so **each filter set is its
   own cache entry**, and changing a filter starts a new chain without a cursor.
+  A list that wants the largest page sets its `limit` from `API_MAX_PAGE_LIMIT`
+  (`@/shared/config`, 100; Relay answers `400` to more), never a number of its own.
   The API only shape-checks a cursor and would page a foreign one from its
   position, so a cursor never crosses filters.
 - Provide only the list tag the tag contract names, `{ type, id: LIST_TAG_ID }`

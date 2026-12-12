@@ -1,7 +1,9 @@
+import { API_MAX_PAGE_LIMIT } from '@/shared/config';
+
 export const RECENT_ACTIVITY_LIMIT = 20;
 
-// The API's largest page: one request tells a count of up to 100 apart from "more".
-export const FAILED_COUNT_LIMIT = 100;
+// The largest page: one request tells a count up to it apart from "more".
+export const FAILED_COUNT_LIMIT = API_MAX_PAGE_LIMIT;
 
 export const OVERVIEW_COPY = {
 	title: 'Overview',

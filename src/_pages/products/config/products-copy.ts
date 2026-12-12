@@ -1,7 +1,8 @@
+import { API_MAX_PAGE_LIMIT } from '@/shared/config';
 import { formatCount } from '@/shared/lib';
 
-// The API's maximum: a refetch costs one request per loaded page against the route's 300 a minute.
-export const PRODUCTS_PAGE_SIZE = 100;
+// The largest page: a refetch costs one request per loaded page against the route's 300 a minute.
+export const PRODUCTS_PAGE_SIZE = API_MAX_PAGE_LIMIT;
 
 // Links last an hour, so one that fails again within a minute of a refetch is broken, not expired.
 export const IMAGE_EXPIRY_REFETCH_GAP_MS = 60_000;

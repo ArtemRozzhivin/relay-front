@@ -1,5 +1,5 @@
 import { api, LIST_TAG_ID } from '@/shared/api';
-import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
+import { API_MAX_PAGE_LIMIT, API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
@@ -10,9 +10,6 @@ import type {
 import type { Product } from '../model/product';
 
 export type GetProductsArgs = Omit<GetProductsParams, 'cursor'>;
-
-// The API refuses a larger page with a 400.
-const MAX_PRODUCTS_LIMIT = 100;
 
 export const productApi = api.injectEndpoints({
 	endpoints: (build) => ({
@@ -33,7 +30,7 @@ export const productApi = api.injectEndpoints({
 					limit:
 						limit === undefined
 							? undefined
-							: Math.min(limit, MAX_PRODUCTS_LIMIT),
+							: Math.min(limit, API_MAX_PAGE_LIMIT),
 					cursor: pageParam,
 				}),
 			}),
