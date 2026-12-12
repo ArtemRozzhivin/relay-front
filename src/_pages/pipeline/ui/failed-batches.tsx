@@ -9,7 +9,7 @@ import {
 } from '@/widgets/dead-letters-table';
 
 import { JOB_TYPE_LABELS } from '@/entities/job';
-import type { Pipeline } from '@/entities/pipeline';
+import { deadLetteredCount, type Pipeline } from '@/entities/pipeline';
 
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
@@ -105,7 +105,7 @@ export function FailedBatches({
 	const headingId = useId();
 	// Only a stage with dead letters is scanned: the scan costs up to 5 requests a type.
 	const types = FAILED_BATCH_TYPES.filter(
-		(type) => (pipeline.jobs[type]?.DEAD_LETTERED ?? 0) > 0,
+		(type) => deadLetteredCount(pipeline.jobs, type) > 0,
 	);
 
 	if (types.length === 0) return null;

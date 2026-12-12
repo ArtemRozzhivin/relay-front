@@ -7,6 +7,7 @@ import { PipelineStages } from '@/widgets/pipeline-stages';
 import { useJob } from '@/entities/job';
 import {
 	isPipelineFinal,
+	isSummaryStepFailed,
 	type Pipeline,
 	useGetPipeline,
 } from '@/entities/pipeline';
@@ -34,8 +35,6 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 		refetch: refetchImportJob,
 	} = useJob(pipeline.importJobId);
 	const isFinal = isPipelineFinal(pipeline.status);
-	const summaryStepFailed =
-		!isFinal && (pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED ?? 0) > 0;
 
 	return (
 		<>
@@ -48,7 +47,9 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 				importJob={importJob}
 				importJobLoading={importJobLoading}
 				summaryAction={
-					summaryStepFailed ? <SummaryStepRetry pipeline={pipeline} /> : null
+					isSummaryStepFailed(pipeline) ? (
+						<SummaryStepRetry pipeline={pipeline} />
+					) : null
 				}
 			/>
 			{importJobError ? (

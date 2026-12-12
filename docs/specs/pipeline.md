@@ -260,10 +260,10 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
 
 `usePipelineFailedBatches(pipeline, type)` (`src/_pages/pipeline/model`).
 
-- **When:** only for a batch type whose `pipeline.jobs[type].DEAD_LETTERED` is above 0, read
-  directly: `countBatchStage().failed` also counts `CANCELLED` batches, which no dead-letter list
-  holds. A type without dead letters mounts no scan and sends nothing. Any pipeline status: a
-  `RUNNING` pipeline can hold dead letters too.
+- **When:** only for a batch type whose `pipeline.jobs[type].DEAD_LETTERED` is above 0
+  (`deadLetteredCount`): `countBatchStage().failed` also counts `CANCELLED` batches, which no
+  dead-letter list holds. A type without dead letters mounts no scan and sends nothing. Any
+  pipeline status: a `RUNNING` pipeline can hold dead letters too.
 - **What:** `GET /jobs/dead-letters?type=<type>&deadLetteredFrom=<pipeline.createdAt>&limit=100`,
   then the same with each `cursor`. Dead letters come oldest dead first and a batch can't die before
   its pipeline started, so the window starts at the pipeline's `createdAt` (the API's own instant,
@@ -343,7 +343,8 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
     `app/(dashboard)/pipelines/[id]/page.tsx`.
   - `src/widgets/pipeline-stages` — `PipelineStages` (`variant: 'full' | 'compact'`,
     `summaryAction`); `derivePipelineStages` (lib); `useImportQuiet` (model).
-  - From `@/entities/pipeline`: `countBatchStage`, `isPipelineFinal`, `pipelineStatusView`;
+  - From `@/entities/pipeline`: `countBatchStage`, `deadLetteredCount`, `isSummaryStepFailed`
+    (the stage's badge and the page's Retry share it), `isPipelineFinal`, `pipelineStatusView`;
     `refreshUnfinishedPipelines` (R8).
   - From `@/entities/job`: `jobStatusView`, `progressView`, `deadLetterReason`,
     `JobProgressBar`, `JobErrorMessage`, `JobResultSummary`.

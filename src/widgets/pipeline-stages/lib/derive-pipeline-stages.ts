@@ -14,6 +14,7 @@ import {
 	countBatchStage,
 	type FinalPipelineStatus,
 	isPipelineFinal,
+	isSummaryStepFailed,
 	type Pipeline,
 	type PipelineJobCounts,
 	pipelineStatusView,
@@ -269,7 +270,7 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 
 	const finalize = countBatchStage(jobs, 'pipeline.finalize');
 
-	if ((jobs['pipeline.finalize']?.DEAD_LETTERED ?? 0) > 0) {
+	if (isSummaryStepFailed(pipeline)) {
 		return {
 			key: 'summary',
 			title,

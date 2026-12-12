@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 import { type Job, useDeadLetters } from '@/entities/job';
-import type { Pipeline } from '@/entities/pipeline';
+import { deadLetteredCount, type Pipeline } from '@/entities/pipeline';
 
 import type { RelayError } from '@/shared/types';
 
@@ -28,8 +28,7 @@ export function usePipelineFailedBatches(
 	pipeline: Pick<Pipeline, 'id' | 'createdAt' | 'jobs'>,
 	type: FailedBatchType,
 ): UsePipelineFailedBatchesReturn {
-	// Not countBatchStage's failed: that adds CANCELLED batches, which no dead-letter list holds.
-	const expected = pipeline.jobs[type]?.DEAD_LETTERED ?? 0;
+	const expected = deadLetteredCount(pipeline.jobs, type);
 	const { jobs, hasMore, loadMore, isLoading, isFetching, error, refetch } =
 		useDeadLetters(
 			{ type, deadLetteredFrom: pipeline.createdAt },
