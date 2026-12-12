@@ -31,43 +31,54 @@ type CacheAccess = Pick<
 	'dispatch' | 'getState'
 >;
 
-// Bounds the reads a busy account can cause; after them, events refresh the copy as usual.
-const MAX_REREADS = 3;
-
-type Landed = {
+type Read = {
 	pipeline: Pipeline;
 	sentAt: RealtimeCounts;
+};
+
+type Landed = Read & {
 	// Out as the copy was written: the upsert keeps its requestId, so its answer would replace it.
 	readOut: boolean;
 };
 
-// Events name no pipeline, so the ones that land while a read is out refresh no copy of it.
-async function rereadWhileOvertaken(
+async function readAgain(
 	{ dispatch, getState }: CacheAccess,
+	id: string,
+): Promise<Read | null> {
+	const { status } = pipelineApi.endpoints.getPipeline.select(id)(getState());
+	// A read out now began after the copy landed, and RTK miscounts an initiate it skips.
+	if (status === QueryStatus.pending) return null;
+
+	const sentAt = realtimeCounts();
+	const reread = await dispatch(
+		pipelineApi.endpoints.getPipeline.initiate(id, {
+			subscribe: false,
+			forceRefetch: true,
+		}),
+	);
+	return reread.isSuccess ? { pipeline: reread.data, sentAt } : null;
+}
+
+// Events name no pipeline, so those that land while no unfinished copy is cached refresh nothing.
+async function rereadWhileOvertaken(
+	cache: CacheAccess,
 	id: string,
 	{ pipeline, sentAt, readOut }: Landed,
 ): Promise<void> {
-	let latest = pipeline;
-	let since = sentAt;
-	// A forced read's new requestId makes RTK drop that older read's answer.
-	let supersede = readOut;
-	for (let rereads = 0; rereads < MAX_REREADS; rereads += 1) {
-		const overtaken = isPipelineUnfinished(latest) && realtimeMovedSince(since);
-		if (!overtaken && !supersede) return;
-		supersede = false;
-		const { status } = pipelineApi.endpoints.getPipeline.select(id)(getState());
-		// A read out now began after the copy landed, and RTK miscounts an initiate it skips.
-		if (status === QueryStatus.pending) return;
-
-		since = realtimeCounts();
-		const reread = await dispatch(
-			pipelineApi.endpoints.getPipeline.initiate(id, {
-				subscribe: false,
-				forceRefetch: true,
-			}),
-		);
-		if (!reread.isSuccess) return;
-		latest = reread.data;
+	let landed: Read = { pipeline, sentAt };
+	if (readOut) {
+		// A forced read's new requestId makes RTK drop that older read's answer.
+		const forced = await readAgain(cache, id);
+		// An unfinished answer was cached while it was out, so events refreshed it.
+		if (forced === null || isPipelineUnfinished(pipeline)) return;
+		landed = forced;
+	}
+	// Once an unfinished copy is cached, events refresh it, so one read covers the ones it missed.
+	if (
+		isPipelineUnfinished(landed.pipeline) &&
+		realtimeMovedSince(landed.sentAt)
+	) {
+		await readAgain(cache, id);
 	}
 }
 

@@ -229,8 +229,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   invalidates tags. Every `{Job,'LIST'}` invalidation refetches the three lists once each, R8
   refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
   too) refetches all four once ([`docs/specs/realtime.md`](../specs/realtime.md) §1). A first read
-  of the pipeline that job events overtook, and that is still unfinished, is read again, up to 3
-  times ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).
+  of the pipeline that job events overtook, and that is still unfinished, is read again once
+  ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).
   A remount within a minute reads the cache.
 - **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`, and `PAGE_TITLES` for the
   labels, the same names the route files' `metadata.title` and the user menu's Account entry use),

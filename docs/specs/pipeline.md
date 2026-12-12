@@ -139,8 +139,8 @@ counts; it never derives or "corrects" one from another.
 - **Before the first copy** ([`realtime.md`](realtime.md#what-an-answer-or-a-first-read-can-miss)):
   events that land while the start's answer, the page's first read, or the refetch of a final copy
   (a batch retried after the pipeline finished) is out refresh nothing, so when any of them lands
-  unfinished after a job event or a reconnect, the pipeline is read again, up to 3 times while
-  events keep overtaking the reads. A failed read is never read again by events.
+  unfinished after a job event or a reconnect, the pipeline is read again once; R8 refreshes the
+  unfinished copy from then on. A failed read is never read again by events.
 - **A quiet import (R14).** The import reports progress after every 500 rows. After its last
   batch it writes the error report, reads the file again to plan the batches and fans out, with
   no event for a while (`import-csv.handler.ts:164, 255-275`). When a `RUNNING` import's progress

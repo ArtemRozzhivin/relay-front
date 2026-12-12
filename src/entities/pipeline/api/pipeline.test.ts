@@ -217,6 +217,73 @@ describe('startPipeline: job events and the answer', () => {
 		expect(cachedPipeline(store, answered.id)).toStrictEqual(failed);
 		expect(reads).toStrictEqual([answered, failed]);
 	});
+
+	// The read that was out answers first in each; the rest answer in order, the last repeating.
+	function answerAfterAReadOut(id: string, answers: Pipeline[]) {
+		const firstRead = deferred();
+		const reads: Pipeline[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(id)}`, async () => {
+				const answer = answers[Math.min(reads.length, answers.length - 1)];
+				reads.push(answer);
+				if (reads.length === 1) await firstRead.promise;
+				else countJobEvent();
+				return ok(answer);
+			}),
+		);
+		return { reads, releaseFirstRead: firstRead.resolve };
+	}
+
+	it('WHEN a read was out as a final answer landed and events overtook the forced read THEN it is read once more', async () => {
+		const store = makeStore();
+		const done = pipeline({ status: 'COMPLETED_WITH_ERRORS' });
+		const retried: Pipeline = {
+			...done,
+			jobs: { ...done.jobs, 'ai.enrich': { SUCCEEDED: 5, QUEUED: 1 } },
+		};
+		const { reads, releaseFirstRead } = answerAfterAReadOut(done.id, [
+			done,
+			retried,
+			done,
+		]);
+		holdRequests('post', API_ROUTES.PIPELINES.CREATE, {
+			...done,
+			replayed: true,
+		}).release();
+		read(store, done.id);
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		await start(store);
+		await waitFor(() => expect(reads).toHaveLength(3));
+		releaseFirstRead();
+		await settle();
+
+		expect(reads).toStrictEqual([done, retried, done]);
+		expect(cachedPipeline(store, done.id)).toStrictEqual(done);
+	});
+
+	it('WHEN a read was out as an unfinished answer landed THEN events during the forced read add no read', async () => {
+		const store = makeStore();
+		const { running, failed } = runningAndFailed();
+		const { reads, releaseFirstRead } = answerAfterAReadOut(running.id, [
+			failed,
+			running,
+		]);
+		holdRequests('post', API_ROUTES.PIPELINES.CREATE, {
+			...running,
+			replayed: true,
+		}).release();
+		read(store, running.id);
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		await start(store);
+		await waitFor(() => expect(reads).toHaveLength(2));
+		await settle();
+		releaseFirstRead();
+		await settle();
+
+		expect(reads).toHaveLength(2);
+	});
 });
 
 describe('getPipeline: job events and a first read', () => {
@@ -264,16 +331,16 @@ describe('getPipeline: job events and a first read', () => {
 		expect(reads).toHaveLength(1);
 	});
 
-	it('WHEN events land during every read and the pipeline stays unfinished THEN three reads follow the first, no more', async () => {
+	it('WHEN events land during every read and the pipeline stays unfinished THEN one read follows the first, no more', async () => {
 		const store = makeStore();
 		const { running } = runningAndFailed();
 		const reads = answerReads(running.id, [running], countJobEvent);
 
 		read(store, running.id);
-		await waitFor(() => expect(reads).toHaveLength(4));
+		await waitFor(() => expect(reads).toHaveLength(2));
 		await settle();
 
-		expect(reads).toHaveLength(4);
+		expect(reads).toHaveLength(2);
 	});
 
 	it('WHEN the entry already holds a copy THEN events during its refetch add no read', async () => {
