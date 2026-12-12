@@ -8,6 +8,7 @@ import type { Pipeline, PipelineStatus } from '@/entities/pipeline';
 import { api } from '@/shared/api';
 import {
 	apiUrl,
+	expectOffContractAnswer,
 	fail,
 	ok,
 	page,
@@ -145,6 +146,21 @@ describe('useCurrentPipeline', () => {
 			expect(result.current.isRunning).toBe(isRunning);
 		},
 	);
+
+	it("WHEN the pipeline has a status this build doesn't know THEN isRunning is false, as the API blocks a start only on RUNNING", async () => {
+		expectOffContractAnswer('a pipeline status a later API may add');
+		const current = {
+			...pipeline({ status: 'COMPLETED' }),
+			status: 'CANCELLED' as PipelineStatus,
+		};
+		serveImports([importOf(current)]);
+		servePipeline(current);
+
+		const { result } = renderCurrentPipeline();
+
+		await waitFor(() => expect(result.current.pipeline).not.toBeNull());
+		expect(result.current.isRunning).toBe(false);
+	});
 
 	it('WHEN the list or the pipeline is still loading THEN it never reports "no pipeline"', async () => {
 		const running = pipeline();

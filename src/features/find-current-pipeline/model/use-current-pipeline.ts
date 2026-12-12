@@ -1,11 +1,7 @@
 'use client';
 
 import { type GetJobsFilters, type Job, useJobs } from '@/entities/job';
-import {
-	isPipelineFinal,
-	type Pipeline,
-	useGetPipeline,
-} from '@/entities/pipeline';
+import { type Pipeline, useGetPipeline } from '@/entities/pipeline';
 
 import type { RelayError } from '@/shared/types';
 
@@ -32,7 +28,8 @@ export function useCurrentPipeline(): UseCurrentPipelineReturn {
 	return {
 		pipeline,
 		importJob,
-		isRunning: pipeline !== null && !isPipelineFinal(pipeline.status),
+		// The API refuses a second start only while one is RUNNING, so a status this build doesn't know isn't.
+		isRunning: pipeline?.status === 'RUNNING',
 		isLoading: imports.isLoading || current.isLoading,
 		error: imports.error ?? current.error,
 		refetch: () => {
