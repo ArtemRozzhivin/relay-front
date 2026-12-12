@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { type ComponentProps, StrictMode } from 'react';
 import {
 	act,
 	fireEvent,
@@ -25,7 +25,7 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { FailedJobsPage } from './failed-jobs';
 
-const flags = vi.hoisted(() => ({ testJobTypes: true }));
+const flags = vi.hoisted(() => ({ testJobTypes: true, mountAllPanels: false }));
 
 vi.mock('@/shared/config', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@/shared/config')>()),
@@ -33,6 +33,19 @@ vi.mock('@/shared/config', async (importOriginal) => ({
 		return flags.testJobTypes;
 	},
 }));
+
+vi.mock('@/shared/ui', async (importOriginal) => {
+	const original = await importOriginal<typeof import('@/shared/ui')>();
+	return {
+		...original,
+		TabsContent: (props: ComponentProps<typeof original.TabsContent>) => (
+			<original.TabsContent
+				{...props}
+				forceMount={flags.mountAllPanels || undefined}
+			/>
+		),
+	};
+});
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -213,6 +226,7 @@ function deferred() {
 afterEach(() => {
 	process.env.TZ = ORIGINAL_TZ;
 	flags.testJobTypes = true;
+	flags.mountAllPanels = false;
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -528,6 +542,24 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		);
 		expect(screen.getByLabelText('Failed from')).toHaveValue('');
 		expect(screen.getByLabelText('Failed before')).toHaveValue('');
+	});
+
+	it('WHEN every reason panel is mounted at once THEN each lists its own reason, with the other filters', async () => {
+		flags.mountAllPanels = true;
+		answerBulkRetry();
+		const searches = answerDeadLetters();
+
+		renderPage('?type=ai.enrich');
+
+		await waitFor(() =>
+			expect(new Set(searches)).toStrictEqual(
+				new Set([
+					'?errorCode=TERMINAL_FAILURE&type=ai.enrich',
+					'?errorCode=ATTEMPTS_EXHAUSTED&type=ai.enrich',
+					'?errorCode=DELIVERY_ABANDONED&type=ai.enrich',
+				]),
+			),
+		);
 	});
 
 	it('WHEN a tab is picked THEN the URL holds its errorCode and the list is asked for that reason (FAIL-02)', async () => {

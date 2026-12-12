@@ -87,7 +87,7 @@ export function FailedJobsPage(): JSX.Element {
 					{DEAD_LETTER_ERROR_CODES.map((code) => (
 						<TabsContent key={code} value={code}>
 							<ReasonPanel
-								filter={filters.filter}
+								filter={{ ...filters.filter, errorCode: code }}
 								emptyState={emptyState}
 								canRetryAll={!hasDateError}
 								onRedriveFinished={(outcome) =>

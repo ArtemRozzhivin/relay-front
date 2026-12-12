@@ -225,7 +225,7 @@ try again now." as it ends.
 - **Code:** `src/_pages/failed-jobs` composes `DeadLettersTable` and `DeadLettersTableSkeleton`
   (`src/widgets/dead-letters-table`, which renders `RetryJobButton` per row) and `RedriveButton`
   (`src/features/redrive-dead-letters`) per reason tab (Radix `Tabs`; only the chosen tab's panel
-  mounts). The address is read by `useFailedJobsFilters` (`model/use-failed-jobs-filters.ts`,
+  mounts, and each panel's filter carries its own tab's `errorCode`). The address is read by `useFailedJobsFilters` (`model/use-failed-jobs-filters.ts`,
   nuqs: `errorCode` with the default `TERMINAL_FAILURE`, `type` from `pickableJobTypes()`, `from`,
   `to`); the date inputs
   keep a draft in `useDateRangeDraft`; the counts and their 429 wait are `useReasonCounts`. The
