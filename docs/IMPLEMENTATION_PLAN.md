@@ -1745,7 +1745,7 @@ Gate **G4**.
 
 **Goal:** every dead letter grouped by reason; retry one, or re-drive everything that matches within
 the caps and the 10-a-minute bulk limit.
-**Refs:** `docs/relay/domain.md:106-156`, `docs/relay/api.md:432-464`, `docs/relay/screens.md:111-122`
+**Refs:** `docs/relay/domain.md` (dead letters and re-drive), `docs/relay/api.md` § `POST /jobs/retry`, `docs/relay/screens.md` (Failed jobs)
 · FAIL-01..17 · SPEC-05 · PDOC-08
 **Lanes:** F. W4: F5.1 → W5: F5.2. Gate **G5**.
 
