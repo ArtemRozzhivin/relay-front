@@ -591,6 +591,32 @@ describe('useStartImport', () => {
 			expect(resent.idempotencyKey).toBe(first.idempotencyKey);
 		});
 
+		it('WHEN several files are dropped after the submit got no answer THEN none is taken, and Try again still resends the same key while Start stays off', async () => {
+			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+
+			await act(() =>
+				result.current.chooseFiles([csvFile(), csvFile(CSV, 'other.csv')]),
+			);
+			expect(result.current.fileProblem).toBe('Drop one file at a time.');
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'submit',
+				canRetrySubmit: true,
+			});
+			expect(result.current.canStart).toBe(false);
+			expect(result.current.canRetrySubmit).toBe(true);
+			expect(result.current.lastStartUnsure).toBe(false);
+			await act(() => result.current.retrySubmit());
+
+			const [first, resent] = flow.submits();
+			expect(flow.submits()).toHaveLength(2);
+			expect(resent.idempotencyKey).toBe(first.idempotencyKey);
+			expect(result.current.fileProblem).toBeNull();
+		});
+
 		it('WHEN another file is chosen after the submit got no answer THEN Start comes back under a warning that stays until the next run ends', async () => {
 			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
 			const { result } = renderFlow();

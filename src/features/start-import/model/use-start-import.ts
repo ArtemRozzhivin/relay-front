@@ -125,6 +125,7 @@ export function useStartImport(): UseStartImportReturn {
 	const router = useRouter();
 	const [state, setState] = useState<StartImportState>(IDLE);
 	const [lastStartUnsure, setLastStartUnsure] = useState(false);
+	const [isSeveralFilesRefused, setIsSeveralFilesRefused] = useState(false);
 	const { createUploadSlip } = useCreateUploadSlip({
 		handledCodes: HANDLED_CODES,
 	});
@@ -167,10 +168,14 @@ export function useStartImport(): UseStartImportReturn {
 		async (files: readonly File[]): Promise<void> => {
 			if (isInFlight() || files.length === 0) return;
 			const unsure = mayHaveStarted(state) && pending.current !== null;
-			// The same file again would let a new click start what Try again may only resend.
-			if (unsure && files.length === 1 && isSameFile(files[0], state.file)) {
+			// Refused over the doubtful submit, which keeps its resend and key.
+			if (unsure && files.length > 1) {
+				setIsSeveralFilesRefused(true);
 				return;
 			}
+			setIsSeveralFilesRefused(false);
+			// The same file again would let a new click start what Try again may only resend.
+			if (unsure && isSameFile(files[0], state.file)) return;
 			const id = ++check.current;
 			pending.current = null;
 			if (unsure) setLastStartUnsure(true);
@@ -354,6 +359,7 @@ export function useStartImport(): UseStartImportReturn {
 		}
 
 		await runOnce('retry-submit', async () => {
+			setIsSeveralFilesRefused(false);
 			const id = ++run.current;
 			const isCurrent = () => isMounted() && run.current === id;
 			await submit(resend.base, resend.uploadKey, isCurrent);
@@ -362,7 +368,12 @@ export function useStartImport(): UseStartImportReturn {
 
 	return {
 		state,
-		fileProblem: state.status === 'idle' ? problemMessage(state.problem) : null,
+		fileProblem:
+			isSeveralFilesRefused && mayHaveStarted(state)
+				? START_IMPORT_COPY.severalFiles
+				: state.status === 'idle'
+					? problemMessage(state.problem)
+					: null,
 		failure: failureMessage(state, waitSeconds),
 		isWaiting: isBlocked,
 		lastStartUnsure,

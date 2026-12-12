@@ -83,7 +83,8 @@ import** quick action, and **Import your first CSV** on an empty Products page.
   not, the import starts now.
 - **Next:** the pipeline or job page.
 - **Blocked when:** the two start buttons stay off while **Try again** is offered. Choosing the
-  same file again changes nothing. Choosing another file brings the start buttons back, with
+  same file again changes nothing; dropping several files only shows "Drop one file at a time.".
+  Choosing another file brings the start buttons back, with
   "Your last start may have gone through. Check Jobs before you start again." (**Jobs** opens the
   jobs list) until the next start ends.
 
