@@ -14,6 +14,7 @@ import {
 	getRelayError,
 	isCapError,
 	isNotFound,
+	isOutcomeUnknown,
 	rateLimitWait,
 	type RelayQueryError,
 } from './api-error';
@@ -549,5 +550,72 @@ describe('isNotFound', () => {
 
 	it('WHEN there was no answer THEN it is not a not-found', () => {
 		expect(isNotFound({ status: 'FETCH_ERROR', error: 'x' })).toBe(false);
+	});
+});
+
+describe('isOutcomeUnknown', () => {
+	it.each<[string, unknown]>([
+		[
+			'no answer',
+			{ status: 'FETCH_ERROR', error: 'TypeError: Failed to fetch' },
+		],
+		['a timeout', { status: 'TIMEOUT_ERROR', error: 'AbortError' }],
+		[
+			"an answer that is not Relay's (a proxy's 502 page)",
+			{ status: 502, data: '<html>' },
+		],
+		[
+			'an unreadable 200',
+			{
+				status: 'PARSING_ERROR',
+				originalStatus: 200,
+				data: '<',
+				error: 'SyntaxError',
+			},
+		],
+		[
+			'an abort, which may come after the request was sent',
+			{ name: 'AbortError' },
+		],
+		[
+			'a 500 from Relay',
+			relayFail(500, {
+				code: 'INTERNAL_ERROR',
+				message: 'Internal server error',
+			}),
+		],
+		[
+			'a 503 from Relay',
+			relayFail(503, { code: 'SERVICE_UNAVAILABLE', message: 'Unavailable' }),
+		],
+	])('WHEN a request gets %s THEN its outcome is unknown', (_label, error) => {
+		expect(isOutcomeUnknown(error)).toBe(true);
+	});
+
+	it.each<[number, string]>([
+		[400, 'VALIDATION_FAILED'],
+		[401, 'UNAUTHORIZED'],
+		[403, 'FORBIDDEN'],
+		[404, 'UPLOAD_NOT_FOUND'],
+		[409, 'TOO_MANY_RUNNING_PIPELINES'],
+		[422, 'IDEMPOTENCY_KEY_REUSED'],
+		[429, 'TOO_MANY_REQUESTS'],
+	])(
+		'WHEN Relay refuses a request with %i %s THEN it is known to have done nothing',
+		(status, code) => {
+			expect(isOutcomeUnknown(relayFail(status, { code, message: '' }))).toBe(
+				false,
+			);
+		},
+	);
+
+	it('WHEN given a RelayError already read THEN it is judged as is', () => {
+		const aborted = getRelayError({ name: 'AbortError' });
+		const refused = getRelayError(
+			relayFail(400, { code: 'VALIDATION_FAILED', message: 'Bad' }),
+		);
+
+		expect(isOutcomeUnknown(aborted)).toBe(true);
+		expect(isOutcomeUnknown(refused)).toBe(false);
 	});
 });

@@ -832,6 +832,10 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   and after `IDEMPOTENCY_KEY_REUSED` (the entity hook shows its copy; the next
   submit is a new intent). Never make a key per fetch attempt, and never one
   starting with `pipeline:` ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
+  After a failure, `isOutcomeUnknown(error)` (`@/shared/api`) says whether the work may have
+  started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
+  request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a
+  resend keeps the key.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side

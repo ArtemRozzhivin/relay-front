@@ -231,6 +231,20 @@ export function isCapError(e: unknown): boolean {
 	return getRelayError(e).isCap;
 }
 
+// Only Relay's own refusal below 500 comes before the work; a request that may have reached it
+// (no answer, one that isn't Relay's, an abort after sending, a 5xx) may have been applied.
+export function isOutcomeUnknown(e: unknown): boolean {
+	const error = getRelayError(e);
+	switch (error.kind) {
+		case 'api':
+			return (error.status ?? 0) >= HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR;
+		case 'network':
+		case 'unknown':
+		case 'aborted':
+			return true;
+	}
+}
+
 export function rateLimitWait(error: RelayError | null): number | null {
 	if (
 		error?.code !== API_ERROR_CODES.TOO_MANY_REQUESTS ||

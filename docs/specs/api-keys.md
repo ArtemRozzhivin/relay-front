@@ -424,9 +424,9 @@ revokes every key in the system, the admin's own included. What the API does is 
   - `src/entities/api-key` — `getAdminApiKeys` (infinite; `GET /admin/api-keys` with
     `compactParams` of `email`, `status`, `cursor`; provides `{ApiKey,'ADMIN_LIST'}`),
     `revokeAdminApiKeys` (the body as given; invalidates `ADMIN_LIST` and `LIST` after a real
-    revoke that succeeded or whose outcome is unknown, nothing after a dry run or a refusal below
-    500); `isRevokeOutcomeUnknown`; `useGetAdminApiKeys` (skips on `null`), `useRevokeAdminApiKeys`
-    (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
+    revoke that succeeded or whose outcome is unknown, `isOutcomeUnknown` from `@/shared/api`,
+    nothing after a dry run or a refusal below 500); `useGetAdminApiKeys` (skips on `null`),
+    `useRevokeAdminApiKeys` (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
     `model/revoke-admin-api-keys.ts`.
   - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),
     `useAdminRevokeApiKeys` (the run: snapshot, freshness, one request at a time through

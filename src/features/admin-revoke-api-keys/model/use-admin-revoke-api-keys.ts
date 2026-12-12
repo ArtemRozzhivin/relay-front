@@ -2,11 +2,9 @@
 
 import { useCallback, useState } from 'react';
 
-import {
-	isRevokeOutcomeUnknown,
-	useRevokeAdminApiKeys,
-} from '@/entities/api-key';
+import { useRevokeAdminApiKeys } from '@/entities/api-key';
 
+import { isOutcomeUnknown } from '@/shared/api';
 import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
 import type { DistributiveOmit, RelayError } from '@/shared/types';
@@ -182,7 +180,7 @@ export function useAdminRevokeApiKeys({
 						checkedAt: isStale ? current.checkedAt : 0,
 						sending: null,
 						message:
-							!isStale && isRevokeOutcomeUnknown(result.error)
+							!isStale && isOutcomeUnknown(result.error)
 								? ADMIN_REVOKE_COPY.outcomeUnknown
 								: refusal(result.error),
 					});

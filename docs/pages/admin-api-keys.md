@@ -214,8 +214,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   per filter set, providing `{ApiKey,'ADMIN_LIST'}`); `POST /admin/api-keys/revoke` through
   `useRevokeAdminApiKeys`, a dry run first, then the real revoke, which invalidates
   `{ApiKey,'ADMIN_LIST'}` and `{ApiKey,'LIST'}` (the Admin's own keys are among them) when it
-  succeeds and when its outcome is unknown (`isRevokeOutcomeUnknown`: no answer, an unreadable
-  answer or a 5xx), never after a refusal below 500. While the URL email is invalid,
+  succeeds and when its outcome is unknown (`isOutcomeUnknown`: no answer, an unreadable answer,
+  an abort or a 5xx), never after a refusal below 500. While the URL email is invalid,
   `useGetAdminApiKeys(null)` skips the request. The types
   are hand-written in `entities/api-key/model` (the admin routes aren't in the OpenAPI document).
 - **Spec:** [`docs/specs/api-keys.md` → Admin bulk revoke](../specs/api-keys.md#admin-bulk-revoke)
