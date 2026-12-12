@@ -185,7 +185,7 @@ counter shared by every open tab**:
 
 300 a minute is 5 a second for, say, every `GET /jobs/:id` together. Don't poll individual jobs:
 use the socket ([integration.md §2](integration.md#2-realtime)), and refetch lists and pipelines
-on events, debounced.
+on events, batched: at most once a second, and once every n seconds for lists with n pages loaded.
 
 - Login, register and refresh are counted **per address** (no account yet); every other route
   per account, whether it was reached with a session or an API key.
@@ -488,7 +488,9 @@ Answers **202** `{ redriven: number; remaining: number }`. Rate limit: 10 a minu
   `POST /jobs/:id/retry?from=start` one by one).
 - One call re-drives up to `limit`. To clear them all, call again with the same filters — and the
   **same fixed `deadLetteredTo`**, so jobs failing meanwhile don't join — while `remaining > 0`
-  **and the last call's `redriven > 0`**.
+  **and the last call's `redriven > 0`**. Fix that end a few seconds in the past (the dashboard
+  takes 10 s): a job is stamped dead before its write commits, so one stamped just before the end
+  can miss the dry run and join a later call.
 - Capped job types come back only as far as the account has room; the rest stay in `remaining`
   (no 429 here). A call that answers `redriven: 0` with `remaining > 0` means the caps are full:
   stop looping (it would only hit the rate limit) and say the rest can be retried once running jobs
@@ -506,7 +508,8 @@ button only when `status === 'SUCCEEDED'` and `result.invalid > 0`. An import de
 
 The file is `import-errors.csv`, UTF-8 with a byte-order mark, one row per bad row in file order:
 `line,reason,sku,name,price,currency,description,imageUrl`. A cell the seller wrote starting with
-`=`, `+`, `-` or `@` is prefixed with `'` so a spreadsheet shows it rather than runs it.
+`=`, `+`, `-`, `@`, a tab or a carriage return, or with the full-width `＝`, `＋`, `－` or `＠`, is
+prefixed with `'` so a spreadsheet shows it rather than runs it.
 
 ---
 

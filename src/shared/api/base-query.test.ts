@@ -12,21 +12,31 @@ import {
 	REFRESH_RETRY_MS,
 	SESSION_ROUTES,
 } from '@/shared/config';
+import { toast } from '@/shared/ui';
 
-import { job, relayUser, submittedJob } from '@/__tests__/fixtures';
+import { deferred, settle } from '@/__tests__/async';
+import {
+	fakeAccessToken,
+	job,
+	relayUser,
+	submittedJob,
+} from '@/__tests__/fixtures';
 
 import { api } from './api';
 import { getRelayError } from './api-error';
 import { baseQuery } from './base-query';
+import { fetchErrorToastMiddleware } from './fetch-error-middleware';
 import {
 	clearAccessToken,
 	getAccessToken,
+	getSessionGeneration,
 	refreshSession,
 	resetSessionStateForTests,
 	sessionEnded,
 	setAccessToken,
 	withSessionLock,
 } from './session';
+import { toastRequestFailure } from './toast-request-failure';
 
 const API_URL = getPublicApiBaseUrl();
 const APP_ORIGIN = 'http://localhost:3001';
@@ -36,6 +46,16 @@ const HEADER_REQUEST_ID = 'b7e2c1d0-0a9f-4e8d-8c7b-6a5f4e3d2c1b';
 const TOKEN = 'header.payload.signature';
 const OLD_TOKEN = 'old.access.token';
 const NEW_TOKEN = 'new.access.token';
+const ACCOUNT_TOKEN = fakeAccessToken({
+	sub: '0f6b9a2e-6c1d-4e8f-9a0b-1c2d3e4f5a6b',
+});
+const ACCOUNT_TOKEN_RENEWED = fakeAccessToken({
+	sub: '0f6b9a2e-6c1d-4e8f-9a0b-1c2d3e4f5a6b',
+	iat: 1_800_000_000,
+});
+const OTHER_ACCOUNT_TOKEN = fakeAccessToken({
+	sub: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a',
+});
 const JOB_ID = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 const USER = {
 	id: '0f6b9a2e-6c1d-4e8f-9a0b-1c2d3e4f5a6b',
@@ -58,6 +78,33 @@ function fakeApi(
 }
 
 const MOCK_JOB = { type: 'MOCK', payload: { durationMs: 100 } };
+
+const RETRY_ALL_BODY = {
+	errorCode: 'ATTEMPTS_EXHAUSTED',
+	deadLetteredTo: '2026-12-07T09:59:50.000Z',
+	limit: 500,
+	dryRun: false,
+};
+
+const retryAll = (): FetchArgs => ({
+	url: API_ROUTES.JOBS.BULK_RETRY,
+	method: 'POST',
+	body: RETRY_ALL_BODY,
+});
+
+function answerRetryAll(accepted?: string) {
+	const authorizations: (string | null)[] = [];
+	server.use(
+		http.post(`${API_URL}${API_ROUTES.JOBS.BULK_RETRY}`, ({ request }) => {
+			const authorization = request.headers.get('Authorization');
+			authorizations.push(authorization);
+			return authorization === `Bearer ${accepted}`
+				? ok({ redriven: 3, remaining: 0 }, 202)
+				: unauthorized();
+		}),
+	);
+	return authorizations;
+}
 
 const submitMockJob = (): FetchArgs => ({
 	url: API_ROUTES.JOBS.CREATE,
@@ -85,18 +132,6 @@ const unauthorized = () => fail(401, 'UNAUTHORIZED', 'Unauthorized');
 
 const signedIn = (accessToken: string) =>
 	HttpResponse.json({ accessToken, user: USER });
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 function createFakeLocks(): LockManager {
 	const tails = new Map<string, Promise<void>>();
@@ -515,6 +550,87 @@ describe('baseQuery — re-auth on 401 UNAUTHORIZED', () => {
 			`Bearer ${OLD_TOKEN}`,
 			`Bearer ${NEW_TOKEN}`,
 		]);
+	});
+
+	it("WHEN the re-auth refresh brings another account's token THEN the request isn't resent and fails as aborted, with nothing dispatched", async () => {
+		const authorizations = answerRetryAll(OTHER_ACCOUNT_TOKEN);
+		const refresh = serveRefresh(() => signedIn(OTHER_ACCOUNT_TOKEN));
+		const dispatch = vi.fn();
+		setAccessToken(ACCOUNT_TOKEN);
+
+		const result = await baseQuery(retryAll(), fakeApi(dispatch), {});
+
+		expect(refresh.count).toBe(1);
+		expect(authorizations).toStrictEqual([`Bearer ${ACCOUNT_TOKEN}`]);
+		expect(getRelayError(result.error)).toMatchObject({
+			kind: 'aborted',
+			code: 'ABORTED',
+		});
+		expect(getAccessToken()).toBe(OTHER_ACCOUNT_TOKEN);
+		expect(dispatch).not.toHaveBeenCalled();
+	});
+
+	it("WHEN another account's token arrived while the request was out THEN it isn't resent and nothing is refreshed", async () => {
+		const authorizations: (string | null)[] = [];
+		server.use(
+			http.post(`${API_URL}${API_ROUTES.JOBS.BULK_RETRY}`, ({ request }) => {
+				authorizations.push(request.headers.get('Authorization'));
+				setAccessToken(OTHER_ACCOUNT_TOKEN);
+				return unauthorized();
+			}),
+		);
+		const refresh = serveRefresh(() => signedIn('never.used.token'));
+		setAccessToken(ACCOUNT_TOKEN);
+
+		const result = await baseQuery(retryAll(), fakeApi(), {});
+
+		expect(refresh.count).toBe(0);
+		expect(authorizations).toStrictEqual([`Bearer ${ACCOUNT_TOKEN}`]);
+		expect(getRelayError(result.error).kind).toBe('aborted');
+	});
+
+	it('WHEN the re-auth refresh renews the same account THEN the request is resent with the new token', async () => {
+		const authorizations = answerRetryAll(ACCOUNT_TOKEN_RENEWED);
+		serveRefresh(() => signedIn(ACCOUNT_TOKEN_RENEWED));
+		setAccessToken(ACCOUNT_TOKEN);
+		const generation = getSessionGeneration();
+
+		const result = await baseQuery(retryAll(), fakeApi(), {});
+
+		expect(result.error).toBeUndefined();
+		expect(getSessionGeneration()).toBe(generation);
+		expect(authorizations).toStrictEqual([
+			`Bearer ${ACCOUNT_TOKEN}`,
+			`Bearer ${ACCOUNT_TOKEN_RENEWED}`,
+		]);
+	});
+
+	it("WHEN a mutation's re-auth refresh brings another account's token THEN nothing is toasted", async () => {
+		const toastError = vi.spyOn(toast, 'error').mockReturnValue('toast-id');
+		const probeApi = api.injectEndpoints({
+			endpoints: (build) => ({
+				probeRetryAll: build.mutation<unknown, void>({ query: retryAll }),
+			}),
+			overrideExisting: true,
+		});
+		const authorizations = answerRetryAll(OTHER_ACCOUNT_TOKEN);
+		serveRefresh(() => signedIn(OTHER_ACCOUNT_TOKEN));
+		const store = configureStore({
+			reducer: { [api.reducerPath]: api.reducer },
+			middleware: (getDefault) =>
+				getDefault().concat(api.middleware, fetchErrorToastMiddleware),
+		});
+		setAccessToken(ACCOUNT_TOKEN);
+
+		const result = await store.dispatch(
+			probeApi.endpoints.probeRetryAll.initiate(),
+		);
+		const error = getRelayError(result.error);
+		toastRequestFailure(error, { handledCodes: [], toastNetworkFailure: true });
+
+		expect(authorizations).toHaveLength(1);
+		expect(error.kind).toBe('aborted');
+		expect(toastError).not.toHaveBeenCalled();
 	});
 
 	it('WHEN the resend meets 401 again THEN that error is final: no second refresh, still signed in, no sessionEnded', async () => {

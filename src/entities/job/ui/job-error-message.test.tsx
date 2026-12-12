@@ -122,6 +122,49 @@ describe('JobErrorMessage', () => {
 		expect(screen.getByText(message)).toBeInTheDocument();
 	});
 
+	it('WHEN a failed job is shown compact, as in a list row THEN its reason, the hint and error.message show, without the meaning', () => {
+		const message =
+			'57 of the first 100 rows are invalid (line 3: price: Expected a number)';
+		renderWithProviders(
+			<JobErrorMessage
+				variant="compact"
+				job={job({
+					type: 'import.csv',
+					status: 'DEAD_LETTERED',
+					error: jobError('TERMINAL_FAILURE', {
+						message,
+						reason: 'IMPORT_MOSTLY_INVALID',
+					}),
+				})}
+			/>,
+		);
+
+		expect(
+			screen.getByText(DEAD_LETTER_REASON_LABELS.TERMINAL_FAILURE),
+		).toBeInTheDocument();
+		expect(screen.getByText(IMPORT_MOSTLY_INVALID_HINT)).toBeInTheDocument();
+		expect(screen.getByText(message)).toBeInTheDocument();
+		expect(
+			screen.queryByText(DEAD_LETTER_REASON_MEANINGS.TERMINAL_FAILURE),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN a failed job with an unknown code is shown compact THEN the reference is shown and the message is never echoed (AD2)', () => {
+		const failed = job({
+			status: 'DEAD_LETTERED',
+			error: { code: 'WORKER_PANIC' as JobErrorCode, message: RAW_MESSAGE },
+		});
+
+		renderWithProviders(<JobErrorMessage job={failed} variant="compact" />);
+
+		expect(
+			screen.getByText(
+				`Something went wrong. Reference: ${failed.correlationId}`,
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByText(RAW_MESSAGE)).not.toBeInTheDocument();
+	});
+
 	it('WHEN the error code isn’t one this build knows THEN the reference is shown and the message is never echoed (AD2)', () => {
 		const failed = job({
 			status: 'DEAD_LETTERED',

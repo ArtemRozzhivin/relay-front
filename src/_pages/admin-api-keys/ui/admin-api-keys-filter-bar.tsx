@@ -5,8 +5,14 @@ import { type JSX, useId, useState } from 'react';
 import type { AdminApiKeyStatus } from '@/entities/api-key';
 
 import { cn, emailSchema } from '@/shared/lib';
-import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, FilterSelect, Input, Label, Text } from '@/shared/ui';
+import {
+	Button,
+	ClearFiltersButton,
+	FilterSelect,
+	Input,
+	Label,
+	Text,
+} from '@/shared/ui';
 
 import {
 	ADMIN_API_KEY_STATUS_LABELS,
@@ -43,7 +49,6 @@ export function AdminApiKeysFilterBar({
 	onClearFilters,
 	className,
 }: AdminApiKeysFilterBarProps): JSX.Element {
-	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 	const emailId = useId();
 	const emailHintId = useId();
 	const emailErrorId = useId();
@@ -115,15 +120,7 @@ export function AdminApiKeysFilterBar({
 					disabled={disabled}
 				/>
 				{canClear ? (
-					<Button
-						ref={rescueFocus}
-						type="button"
-						variant="outline"
-						disabled={disabled}
-						onClick={onClearFilters}
-					>
-						{ADMIN_API_KEYS_COPY.clearFilters}
-					</Button>
+					<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
 				) : null}
 			</div>
 			<Text id={emailHintId} size="sm" variant="secondary">

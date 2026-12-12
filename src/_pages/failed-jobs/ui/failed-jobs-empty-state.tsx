@@ -3,8 +3,7 @@
 import type { JSX } from 'react';
 import { SearchX } from 'lucide-react';
 
-import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, EmptyState } from '@/shared/ui';
+import { ClearFiltersButton, EmptyState } from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 
@@ -35,23 +34,13 @@ export function NoMatchingFailedJobs({
 	disabled,
 	onClearFilters,
 }: NoMatchingFailedJobsProps): JSX.Element {
-	const rescueFocus = useFocusRescue<HTMLButtonElement>();
-
 	return (
 		<EmptyState
 			icon={SearchX}
 			title={FAILED_JOBS_COPY.noMatchingFailedJobs}
 			description={FAILED_JOBS_COPY.noMatchingFailedJobsDescription}
 			action={
-				<Button
-					ref={rescueFocus}
-					type="button"
-					variant="outline"
-					disabled={disabled}
-					onClick={onClearFilters}
-				>
-					{FAILED_JOBS_COPY.clearFilters}
-				</Button>
+				<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
 			}
 		/>
 	);

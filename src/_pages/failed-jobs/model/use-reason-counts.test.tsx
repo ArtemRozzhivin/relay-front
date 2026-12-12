@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import { useReasonCounts } from './use-reason-counts';
@@ -32,8 +33,6 @@ function answerCounts(limitOf: (errorCode: string) => Limit): string[] {
 const timesAsked = (asked: string[], errorCode: string): number =>
 	asked.filter((code) => code === errorCode).length;
 
-const settle = () => new Promise((done) => setTimeout(done, 50));
-
 // Date alone: a frozen clock holds each wait, and waitFor still polls on a real interval.
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
@@ -55,7 +54,6 @@ describe('useReasonCounts', () => {
 
 		act(() => result.current.refresh('TERMINAL_FAILURE'));
 
-		// The wait resets in an effect after the render that brings the count.
 		await waitFor(() => {
 			expect(result.current.counts.TERMINAL_FAILURE.count).toBe(3);
 			expect(result.current.waitSeconds).toBe(0);
@@ -81,7 +79,7 @@ describe('useReasonCounts', () => {
 		expect(result.current.waitSeconds).toBe(40);
 	});
 
-	it('WHEN the page opens again on a cached 429 and the count is rate limited again THEN the new answer starts its own wait', async () => {
+	it("WHEN the page opens again 30 s into a cached 429's 40 s wait THEN the 10 s left show, and the next 429 starts its own wait", async () => {
 		let limit: Limit = { retryAfter: 40, requestId: 'first-429' };
 		const asked = answerCounts((errorCode) =>
 			errorCode === 'TERMINAL_FAILURE' ? limit : null,
@@ -89,13 +87,14 @@ describe('useReasonCounts', () => {
 		const first = renderHookWithProviders(() => useReasonCounts());
 		await waitFor(() => expect(first.result.current.waitSeconds).toBe(40));
 		first.unmount();
+		vi.setSystemTime(Date.now() + 30_000);
 		limit = { retryAfter: 15, requestId: 'second-429' };
 
 		const { result } = renderHookWithProviders(() => useReasonCounts(), {
 			store: first.store,
 		});
 
-		expect(result.current.waitSeconds).toBe(0);
+		expect(result.current.waitSeconds).toBe(10);
 		await waitFor(() => expect(result.current.waitSeconds).toBe(15));
 		expect(timesAsked(asked, 'TERMINAL_FAILURE')).toBe(2);
 	});

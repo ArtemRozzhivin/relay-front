@@ -116,9 +116,10 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   retries**, **Workers lost it**, [domain.md §2](domain.md#why-it-failed-errorcode-on-a-dead_lettered-job)).
   Counts per tab: `POST /jobs/retry` with that `errorCode` and `dryRun: true`, but that route allows
   only 10 calls a minute, so fetch the counts once on open, not on every change.
-- **Retry** per row; **Retry all matching** with the current filters: dry run → confirm → loop
-  while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed at the
-  moment of the confirm. A call that re-drives nothing means the caps are full: stop and say so.
+- **Retry** per row; **Retry all** with the current filters: dry run → confirm → loop
+  while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed when
+  Retry all is clicked, to 10 s before now at the latest. A call that re-drives nothing means the
+  caps are full: stop and say so.
 - **spec:** `dead-letter-redrive.md` — single and bulk retry, the loop, the caps.
 
 ## Products · `/products` — buildable now

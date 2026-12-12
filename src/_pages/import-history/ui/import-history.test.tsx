@@ -22,6 +22,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { job, type JobFixture, pipeline } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -30,9 +31,6 @@ import { ImportHistoryPage } from './import-history';
 const SECOND_PAGE = 'page-2';
 const MINUTE = 60_000;
 const PIPELINE_ERROR = 'Couldn’t load its pipeline.';
-
-const settle = () =>
-	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
 type Imports = { jobs: Job[]; pipelines: Pipeline[] };
 
@@ -141,7 +139,7 @@ describe('ImportHistoryPage', () => {
 		await waitFor(() =>
 			expect(screen.getAllByText('Completed')).toHaveLength(7),
 		);
-		await settle();
+		await act(settle);
 		expect(searches).toStrictEqual(['?type=import.csv&limit=20']);
 		expect(first.pipelines).toHaveLength(7);
 		expect(sorted(gets)).toStrictEqual(
@@ -163,7 +161,7 @@ describe('ImportHistoryPage', () => {
 		await waitFor(() =>
 			expect(screen.getAllByText('Completed')).toHaveLength(12),
 		);
-		await settle();
+		await act(settle);
 		expect(searches).toStrictEqual([
 			'?type=import.csv&limit=20',
 			`?type=import.csv&limit=20&cursor=${SECOND_PAGE}`,
@@ -194,7 +192,7 @@ describe('ImportHistoryPage', () => {
 		fireEvent(window, new Event('online'));
 		fireEvent.scroll(window, { target: { scrollY: 100_000 } });
 		await act(() => vi.advanceTimersByTimeAsync(10 * MINUTE));
-		await settle();
+		await act(settle);
 
 		expect(searches).toStrictEqual(['?type=import.csv&limit=20']);
 		expect(gets).toHaveLength(7);
@@ -212,7 +210,7 @@ describe('ImportHistoryPage', () => {
 		renderPage();
 
 		expect(await screen.findByText('Completed with errors')).toBeVisible();
-		await settle();
+		await act(settle);
 		const standaloneRow = rowOf(standalone);
 		expect(within(standaloneRow).getByText('Import only')).toBeVisible();
 		expect(within(standaloneRow).getByText('Failed')).toBeVisible();

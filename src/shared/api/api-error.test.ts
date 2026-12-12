@@ -198,6 +198,16 @@ describe('getRelayError — an aborted request', () => {
 	it.each([
 		['what unwrap() rejects with', { name: 'AbortError', message: 'Aborted' }],
 		['a DOMException', new DOMException('Aborted', 'AbortError')],
+		[
+			'what the base query answers for a dropped resend',
+			{
+				status: 'CUSTOM_ERROR',
+				error: 'ABORTED',
+				requestId: null,
+				retryAfterSeconds: null,
+				receivedAt: 1,
+			},
+		],
 	])(
 		"WHEN it is %s THEN kind is 'aborted' with code ABORTED",
 		(_label, error) => {

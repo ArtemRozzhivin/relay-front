@@ -6,4 +6,5 @@ export * from './use-retry-after-wait';
 export * from './use-return-focus';
 export * from './use-now';
 export * from './use-single-flight';
+export * from './use-debounced-callback';
 // plop:hook

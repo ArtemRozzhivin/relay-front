@@ -19,11 +19,16 @@ import {
 } from '@/shared/config';
 import { isRecord, trimmedText } from '@/shared/lib';
 
-import { getRelayError, type RelayQueryError } from './api-error';
+import {
+	CLIENT_ERROR_CODES,
+	getRelayError,
+	type RelayQueryError,
+} from './api-error';
 import { parseRetryAfter } from './retry-after';
 import {
 	endSessionHere,
 	getAccessToken,
+	getSessionGeneration,
 	refreshSession,
 	waitForRefresh,
 } from './session';
@@ -134,6 +139,22 @@ function refreshUnavailable(
 	};
 }
 
+// Read as kind 'aborted', which no hook toasts: the page that sent it belongs to the old session.
+function dropped(
+	meta: FetchBaseQueryMeta | undefined,
+): QueryReturnValue<unknown, RelayQueryError, FetchBaseQueryMeta> {
+	return {
+		error: {
+			status: FETCH_QUERY_ERROR_STATUS.CUSTOM_ERROR,
+			error: CLIENT_ERROR_CODES.ABORTED,
+			requestId: null,
+			retryAfterSeconds: null,
+			receivedAt: Date.now(),
+		},
+		meta,
+	};
+}
+
 export const baseQuery: BaseQueryFn<
 	string | FetchArgs,
 	unknown,
@@ -145,12 +166,15 @@ export const baseQuery: BaseQueryFn<
 	await waitForRefresh();
 
 	const sentWith = getAccessToken();
+	const generation = getSessionGeneration();
 	const first = await send(args, api, extraOptions, sentWith);
 	if (!needsReauth(args, first)) return finish(first);
 
 	const current = getAccessToken();
 	// The session ended while this request was out: refreshing now could sign a signed-out tab back in.
 	if (current === null) return finish(first);
+	// Another session began while it was out (a sign-in, another account): a resend would act as it.
+	if (getSessionGeneration() !== generation) return dropped(first.meta);
 
 	// A refresh settled while this request was out: resend rather than spend the cookie again.
 	if (current !== sentWith) {
@@ -164,6 +188,7 @@ export const baseQuery: BaseQueryFn<
 		return finish(first);
 	}
 	if (outcome === 'unavailable') return refreshUnavailable(first.meta);
+	if (getSessionGeneration() !== generation) return dropped(first.meta);
 
 	// The resend's answer is final: a 401 right after a good refresh isn't the session's fault.
 	return finish(await send(args, api, extraOptions, outcome.accessToken));

@@ -160,8 +160,9 @@ There is **no cancel for a whole pipeline**.
   `relay-api/src/jobs/jobs.schema.ts:201-211`), and the reason is the one filter every tab (or section) has. Ask
   with `dryRun: true` first, show "Retry 42 failed jobs?", then run it, repeating while
   `remaining > 0` and the last call re-drove something. The dry run and every call carry that same
-  filter; only `deadLetteredTo` is replaced, by the moment of the confirm (or the filter's own end,
-  if earlier), fixed then so jobs failing meanwhile don't join. `redriven: 0` with `remaining > 0`
+  filter; only `deadLetteredTo` is replaced, when Retry all is clicked, by the earlier of the
+  filter's own end and 10 s before now (a dead letter can take a few seconds to show up), so the
+  dry run counts what the loop retries. `redriven: 0` with `remaining > 0`
   means the account's caps are full: stop, and say "{remaining} more can be retried once running
   jobs finish".
 

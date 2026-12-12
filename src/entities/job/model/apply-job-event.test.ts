@@ -6,6 +6,7 @@ import { api, type InvalidationTag } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { job, jobError, jobUpdatedEvent } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
@@ -29,8 +30,6 @@ const AT = {
 } as const;
 
 const LIST: InvalidationTag = { type: 'Job', id: 'LIST' };
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 function newStore(): Store {
 	return renderHookWithProviders(() => null).store;

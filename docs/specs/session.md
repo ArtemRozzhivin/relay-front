@@ -149,17 +149,22 @@ The re-auth in the base query (`src/shared/api/base-query.ts`, F1.7):
 1. Before sending, if a refresh is in flight in this tab, wait for it, so the request carries the
    newest token.
 2. An answer with status `401` **and** `error.code === 'UNAUTHORIZED'`:
+   - if the holder is empty by then (the session ended meanwhile), the request fails with its `401`
+     and nothing else happens;
+   - if the session generation moved while it was out (a sign-in, or a token for another account
+     arrived), it is **not** resent: it fails as `kind: 'aborted'`, which no hook toasts. A resend
+     would act as the new session, with a request the old one made (Retry all picks its jobs by
+     filter, so it would re-drive the other account's);
    - if the request went out with a token other than the holder's current one (a refresh settled
      while it was in flight), resend it once with the current token, as in step 3, and **don't**
      refresh: that token is new already;
-   - if the holder is empty by then (the session ended meanwhile), the request fails with its `401`
-     and nothing else happens;
    - otherwise → `refreshSession()`, shared with every other caller in the tab.
-3. **A session** → resend the same request once: same URL, body and headers, `Idempotency-Key`
-   included, with the new Bearer. The resend's answer is final and goes to the caller as it is. A
-   `401 UNAUTHORIZED` on it is an ordinary error of that request: no second refresh, and the user
-   stays signed in (the refresh just succeeded, so the cookie is good, and only the refresh
-   handler's `401` ends a session).
+3. **A session** → if its token is another account's (the generation moved), the request fails as
+   `kind: 'aborted'`, as in step 2, and is not resent. Otherwise resend the same request once: same
+   URL, body and headers, `Idempotency-Key` included, with the new Bearer. The resend's answer is
+   final and goes to the caller as it is. A `401 UNAUTHORIZED` on it is an ordinary error of that
+   request: no second refresh, and the user stays signed in (the refresh just succeeded, so the
+   cookie is good, and only the refresh handler's `401` ends a session).
 4. **`'signed-out'`** → clear the token, dispatch `sessionEnded({ reason: 'expired' })`; the request
    fails.
 5. **`'unavailable'`** → the request fails as a network-kind error ("Can't reach Relay. Check your
@@ -514,7 +519,7 @@ stateDiagram-v2
 - Only a `401` from the refresh handler ends a session. Its `429` and `503` mean "try again
   shortly" (SESSION-17).
 - Re-auth happens only on status `401` with code `UNAUTHORIZED`, at most one refresh and one resend
-  per request; the resend is the same request.
+  per request; the resend is the same request, and only ever under the session that sent it.
 - Sign-out always completes in the browser, whatever the network does, and says when the cookie may
   still be live (`cookieCleared: false`) or other devices weren't signed out (`revoked: false`).
 - Every move to `signed-out` clears the token holder and the API cache before the next screen
@@ -605,6 +610,7 @@ the feature that shows it.
 | The account is deleted                                                                                                               | The next refresh gets `401 INVALID_CREDENTIALS` → `'signed-out'`                                                                                                                                                                                                                                              | "Your session has ended. Please sign in again."                                                    |
 | Several requests in one tab get `401 UNAUTHORIZED` together                                                                          | One refresh. A `401` that arrives while it is in flight shares it; one that arrives after it settled went out with the old token, so it is resent with the current one without a refresh ([§5](#5-a-request-meets-a-401) step 2). Each request is resent once                                                 | Nothing                                                                                            |
 | The resent request gets `401 UNAUTHORIZED` again                                                                                     | No second refresh; that request fails with the API's error; still signed in                                                                                                                                                                                                                                   | That view's error state, with the copy C3 gives `UNAUTHORIZED`                                     |
+| A request meets `401` and the refresh, or one that settled meanwhile, brings another account's token                                 | Not resent: the session generation moved since it was sent, so it fails as `kind: 'aborted'` (no toast). The new token is kept and the cache reset as for any account change                                                                                                                                  | The new account's data only                                                                        |
 | `401 INVALID_CREDENTIALS` on sign-in                                                                                                 | No refresh; the form shows its copy                                                                                                                                                                                                                                                                           | "Email or password is incorrect."                                                                  |
 | Double click on Sign in                                                                                                              | The form ignores presses from the first click until the answer. If two requests still go, each mints a refresh token; the later `Set-Cookie` wins, the other expires or is revoked at the next sign-out                                                                                                       | One sign-in                                                                                        |
 | React Strict Mode, or two gates mounted                                                                                              | One start-up refresh per tab (module guard and the shared promise)                                                                                                                                                                                                                                            | Nothing                                                                                            |

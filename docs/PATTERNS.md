@@ -144,7 +144,7 @@ toast, unless the caller handles that error code itself.
 | A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                                                                                                |
 | A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                                                                                                       |
 | No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                                                                                                     |
-| A request aborted when the session ended: `kind: 'aborted'`                | Nowhere                                                                      | `resetApiState` aborts every running request when the session ends; the page that sent it is gone                                                                               |
+| A request aborted when the session ended: `kind: 'aborted'`                | Nowhere                                                                      | `resetApiState` aborts every running request when the session ends, and the base query drops a re-auth resend once another session began; the page that sent it is gone         |
 
 - **Query hooks never toast.** They return `error: RelayError | null` and
   `refetch`, and the component renders `ErrorState`. A toast would fire again
@@ -1128,7 +1128,7 @@ Focus that falls to `<body>` sends a screen reader back to the top of the page.
 One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 
 - **A control that removes itself once used** (Retry on a row that stops
-  failing, Load more on the last page, Clear filters):
+  failing, Load more on the last page, Clear filters, which `ClearFiltersButton` wires):
   `ref={useFocusRescue<HTMLButtonElement>()}`. When it goes while focused,
   focus lands on the nearest control around it, its own row or section first
   (the one before it, else after), or else on the nearest region left.
@@ -1139,8 +1139,10 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
   and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
   (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
-  while a wait blocks it, and `pending` names the task under way. When its
-  label changes while it holds focus ("Stopping…", "Preparing download…"), a
+  while a wait blocks it, and `pending` names the task under way. `isInFlight()` says so before
+  `pending` renders, and `isMounted()` turns false once the component unmounts or is hidden, so a
+  task still awaiting drops its answer (the bulk flows: Retry all, the admin revoke, the import).
+  When its label changes while it holds focus ("Stopping…", "Preparing download…"), a
   `StatusAnnouncer` mounted with it reads the new label: screen readers don't
   reliably re-read a focused control's new name.
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
@@ -1166,6 +1168,7 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props. Headings carry the app's sizes (`H1` a page title, `H2` a section, `H3` a sub-section), so a call site doesn't set a heading's size.
 - **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs). Don't copy their class strings.
 - **An "Any …" filter** over a fixed set of values is `FilterSelect` (`label`, `anyLabel`, `values`, `labels`, `value`, `onChange` with `null` for "Any"); it holds the sentinel Radix Select needs for "no filter".
+- **Clear filters**, in a filter bar or a no-match empty state, is `ClearFiltersButton` (`onClick`, `disabled`): it carries the copy and the focus rescue for when clearing removes it.
 - **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show.").
 - **A relative time** ("3 minutes ago", the date and time in a tooltip) is `RelativeTime`: it moves on by itself each minute. Text that builds on `formatRelativeTime` elsewhere, such as a row's hidden name, needs `useNow(RELATIVE_TIME_REFRESH_MS)` in its component, or it stays as first rendered. `useNow` runs one timer per interval for every reader.
 - **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled` and ignores its own click while it is set. `Button` styles `aria-disabled` like `disabled`, so the caller adds no class for it.
@@ -1221,6 +1224,7 @@ The harness (C10), all from `@/__tests__/test-utils` unless named:
 | Cross-tab lock                | a fake `navigator.locks` is installed before each jsdom test; `removeLocks()` takes it away (the no-locks path)                                                                                           |
 | The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
 | `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
+| An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                       |
 
 After each test the setup resets the handlers, the token holder, the in-flight refresh, the job
 events kept for a job not yet cached, the socket mock and every `vi.stubGlobal`, so stub globals

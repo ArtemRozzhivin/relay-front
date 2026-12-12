@@ -11,6 +11,7 @@ import {
 } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { deferred, settle } from '@/__tests__/async';
 import { adminViewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -49,14 +50,6 @@ function answerRevoke(
 	};
 }
 
-function deferred() {
-	let release!: () => void;
-	const promise = new Promise<void>((resolve) => {
-		release = resolve;
-	});
-	return { promise, release };
-}
-
 function renderRevoke(target: RevokeTarget) {
 	const user = userEvent.setup();
 	const view = renderWithProviders(<AdminRevokeApiKeys target={target} />, {
@@ -82,8 +75,6 @@ async function openConfirm(
 
 const confirmButton = (dialog: HTMLElement) =>
 	within(dialog).getByRole('button', { name: /^Revoke \d/ });
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 const answerRevoke429 = (retryAfterSeconds: number) =>
 	answerRevoke((body) =>
@@ -364,7 +355,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		const checking = screen.getByRole('button', { name: 'Checking…' });
 		expect(checking).toHaveAttribute('aria-disabled', 'true');
 		expect(checking).toHaveAttribute('aria-busy', 'true');
-		held.release();
+		held.resolve();
 		await screen.findByRole('dialog');
 		expect(revoke.bodies()).toHaveLength(1);
 	});
@@ -383,7 +374,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		expect(checking).toBeEnabled();
 		expect(checking).toHaveFocus();
 		await user.click(checking);
-		held.release();
+		held.resolve();
 		const dialog = await screen.findByRole('dialog');
 		await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -427,7 +418,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		expect(revoking).toHaveAttribute('aria-disabled', 'true');
 		await user.click(revoking);
 		await user.keyboard('{Enter}');
-		held.release();
+		held.resolve();
 		await screen.findByText('Revoked 3 keys of bob@example.com.');
 		expect(revoke.revokes()).toHaveLength(1);
 	});
@@ -453,7 +444,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		});
 		expect(revoking).toBeEnabled();
 		expect(revoking).toHaveFocus();
-		held.release();
+		held.resolve();
 		await within(dialog).findByRole('alert');
 		expect(button).toBeEnabled();
 		expect(button).toHaveFocus();
@@ -477,7 +468,7 @@ describe('AdminRevokeApiKeys: one request per action', () => {
 		expect(
 			within(dialog).getByRole('button', { name: 'Cancel' }),
 		).toBeDisabled();
-		held.release();
+		held.resolve();
 		await screen.findByText('Revoked 3 keys of bob@example.com.');
 	});
 });
@@ -533,7 +524,7 @@ describe('AdminRevokeApiKeys: the count belongs to its filter', () => {
 		await user.click(trigger('Revoke the keys of bob@example.com…'));
 		retarget(ALICE);
 		await act(async () => {
-			held.release();
+			held.resolve();
 			await settle();
 		});
 

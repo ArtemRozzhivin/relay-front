@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { deferred, settle } from '@/__tests__/async';
 import { FakeLockManager } from '@/__tests__/mocks/web-locks';
 
 import {
@@ -9,18 +10,6 @@ import {
 	withSessionLock,
 	withSessionLockOrWithout,
 } from './session-lock';
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 function createFakeLocks() {
 	const tails = new Map<string, Promise<void>>();

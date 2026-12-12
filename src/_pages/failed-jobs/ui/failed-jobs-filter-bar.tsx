@@ -9,30 +9,34 @@ import {
 } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, FilterSelect, Input, Label, Text } from '@/shared/ui';
+import {
+	ClearFiltersButton,
+	FilterSelect,
+	Input,
+	Label,
+	Text,
+} from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
-import type { InstantRange } from '../lib';
-import type { DateInputDraft } from '../model';
+import type { DateEdge, UseDateRangeDraftReturn } from '../model';
 
-type Edge = keyof InstantRange;
-
-const DATE_LABELS: Record<Edge, string> = {
+const DATE_LABELS: Record<DateEdge, string> = {
 	from: FAILED_JOBS_COPY.failedFrom,
 	to: FAILED_JOBS_COPY.failedBefore,
 };
 
-const EDGES: readonly Edge[] = ['from', 'to'];
+const EDGES: readonly DateEdge[] = ['from', 'to'];
 
 type FailedJobsFilterBarProps = {
 	type: JobType | undefined;
-	dates: Record<Edge, DateInputDraft>;
+	dates: UseDateRangeDraftReturn['inputs'];
+	datesKey: UseDateRangeDraftReturn['inputsKey'];
 	isRangeInverted: boolean;
 	canClear: boolean;
 	disabled: boolean;
 	onTypeChange: (type: JobType | null) => void;
-	onDateChange: (edge: Edge, localValue: string, isBadInput: boolean) => void;
+	onDateChange: UseDateRangeDraftReturn['change'];
+	onDateLeave: UseDateRangeDraftReturn['leave'];
 	onClearFilters: () => void;
 	className?: string;
 };
@@ -40,26 +44,27 @@ type FailedJobsFilterBarProps = {
 export function FailedJobsFilterBar({
 	type,
 	dates,
+	datesKey,
 	isRangeInverted,
 	canClear,
 	disabled,
 	onTypeChange,
 	onDateChange,
+	onDateLeave,
 	onClearFilters,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
-	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 	const fromId = useId();
 	const toId = useId();
 	const fromErrorId = useId();
 	const toErrorId = useId();
 	const rangeErrorId = useId();
-	const ids: Record<Edge, { input: string; error: string }> = {
+	const ids: Record<DateEdge, { input: string; error: string }> = {
 		from: { input: fromId, error: fromErrorId },
 		to: { input: toId, error: toErrorId },
 	};
 
-	const dateInput = (edge: Edge): JSX.Element => {
+	const dateInput = (edge: DateEdge): JSX.Element => {
 		const { isIncomplete } = dates[edge];
 		const describedBy = [
 			isIncomplete ? ids[edge].error : null,
@@ -70,6 +75,7 @@ export function FailedJobsFilterBar({
 			<div className="flex flex-col gap-2">
 				<Label htmlFor={ids[edge].input}>{DATE_LABELS[edge]}</Label>
 				<Input
+					key={datesKey}
 					id={ids[edge].input}
 					type="datetime-local"
 					value={dates[edge].value}
@@ -80,6 +86,7 @@ export function FailedJobsFilterBar({
 							event.target.validity.badInput,
 						)
 					}
+					onBlur={() => onDateLeave(edge)}
 					disabled={disabled}
 					aria-invalid={isIncomplete || isRangeInverted || undefined}
 					aria-describedby={
@@ -110,15 +117,7 @@ export function FailedJobsFilterBar({
 				{dateInput('from')}
 				{dateInput('to')}
 				{canClear ? (
-					<Button
-						ref={rescueFocus}
-						type="button"
-						variant="outline"
-						disabled={disabled}
-						onClick={onClearFilters}
-					>
-						{FAILED_JOBS_COPY.clearFilters}
-					</Button>
+					<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
 				) : null}
 			</div>
 			{EDGES.filter((edge) => dates[edge].isIncomplete).map((edge) => (

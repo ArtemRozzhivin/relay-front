@@ -315,26 +315,26 @@ api.md's route list one for one.
 
 ## FAIL: failed jobs + redrive `/failed` (build step 4; spec `dead-letter-redrive.md`)
 
-- **FAIL-01** · Must · `screens.md:113-114`, `api.md:432-442`. `GET /jobs/dead-letters` with **type**, **reason** (`errorCode`) and **date-range** (`deadLetteredFrom`/`deadLetteredTo`) filters held in the URL. Oldest dead first. "Load more".
-- **FAIL-02** · Must · `screens.md:115-116`, `domain.md:106-112`. Grouped by reason as three tabs or sections: **Can't be fixed by retrying** (`TERMINAL_FAILURE`), **Gave up after retries** (`ATTEMPTS_EXHAUSTED`), **Workers lost it** (`DELIVERY_ABANDONED`).
-- **FAIL-03** · Must · `screens.md:117-118`, `api.md:454-455`. Counts per tab come from `POST /jobs/retry { errorCode, dryRun: true }` → `remaining`, fetched **once on open**, not on every change (10 calls a minute). Whether the counts respect the type and date filters is an open question.
-- **FAIL-04** · Must · `api.md:440-442`. Date range: ISO instants **with an offset**, `from < to` (validated in the UI), window `[from, to)` on `finishedAt`. Encode `+` as `%2B` (URLSearchParams).
-- **FAIL-05** · Must · `screens.md:119`, `api.md:424-430`. **Retry** per row (`POST /jobs/:id/retry`), with the JOB-10 error handling.
-- **FAIL-06** · Optional · `api.md:455-456`, `domain.md:146-148`. **Start over** per row for `import.csv` (there's no bulk start over).
-- **FAIL-07** · Must · `screens.md:119-121`, `domain.md:156-156`, `api.md:444-464`. **Retry all matching**, with the current filters:
-  1. Dry run, and show "Retry {remaining} failed jobs?".
-  2. On confirm, fix `deadLetteredTo` at the moment of the confirm.
-  3. Loop `POST /jobs/retry` with the same filters while `remaining > 0` **and** the last call's `redriven > 0`.
-- **FAIL-08** · Must · `domain.md:156-156`, `api.md:461-464`. `redriven: 0` with `remaining > 0` means the caps are full: stop and say "{remaining} more can be retried once running jobs finish." (no 429 here).
-- **FAIL-09** · Must · `api.md:451-452`. At least one of `type`, `errorCode`, `deadLetteredFrom`, `deadLetteredTo` is required, or `400 "At least one filter is required"`. "Retry all" must always send one (the tab's `errorCode` does).
-- **FAIL-10** · Must · `api.md:446`, `api.md:453`. `limit` (1–1000, default 500) and `dryRun` are JSON number and boolean.
-- **FAIL-11** · Must · `api.md:184`, `X-429-01`. `TOO_MANY_REQUESTS` during the counts or the loop → wait copy. Whether the loop resumes after `Retry-After` is an open question.
-- **FAIL-12** · Must · `integration.md:219-221`, `integration.md:182-183`. Live: status changes (a re-driven job leaves the list) invalidate the dead-letter list, debounced. The counts aren't refetched on events.
-- **FAIL-13** · Must (derived) · `domain.md:106-127`. Row content: type, the reason in plain words + `error.message`, attempts, when it failed (relative `finishedAt`), a pipeline link if any, and a link to job details.
+- **FAIL-01** · Must · `screens.md` § Failed jobs, `api.md` § `GET /jobs/dead-letters`. `GET /jobs/dead-letters` with **type**, **reason** (`errorCode`) and **date-range** (`deadLetteredFrom`/`deadLetteredTo`) filters held in the URL. Oldest dead first. "Load more".
+- **FAIL-02** · Must · `screens.md` § Failed jobs, `domain.md` § Why it failed. Grouped by reason as three tabs or sections: **Can't be fixed by retrying** (`TERMINAL_FAILURE`), **Gave up after retries** (`ATTEMPTS_EXHAUSTED`), **Workers lost it** (`DELIVERY_ABANDONED`).
+- **FAIL-03** · Must · `screens.md` § Failed jobs, `api.md` § `POST /jobs/retry`. Counts per tab come from `POST /jobs/retry { errorCode, dryRun: true }` → `remaining`, fetched **once on open**, not on every change (10 calls a minute). Settled (`docs/specs/dead-letter-redrive.md`): the counts ignore the type and date filters, and say so ("by reason; other filters not applied").
+- **FAIL-04** · Must · `api.md` § `GET /jobs/dead-letters`. Date range: ISO instants **with an offset**, `from < to` (validated in the UI), window `[from, to)` on `finishedAt`. Encode `+` as `%2B` (URLSearchParams).
+- **FAIL-05** · Must · `screens.md` § Failed jobs, `api.md` § `POST /jobs/:id/retry`. **Retry** per row (`POST /jobs/:id/retry`), with the JOB-10 error handling.
+- **FAIL-06** · Optional · `api.md` § `POST /jobs/retry`, `domain.md` § Retrying a failed job. **Start over** per row for `import.csv` (there's no bulk start over).
+- **FAIL-07** · Must · `screens.md` § Failed jobs, `domain.md` § Retrying a failed job, `api.md` § `POST /jobs/retry`. **Retry all**, with the current filters:
+  1. On the Retry all click, before the dry run, fix `deadLetteredTo` at the earlier of the filter's own end and 10 s before now (`docs/specs/dead-letter-redrive.md` → Decisions).
+  2. Dry run with that filter, and show "Retry {remaining} failed jobs?".
+  3. Loop `POST /jobs/retry` with the same filters, the same fixed `deadLetteredTo` included, while `remaining > 0` **and** the last call's `redriven > 0`.
+- **FAIL-08** · Must · `domain.md` § Retrying a failed job, `api.md` § `POST /jobs/retry`. `redriven: 0` with `remaining > 0` means the caps are full: stop and say "{remaining} more can be retried once running jobs finish." (no 429 here).
+- **FAIL-09** · Must · `api.md` § `POST /jobs/retry`. At least one of `type`, `errorCode`, `deadLetteredFrom`, `deadLetteredTo` is required, or `400 "At least one filter is required"`. "Retry all" must always send one (the tab's `errorCode` does).
+- **FAIL-10** · Must · `api.md` § `POST /jobs/retry`. `limit` (1–1000, default 500) and `dryRun` are JSON number and boolean.
+- **FAIL-11** · Must · `api.md` § Rate limits and 429, `X-429-01`. `TOO_MANY_REQUESTS` during the counts or the loop → wait copy. Settled (`docs/specs/dead-letter-redrive.md`): the loop never resumes on its own; it stops, and **Resume**, enabled once `Retry-After` has passed, carries it on with the same filter and no new dry run.
+- **FAIL-12** · Must · `integration.md` § Realtime. Live: status changes (a re-driven job leaves the list) invalidate the dead-letter list, batched. The counts aren't refetched on events.
+- **FAIL-13** · Must (derived) · `domain.md` § Why it failed. Row content: type, the reason in plain words + `error.message`, attempts, when it failed (relative `finishedAt`), a pipeline link if any, and a link to job details.
 - **FAIL-14** · Must (derived). Empty state when there are no failed jobs, per tab and overall.
-- **FAIL-15** · Must (derived) · `domain.md:156-156`. While the bulk loop runs: progress ("Retried {n} so far"), controls disabled, and a final result message.
-- **FAIL-16** · Must (derived) · `api.md:440-441`. If the user's filter already has a `deadLetteredTo`, the fixed one is the earlier of that and the confirm time.
-- **FAIL-17** · Must · `api.md:455-456`, `domain.md:312-313`. A bulk re-drive always **resumes**. Retried pipeline batches count against their caps.
+- **FAIL-15** · Must (derived) · `domain.md` § Retrying a failed job. While the bulk loop runs: progress ("Retried {n} so far"), controls disabled, and a final result message.
+- **FAIL-16** · Must (derived) · `api.md` § `POST /jobs/retry`, `docs/specs/dead-letter-redrive.md` → Decisions. If the user's filter already has a `deadLetteredTo`, the fixed one is the earlier of that and 10 s before the Retry all click.
+- **FAIL-17** · Must · `api.md` § `POST /jobs/retry`, `domain.md` § Per-account limits. A bulk re-drive always **resumes**. Retried pipeline batches count against their caps.
 
 ## PROD: products `/products` (build step 5)
 

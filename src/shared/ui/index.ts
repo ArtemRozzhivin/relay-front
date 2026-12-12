@@ -35,4 +35,5 @@ export * from './fact-list';
 export * from './date-time';
 export * from './relative-time';
 export * from './filter-select';
+export * from './clear-filters-button';
 // plop:component

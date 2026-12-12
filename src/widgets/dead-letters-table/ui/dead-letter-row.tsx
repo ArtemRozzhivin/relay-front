@@ -6,41 +6,18 @@ import { RetryJobButton } from '@/features/retry-job';
 
 import {
 	AttemptsLabel,
-	deadLetterReason,
 	type Job,
+	JobErrorMessage,
 	JobTypeLabel,
-	jobTypeLabel,
+	jobTypeNoun,
 } from '@/entities/job';
 
-import { referenceErrorMessage, ROUTING_PATH } from '@/shared/config';
+import { ROUTING_PATH } from '@/shared/config';
 import { formatRelativeTime, RELATIVE_TIME_REFRESH_MS } from '@/shared/lib';
 import { useNow } from '@/shared/lib/hooks';
 import { RelativeTime, TableCell, TableRow, Text, TextLink } from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
-
-function FailureReason({ job }: { job: Job }): JSX.Element | null {
-	const { error } = job;
-	if (error === null) return null;
-
-	const reason = deadLetterReason(job);
-	// Only the dead-letter codes this build knows carry a message written for the owner.
-	if (reason === null) {
-		return <Text>{referenceErrorMessage(job.correlationId)}</Text>;
-	}
-
-	return (
-		<div className="flex flex-col gap-1">
-			<Text className="font-medium">{reason.label}</Text>
-			{reason.hint !== null ? (
-				<Text className="font-medium">{reason.hint}</Text>
-			) : null}
-			<Text variant="secondary" className="break-words whitespace-pre-line">
-				{error.message}
-			</Text>
-		</div>
-	);
-}
 
 type DeadLetterRowProps = {
 	job: Job;
@@ -58,7 +35,7 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 	useNow(RELATIVE_TIME_REFRESH_MS);
 	const failedWhen =
 		job.finishedAt === null ? '' : ` ${formatRelativeTime(job.finishedAt)}`;
-	const rowName = `the ${jobTypeLabel(job.type)} job${failedWhen === '' ? '' : ` that failed${failedWhen}`}`;
+	const rowName = `the ${jobTypeNoun(job.type)}${failedWhen === '' ? '' : ` that failed${failedWhen}`}`;
 
 	return (
 		<TableRow>
@@ -69,7 +46,7 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 				</TextLink>
 			</TableCell>
 			<TableCell className="max-w-md min-w-64 align-top whitespace-normal">
-				<FailureReason job={job} />
+				<JobErrorMessage job={job} variant="compact" />
 			</TableCell>
 			<TableCell className="align-top">
 				<AttemptsLabel job={job} />

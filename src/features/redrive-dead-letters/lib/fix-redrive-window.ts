@@ -29,12 +29,3 @@ export function fixRedriveWindow(
 
 	return { ...filter, deadLetteredTo };
 }
-
-export function redriveFilterKey(filter: RedriveFilter): string {
-	return JSON.stringify([
-		filter.type ?? null,
-		filter.errorCode,
-		filter.deadLetteredFrom ?? null,
-		filter.deadLetteredTo ?? null,
-	]);
-}

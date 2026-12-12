@@ -20,6 +20,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
 
+import { deferred, settle } from '@/__tests__/async';
 import {
 	fakeUuid,
 	FIXTURE_TIMES,
@@ -44,16 +45,6 @@ const MAYBE_FAILED_PIPELINE_WARNING =
 	"If this import's pipeline failed, retrying saves the products but starts no batches. Start a new import instead.";
 
 type Answer = Job | (() => Response | Promise<Response>);
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-
-function deferred() {
-	let release!: () => void;
-	const promise = new Promise<void>((resolve) => {
-		release = resolve;
-	});
-	return { promise, release };
-}
 
 function answerJob(id: string, answer: Answer): string[] {
 	const reads: string[] = [];
@@ -208,7 +199,7 @@ describe('JobDetailsPage: finding the job', () => {
 		renderPage(subject.id);
 
 		expect(await screen.findByRole('status')).toHaveTextContent('Loading job…');
-		held.release();
+		held.resolve();
 		expect(await title('Mock job')).toBeInTheDocument();
 		expect(screen.queryByText('Loading job…')).toBeNull();
 	});
@@ -259,7 +250,7 @@ describe('JobDetailsPage: finding the job', () => {
 
 		expect(await screen.findByText('Loading job…')).toBeInTheDocument();
 		expect(screen.queryByRole('alert')).toBeNull();
-		held.release();
+		held.resolve();
 		expect(await title('Mock job')).toBeInTheDocument();
 	});
 
@@ -468,7 +459,7 @@ describe('JobDetailsPage: actions', () => {
 		expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
 
-		held.release();
+		held.resolve();
 
 		for (const action of ['Retry', 'Start over'] as const) {
 			await user.click(await screen.findByRole('button', { name: action }));
@@ -685,7 +676,7 @@ describe('JobDetailsPage: opened after a submit', () => {
 		);
 		await waitFor(() => expect(submits).toHaveLength(1));
 		store.dispatch(applyJobEvent(jobUpdatedEvent(dead)));
-		submit.release();
+		submit.resolve();
 		await act(async () => {
 			await submitted;
 			await settle();
@@ -697,7 +688,7 @@ describe('JobDetailsPage: opened after a submit', () => {
 		expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
 		expect(fact('Took')).toBeNull();
 
-		read.release();
+		read.resolve();
 		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
 		expect(reads).toHaveLength(1);
 	});

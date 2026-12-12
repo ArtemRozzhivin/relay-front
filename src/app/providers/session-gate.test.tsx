@@ -24,6 +24,7 @@ import {
 	SESSION_ROUTES,
 } from '@/shared/config';
 
+import { deferred } from '@/__tests__/async';
 import {
 	adminViewer,
 	fakeAccessToken,
@@ -49,16 +50,6 @@ const probeApi = api.injectEndpoints({
 		}),
 	}),
 });
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
 
 function answerRefreshes(...answers: Answer[]): number[] {
 	const requestedAt: number[] = [];

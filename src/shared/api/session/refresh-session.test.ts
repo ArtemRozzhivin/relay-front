@@ -9,6 +9,8 @@ import {
 	SESSION_ROUTES,
 } from '@/shared/config';
 
+import { deferred, settle } from '@/__tests__/async';
+
 import {
 	clearAccessToken,
 	getAccessToken,
@@ -32,18 +34,6 @@ const USER = {
 	email: 'seller@example.com',
 	role: 'USER',
 } as const;
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 const signedIn = (accessToken: string) =>
 	HttpResponse.json({ accessToken, user: USER });
