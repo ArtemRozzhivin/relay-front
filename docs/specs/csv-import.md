@@ -139,7 +139,10 @@ There is no separate AI or images switch, and no column mapping on the API side 
 - From the click until the flow ends (slip, upload, submit), leaving the page asks for
   confirmation (`beforeunload`, L22). Leaving the screen inside the app (the component unmounts)
   aborts an upload through its `AbortSignal`, and no later step runs: no upload after a slip that
-  answers late, no submit after an upload, no navigation after a submit that answers late.
+  answers late, no submit after an upload, no navigation after a submit that answers late. The run
+  is over, not paused: a screen React hides and keeps (`<Activity>`, which `cacheComponents` turns
+  on) comes back in `checked` with its file, under the may-have-started warning if a submit was
+  out, or in `idle` after `done`, never stuck in a busy state.
 
 ### 4. Ask for the slip
 
@@ -253,7 +256,7 @@ and `beforeunload` asks before leaving.
 | submitting                        | other refusal                                                                      | failed (submit)                   | copy per code; `IDEMPOTENCY_KEY_REUSED` drops the key                                                                                                                                                                   |
 | failed (submit, `canRetrySubmit`) | Try again                                                                          | submitting                        | the same body and key; no slip, no upload                                                                                                                                                                               |
 | submitting                        | the submit is answered: `202`, or a refusal below `500`                            | —                                 | the may-have-started warning is cleared                                                                                                                                                                                 |
-| any busy state                    | the component unmounts (in-app navigation)                                         | —                                 | the upload is aborted; no later step runs, no navigation                                                                                                                                                                |
+| any busy state                    | the component unmounts (in-app navigation)                                         | —                                 | upload aborted; no later step, no navigation. Hidden, not unmounted: back to `checked` (file kept), with the may-have-started warning if a submit was out; from `done`, to `idle`                                       |
 
 A `TOO_MANY_REQUESTS` with `Retry-After` shows the live countdown while it runs, then nothing: the
 buttons are back. Start and Try again are refused while the countdown runs. The countdown stays on

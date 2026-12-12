@@ -153,7 +153,25 @@ export function useStartImport(): UseStartImportReturn {
 
 	const isBusy = BUSY.has(state.status);
 
-	useEffect(() => () => upload.current?.abort(), []);
+	useEffect(
+		() => () => {
+			upload.current?.abort();
+			// A screen React hides instead of unmounting keeps its state: a run it left mustn't stay busy.
+			if (!isInFlight()) {
+				setState((current) => (current.status === 'done' ? IDLE : current));
+				return;
+			}
+			run.current += 1;
+			if (pending.current !== null) setLastStartUnsure(true);
+			pending.current = null;
+			setState((current) =>
+				'csv' in current
+					? { status: 'checked', file: current.file, csv: current.csv }
+					: IDLE,
+			);
+		},
+		[isInFlight],
+	);
 
 	useEffect(() => {
 		if (!isBusy) return;

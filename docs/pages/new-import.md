@@ -227,6 +227,9 @@ Importing again, word for word:
     category from a hash of the SKU, and each SKU was chosen so that it picks a fitting one
     (accessories for the watch, footwear for the shoes…). Changing a SKU changes its category with
     the fake model.
+  - Leaving the page mid-start ends the start: if the page is ever kept while hidden (Next's
+    `cacheComponents`), it comes back with the file chosen and the start buttons on, under the
+    may-have-started warning when the start had reached Relay.
   - The bucket's CORS rule must name the dashboard's origin (`docs/relay/README.md`); without it
     the upload fails as `network` and nothing is submitted (IMPORT-20).
   - Re-import costs (AD7): the fan-out batches every product not `READY` for its current name,

@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import {
 	act,
 	fireEvent,
@@ -12,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
 import {
 	installNodeFormData,
@@ -457,5 +458,92 @@ describe('StartImport', () => {
 		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 		await waitFor(() => expect(document.activeElement).not.toBe(document.body));
 		upload.resolve();
+	});
+
+	it('WHEN the screen is hidden mid-upload and shown again THEN the run is gone: nothing was submitted and the file can be started again', async () => {
+		const upload = deferred();
+		const sent: string[] = [];
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.UPLOADS.CREATE}`, () => {
+				sent.push('slip');
+				return ok(uploadSlip({ url: BUCKET_URL }));
+			}),
+			http.post(BUCKET_URL, async () => {
+				sent.push('bucket');
+				await upload.promise;
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		const user = userEvent.setup();
+		const { rerender } = renderWithProviders(
+			<Activity mode="visible">
+				<StartImport />
+			</Activity>,
+			{ preloadedState: signedInState() },
+		);
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(importOnlyButton());
+		await screen.findByText('Uploading the file…');
+
+		rerender(
+			<Activity mode="hidden">
+				<StartImport />
+			</Activity>,
+		);
+		upload.resolve();
+		await act(settle);
+		rerender(
+			<Activity mode="visible">
+				<StartImport />
+			</Activity>,
+		);
+
+		expect(screen.queryByText('Uploading the file…')).toBeNull();
+		expect(screen.getByRole('table')).toBeInTheDocument();
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(fileInput()).toBeEnabled();
+		expect(sent).toStrictEqual(['slip', 'bucket']);
+	});
+
+	it('WHEN the screen is hidden while the submit is out and shown again THEN Start is back under the may-have-started warning', async () => {
+		const submit = deferred();
+		answerFlow({
+			pipelines: async () => {
+				await submit.promise;
+				return ok(startedPipeline(), { status: 202 });
+			},
+		});
+		const user = userEvent.setup();
+		const { rerender } = renderWithProviders(
+			<Activity mode="visible">
+				<StartImport />
+			</Activity>,
+			{ preloadedState: signedInState() },
+		);
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(enrichButton());
+		await screen.findByText('Starting the import…');
+
+		rerender(
+			<Activity mode="hidden">
+				<StartImport />
+			</Activity>,
+		);
+		submit.resolve();
+		await act(settle);
+		rerender(
+			<Activity mode="visible">
+				<StartImport />
+			</Activity>,
+		);
+
+		expect(screen.queryByText('Starting the import…')).toBeNull();
+		expect(
+			screen.getByText(/Your last start may have gone through/),
+		).toBeVisible();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(router.push).not.toHaveBeenCalled();
 	});
 });
