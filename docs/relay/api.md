@@ -488,7 +488,9 @@ Answers **202** `{ redriven: number; remaining: number }`. Rate limit: 10 a minu
   `POST /jobs/:id/retry?from=start` one by one).
 - One call re-drives up to `limit`. To clear them all, call again with the same filters — and the
   **same fixed `deadLetteredTo`**, so jobs failing meanwhile don't join — while `remaining > 0`
-  **and the last call's `redriven > 0`**.
+  **and the last call's `redriven > 0`**. Fix that end a few seconds in the past (the dashboard
+  takes 10 s): a job is stamped dead before its write commits, so one stamped just before the end
+  can miss the dry run and join a later call.
 - Capped job types come back only as far as the account has room; the rest stay in `remaining`
   (no 429 here). A call that answers `redriven: 0` with `remaining > 0` means the caps are full:
   stop looping (it would only hit the rate limit) and say the rest can be retried once running jobs
