@@ -26,6 +26,19 @@ export const START_IMPORT_COPY = {
 	lastStartUnsureEnd: 'before you start again.',
 } as const;
 
+export function checkedStatus(
+	fileName: string,
+	isPipelineHeld: boolean,
+): string {
+	return isPipelineHeld
+		? `File checked: ${fileName}. Choose Import only: Import and enrich waits until the running pipeline finishes.`
+		: `File checked: ${fileName}. Choose Import and enrich or Import only.`;
+}
+
+export function chosenFileDescription(fileName: string): string {
+	return `Chosen file: ${fileName}.`;
+}
+
 export function previewCaption(rows: number): string {
 	if (rows === 0) return 'The header row of the file.';
 	return rows === 1

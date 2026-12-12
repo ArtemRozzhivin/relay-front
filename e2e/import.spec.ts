@@ -55,7 +55,9 @@ test.describe('Import', () => {
 	}, testInfo) => {
 		await signIn(page, account);
 		await chooseFile(page, SAMPLE_CSV);
-		await expect(page.getByText('relay-sample-products.csv')).toBeVisible();
+		await expect(
+			page.getByText('relay-sample-products.csv', { exact: true }),
+		).toBeVisible();
 
 		await page.getByRole('button', { name: 'Import and enrich' }).click();
 
@@ -140,7 +142,9 @@ test.describe('Import', () => {
 			mimeType: 'text/csv',
 			buffer: Buffer.from(MOSTLY_INVALID_CSV),
 		});
-		await expect(page.getByText('mostly-invalid.csv')).toBeVisible();
+		await expect(
+			page.getByText('mostly-invalid.csv', { exact: true }),
+		).toBeVisible();
 
 		await page.getByRole('button', { name: 'Import only' }).click();
 

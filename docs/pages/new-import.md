@@ -40,10 +40,12 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 - **Goal:** know the file is one Relay can read, before anything is sent.
 - **Steps:** drop one file on the drop zone, or click it (or reach it with Tab and press Enter or
   Space) and pick a file.
-- **Result:** "Checking the file…", then either the preview or a message under the drop zone
-  saying why the file was refused (below). The preview shows the file's name, the header row and
-  up to the first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. Nothing
-  is sent to Relay for a refused file, so it doesn't use an upload.
+- **Result:** "Checking the file…", then either the preview with "File checked: {file}. Choose
+  Import and enrich or Import only." under the buttons, or a message under the drop zone saying
+  why the file was refused (below). The preview shows the file's name, the header row and up to
+  the first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. Screen readers
+  also hear the drop zone described as "Chosen file: {file}." Nothing is sent to Relay for a
+  refused file, so it doesn't use an upload.
 - **Next:** start the import, or choose another file.
 - **Blocked when:** an import is being started (the drop zone is off until it ends).
 
@@ -58,7 +60,8 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 - **Next:** watch the pipeline on its page.
 - **Blocked when:** a pipeline of the account is already running: the button is off and "A
   pipeline is already running: Import and enrich waits until it finishes. Import only still works."
-  shows under it, with **Open the running pipeline**.
+  shows under it, with **Open the running pipeline**. A checked file then reads "File checked:
+  {file}. Choose Import only: Import and enrich waits until the running pipeline finishes."
 
 ### Import only
 
@@ -149,7 +152,7 @@ Importing again, word for word:
 | Empty             | the page opens                                                  | the drop zone; both start buttons off                                                                                                                                                                                      |
 | Pipeline running  | the account's newest pipeline is running                        | "A pipeline is already running: Import and enrich waits until it finishes. Import only still works." and **Open the running pipeline**, before any file is chosen                                                          |
 | Checking          | a file was chosen                                               | "Checking the file…"                                                                                                                                                                                                       |
-| Checked           | the file passed                                                 | "Preview", the file's name, "The header and the first {n} rows of the file." and the table                                                                                                                                 |
+| Checked           | the file passed                                                 | "Preview", the file's name and the table; under the buttons, "File checked: {file}. Choose Import and enrich or Import only." (for a running pipeline: see Import and enrich)                                              |
 | Checked, no rows  | the file has a header and nothing under it                      | "The file has a header row but no products under it."                                                                                                                                                                      |
 | Refused           | several files dropped                                           | "Drop one file at a time."                                                                                                                                                                                                 |
 | Refused           | the name doesn't end in .csv                                    | "Choose a CSV file: its name must end in .csv."                                                                                                                                                                            |

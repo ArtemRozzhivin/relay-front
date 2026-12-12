@@ -10,7 +10,7 @@ import {
 import { cn } from '@/shared/lib';
 import { Button, Progress, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
-import { START_IMPORT_COPY } from '../config';
+import { checkedStatus, START_IMPORT_COPY } from '../config';
 import {
 	type ImportChoice,
 	type StartImportState,
@@ -24,10 +24,15 @@ type StartImportProps = {
 	className?: string;
 };
 
-function statusLine(state: StartImportState): string | null {
+function statusLine(
+	state: StartImportState,
+	isPipelineHeld: boolean,
+): string | null {
 	switch (state.status) {
 		case 'checking':
 			return START_IMPORT_COPY.checking;
+		case 'checked':
+			return checkedStatus(state.file.name, isPipelineHeld);
 		case 'requesting-slip':
 			return START_IMPORT_COPY.requestingSlip;
 		case 'uploading':
@@ -69,7 +74,7 @@ export function StartImport({
 	const runningHintId = useId();
 	const checked = 'csv' in state ? state : null;
 	const slipRenewed = 'slipRenewed' in state && state.slipRenewed;
-	const status = statusLine(state);
+	const status = statusLine(state, runningPipelineId !== null);
 	const refusedForRunningPipeline =
 		state.status === 'failed' &&
 		state.step === 'submit' &&
@@ -85,6 +90,7 @@ export function StartImport({
 		<div className={cn('flex flex-col gap-6', className)}>
 			<CsvDropZone
 				disabled={isBusy || state.status === 'done'}
+				fileName={'file' in state ? state.file.name : null}
 				problem={fileProblem}
 				onFiles={(files) => void chooseFiles(files)}
 			/>

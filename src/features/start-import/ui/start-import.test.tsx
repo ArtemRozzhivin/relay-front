@@ -111,6 +111,32 @@ describe('StartImport', () => {
 		expect(importOnlyButton()).toBeEnabled();
 	});
 
+	it('WHEN the drop zone is read THEN its title is its name and its hint its description, each read once', () => {
+		renderStartImport();
+
+		expect(fileInput()).toHaveAccessibleName(
+			'Drop a CSV file here, or choose one',
+		);
+		expect(fileInput()).toHaveAccessibleDescription(
+			'One .csv file with a header row, up to 50 MB.',
+		);
+	});
+
+	it('WHEN a file passes the check THEN the status names it and says what to do next, and the file control is described by its name', async () => {
+		const user = userEvent.setup();
+		renderStartImport();
+
+		await user.upload(fileInput(), csvFile());
+
+		const line = await screen.findByText(
+			'File checked: products.csv. Choose Import and enrich or Import only.',
+		);
+		expect(line.closest('[role="status"]')).not.toBeNull();
+		expect(fileInput()).toHaveAccessibleDescription(
+			'One .csv file with a header row, up to 50 MB. Chosen file: products.csv.',
+		);
+	});
+
 	it('WHEN the header has 65 000 empty columns after the required ones THEN at most 24 columns render, with a note for the rest', async () => {
 		const user = userEvent.setup();
 		renderStartImport();
@@ -176,6 +202,11 @@ describe('StartImport', () => {
 		expect(enrichButton()).toHaveAccessibleDescription(
 			/A pipeline is already running/,
 		);
+		expect(
+			screen.getByText(
+				'File checked: products.csv. Choose Import only: Import and enrich waits until the running pipeline finishes.',
+			),
+		).toBeVisible();
 	});
 
 	it('WHEN Start is clicked THEN both choices and the drop zone are off until the flow ends, and it opens the pipeline', async () => {

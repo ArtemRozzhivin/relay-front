@@ -53,7 +53,9 @@ Covers IMPORT-01..20 and X-IDEM-01..04 ([`docs/requirements.md`](../requirements
 ### 1. Check the file
 
 The user drops or picks one file (IMPORT-01): the drop zone is a labelled native file input, so
-Tab reaches it and Enter or Space opens the picker. Dropping several files at once takes none of
+Tab reaches it and Enter or Space opens the picker. The input is named by the zone's title alone
+and described by its hint, then by "Chosen file: {name}." once a file is chosen: its own value is
+cleared after each choice, so that a file can be chosen again, and would say no file is chosen. Dropping several files at once takes none of
 them ("Drop one file at a time."). `checkCsvFile(file)` runs these checks in order and stops at
 the first that fails. No slip is requested for a refused file (IMPORT-02): each slip spends one of
 the day's 20, used or not. A file chosen while another is still being read replaces it: only the
@@ -221,7 +223,7 @@ and `beforeunload` asks before leaving.
 | --------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | idle, checking, checked, failed   | one file chosen or dropped                                                         | checking                          | any pending resend is dropped; a check still running for an earlier file no longer counts. From an ambiguous `failed (submit)`: the same file changes nothing; a different one also raises the may-have-started warning |
 | idle, checking, checked, failed   | several files dropped                                                              | idle (`several-files`)            | "Drop one file at a time."; no request                                                                                                                                                                                  |
-| checking                          | the check passes                                                                   | checked                           | preview shown; Start buttons on                                                                                                                                                                                         |
+| checking                          | the check passes                                                                   | checked                           | preview shown; Start buttons on; the status names the file and the next step; the file input is described as "Chosen file: {name}."                                                                                     |
 | checking                          | the check refuses the file                                                         | idle (problem)                    | the problem's copy under the drop zone; no request                                                                                                                                                                      |
 | checked, failed (not ambiguous)   | Start (Import and enrich or Import only)                                           | requesting-slip                   | a new Idempotency-Key; busy                                                                                                                                                                                             |
 | requesting-slip                   | slip `200`, file within `slip.maxBytes`                                            | uploading (`percent` 0)           | the upload starts at once with that slip                                                                                                                                                                                |
@@ -282,8 +284,10 @@ it appears, not on every tick, and hear "You can try again now." when it ends.
 Shared API copy comes from C3 (`src/shared/config/{error-copy,messages}.ts`); the check and upload
 copy is the feature's own (`src/features/start-import/config/copy.ts`), and so is the screen's
 (`config/start-import-copy.ts`): "Drop one file at a time.", the status lines ("Checking the
-file…", "Getting an upload link…", "Uploading the file…", "Starting the import…", "Import started.
-Opening it…"), the renewed-slip note ("The upload link expired before the upload started, so a new
+file…", "File checked: {file}. Choose Import and enrich or Import only." (while a pipeline runs:
+"File checked: {file}. Choose Import only: Import and enrich waits until the running pipeline
+finishes."), "Getting an upload link…", "Uploading the file…", "Starting the import…", "Import
+started. Opening it…"), the drop zone's "Chosen file: {file}." (read out only), the renewed-slip note ("The upload link expired before the upload started, so a new
 one was used: that's another of today's 20 uploads.") and the running-pipeline hint ("A pipeline
 is already running: Import and enrich waits until it finishes. Import only still works." + "Open
 the running pipeline"), the may-have-started warning ("Your last start may have gone through.
