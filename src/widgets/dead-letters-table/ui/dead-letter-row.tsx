@@ -9,7 +9,7 @@ import {
 	type Job,
 	JobErrorMessage,
 	JobTypeLabel,
-	jobTypeLabel,
+	jobTypeNoun,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
@@ -35,7 +35,7 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 	useNow(RELATIVE_TIME_REFRESH_MS);
 	const failedWhen =
 		job.finishedAt === null ? '' : ` ${formatRelativeTime(job.finishedAt)}`;
-	const rowName = `the ${jobTypeLabel(job.type)} job${failedWhen === '' ? '' : ` that failed${failedWhen}`}`;
+	const rowName = `the ${jobTypeNoun(job.type)}${failedWhen === '' ? '' : ` that failed${failedWhen}`}`;
 
 	return (
 		<TableRow>

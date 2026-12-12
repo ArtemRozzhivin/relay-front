@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { JobType } from '../model/job-type';
-import { isKnownJobType, jobTypeLabel } from './job-type-label';
+import { isKnownJobType, jobTypeLabel, jobTypeNoun } from './job-type-label';
 
 describe('jobTypeLabel', () => {
 	it('WHEN the type is known THEN it is known and reads its label', () => {
@@ -14,6 +14,19 @@ describe('jobTypeLabel', () => {
 		(type) => {
 			expect(isKnownJobType(type as JobType)).toBe(false);
 			expect(jobTypeLabel(type as JobType)).toBe(type);
+		},
+	);
+});
+
+describe('jobTypeNoun', () => {
+	it.each([
+		['import.csv', 'Import job'],
+		['MOCK', 'Mock job'],
+		['video.render', 'video.render job'],
+	])(
+		'WHEN the type is %s THEN it is named "%s", with "job" once',
+		(type, noun) => {
+			expect(jobTypeNoun(type as JobType)).toBe(noun);
 		},
 	);
 });

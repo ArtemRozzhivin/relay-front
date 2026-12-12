@@ -181,6 +181,20 @@ describe('DeadLettersTable: rows', () => {
 		).toBeInTheDocument();
 	});
 
+	it('WHEN a mock job failed THEN its Retry names it as a job once', () => {
+		const mock = deadBatch({ type: 'MOCK', pipelineId: null });
+
+		renderWithProviders(
+			<DeadLettersTable items={[mock]} emptyState={NOTHING_FAILED} />,
+		);
+
+		expect(
+			screen.getByRole('button', {
+				name: 'Retry the Mock job that failed 5 minutes ago',
+			}),
+		).toBeInTheDocument();
+	});
+
 	it('WHEN an import failed as mostly invalid rows THEN the row says it is probably the wrong file', () => {
 		const wrongFile = deadImport({
 			error: jobError('TERMINAL_FAILURE', {

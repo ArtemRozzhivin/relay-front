@@ -9,7 +9,7 @@ import {
 	JobStatusBadge,
 	jobStatusView,
 	JobTypeLabel,
-	jobTypeLabel,
+	jobTypeNoun,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
@@ -88,7 +88,7 @@ export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 						>
 							{VIEW_PIPELINE}
 							<span className="sr-only">
-								{` for the ${jobTypeLabel(job.type)} job created ${formatRelativeTime(job.createdAt)}`}
+								{` for the ${jobTypeNoun(job.type)} created ${formatRelativeTime(job.createdAt)}`}
 							</span>
 						</TextLink>
 					</Text>
