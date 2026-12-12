@@ -139,6 +139,25 @@ describe('StartImport', () => {
 		);
 	});
 
+	it('WHEN a file is previewed THEN it has one Preview landmark under a level-2 heading, and no cell keeps text in a tooltip only', async () => {
+		const user = userEvent.setup();
+		renderStartImport();
+
+		await user.upload(fileInput(), csvFile());
+
+		await screen.findByRole('table');
+		expect(screen.getAllByRole('region', { name: 'Preview' })).toHaveLength(1);
+		expect(
+			screen.getByRole('heading', { level: 2, name: 'Preview' }),
+		).toBeInTheDocument();
+		for (const cell of [
+			...screen.getAllByRole('columnheader'),
+			...screen.getAllByRole('cell'),
+		]) {
+			expect(cell).not.toHaveAttribute('title');
+		}
+	});
+
 	it('WHEN the header has 65 000 empty columns after the required ones THEN at most 24 columns render, with a note for the rest', async () => {
 		const user = userEvent.setup();
 		renderStartImport();

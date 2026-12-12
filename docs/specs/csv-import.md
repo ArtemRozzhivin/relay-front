@@ -96,8 +96,9 @@ as text.
   accepts when the four required names come first. The parser keeps the first 256 cells of a
   record (`MAX_PREVIEW_CELLS`) and only counts the rest (`header.columns`), so a required column
   past the 256th is reported missing. The preview draws at most 24 columns (`PREVIEW_COLUMNS`),
-  then "+ {N} more columns"; long header and body cells are cut with an ellipsis, the whole text
-  in their tooltip.
+  then "+ {N} more columns"; long header and body cells wrap at 240 px and show their whole text.
+  The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
+  landmark, under the "Preview" heading (H2).
 
 ### 2. Choose
 
