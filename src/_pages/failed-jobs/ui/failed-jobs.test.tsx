@@ -261,6 +261,31 @@ describe('FailedJobsPage: counts per reason', () => {
 		}
 	});
 
+	it('WHEN a count is on its way THEN its tab already holds the badge, with a spinner in it, which screen readers skip', async () => {
+		const held = deferred();
+		answerBulkRetry({
+			count: (errorCode) => async () => {
+				await held.promise;
+				return ok(
+					{ redriven: 0, remaining: COUNTS[errorCode] },
+					{ status: 202 },
+				);
+			},
+		});
+		answerDeadLetters();
+
+		renderPage();
+
+		const badge = tab('TERMINAL_FAILURE').querySelector('[data-slot="badge"]');
+		expect(badge?.querySelector('svg')).toBeInTheDocument();
+		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
+		held.release();
+		await countsShown();
+		expect(tab('TERMINAL_FAILURE').querySelector('[data-slot="badge"]')).toBe(
+			badge,
+		);
+	});
+
 	it('WHEN the tab, the type and the dates change THEN no dry run is sent again (FAIL-03)', async () => {
 		const { counts } = answerBulkRetry();
 		const searches = answerDeadLetters();
@@ -414,9 +439,7 @@ describe('FailedJobsPage: counts per reason', () => {
 			'Too many requests — try again in 40 s.',
 		);
 		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
-		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
-			/^Can't be fixed by retrying$/,
-		);
+		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(error).not.toHaveBeenCalled();
 
@@ -466,7 +489,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(counts).toHaveLength(6);
 	});
 
-	it('WHEN a count fails on the server THEN the counts say so with the reference, and that tab shows no number', async () => {
+	it('WHEN a count fails on the server THEN the counts say so with the reference, and that tab shows a dash for its number, which screen readers skip', async () => {
 		answerBulkRetry({
 			count: (errorCode) =>
 				errorCode === 'DELIVERY_ABANDONED'
@@ -481,7 +504,12 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(alert).toHaveTextContent(/^Couldn't load the counts\. /);
 		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
 		await screen.findByRole('tab', { name: `${TAB.TERMINAL_FAILURE} 2` });
-		expect(tab('DELIVERY_ABANDONED')).toHaveTextContent(/^Workers lost it$/);
+		expect(tab('DELIVERY_ABANDONED')).toHaveAccessibleName(
+			TAB.DELIVERY_ABANDONED,
+		);
+		expect(tab('DELIVERY_ABANDONED')).toHaveTextContent(
+			`${TAB.DELIVERY_ABANDONED} –`,
+		);
 		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 	});
 
@@ -502,9 +530,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		);
 		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
-			/^Can't be fixed by retrying$/,
-		);
+		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
 		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 	});
 
