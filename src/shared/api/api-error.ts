@@ -172,6 +172,12 @@ export function getRelayError(e: unknown): RelayError {
 	if (!isRecord(e)) return unknownError(null, null, null);
 	// What unwrap() rejects with once resetApiState has aborted the request.
 	if (e.name === 'AbortError') return abortedError();
+	if (
+		e.status === FETCH_QUERY_ERROR_STATUS.CUSTOM_ERROR &&
+		e.error === CLIENT_ERROR_CODES.ABORTED
+	) {
+		return abortedError();
+	}
 
 	const { status } = e;
 
