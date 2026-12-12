@@ -8,6 +8,7 @@ import {
 	DeadLettersTableSkeleton,
 } from '@/widgets/dead-letters-table';
 
+import { JOB_TYPE_LABELS } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { rateLimitWait } from '@/shared/api';
@@ -15,7 +16,6 @@ import { ROUTING_PATH } from '@/shared/config';
 import { ErrorState, H2, H3, Text } from '@/shared/ui';
 
 import {
-	BATCH_GROUP_TITLES,
 	BATCH_TABLE_LABELS,
 	batchesFoundOf,
 	FAILED_BATCH_TYPES,
@@ -69,7 +69,7 @@ function FailedBatchGroup({
 
 	return (
 		<section aria-labelledby={headingId} className="flex flex-col gap-3">
-			<H3 id={headingId}>{BATCH_GROUP_TITLES[type]}</H3>
+			<H3 id={headingId}>{JOB_TYPE_LABELS[type]}</H3>
 			{isWaiting ? (
 				<DeadLettersTableSkeleton showPipelineLink={false} />
 			) : errorState !== null && batches.length === 0 ? (

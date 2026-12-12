@@ -1,10 +1,6 @@
 export const PIPELINE_STAGES_COPY = {
 	listLabel: 'Pipeline stages',
-	waiting: 'Waiting',
-	running: 'Running',
-	done: 'Done',
 	doneWithErrors: 'Done with errors',
-	failed: 'Failed',
 	nothingToDo: 'Nothing to do',
 	notStarted: 'Not started',
 	waitingForImport: 'Waiting for the import',

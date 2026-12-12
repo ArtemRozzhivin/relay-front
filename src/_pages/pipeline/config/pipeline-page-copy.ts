@@ -11,7 +11,6 @@ export const PIPELINE_PAGE_COPY = {
 	created: 'Created',
 	finished: 'Finished',
 	reference: 'Reference',
-	importJob: 'Import',
 	viewImportJob: 'View import job',
 	stages: 'Stages',
 	importJobError: "Couldn't load the import job.",
@@ -22,9 +21,6 @@ export const PIPELINE_PAGE_COPY = {
 	summary: 'Summary',
 	summaryNote: 'Products are counted only from batches that succeeded.',
 	summaryImportMissing: "The import didn't succeed, so nothing was imported.",
-	rows: 'Rows read',
-	imported: 'Imported',
-	invalid: 'Invalid rows',
 	batches: 'Batches',
 	failedBatchCount: 'Failed batches',
 	enriched: 'Products enriched',
@@ -47,11 +43,6 @@ export const PIPELINE_PAGE_COPY = {
 	summaryStepError: "Couldn't look up the failed summary step.",
 	failedJobsLink: 'Failed jobs',
 } as const;
-
-export const BATCH_GROUP_TITLES: Record<BatchType, string> = {
-	'ai.enrich': 'AI enrichment',
-	'image.process': 'Images',
-};
 
 export const BATCH_TABLE_LABELS: Record<BatchType, string> = {
 	'ai.enrich': 'Failed AI enrichment batches',
