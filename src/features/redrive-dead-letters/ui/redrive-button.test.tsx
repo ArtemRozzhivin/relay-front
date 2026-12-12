@@ -8,6 +8,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { deferred, settle } from '@/__tests__/async';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import type { RedriveFilter } from '../model';
@@ -52,16 +53,6 @@ function answerRedrive(dryRun: Answer, loop: Answer[] = []) {
 	);
 	return { dryRuns, loops, searches };
 }
-
-function deferred() {
-	let release!: () => void;
-	const promise = new Promise<void>((resolve) => {
-		release = resolve;
-	});
-	return { promise, release };
-}
-
-const settle = () => new Promise((done) => setTimeout(done, 50));
 
 const rateLimited = (seconds: number) => () =>
 	fail(429, 'TOO_MANY_REQUESTS', 'ThrottlerException: Too Many Requests', {
@@ -183,7 +174,7 @@ describe('RedriveButton: the dry run and the confirm', () => {
 		const checking = screen.getByRole('button', { name: 'Checking…' });
 		expect(checking).toHaveAttribute('aria-disabled', 'true');
 		expect(checking).toHaveAttribute('aria-busy', 'true');
-		held.release();
+		held.resolve();
 		await screen.findByRole('dialog');
 		expect(dryRuns).toHaveLength(1);
 	});
@@ -375,7 +366,7 @@ describe('RedriveButton: the loop', () => {
 		const running = screen.getByRole('button', { name: 'Retrying…' });
 		expect(running).toHaveAttribute('aria-disabled', 'true');
 		expect(running).toHaveAttribute('aria-busy', 'true');
-		held.release();
+		held.resolve();
 		expect(await screen.findByText('Retried 600 failed jobs.')).toBe(status);
 		expect(screen.queryByText('Retried 500 so far')).not.toBeInTheDocument();
 	});
@@ -399,7 +390,7 @@ describe('RedriveButton: the loop', () => {
 		const checking = screen.getByRole('button', { name: 'Checking…' });
 		expect(checking).toBeEnabled();
 		expect(checking).toHaveFocus();
-		counted.release();
+		counted.resolve();
 		await user.click(
 			await screen.findByRole('button', { name: 'Start retrying' }),
 		);
@@ -407,7 +398,7 @@ describe('RedriveButton: the loop', () => {
 		await waitFor(() =>
 			expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveFocus(),
 		);
-		looped.release();
+		looped.resolve();
 		await waitFor(() =>
 			expect(screen.getByRole('button', { name: 'Retry all' })).toHaveFocus(),
 		);
@@ -557,7 +548,7 @@ describe('RedriveButton: the loop', () => {
 		await confirmAll(user);
 		await waitFor(() => expect(loops).toHaveLength(1));
 		unmount();
-		held.release();
+		held.resolve();
 		await settle();
 
 		expect(loops).toHaveLength(1);
@@ -605,7 +596,7 @@ describe('RedriveButton: the loop', () => {
 
 		await user.keyboard('{Enter}');
 		expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveFocus();
-		held.release();
+		held.resolve();
 
 		await screen.findByText('Retried 900 failed jobs.');
 		expect(screen.getByRole('button', { name: 'Retry all' })).toHaveFocus();
@@ -632,7 +623,7 @@ describe('RedriveButton: the loop', () => {
 		await waitFor(() => expect(loops).toHaveLength(1));
 
 		rerender(host('hidden'));
-		held.release();
+		held.resolve();
 		await settle();
 		rerender(host('visible'));
 
@@ -661,7 +652,7 @@ describe('RedriveButton: the loop', () => {
 		await screen.findByRole('button', { name: 'Checking…' });
 
 		rerender(host('hidden'));
-		held.release();
+		held.resolve();
 		await settle();
 		rerender(host('visible'));
 
@@ -885,7 +876,7 @@ describe('RedriveButton: onRunningChange', () => {
 			expect(onRunningChange).toHaveBeenCalledExactlyOnceWith(true),
 		);
 
-		held.release();
+		held.resolve();
 		await screen.findByText('Retried 600 failed jobs.');
 		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);
 	});
@@ -936,7 +927,7 @@ describe('RedriveButton: onRunningChange', () => {
 		);
 
 		unmount();
-		held.release();
+		held.resolve();
 		await settle();
 
 		expect(onRunningChange.mock.calls).toStrictEqual([[true], [false]]);

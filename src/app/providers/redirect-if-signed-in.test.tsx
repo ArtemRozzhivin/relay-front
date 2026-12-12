@@ -7,6 +7,7 @@ import { initialSessionState, signedIn } from '@/entities/session';
 import { server, sessionUrl } from '@/shared/api/msw';
 import { ROUTING_PATH, SESSION_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { signedInAnswer, viewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -44,8 +45,6 @@ function countRefreshes() {
 	);
 	return calls;
 }
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 afterEach(() => {
 	router.replace.mockReset();

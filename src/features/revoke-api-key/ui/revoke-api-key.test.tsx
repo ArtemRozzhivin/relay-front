@@ -14,6 +14,7 @@ import {
 } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { settle } from '@/__tests__/async';
 import { apiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -78,8 +79,6 @@ async function openConfirm(user: UserEvent): Promise<HTMLElement> {
 	);
 	return screen.getByRole('dialog', { name: 'Revoke this API key?' });
 }
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 afterEach(() => {
 	vi.restoreAllMocks();

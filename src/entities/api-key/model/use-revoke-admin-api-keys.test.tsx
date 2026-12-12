@@ -7,6 +7,7 @@ import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
+import { settle } from '@/__tests__/async';
 import { adminApiKey, apiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
@@ -66,8 +67,6 @@ async function send(
 	});
 	return outcome;
 }
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 const REFUSAL_CODES = ['VALIDATION_FAILED', 'FORBIDDEN', 'TOO_MANY_REQUESTS'];
 

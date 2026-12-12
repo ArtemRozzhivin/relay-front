@@ -49,6 +49,8 @@ import { API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiSuccessResponse, Page, SignedIn } from '@/shared/types';
 import { Button, useModal } from '@/shared/ui';
 
+import { deferred } from '@/__tests__/async';
+
 import {
 	adminApiKey,
 	apiKey,
@@ -89,16 +91,6 @@ const probeApi = api.injectEndpoints({
 		}),
 	}),
 });
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
 
 afterEach(() => {
 	vi.restoreAllMocks();

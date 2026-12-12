@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import { useReasonCounts } from './use-reason-counts';
@@ -31,8 +32,6 @@ function answerCounts(limitOf: (errorCode: string) => Limit): string[] {
 
 const timesAsked = (asked: string[], errorCode: string): number =>
 	asked.filter((code) => code === errorCode).length;
-
-const settle = () => new Promise((done) => setTimeout(done, 50));
 
 // Date alone: a frozen clock holds each wait, and waitFor still polls on a real interval.
 beforeEach(() => {

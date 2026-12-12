@@ -14,6 +14,7 @@ import {
 } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { deferred, settle } from '@/__tests__/async';
 import {
 	fakeAccessToken,
 	job,
@@ -131,18 +132,6 @@ const unauthorized = () => fail(401, 'UNAUTHORIZED', 'Unauthorized');
 
 const signedIn = (accessToken: string) =>
 	HttpResponse.json({ accessToken, user: USER });
-
-type Deferred = { promise: Promise<void>; resolve: () => void };
-
-function deferred(): Deferred {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 function createFakeLocks(): LockManager {
 	const tails = new Map<string, Promise<void>>();

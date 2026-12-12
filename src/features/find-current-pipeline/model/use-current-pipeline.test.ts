@@ -16,6 +16,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { deferred } from '@/__tests__/async';
 import { job, pipeline } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -54,14 +55,6 @@ function importOf(run: Pipeline | null): Job {
 		status: 'SUCCEEDED',
 		pipelineId: run?.id ?? null,
 	});
-}
-
-function gate(): { wait: Promise<void>; open: () => void } {
-	let open!: () => void;
-	const wait = new Promise<void>((resolve) => {
-		open = resolve;
-	});
-	return { wait, open };
 }
 
 function renderCurrentPipeline() {
@@ -155,9 +148,9 @@ describe('useCurrentPipeline', () => {
 
 	it('WHEN the list or the pipeline is still loading THEN it never reports "no pipeline"', async () => {
 		const running = pipeline();
-		const list = gate();
+		const list = deferred();
 		serve(API_ROUTES.JOBS.LIST, async () => {
-			await list.wait;
+			await list.promise;
 			return ok(page([importOf(running)]));
 		});
 		servePipeline(running);
@@ -170,7 +163,7 @@ describe('useCurrentPipeline', () => {
 			isLoading: true,
 			error: null,
 		});
-		list.open();
+		list.resolve();
 		await waitFor(() => expect(result.current.pipeline).toStrictEqual(running));
 		const unknown = renders.filter((render) => render.pipeline === null);
 		expect(unknown.length).toBeGreaterThan(0);
@@ -184,9 +177,9 @@ describe('useCurrentPipeline', () => {
 		];
 		serveImports([importOf(finished)], [importOf(started), importOf(finished)]);
 		servePipeline(finished);
-		const answer = gate();
+		const answer = deferred();
 		serve(API_ROUTES.PIPELINES.BY_ID(started.id), async () => {
-			await answer.wait;
+			await answer.promise;
 			return ok(started);
 		});
 		const { result, store } = renderCurrentPipeline();
@@ -198,7 +191,7 @@ describe('useCurrentPipeline', () => {
 
 		await waitFor(() => expect(result.current.isLoading).toBe(true));
 		expect(result.current).toMatchObject({ pipeline: null, isRunning: false });
-		answer.open();
+		answer.resolve();
 		await waitFor(() => expect(result.current.pipeline).toStrictEqual(started));
 		expect(result.current.isRunning).toBe(true);
 	});

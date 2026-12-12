@@ -20,6 +20,7 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { deferred, settle } from '@/__tests__/async';
 import { job, jobError } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -199,17 +200,6 @@ function rowOf(subject: Job): HTMLElement {
 	return row;
 }
 
-const settle = () =>
-	act(() => new Promise<void>((done) => setTimeout(done, 50)));
-
-function deferred() {
-	let release!: () => void;
-	const promise = new Promise<void>((resolve) => {
-		release = resolve;
-	});
-	return { promise, release };
-}
-
 afterEach(() => {
 	process.env.TZ = ORIGINAL_TZ;
 	flags.testJobTypes = true;
@@ -224,7 +214,7 @@ describe('FailedJobsPage: counts per reason', () => {
 
 		renderPage();
 		await countsShown();
-		await settle();
+		await act(settle);
 
 		expect(
 			screen.getAllByRole('tab').map((trigger) => trigger.textContent),
@@ -257,7 +247,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		await pickType(user, 'Images');
 		setDate('Failed from', '2026-12-01T10:00');
 		await waitFor(() => expect(searches.at(-1)).toMatch(/deadLetteredFrom=/));
-		await settle();
+		await act(settle);
 
 		expect(counts).toHaveLength(3);
 	});
@@ -277,7 +267,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		).toBeInTheDocument();
 		act(() => vi.advanceTimersByTime(60_000));
 		vi.useRealTimers();
-		await settle();
+		await act(settle);
 		expect(counts).toHaveLength(3);
 
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -287,7 +277,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		renderPage('', { store: first.store });
 
 		await countsShown();
-		await settle();
+		await act(settle);
 		expect(counts).toHaveLength(6);
 	});
 
@@ -374,7 +364,7 @@ describe('FailedJobsPage: counts per reason', () => {
 
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
 		await countsShown();
-		await settle();
+		await act(settle);
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
 		expect(refreshCounts()).toBeEnabled();
 		expect(counts).toHaveLength(6);
@@ -436,7 +426,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		});
 
 		await waitFor(() => expect(searches).toHaveLength(2));
-		await settle();
+		await act(settle);
 		expect(counts).toHaveLength(3);
 	});
 });
@@ -590,7 +580,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 			);
 		}
 		expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
-		await settle();
+		await act(settle);
 		expect(searches).toHaveLength(1);
 		expect(onUrlUpdate.mock.calls).toHaveLength(updates);
 
@@ -636,7 +626,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 				'aria-invalid',
 			);
 			expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
-			await settle();
+			await act(settle);
 			expect(onUrlUpdate.mock.calls).toHaveLength(updates);
 			expect(searches).toHaveLength(1);
 
@@ -864,7 +854,7 @@ describe('FailedJobsPage: the list', () => {
 		release();
 
 		await waitFor(() => expect(cursors()).toHaveLength(1));
-		await settle();
+		await act(settle);
 		expect(cursors()).toHaveLength(1);
 	});
 
@@ -1012,7 +1002,7 @@ describe('FailedJobsPage: retrying', () => {
 		).toBeDisabled();
 		expect(refreshCounts()).toBeDisabled();
 
-		held.release();
+		held.resolve();
 
 		expect(
 			await screen.findByText('Retried 1,200 failed jobs.'),
@@ -1022,7 +1012,7 @@ describe('FailedJobsPage: retrying', () => {
 		expect(screen.getByLabelText('Failed from')).toBeEnabled();
 		await waitFor(() => expect(counts).toHaveLength(4));
 		await waitFor(() => expect(refreshCounts()).toBeEnabled());
-		await settle();
+		await act(settle);
 		expect(counts).toHaveLength(4);
 		expect(counts[3]).toStrictEqual({
 			errorCode: 'ATTEMPTS_EXHAUSTED',

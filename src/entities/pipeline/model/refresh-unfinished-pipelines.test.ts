@@ -6,6 +6,7 @@ import { api } from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { job, jobUpdatedEvent, pipeline } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -44,8 +45,6 @@ async function mountPipelines(pipelines: Pipeline[]) {
 	}
 	return { store, gets };
 }
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('refreshUnfinishedPipelines', () => {
 	it('WHEN a cached pipeline is RUNNING THEN any event returns its tag', async () => {

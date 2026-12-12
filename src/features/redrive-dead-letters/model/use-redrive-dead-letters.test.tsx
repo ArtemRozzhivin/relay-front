@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { deferred, settle } from '@/__tests__/async';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import type { RedriveFilter } from './redrive-filter';
@@ -42,8 +43,6 @@ function answerRedrive(
 const answered = (redriven: number, remaining: number) => () =>
 	ok({ redriven, remaining }, { status: 202 });
 
-const settle = () => new Promise((done) => setTimeout(done, 50));
-
 function renderRedrive(filter: RedriveFilter = TAB) {
 	return renderHookWithProviders(() => useRedriveDeadLetters({ filter }));
 }
@@ -75,13 +74,10 @@ describe('useRedriveDeadLetters', () => {
 	});
 
 	it('WHEN start is called while the loop runs THEN nothing more is sent', async () => {
-		let release!: () => void;
-		const held = new Promise<void>((resolve) => {
-			release = resolve;
-		});
+		const held = deferred();
 		const { dryRuns, loops } = answerRedrive(4, [
 			async () => {
-				await held;
+				await held.promise;
 				return ok({ redriven: 4, remaining: 0 }, { status: 202 });
 			},
 		]);
@@ -94,7 +90,7 @@ describe('useRedriveDeadLetters', () => {
 		});
 		expect(result.current.view).toMatchObject({ phase: 'running' });
 		await act(() => result.current.start());
-		release();
+		held.resolve();
 		await act(() => running);
 
 		expect(dryRuns).toHaveLength(1);

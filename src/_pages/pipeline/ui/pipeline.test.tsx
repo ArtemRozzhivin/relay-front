@@ -23,6 +23,7 @@ import { api, countJobEvent } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import {
 	fakeUuid,
 	FIXTURE_TIMES,
@@ -43,9 +44,6 @@ const NEWER = '2026-12-02T09:00:00.000Z';
 const OLDER = '2026-11-30T09:00:00.000Z';
 const OTHER_PIPELINE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const NOT_FOUND = "This pipeline doesn't exist, or isn't yours.";
-
-const settle = () =>
-	act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
 const cursorFor = (pageNumber: number) => `page-${pageNumber}`;
 
@@ -203,7 +201,7 @@ describe('PipelinePage: not found — PIPE-12, X-VAL-03', () => {
 			screen.getByRole('heading', { level: 1, name: 'Pipeline not found' }),
 		).toBeInTheDocument();
 		expect(screen.getByText(NOT_FOUND)).toBeInTheDocument();
-		await settle();
+		await act(settle);
 		expect(gets).toStrictEqual([]);
 	});
 
@@ -425,7 +423,7 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 		const aiSearches = answerAiJobs([[]]);
 
 		await renderLoaded(subject);
-		await settle();
+		await act(settle);
 
 		expect(screen.queryByRole('region', { name: 'Summary' })).toBeNull();
 		expect(screen.queryByText('Finished')).toBeNull();
@@ -499,7 +497,7 @@ describe('PipelinePage: a FAILED pipeline — PIPE-07, U13', () => {
 		expect(
 			screen.queryByRole('button', { name: /retry|start over|cancel/i }),
 		).toBeNull();
-		await settle();
+		await act(settle);
 		expect(deadSearches).toStrictEqual([]);
 	});
 
@@ -619,7 +617,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 		answerAiJobs([[aiBatch(null, OLDER)]]);
 
 		await renderLoaded(subject);
-		await settle();
+		await act(settle);
 
 		expect(deadSearches).toStrictEqual([]);
 		expect(
@@ -658,7 +656,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 				within(table).getAllByRole('button', { name: /^Retry the / }),
 			).toHaveLength(2),
 		);
-		await settle();
+		await act(settle);
 
 		expect(
 			within(table)
@@ -711,7 +709,7 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 				/Found 0 of 1 failed batch among the failures the page scanned/,
 			),
 		).toBeInTheDocument();
-		await settle();
+		await act(settle);
 		expect(deadSearches).toHaveLength(5);
 		expect(screen.getByRole('link', { name: 'Failed jobs' })).toHaveAttribute(
 			'href',
@@ -790,7 +788,7 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		const summary = await screen.findByRole('region', { name: 'Summary' });
 		expect(await within(summary).findByText('$0.0024')).toBeInTheDocument();
 		expect(within(summary).getByText('AI cost (estimate)')).toBeInTheDocument();
-		await settle();
+		await act(settle);
 		expect(aiSearches).toHaveLength(2);
 		for (const params of aiSearches) {
 			expect(params.get('type')).toBe('ai.enrich');
@@ -813,7 +811,7 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		expect(
 			await within(summary).findByText(/The AI cost isn't shown/),
 		).toBeInTheDocument();
-		await settle();
+		await act(settle);
 		expect(aiSearches).toHaveLength(3);
 		expect(within(summary).queryByText('AI cost (estimate)')).toBeNull();
 		expect(within(summary).queryByText(/\$/)).toBeNull();
@@ -824,7 +822,7 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		answerAiJobs([[aiBatch(subject.id, NEWER, 0), aiBatch(null, OLDER, 0.3)]]);
 
 		await renderLoaded(subject);
-		await settle();
+		await act(settle);
 
 		const summary = screen.getByRole('region', { name: 'Summary' });
 		expect(within(summary).queryByText('AI cost (estimate)')).toBeNull();

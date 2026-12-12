@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { settle } from '@/__tests__/async';
+
 import {
 	broadcastSignedOut,
 	resetSessionChannelForTests,
 	subscribeSignedOutBroadcast,
 } from './session-channel';
-
-const settle = () => new Promise<void>((done) => setTimeout(done, 20));
 
 const otherTabs: BroadcastChannel[] = [];
 
