@@ -386,7 +386,7 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                              |
 | `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                              |
 | `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, once             |
-| `startPipeline`                                           | —                                           | `{Job,'LIST'}`; upserts `getPipeline`, then reads it if the counts moved, at most twice        |
+| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts and re-reads `getPipeline`       |
 | `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                              |
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`. The secret lives only in the mutation result                |
@@ -400,8 +400,12 @@ list holding that job, and `GET /jobs` has one 300-a-minute counter shared by ev
 (`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`;
 [`api.md`, "Rate limits and 429"](../relay/api.md#rate-limits-and-429))._
 
-Mutation invalidations apply only on success: a refused submit, cancel or retry invalidates nothing,
-since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list page.
+Mutation invalidations apply only on success: a refused submit, cancel, retry or start invalidates
+nothing, since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list
+page. One refusal is the exception: a start refused with `TOO_MANY_RUNNING_PIPELINES` invalidates
+`{Job,'LIST'}`. New import offers Import and enrich only while its lookup finds no running pipeline,
+so that refusal names one the lookup's list missed (another tab or a script started it, and its
+events haven't refreshed the list yet); the refetch finds it, and the refusal shows its link.
 
 ### The batcher and its windows
 

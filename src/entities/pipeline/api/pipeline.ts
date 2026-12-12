@@ -6,12 +6,13 @@ import {
 import {
 	api,
 	type baseQuery,
+	getRelayError,
 	LIST_TAG_ID,
 	type RealtimeCounts,
 	realtimeCounts,
 	realtimeMovedSince,
 } from '@/shared/api';
-import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
+import { API_ERROR_CODES, API_ROUTES, HTTP_METHODS } from '@/shared/config';
 
 import { isPipelineUnfinished } from '../lib/is-pipeline-unfinished';
 import type { GetPipelineResponse } from '../model/get-pipeline';
@@ -30,6 +31,8 @@ type CacheAccess = Pick<
 	>[1],
 	'dispatch' | 'getState'
 >;
+
+const JOB_LIST_TAG = { type: 'Job', id: LIST_TAG_ID } as const;
 
 type Read = {
 	pipeline: Pipeline;
@@ -119,7 +122,12 @@ export const pipelineApi = api.injectEndpoints({
 				body,
 			}),
 			transformResponse: (response: StartPipelineResponse) => response.data,
-			invalidatesTags: [{ type: 'Job', id: LIST_TAG_ID }],
+			// Start is offered only while this tab's lists show no running pipeline: their refetch finds the one refused for.
+			invalidatesTags: (result, error) =>
+				result !== undefined ||
+				getRelayError(error).code === API_ERROR_CODES.TOO_MANY_RUNNING_PIPELINES
+					? [JOB_LIST_TAG]
+					: [],
 			async onQueryStarted(_args, lifecycle) {
 				const { dispatch, getState, queryFulfilled } = lifecycle;
 				const sentAt = realtimeCounts();
