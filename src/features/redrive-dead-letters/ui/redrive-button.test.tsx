@@ -203,11 +203,66 @@ describe('RedriveButton: the dry run and the confirm', () => {
 		expect(dryRuns).toHaveLength(1);
 	});
 
-	it('WHEN the page passes disabled THEN Retry all is disabled', () => {
+	it('WHEN the page passes disabled THEN Retry all is aria-disabled and a press sends nothing', async () => {
+		const user = userEvent.setup();
+		const { dryRuns } = answerRedrive({ redriven: 0, remaining: 3 });
 		renderWithProviders(<RedriveButton filter={TAB} disabled />);
+		const retryAll = screen.getByRole('button', { name: 'Retry all' });
 
-		expect(screen.getByRole('button', { name: 'Retry all' })).toBeDisabled();
+		await user.click(retryAll);
+		await settle();
+
+		expect(retryAll).toHaveAttribute('aria-disabled', 'true');
+		expect(retryAll).toHaveFocus();
+		expect(dryRuns).toHaveLength(0);
 	});
+
+	it('WHEN the page disables Retry all while it holds focus, as when a run empties the list THEN it keeps focus', async () => {
+		const user = userEvent.setup();
+		answerRedrive({ redriven: 0, remaining: 1 }, [
+			{ redriven: 1, remaining: 0 },
+		]);
+		const { rerender } = renderWithProviders(<RedriveButton filter={TAB} />);
+		await confirmAll(user);
+		await screen.findByText('Retried 1 failed job.');
+		const retryAll = screen.getByRole('button', { name: 'Retry all' });
+		await waitFor(() => expect(retryAll).toHaveFocus());
+
+		rerender(<RedriveButton filter={TAB} disabled />);
+
+		expect(retryAll).not.toBeDisabled();
+		expect(retryAll).toHaveAttribute('aria-disabled', 'true');
+		expect(retryAll).toHaveFocus();
+	});
+
+	it.each([
+		[
+			'Escape',
+			(user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}'),
+		],
+		[
+			'Back',
+			(user: ReturnType<typeof userEvent.setup>) =>
+				user.click(screen.getByRole('button', { name: 'Back' })),
+		],
+	])(
+		'WHEN the dialog is closed with %s THEN focus is back on Retry all',
+		async (_how, close) => {
+			const user = userEvent.setup();
+			answerRedrive({ redriven: 0, remaining: 3 });
+			renderWithProviders(<RedriveButton filter={TAB} />);
+			screen.getByRole('button', { name: 'Retry all' }).focus();
+
+			await user.keyboard('{Enter}');
+			await screen.findByRole('dialog');
+			await close(user);
+
+			await waitFor(() =>
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+			);
+			expect(screen.getByRole('button', { name: 'Retry all' })).toHaveFocus();
+		},
+	);
 
 	it('WHEN the filter changes while the dialog is open THEN the dialog closes and nothing is retried', async () => {
 		const user = userEvent.setup();
@@ -509,7 +564,7 @@ describe('RedriveButton: the loop', () => {
 		expect(loops).toHaveLength(1);
 	});
 
-	it('WHEN Resume is double-clicked and its call fails at once THEN one call is sent, and Resume is a new button each time', async () => {
+	it('WHEN Resume is double-clicked and its call fails at once THEN one call is sent, and it is the same button, still focused', async () => {
 		const user = userEvent.setup();
 		const { loops } = answerRedrive({ redriven: 0, remaining: 900 }, [
 			{ redriven: 500, remaining: 400 },
@@ -526,7 +581,35 @@ describe('RedriveButton: the loop', () => {
 		await settle();
 
 		expect(loops).toHaveLength(3);
-		expect(screen.getByRole('button', { name: 'Resume' })).not.toBe(resume);
+		expect(screen.getByRole('button', { name: 'Resume' })).toBe(resume);
+		expect(resume).toHaveFocus();
+	});
+
+	it('WHEN the loop stops and Resume is pressed THEN the button keeps focus as it turns Resume, Retrying… and Retry all', async () => {
+		const user = userEvent.setup();
+		const held = deferred();
+		answerRedrive({ redriven: 0, remaining: 900 }, [
+			{ redriven: 500, remaining: 400 },
+			() => HttpResponse.error(),
+			async () => {
+				await held.promise;
+				return ok({ redriven: 400, remaining: 0 }, { status: 202 });
+			},
+		]);
+		renderWithProviders(<RedriveButton filter={TAB} />);
+		await confirmAll(user);
+
+		await screen.findByText('Stopped. Retried 500 so far.');
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus(),
+		);
+
+		await user.keyboard('{Enter}');
+		expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveFocus();
+		held.release();
+
+		await screen.findByText('Retried 900 failed jobs.');
+		expect(screen.getByRole('button', { name: 'Retry all' })).toHaveFocus();
 	});
 
 	it('WHEN the button is hidden mid-loop and shown again THEN the run is stopped with Resume, and the page is not locked', async () => {
@@ -638,10 +721,9 @@ describe('RedriveButton: rate limits', () => {
 		expect(screen.getByRole('status')).toHaveTextContent(
 			'Stopped. Retried 500 so far.',
 		);
-		expect(screen.getByRole('button', { name: 'Resume' })).toHaveAttribute(
-			'aria-disabled',
-			'true',
-		);
+		const resume = screen.getByRole('button', { name: 'Resume' });
+		expect(resume).toHaveAttribute('aria-disabled', 'true');
+		await waitFor(() => expect(resume).toHaveFocus());
 		expect(error).not.toHaveBeenCalled();
 
 		act(() => vi.advanceTimersByTime(29_000));

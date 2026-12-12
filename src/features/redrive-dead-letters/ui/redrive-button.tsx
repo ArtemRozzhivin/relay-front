@@ -51,6 +51,7 @@ function statusMessage(view: RedriveView): string | null {
 function actionLabel(view: RedriveView): string {
 	if (view.phase === 'counting') return REDRIVE_COPY.checking;
 	if (view.phase === 'running') return REDRIVE_COPY.retrying;
+	if (view.phase === 'stopped') return REDRIVE_COPY.resume;
 	return REDRIVE_COPY.retryAll;
 }
 
@@ -90,39 +91,24 @@ export function RedriveButton({
 	}, [isRunning]);
 
 	const isWaiting = waitSeconds > 0;
-	// aria-disabled, not disabled, while busy: focus stays on it, so its dialog can give it back.
-	const isBusy = isWaiting || isSending;
+	const isUnavailable = disabled || isWaiting || isSending;
 
-	// A fast answer can change the phase between the two clicks of a double click: the second
-	// click is ignored, and the keys keep a phase change from reusing the button under the pointer.
+	// One element for Retry all and Resume, aria-disabled rather than disabled: it keeps focus
+	// through every phase, and a run that empties the list doesn't drop it to the body.
 	return (
 		<div className={cn('flex flex-col items-start gap-2', className)}>
-			{view.phase === 'stopped' ? (
-				<Button
-					key="resume"
-					type="button"
-					disabled={disabled}
-					aria-disabled={isWaiting}
-					onClick={(event) => {
-						if (!isWaiting && event.detail <= 1) void resume();
-					}}
-				>
-					{REDRIVE_COPY.resume}
-				</Button>
-			) : (
-				<Button
-					key="retry-all"
-					type="button"
-					disabled={disabled}
-					aria-disabled={isBusy}
-					aria-busy={isSending}
-					onClick={(event) => {
-						if (!isBusy && event.detail <= 1) void start();
-					}}
-				>
-					{actionLabel(view)}
-				</Button>
-			)}
+			<Button
+				type="button"
+				aria-disabled={isUnavailable}
+				aria-busy={isSending}
+				onClick={(event) => {
+					// A fast answer can change the phase between the two clicks of a double click.
+					if (isUnavailable || event.detail > 1) return;
+					void (view.phase === 'stopped' ? resume() : start());
+				}}
+			>
+				{actionLabel(view)}
+			</Button>
 			<Text role="status" variant="secondary" className="empty:sr-only">
 				{statusMessage(view)}
 			</Text>

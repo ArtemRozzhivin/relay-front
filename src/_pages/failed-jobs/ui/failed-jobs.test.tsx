@@ -537,7 +537,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		expect(screen.getByRole('alert')).toHaveTextContent(
 			'“Failed from” must be before “Failed before”.',
 		);
-		expect(retryAll()).toBeDisabled();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN dates are picked THEN the URL holds them as instants with the local offset, and the list is asked with them encoded (FAIL-04)', async () => {
@@ -589,7 +589,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 				'“Failed from” must be before “Failed before”.',
 			);
 		}
-		expect(retryAll()).toBeDisabled();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
 		await settle();
 		expect(searches).toHaveLength(1);
 		expect(onUrlUpdate.mock.calls).toHaveLength(updates);
@@ -619,7 +619,9 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 				`?from=${encodeURIComponent(FROM)}&to=${encodeURIComponent(TO)}`,
 			);
 			await screen.findByRole('table', { name: 'Failed jobs' });
-			await waitFor(() => expect(retryAll()).toBeEnabled());
+			await waitFor(() =>
+				expect(retryAll()).toHaveAttribute('aria-disabled', 'false'),
+			);
 			const updates = onUrlUpdate.mock.calls.length;
 
 			setDate('Failed from', value, { badInput });
@@ -633,7 +635,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 			expect(screen.getByLabelText('Failed before')).not.toHaveAttribute(
 				'aria-invalid',
 			);
-			expect(retryAll()).toBeDisabled();
+			expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
 			await settle();
 			expect(onUrlUpdate.mock.calls).toHaveLength(updates);
 			expect(searches).toHaveLength(1);
@@ -647,7 +649,7 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 			);
 			expect(lastUrl(onUrlUpdate).get('to')).toBe(TO);
 			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-			expect(retryAll()).toBeEnabled();
+			expect(retryAll()).toHaveAttribute('aria-disabled', 'false');
 		},
 	);
 
@@ -735,7 +737,7 @@ describe('FailedJobsPage: the list', () => {
 		expect(
 			screen.getByText('Jobs that fail for this reason show up here.'),
 		).toBeInTheDocument();
-		expect(retryAll()).toBeDisabled();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN every count is 0 and the list is empty THEN the page says there are no failed jobs at all (FAIL-14)', async () => {
@@ -787,7 +789,7 @@ describe('FailedJobsPage: the list', () => {
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent(/Reference: /);
-		expect(retryAll()).toBeDisabled();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
 
 		failing = false;
 		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -795,7 +797,7 @@ describe('FailedJobsPage: the list', () => {
 		expect(
 			await screen.findByRole('table', { name: 'Failed jobs' }),
 		).toBeInTheDocument();
-		expect(retryAll()).toBeEnabled();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the list answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
@@ -1055,7 +1057,7 @@ describe('FailedJobsPage: retrying', () => {
 			await screen.findByText('No failed jobs for this reason'),
 		).toBeInTheDocument();
 		expect(screen.getByText('Retried 1 failed job.')).toBeInTheDocument();
-		expect(retryAll()).toBeDisabled();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'true');
 	});
 });
 

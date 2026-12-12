@@ -69,7 +69,7 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
    empty (its start isn't before that end), nothing is sent and the button says "No failed jobs
    match these filters."
 3. **Dry run:** `POST /jobs/retry` with that filter and `dryRun: true`. Meanwhile the button reads
-   **Checking…**, disabled.
+   **Checking…** and can't be pressed; it keeps focus, so the dialog gives focus back to it.
 4. `remaining: 0` → "No failed jobs match these filters." and no dialog.
 5. `remaining > 0` → a dialog titled "Retry {remaining} failed jobs?" ("Retry 1 failed job?"), with
    "Each job resumes where it stopped. Jobs that fail from now on aren't included, and retried
@@ -77,7 +77,7 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
    finish." and **Back** / **Start retrying**. **Back**, Escape or the close button send nothing.
 6. **Start retrying** starts the loop: `POST /jobs/retry` with the same filter (the same fixed
    `deadLetteredTo`), `limit: 500` and `dryRun: false`, a JSON number and boolean. The button
-   reads **Retrying…**, disabled, and the status line "Retried {n} so far".
+   reads **Retrying…** and can't be pressed, and the status line "Retried {n} so far".
 7. The loop calls again while the last answer has `remaining > 0` **and** `redriven > 0`.
 8. It ends:
    - `remaining: 0` → "Retried {n} failed jobs." ("Retried 1 failed job.")
@@ -88,8 +88,8 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
      that tab's count. **Retry all** is offered again.
 9. It stops early:
    - `429 TOO_MANY_REQUESTS` → "Stopped. Retried {n} so far." with "Too many requests — try again
-     in {n} s." counting down (in minutes from 2 minutes). **Resume** replaces Retry all, disabled
-     until the wait is over. Nothing is sent until the user clicks **Resume**, which carries the
+     in {n} s." counting down (in minutes from 2 minutes). The button turns **Resume**, which can't
+     be pressed until the wait is over. Nothing is sent until the user clicks **Resume**, which carries the
      loop on with the same filter and `deadLetteredTo`, adds to the same count and asks for no new
      dry run.
    - No answer at all → "Stopped. Retried {n} so far." and the toast "Can't reach Relay. Check your
@@ -137,9 +137,11 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
   against its cap ([`domain.md` §7](../relay/domain.md#7-per-account-limits)); what doesn't fit
   stays in `remaining`, hence the caps-full end.
 - One click, one run: clicks while a dry run or a loop is on its way send nothing, before the
-  disabled state has even rendered. The second click of a double click (`detail > 1`) is ignored
-  even when the first one's answer has already come back, and Retry all and Resume are different
-  elements, so a phase change never hands the pointer's next click to the other button.
+  busy state has even rendered. The second click of a double click (`detail > 1`) is ignored
+  even when the first one's answer has already come back.
+- Retry all and Resume are one button whose label follows the phase. Whenever it can't be pressed
+  (busy, waiting, or disabled by the page) it is `aria-disabled` and ignores presses, never
+  `disabled`, so it keeps focus through every phase and when a run empties the list.
 - **Invalidate on success only.** Each loop call that succeeds refetches the dead-letter list and
   any pipeline on screen (`{Job,'LIST'}`, `'Pipeline'`); a dry run or a failure refetches nothing
   ([`realtime.md` → Tag contract](realtime.md#tag-contract)). Re-driven jobs also leave the list
@@ -191,8 +193,9 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
 
 - **Pages:** failed jobs (`/failed`), [`docs/pages/failed-jobs.md`](../pages/failed-jobs.md).
 - **Code:**
-  - `src/features/redrive-dead-letters` — `RedriveButton` (`filter`, `disabled`, `onFinished`,
-    `onRunningChange`, true when a loop starts and false when it stops, ends or unmounts);
+  - `src/features/redrive-dead-letters` — `RedriveButton` (`filter`, `disabled`, rendered as
+    `aria-disabled`, `onFinished`, `onRunningChange`, true when a loop starts and false when it
+    stops, ends or unmounts);
     `useRedriveDeadLetters` (the run: dry run, dialog, loop, stop, Resume; the one-run guard and
     the unmount flag from `useSingleFlight`, on which a loop ends stopped and a dry run idle; the
     `Retry-After` wait through `useRetryAfterCountdown`); `fixRedriveWindow` (the fixed end,
@@ -218,6 +221,11 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
   get a connection, 5 s to commit), so a stamp can precede its commit by about 7 s. With now as
   the end, such a job could be invisible to the dry run and then join the loop. The cost: jobs
   that failed in the last 10 seconds wait for the next Retry all (2026-12-07).
+- Retry all and Resume are one element (2026-12-12). They used to be two keyed buttons, so a
+  phase change never reused the element under the pointer, but the swap dropped focus to the body
+  on every stop and every Resume. The double-click guard (`detail > 1`) still covers a second
+  click. The cost: a single press that begins on **Retrying…** and ends just after a failed call
+  stopped the run resumes it (never during a `429` wait).
 - While a loop runs, `/failed` disables its reason tabs, the type and date filters, Clear filters and
   Refresh counts. Retry all stays mounted, disabled when the tab's list is empty or failed or the
   date range is inverted, so a loop never unmounts. `onFinished` refetches that tab's count only.
