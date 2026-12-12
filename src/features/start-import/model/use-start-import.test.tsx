@@ -535,6 +535,73 @@ describe('useStartImport', () => {
 			);
 		});
 
+		it('WHEN the upload is cancelled THEN it stops, nothing is submitted, the file is kept, and Start runs again with a new slip and key', async () => {
+			const abort = vi.spyOn(XMLHttpRequest.prototype, 'abort');
+			const upload = hold(noContent);
+			const flow = answerFlow({ bucket: [upload.answer] });
+			const { result } = renderFlow();
+			const file = csvFile();
+			await pick(result, file);
+
+			let running!: Promise<void>;
+			act(() => {
+				running = result.current.start('import-only');
+			});
+			await waitFor(() =>
+				expect(result.current.state.status).toBe('uploading'),
+			);
+			act(() => result.current.cancelUpload());
+			await act(() => running);
+			upload.release();
+
+			expect(abort).toHaveBeenCalled();
+			expect(flow.steps()).toStrictEqual(['slip', 'bucket']);
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'upload',
+				error: { kind: 'aborted' },
+				file,
+			});
+			expect(result.current.failure).toBe(
+				"Upload cancelled: the import wasn't started. Start it again when you're ready: it uses another of today's 20 uploads.",
+			);
+			expect(result.current.isBusy).toBe(false);
+			expect(result.current.canStart).toBe(true);
+			await act(() => result.current.start('import-only'));
+
+			expect(flow.steps()).toStrictEqual([
+				'slip',
+				'bucket',
+				'slip',
+				'bucket',
+				'jobs',
+			]);
+			expect(flow.calls[4].body).toStrictEqual({
+				type: 'import.csv',
+				payload: { key: flow.slips[1].key },
+			});
+			expect(result.current.state.status).toBe('done');
+		});
+
+		it('WHEN Cancel is called outside an upload THEN nothing changes', async () => {
+			const slip = hold(() => ok(uploadSlip({ url: BUCKET_URL })));
+			const flow = answerFlow({ slip: [slip.answer] });
+			const { result } = renderFlow();
+			await pick(result);
+
+			let running!: Promise<void>;
+			act(() => {
+				running = result.current.start('pipeline');
+			});
+			await waitFor(() => expect(flow.steps()).toStrictEqual(['slip']));
+			act(() => result.current.cancelUpload());
+			slip.release();
+			await act(() => running);
+
+			expect(flow.steps()).toStrictEqual(['slip', 'bucket', 'pipelines']);
+			expect(result.current.state.status).toBe('done');
+		});
+
 		it('WHEN the upload gets no answer THEN nothing is submitted', async () => {
 			const flow = answerFlow({ bucket: [() => HttpResponse.error()] });
 			const { result } = renderFlow();

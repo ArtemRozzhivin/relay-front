@@ -54,8 +54,9 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 - **Starts from:** **Import and enrich**, once a file passed the check.
 - **Goal:** import the products, then have AI categorise and tag them and their images stored.
 - **Steps:** press **Import and enrich**. The page shows "Getting an upload link…", then
-  "Uploading the file…" with a progress bar, then "Starting the import…" and "Import started.
-  Opening it…".
+  "Uploading the file…" with a progress bar and **Cancel upload**, then "Starting the import…"
+  and "Import started. Opening it…". **Cancel upload** stops a slow or stuck upload: the import
+  isn't started and the file stays chosen. Nothing stops an upload by itself, however slow.
 - **Result:** the import runs as a pipeline, and its page opens.
 - **Next:** watch the pipeline on its page.
 - **Blocked when:** a pipeline of the account is already running: the button is off and "A
@@ -140,6 +141,7 @@ Importing again, word for word:
 | Import only       | Button | —           | On once a file passed the check; off while a start is under way and after a start that may have gone through. Never held by a running pipeline                                                    |
 | Try again         | Button | Conditional | Shown after a start that may have gone through, or that Relay refused for a limit; sends the same start again without a new upload                                                                |
 | Upload progress   | Status | Conditional | While the file uploads: a bar and its percentage. At 100 % every byte has left the browser and the page waits for the file storage's answer                                                       |
+| Cancel upload     | Button | Conditional | While the file uploads: stops the upload. The import isn't started, the file stays chosen, and a start button starts over                                                                         |
 | sku               | Column | Always      | Up to 100 characters. A sku already in the store updates that product                                                                                                                             |
 | name              | Column | Always      | Up to 500 characters                                                                                                                                                                              |
 | price             | Column | Always      | Like 19.99: up to 7 digits, then up to 2 decimals; no thousands separators, no decimal comma                                                                                                      |
@@ -173,6 +175,7 @@ Importing again, word for word:
 | Error             | the upload link expired twice in one start                      | "The upload link expired before the upload started. Try again: it uses another of today's 20 uploads."                                                                                                                     |
 | Error             | the file storage refused the upload                             | "The file storage refused the upload ({code}). Try again: it uses another of today's 20 uploads."                                                                                                                          |
 | Error             | the upload didn't go through                                    | "The upload didn't go through, so the import wasn't started. Check your connection and try again: it uses another of today's 20 uploads. If it keeps failing, the file storage may not accept uploads from this site yet." |
+| Cancelled         | **Cancel upload** was pressed                                   | "Upload cancelled: the import wasn't started. Start it again when you're ready: it uses another of today's 20 uploads."; the preview stays                                                                                 |
 | Error             | the uploaded file can't be found any more                       | "The upload didn't finish, or has expired. Please choose the file again."                                                                                                                                                  |
 | Error             | another pipeline is running (started elsewhere, or not spotted) | "A pipeline is already running. Wait for it to finish." (with **Open the running pipeline** when the page knows it) and **Try again**                                                                                      |
 | Error             | three imports are already unfinished                            | Relay's own message, or "Too many jobs of this type are unfinished. Try again when one of them finishes.", and **Try again**                                                                                               |

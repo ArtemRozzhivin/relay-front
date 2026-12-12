@@ -119,6 +119,7 @@ export interface UseStartImportReturn {
 	isResending: boolean;
 	chooseFiles: (files: readonly File[]) => Promise<void>;
 	start: (choice: ImportChoice) => Promise<void>;
+	cancelUpload: () => void;
 	retrySubmit: () => Promise<void>;
 }
 
@@ -365,6 +366,11 @@ export function useStartImport(): UseStartImportReturn {
 		],
 	);
 
+	// No timeout: a slow upload that still moves must not be cut, so a stalled one is the user's to stop.
+	const cancelUpload = useCallback((): void => {
+		if (state.status === 'uploading') upload.current?.abort();
+	}, [state.status]);
+
 	const retrySubmit = useCallback(async (): Promise<void> => {
 		const resend = pending.current;
 		if (resend === null || state.status !== 'failed' || !state.canRetrySubmit) {
@@ -397,6 +403,7 @@ export function useStartImport(): UseStartImportReturn {
 		isResending: runningTask === 'retry-submit',
 		chooseFiles,
 		start,
+		cancelUpload,
 		retrySubmit,
 	};
 }

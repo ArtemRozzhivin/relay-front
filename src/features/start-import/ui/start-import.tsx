@@ -71,6 +71,7 @@ export function StartImport({
 		isResending,
 		chooseFiles,
 		start,
+		cancelUpload,
 		retrySubmit,
 	} = useStartImport();
 	const runningHintId = useId();
@@ -164,6 +165,16 @@ export function StartImport({
 					<Text as="span" size="sm" variant="secondary" aria-hidden>
 						{state.percent}%
 					</Text>
+					<Button
+						ref={rescueFocus}
+						type="button"
+						variant="outline"
+						color="secondary"
+						size="sm"
+						onClick={cancelUpload}
+					>
+						{START_IMPORT_COPY.cancelUpload}
+					</Button>
 				</div>
 			) : null}
 

@@ -164,6 +164,9 @@ click.
   `Authorization`, no cookies.
 - Progress: `onProgress(percent)`, a whole number 0–100 of the request body sent, rounded down so
   100 means every byte left the browser. Then the bar waits for S3's answer.
+- No timeout: a slow upload that still moves must never be cut. **Cancel upload**, beside the bar
+  while the file uploads, aborts it through its `signal`; the run ends as `aborted`, nothing is
+  submitted, the file and its preview stay, and Start makes a new slip and key.
 - The result never throws. Only `204` is success. Any other answer is read as untrusted text: only
   the first `<Code>` element is used, and only when it is a plain word of letters and digits.
 
@@ -175,7 +178,7 @@ click.
 | `400` `EntityTooLarge`                                                        | `too-large`                     | Ends; no retry: choose another file                                                                                                                                                                                          |
 | any other status or code (`SignatureDoesNotMatch`…)                           | `refused` (status, code)        | Ends; the Start buttons stay on: a new click starts over from a new slip and a new key                                                                                                                                       |
 | no answer: offline, or the bucket's CORS refusal                              | `network`                       | Ends; never submits ([below](#rules--invariants)); a new click starts over from a new slip                                                                                                                                   |
-| the signal aborted                                                            | `aborted`                       | Ends silently: only leaving the screen aborts, and nothing runs after it                                                                                                                                                     |
+| **Cancel upload** pressed, or the screen left                                 | `aborted`                       | Cancel: ends with the cancelled copy; the file stays, and Start makes a new slip and key. Leaving the screen: nothing runs after it                                                                                          |
 
 ### 6. Submit
 
@@ -240,6 +243,7 @@ and `beforeunload` asks before leaving.
 | requesting-slip                   | slip `200`, file over `slip.maxBytes`                                              | failed (upload, `too-large`)      | nothing uploaded; the slip is spent                                                                                                                                                                                     |
 | requesting-slip                   | slip refused or no answer                                                          | failed (slip)                     | copy per code; `TOO_MANY_REQUESTS` starts the countdown; no upload                                                                                                                                                      |
 | uploading                         | progress                                                                           | uploading (`percent`)             | the bar moves                                                                                                                                                                                                           |
+| uploading                         | **Cancel upload**                                                                  | failed (upload, `aborted`)        | the upload aborted; nothing submitted; the cancelled copy; the file and preview stay, Start is on                                                                                                                       |
 | uploading                         | `204`                                                                              | submitting                        | submit with the slip's key and the click's Idempotency-Key                                                                                                                                                              |
 | uploading                         | `AccessDenied` on a slip asked for 55 s or more before, first time this click      | requesting-slip (`slipRenewed`)   | "…so a new one was used: that's another of today's 20 uploads."; same Idempotency-Key                                                                                                                                   |
 | uploading                         | any other failure, a younger slip's `AccessDenied` (`refused`), or a second expiry | failed (upload)                   | copy per result; nothing submitted                                                                                                                                                                                      |
@@ -293,17 +297,18 @@ it appears, not on every tick, and hear "You can try again now." when it ends.
 
 Shared API copy comes from C3 (`src/shared/config/{error-copy,messages}.ts`); the check and upload
 copy is the feature's own (`src/features/start-import/config/copy.ts`), and so is the screen's
-(`config/start-import-copy.ts`): "Drop one file at a time.", the status lines ("Checking the
-file…", "File checked: {file}. Choose Import and enrich or Import only." (while a pipeline runs:
-"File checked: {file}. Choose Import only: Import and enrich waits until the running pipeline
-finishes."), "Getting an upload link…", "Uploading the file…", "Starting the import…", "Import
-started. Opening it…"), the drop zone's "Chosen file: {file}." (read out only), the renewed-slip note ("The upload link expired before the upload started, so a new
-one was used: that's another of today's 20 uploads.") and the running-pipeline hint ("A pipeline
-is already running: Import and enrich waits until it finishes. Import only still works." + "Open
-the running pipeline"), the may-have-started warning ("Your last start may have gone through.
-Check Jobs before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more
-columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it
-ends, screen readers hear the shared "You can try again now."
+(`config/start-import-copy.ts`): "Drop one file at a time.", the status lines ("Checking the file…",
+"File checked: {file}. Choose Import and enrich or Import only." (while a pipeline runs: "File
+checked: {file}. Choose Import only: Import and enrich waits until the running pipeline finishes."),
+"Getting an upload link…", "Uploading the file…", "Starting the import…", "Import started. Opening
+it…"), the drop zone's "Chosen file: {file}." (read out only), the renewed-slip note ("The upload
+link expired before the upload started, so a new one was used: that's another of today's 20
+uploads.") and the running-pipeline hint ("A pipeline is already running: Import and enrich waits
+until it finishes. Import only still works." + "Open the running pipeline"), **Cancel upload**, the
+may-have-started warning ("Your last start may have gone through. Check Jobs before you start
+again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns". While a
+`TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends, screen
+readers hear the shared "You can try again now."
 
 | Step   | When                                                                | Copy                                                                                                                                                                                                                       |
 | ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -322,7 +327,7 @@ ends, screen readers hear the shared "You can try again now."
 | Upload | `too-large`                                                         | "This file is larger than 50 MB, the most Relay accepts."                                                                                                                                                                  |
 | Upload | `refused`, a young slip's `AccessDenied` included                   | "The file storage refused the upload ({code}). Try again: it uses another of today's 20 uploads." — `{code}` is S3's code, or "status {status}" when it gave none                                                          |
 | Upload | `network`                                                           | "The upload didn't go through, so the import wasn't started. Check your connection and try again: it uses another of today's 20 uploads. If it keeps failing, the file storage may not accept uploads from this site yet." |
-| Upload | `aborted`                                                           | nothing                                                                                                                                                                                                                    |
+| Upload | `aborted`                                                           | "Upload cancelled: the import wasn't started. Start it again when you're ready: it uses another of today's 20 uploads."                                                                                                    |
 | Submit | `422 UPLOAD_NOT_FOUND`                                              | "The upload didn't finish, or has expired. Please choose the file again."                                                                                                                                                  |
 | Submit | `429 TOO_MANY_RUNNING_PIPELINES`                                    | "A pipeline is already running. Wait for it to finish." + a link to it when the lookup knows it                                                                                                                            |
 | Submit | `429 TOO_MANY_UNFINISHED_JOBS`                                      | `error.message` (it names the cap); without one, "Too many jobs of this type are unfinished. Try again when one of them finishes."                                                                                         |
@@ -353,6 +358,7 @@ ends, screen readers hear the shared "You can try again now."
 | Upload | S3 refuses another way (bad signature, a policy change, a non-204 success)                                 | `refused` with S3's code, or none; nothing submitted                                                                                                                                                                                                                                                   | The refused copy                                                   |
 | Upload | The user leaves the tab or reloads                                                                         | `beforeunload` asks first; if they go, the upload stops, nothing is submitted, the slip is spent                                                                                                                                                                                                       | The browser's own "Leave site?" dialog                             |
 | Upload | The user navigates inside the app (the component unmounts)                                                 | The upload is aborted through its signal; nothing submitted. A slip that answers after the unmount isn't used                                                                                                                                                                                          | The new page                                                       |
+| Upload | The upload stalls, or the user stops it                                                                    | No timeout: a slow upload that still moves is never cut. **Cancel upload**, beside the bar, aborts it; nothing is submitted, the file stays chosen, and Start makes a new slip and key                                                                                                                 | The cancelled copy                                                 |
 | Upload | A late S3 answer after the abort                                                                           | Ignored: the upload already settled as `aborted`                                                                                                                                                                                                                                                       | Nothing                                                            |
 | Submit | No answer, timeout, `5xx`                                                                                  | Ambiguous: **Try again** resends the same body and key, no upload; a first attempt that went through comes back `replayed: true`. The Start buttons stay off; the same file chosen again keeps it so; a different file brings Start back under the may-have-started warning until a submit is answered | "Can't reach Relay. Check your connection." / Reference, Try again |
 | Submit | `replayed: true`                                                                                           | Success                                                                                                                                                                                                                                                                                                | The pipeline or job page                                           |

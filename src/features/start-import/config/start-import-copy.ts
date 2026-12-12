@@ -17,6 +17,7 @@ export const START_IMPORT_COPY = {
 	requestingSlip: 'Getting an upload link…',
 	uploading: 'Uploading the file…',
 	uploadProgress: 'Upload progress',
+	cancelUpload: 'Cancel upload',
 	submitting: 'Starting the import…',
 	done: 'Import started. Opening it…',
 	slipRenewed: `The upload link expired before the upload started, so a new one was used: that's another of today's ${UPLOADS_PER_DAY} uploads.`,

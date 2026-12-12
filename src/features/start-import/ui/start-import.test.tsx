@@ -425,4 +425,37 @@ describe('StartImport', () => {
 		);
 		await waitFor(() => expect(importOnlyButton()).toHaveFocus());
 	});
+
+	it('WHEN Cancel upload is pressed THEN the upload stops, the page says the import wasn’t started, and focus stays on a control', async () => {
+		const upload = deferred();
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.UPLOADS.CREATE}`, () =>
+				ok(uploadSlip({ url: BUCKET_URL })),
+			),
+			http.post(BUCKET_URL, async () => {
+				await upload.promise;
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		const user = userEvent.setup();
+		renderStartImport();
+		await user.upload(fileInput(), csvFile());
+		await screen.findByRole('table');
+		await user.click(importOnlyButton());
+		const cancel = await screen.findByRole('button', { name: 'Cancel upload' });
+
+		cancel.focus();
+		await user.keyboard('{Enter}');
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			"Upload cancelled: the import wasn't started.",
+		);
+		expect(
+			screen.queryByRole('button', { name: 'Cancel upload' }),
+		).not.toBeInTheDocument();
+		expect(screen.getByRole('table')).toBeInTheDocument();
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
+		await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+		upload.resolve();
+	});
 });
