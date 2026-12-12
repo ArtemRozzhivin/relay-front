@@ -55,7 +55,6 @@ describe('useReasonCounts', () => {
 
 		act(() => result.current.refresh('TERMINAL_FAILURE'));
 
-		// The wait resets in an effect after the render that brings the count.
 		await waitFor(() => {
 			expect(result.current.counts.TERMINAL_FAILURE.count).toBe(3);
 			expect(result.current.waitSeconds).toBe(0);
@@ -81,7 +80,7 @@ describe('useReasonCounts', () => {
 		expect(result.current.waitSeconds).toBe(40);
 	});
 
-	it('WHEN the page opens again on a cached 429 and the count is rate limited again THEN the new answer starts its own wait', async () => {
+	it("WHEN the page opens again 30 s into a cached 429's 40 s wait THEN the 10 s left show, and the next 429 starts its own wait", async () => {
 		let limit: Limit = { retryAfter: 40, requestId: 'first-429' };
 		const asked = answerCounts((errorCode) =>
 			errorCode === 'TERMINAL_FAILURE' ? limit : null,
@@ -89,13 +88,14 @@ describe('useReasonCounts', () => {
 		const first = renderHookWithProviders(() => useReasonCounts());
 		await waitFor(() => expect(first.result.current.waitSeconds).toBe(40));
 		first.unmount();
+		vi.setSystemTime(Date.now() + 30_000);
 		limit = { retryAfter: 15, requestId: 'second-429' };
 
 		const { result } = renderHookWithProviders(() => useReasonCounts(), {
 			store: first.store,
 		});
 
-		expect(result.current.waitSeconds).toBe(0);
+		expect(result.current.waitSeconds).toBe(10);
 		await waitFor(() => expect(result.current.waitSeconds).toBe(15));
 		expect(timesAsked(asked, 'TERMINAL_FAILURE')).toBe(2);
 	});

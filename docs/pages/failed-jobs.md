@@ -157,7 +157,7 @@ The browser tab reads "Failed jobs · Relay".
 | Error               | the list can't be loaded                                                                                                                 | the error ("Something went wrong. Please try again.", "Can't reach Relay. Check your connection.", or "Too many requests — try again in {N} s." counting down), "Reference: {reference}" with a copy button when Relay answered, and **Retry**, which can't be pressed until a wait ends |
 | Error               | loading more jobs fails                                                                                                                  | the jobs already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                                                      |
 | Error               | a count can't be loaded                                                                                                                  | "Couldn't load the counts." with the reason and "Reference: {reference}" when Relay answered; that tab keeps the number it last had, or shows none if it never had one                                                                                                                   |
-| Rate limited        | the counts are asked for too often                                                                                                       | "Too many requests — try again in {N} s." ("… in {M} min." from 2 minutes), counting down; **Refresh counts** can't be pressed until then, or until that number loads after all. Coming back to the page doesn't bring back a wait from an earlier visit                                 |
+| Rate limited        | the counts are asked for too often                                                                                                       | "Too many requests — try again in {N} s." ("… in {M} min." from 2 minutes), counting down; **Refresh counts** can't be pressed until then, or until that number loads after all. Coming back to the page during a wait shows what is left of it                                          |
 | Rate limited        | the counts are asked for too often and Relay doesn't say how long to wait                                                                | "Couldn't load the counts. Too many requests — try again shortly." with "Reference: {reference}"; **Refresh counts** can be pressed at once                                                                                                                                              |
 | Invalid             | "Failed from" is not before "Failed before"                                                                                              | "“Failed from” must be before “Failed before”." under the dates, both marked invalid; **Retry all** can't be pressed                                                                                                                                                                     |
 | Invalid             | a date is half typed: a part of it cleared, or its year still being typed, below 1000                                                    | "“Failed from” needs a full date and time." (or "“Failed before” …") under the dates, that date marked invalid; the list keeps the last full dates and **Retry all** can't be pressed. A date emptied whole is removed                                                                   |
@@ -258,11 +258,11 @@ try again now." as it ends.
   - `RedriveButton` stays mounted when the list empties (disabled), so its result and its `Resume`
     outlive the rows. `onRunningChange` locks the tabs, the filters and **Refresh counts** while the
     loop runs, so its filter can't change under it. `onFinished` refetches that tab's count only.
-  - Each count has its own `Retry-After` wait (`useReasonCounts`); **Refresh counts** waits for the
-    longest. A `429` starts it only when its `requestId` isn't the one cached when the page opened:
-    RTK stamps no time on a failure, and a fast answer can skip the render that shows it on its
-    way. So coming back doesn't restart an old wait, and that count's next success ends its own.
-    A `429` without a readable `Retry-After` has nothing to count down: it is the counts' `error`.
+  - Each count has its own `Retry-After` wait (`useReasonCounts`, on the shared `rateLimitWait` and
+    `useRetryAfterWait`); **Refresh counts** waits for the longest. The wait runs from when the
+    `429` was received (`receivedAt`), so a `429` cached from an earlier visit shows only what is
+    left of it, and that count's next success ends it. A `429` without a readable `Retry-After` has
+    nothing to count down: it is the counts' `error`.
   - A count is re-asked on every mount until it has loaded once (RTK refetches an entry that was
     never fulfilled). One that loaded and then failed a refresh isn't: it keeps its number, and its
     error shows again on return.
