@@ -14,7 +14,6 @@ export const FAILED_JOBS_COPY = {
 	failedFrom: 'Failed from',
 	failedBefore: 'Failed before',
 	rangeInverted: '“Failed from” must be before “Failed before”.',
-	clearFilters: 'Clear filters',
 	reasons: 'Reasons',
 	countsNote: 'Counts by reason; other filters not applied.',
 	refreshCounts: 'Refresh counts',

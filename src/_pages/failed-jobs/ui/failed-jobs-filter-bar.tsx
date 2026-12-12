@@ -9,8 +9,13 @@ import {
 } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, FilterSelect, Input, Label, Text } from '@/shared/ui';
+import {
+	ClearFiltersButton,
+	FilterSelect,
+	Input,
+	Label,
+	Text,
+} from '@/shared/ui';
 
 import { dateIncomplete, FAILED_JOBS_COPY } from '../config';
 import type { DateEdge, UseDateRangeDraftReturn } from '../model';
@@ -49,7 +54,6 @@ export function FailedJobsFilterBar({
 	onClearFilters,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
-	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 	const fromId = useId();
 	const toId = useId();
 	const fromErrorId = useId();
@@ -113,15 +117,7 @@ export function FailedJobsFilterBar({
 				{dateInput('from')}
 				{dateInput('to')}
 				{canClear ? (
-					<Button
-						ref={rescueFocus}
-						type="button"
-						variant="outline"
-						disabled={disabled}
-						onClick={onClearFilters}
-					>
-						{FAILED_JOBS_COPY.clearFilters}
-					</Button>
+					<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
 				) : null}
 			</div>
 			{EDGES.filter((edge) => dates[edge].isIncomplete).map((edge) => (

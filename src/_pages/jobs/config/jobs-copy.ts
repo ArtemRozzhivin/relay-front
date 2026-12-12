@@ -11,5 +11,4 @@ export const JOBS_COPY = {
 	noMatchingJobs: 'No jobs match these filters',
 	noMatchingJobsDescription:
 		'Try another status or type, or clear the filters.',
-	clearFilters: 'Clear filters',
 } as const;

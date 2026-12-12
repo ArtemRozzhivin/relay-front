@@ -22,7 +22,6 @@ export const ADMIN_API_KEYS_COPY = {
 	applyEmail: 'Filter',
 	status: 'Status',
 	anyStatus: 'Any status',
-	clearFilters: 'Clear filters',
 	revokeHeading: 'Revoke in bulk',
 	revokeDescriptionAccount:
 		'Revokes every active key of the account in the email filter.',
