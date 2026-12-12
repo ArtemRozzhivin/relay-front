@@ -1,8 +1,9 @@
-import { UPLOADS_PER_DAY } from '@/shared/config';
+import { MAX_FILE_MB } from './csv-file';
+import { ANOTHER_OF_TODAYS_UPLOADS } from './upload-copy';
 
 export const START_IMPORT_COPY = {
 	dropTitle: 'Drop a CSV file here, or choose one',
-	dropHint: 'One .csv file with a header row, up to 50 MB.',
+	dropHint: `One .csv file with a header row, up to ${MAX_FILE_MB} MB.`,
 	severalFiles: 'Drop one file at a time.',
 	checking: 'Checking the file…',
 	previewTitle: 'Preview',
@@ -20,7 +21,7 @@ export const START_IMPORT_COPY = {
 	cancelUpload: 'Cancel upload',
 	submitting: 'Starting the import…',
 	done: 'Import started. Opening it…',
-	slipRenewed: `The upload link expired before the upload started, so a new one was used: that's another of today's ${UPLOADS_PER_DAY} uploads.`,
+	slipRenewed: `The upload link expired before the upload started, so a new one was used: that's ${ANOTHER_OF_TODAYS_UPLOADS}.`,
 	tryAgain: 'Try again',
 	lastStartUnsure: 'Your last start may have gone through. Check',
 	jobs: 'Jobs',

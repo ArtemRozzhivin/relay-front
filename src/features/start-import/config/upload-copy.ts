@@ -2,7 +2,9 @@ import { UPLOADS_PER_DAY } from '@/shared/config';
 
 import { CSV_CHECK_COPY } from './csv-check-copy';
 
-const ANOTHER_UPLOAD = `it uses another of today's ${UPLOADS_PER_DAY} uploads`;
+export const ANOTHER_OF_TODAYS_UPLOADS = `another of today's ${UPLOADS_PER_DAY} uploads`;
+
+const ANOTHER_UPLOAD = `it uses ${ANOTHER_OF_TODAYS_UPLOADS}`;
 
 export const UPLOAD_COPY = {
 	expired: `The upload link expired before the upload started. Try again: ${ANOTHER_UPLOAD}.`,

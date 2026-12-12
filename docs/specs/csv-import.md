@@ -405,10 +405,12 @@ readers hear the shared "You can try again now."
 - **Pages:** `docs/pages/new-import.md` (`/imports/new`, written with the page), and the pipeline
   and job pages it leads to.
 - **Code:** `src/features/start-import`:
-  - `config/` — `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, `SAMPLE_CSV_HEADER`,
-    `MAX_FILE_BYTES`, `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
-    `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy; the screen's copy (`START_IMPORT_COPY`,
-    `previewCaption`, `moreColumnsNote`).
+  - `config/` — `REQUIRED_CSV_COLUMNS`, `SAMPLE_CSV_HEADER`, `MAX_FILE_MB`, `MAX_FILE_BYTES`,
+    `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
+    `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
+    these constants (`REQUIRED_CSV_COLUMNS_TEXT`); the screen's copy (`START_IMPORT_COPY`,
+    `previewCaption`, `moreColumnsNote`). The slice's index also exports `MAX_FILE_MB` and
+    `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use.
   - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `renameHeader`,
     `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
     `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
