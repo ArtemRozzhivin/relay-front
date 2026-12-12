@@ -1,11 +1,15 @@
 'use client';
 
-import type { JSX } from 'react';
+import { type JSX, useState } from 'react';
 
-import { rateLimitMessage, referenceLabel } from '@/shared/config';
+import {
+	RATE_LIMIT_OVER_MESSAGE,
+	rateLimitMessage,
+	referenceLabel,
+} from '@/shared/config';
 import { cn } from '@/shared/lib';
 import type { RelayError } from '@/shared/types';
-import { Button, Text } from '@/shared/ui';
+import { Button, StatusAnnouncer, Text } from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 
@@ -27,27 +31,42 @@ export function CountsStatus({
 	className,
 }: CountsStatusProps): JSX.Element {
 	const isWaiting = waitSeconds > 0;
+	const isBlocked = disabled || isWaiting || isRefreshing;
+	const [wasWaiting, setWasWaiting] = useState(isWaiting);
+	const [waitNews, setWaitNews] = useState('');
+
+	// Read out as the wait starts and as it ends; the countdown's ticks stay silent.
+	if (isWaiting !== wasWaiting) {
+		setWasWaiting(isWaiting);
+		setWaitNews(
+			isWaiting ? rateLimitMessage(waitSeconds) : RATE_LIMIT_OVER_MESSAGE,
+		);
+	}
 
 	return (
 		<div className={cn('flex flex-col gap-1', className)}>
 			<div className="flex flex-wrap items-center gap-3">
 				<Text variant="secondary">{FAILED_JOBS_COPY.countsNote}</Text>
+				{/* aria-disabled, not disabled: focus stays on it while the counts come or a wait runs. */}
 				<Button
 					type="button"
 					variant="outline"
 					size="sm"
-					disabled={disabled || isWaiting || isRefreshing}
+					aria-disabled={isBlocked}
 					aria-busy={isRefreshing}
-					onClick={onRefresh}
+					onClick={() => {
+						if (!isBlocked) onRefresh();
+					}}
 				>
 					{FAILED_JOBS_COPY.refreshCounts}
 				</Button>
 			</div>
 			{isWaiting ? (
-				<Text role="timer" variant="secondary">
+				<Text role="timer" aria-live="off" variant="secondary">
 					{rateLimitMessage(waitSeconds)}
 				</Text>
 			) : null}
+			<StatusAnnouncer message={waitNews} />
 			{error ? (
 				<Text role="alert">
 					{FAILED_JOBS_COPY.countsFailed} {error.message}

@@ -309,6 +309,78 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(counts).toHaveLength(6);
 	});
 
+	it('WHEN Refresh counts is pressed THEN it keeps the focus and reads as unavailable until the counts are in, and a press meanwhile asks nothing', async () => {
+		const held = deferred();
+		let hold = false;
+		const { counts } = answerBulkRetry({
+			count: (errorCode) =>
+				hold
+					? async () => {
+							await held.promise;
+							return ok(
+								{ redriven: 0, remaining: COUNTS[errorCode] },
+								{ status: 202 },
+							);
+						}
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		hold = true;
+
+		await user.click(refreshCounts());
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true'),
+		);
+
+		expect(refreshCounts()).toHaveFocus();
+		expect(refreshCounts()).toBeEnabled();
+		expect(counts).toHaveLength(6);
+		await user.click(refreshCounts());
+		held.release();
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(refreshCounts()).toHaveFocus();
+		await settle();
+		expect(counts).toHaveLength(6);
+	});
+
+	it('WHEN Refresh counts meets a rate limit THEN the wait is read out as it starts, not on each tick, and its end is read out', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		let limited = false;
+		answerBulkRetry({
+			count: (errorCode) =>
+				limited && errorCode === 'TERMINAL_FAILURE'
+					? () =>
+							fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+								headers: { 'Retry-After': '40' },
+							})
+					: { redriven: 0, remaining: COUNTS[errorCode] },
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		limited = true;
+
+		await user.click(refreshCounts());
+
+		const news = await screen.findByText(
+			'Too many requests — try again in 40 s.',
+			{ selector: '[role="status"]' },
+		);
+		expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+		act(() => vi.advanceTimersByTime(1_000));
+		expect(screen.getByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 39 s.',
+		);
+		expect(news).toHaveTextContent('Too many requests — try again in 40 s.');
+
+		act(() => vi.advanceTimersByTime(39_000));
+		expect(news).toHaveTextContent('You can try again now.');
+	});
+
 	it('WHEN a count is rate limited THEN the wait copy shows and Refresh counts stays disabled until Retry-After passes, with nothing sent meanwhile (FAIL-11)', async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 		const error = vi.spyOn(toast, 'error');
@@ -327,7 +399,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(await screen.findByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 40 s.',
 		);
-		expect(refreshCounts()).toBeDisabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
 		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
 			/^Can't be fixed by retrying$/,
 		);
@@ -338,11 +410,11 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(screen.getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 1 s.',
 		);
-		expect(refreshCounts()).toBeDisabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
 
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-		expect(refreshCounts()).toBeEnabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 		expect(counts).toHaveLength(3);
 
 		await user.click(refreshCounts());
@@ -376,7 +448,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		await countsShown();
 		await settle();
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-		expect(refreshCounts()).toBeEnabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 		expect(counts).toHaveLength(6);
 	});
 
@@ -396,7 +468,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(alert).toHaveTextContent(/Reference: [0-9a-f-]{36}$/);
 		await screen.findByRole('tab', { name: `${TAB.TERMINAL_FAILURE} 2` });
 		expect(tab('DELIVERY_ABANDONED')).toHaveTextContent(/^Workers lost it$/);
-		expect(refreshCounts()).toBeEnabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN a count is rate limited without Retry-After THEN the counts say "try again shortly" with the reference, no wait shows, and Refresh counts stays enabled (FAIL-11)', async () => {
@@ -419,7 +491,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(tab('TERMINAL_FAILURE')).toHaveTextContent(
 			/^Can't be fixed by retrying$/,
 		);
-		expect(refreshCounts()).toBeEnabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the dead-letter list is invalidated, as a job event does THEN the list is asked again and the counts are not (FAIL-12)', async () => {
@@ -998,7 +1070,9 @@ describe('FailedJobsPage: retrying', () => {
 		);
 
 		await screen.findByRole('button', { name: 'Retrying…' });
-		await waitFor(() => expect(refreshCounts()).toBeDisabled());
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true'),
+		);
 		for (const code of Object.keys(TAB) as DeadLetterErrorCode[]) {
 			expect(tab(code)).toBeDisabled();
 		}
@@ -1008,7 +1082,7 @@ describe('FailedJobsPage: retrying', () => {
 		expect(
 			screen.getByRole('button', { name: 'Clear filters' }),
 		).toBeDisabled();
-		expect(refreshCounts()).toBeDisabled();
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
 
 		held.release();
 
@@ -1019,7 +1093,9 @@ describe('FailedJobsPage: retrying', () => {
 		expect(screen.getByRole('combobox', { name: 'Type' })).toBeEnabled();
 		expect(screen.getByLabelText('Failed from')).toBeEnabled();
 		await waitFor(() => expect(counts).toHaveLength(4));
-		await waitFor(() => expect(refreshCounts()).toBeEnabled());
+		await waitFor(() =>
+			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		await settle();
 		expect(counts).toHaveLength(4);
 		expect(counts[3]).toStrictEqual({

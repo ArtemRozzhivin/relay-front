@@ -179,7 +179,10 @@ The table is announced to screen readers as "Failed jobs", the tabs as "Reasons"
 link adds when it failed for them ("Import, failed 5 minutes ago"), and its **Retry**, **Start
 over** and **View pipeline** name its job ("Retry the Import job that failed 5 minutes ago"). After a filter change, what the tab's list now shows is read out to them
 once it loads ("1 failed job shown.", "No failed jobs to show."). When **Clear filters** goes away
-while it has the keyboard focus, focus moves to the nearest control still on the page.
+while it has the keyboard focus, focus moves to the nearest control still on the page. **Refresh
+counts** keeps the focus while the numbers are on their way or a wait runs. When the counts are
+asked for too often, screen readers hear the wait once as it starts, not each second, then "You can
+try again now." as it ends.
 
 ## Known limitations
 
