@@ -756,6 +756,21 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		expect(screen.getByLabelText('Failed from')).toHaveValue('');
 	});
 
+	it('WHEN Clear filters is pressed from the keyboard while a date is half typed THEN focus stays in the filters, on the Type filter', async () => {
+		answerBulkRetry();
+		answerDeadLetters();
+		const { user } = renderPage(`?from=${encodeURIComponent(FROM)}`);
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		const type = screen.getByRole('combobox', { name: 'Type' });
+		setDate('Failed from', '', { badInput: true });
+		screen.getByRole('button', { name: 'Clear filters' }).focus();
+
+		await user.keyboard('{Enter}');
+
+		await waitFor(() => expect(type).toHaveFocus());
+		expect(screen.getByRole('combobox', { name: 'Type' })).toBe(type);
+	});
+
 	it('WHEN Clear filters is pressed THEN the type and the dates leave the URL and the tab stays', async () => {
 		answerBulkRetry();
 		const searches = answerDeadLetters();

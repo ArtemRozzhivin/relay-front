@@ -28,6 +28,7 @@ const EDGES: readonly Edge[] = ['from', 'to'];
 type FailedJobsFilterBarProps = {
 	type: JobType | undefined;
 	dates: Record<Edge, DateInputDraft>;
+	datesKey: number;
 	isRangeInverted: boolean;
 	canClear: boolean;
 	disabled: boolean;
@@ -40,6 +41,7 @@ type FailedJobsFilterBarProps = {
 export function FailedJobsFilterBar({
 	type,
 	dates,
+	datesKey,
 	isRangeInverted,
 	canClear,
 	disabled,
@@ -70,6 +72,7 @@ export function FailedJobsFilterBar({
 			<div className="flex flex-col gap-2">
 				<Label htmlFor={ids[edge].input}>{DATE_LABELS[edge]}</Label>
 				<Input
+					key={datesKey}
 					id={ids[edge].input}
 					type="datetime-local"
 					value={dates[edge].value}

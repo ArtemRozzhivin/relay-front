@@ -53,9 +53,9 @@ export function FailedJobsPage(): JSX.Element {
 			<Container className="flex flex-col gap-6">
 				<H1>{FAILED_JOBS_COPY.title}</H1>
 				<FailedJobsFilterBar
-					key={range.inputsKey}
 					type={filters.filter.type}
 					dates={range.inputs}
+					datesKey={range.inputsKey}
 					isRangeInverted={range.isInverted}
 					canClear={filters.hasFilters || hasDateError}
 					disabled={isRedriving}

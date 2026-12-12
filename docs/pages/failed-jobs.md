@@ -253,8 +253,9 @@ try again now." as it ends.
   - A half-typed `datetime-local` reports `''` with `validity.badInput`, and a year being typed
     comes as `0002`, `0020`, `0202`: `useDateRangeDraft` keeps that input's text, writes nothing
     to the address, and only a `''` without `badInput` removes the date. Because such an input
-    reads `''` to React, Clear filters (or an address change) remounts the filter bar
-    (`inputsKey`) to clear what it shows.
+    reads `''` to React, Clear filters (or an address change) remounts the two date inputs
+    (`inputsKey`) to clear what they show. Only those: the Type filter stays, so the focus Clear
+    filters leaves behind lands on it, not outside the filters.
   - `RedriveButton` stays mounted when the list empties (disabled), so its result and its `Resume`
     outlive the rows. `onRunningChange` locks the tabs, the filters and **Refresh counts** while the
     loop runs, so its filter can't change under it. `onFinished` refetches that tab's count only.
