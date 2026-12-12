@@ -335,8 +335,9 @@ export function useStartImport(): UseStartImportReturn {
 							signal: controller.signal,
 							onProgress: (percent) => {
 								if (!isCurrent()) return;
+								// Most progress events repeat the whole percent: the same state skips the render.
 								setState((current) =>
-									current.status === 'uploading'
+									current.status === 'uploading' && current.percent !== percent
 										? { ...current, percent }
 										: current,
 								);

@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { type JSX, memo } from 'react';
 
 import {
 	H2,
@@ -28,7 +28,11 @@ type CsvPreviewProps = {
 	csv: CheckedCsv;
 };
 
-export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
+// Memoised: the upload's progress re-renders the flow, never the file or its preview.
+export const CsvPreview = memo(function CsvPreview({
+	fileName,
+	csv,
+}: CsvPreviewProps): JSX.Element {
 	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
 	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
@@ -80,4 +84,4 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 			) : null}
 		</div>
 	);
-}
+});
