@@ -196,6 +196,34 @@ describe('AdminApiKeysPage: the list', () => {
 		).not.toBeInTheDocument();
 	});
 
+	it('WHEN Load more brings the last page THEN it goes and focus moves to the table, whose rows hold no control, not to the page', async () => {
+		answerList([
+			{ items: [BOB_KEY], nextCursor: 'cursor-2' },
+			{
+				items: [{ ...ALICE_KEY, lastUsedAt: '2026-12-01T08:00:00.000Z' }],
+				nextCursor: null,
+			},
+		]);
+		const { user } = renderPage();
+
+		const keys = await table();
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Load more' }),
+			).not.toBeInTheDocument(),
+		);
+		await waitFor(() =>
+			expect(
+				screen.getByRole('region', { name: 'API keys of every account' }),
+			).toHaveFocus(),
+		);
+		expect(
+			screen.getByRole('region', { name: 'API keys of every account' }),
+		).toContainElement(keys);
+	});
+
 	it('WHEN Load more is pressed while the list is asked again THEN the next page is asked once that answer is in', async () => {
 		let release!: () => void;
 		const held = new Promise<void>((resolve) => {
