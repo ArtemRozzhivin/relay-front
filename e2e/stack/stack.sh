@@ -11,8 +11,8 @@
 #   E2E_PG_PORT      Postgres (5432)
 #   E2E_REDIS_PORT   Redis (6379)
 #   E2E_S3_PORT      the S3 store (9000)
-#   E2E_API_PORT     the API (3000); the dashboard's NEXT_PUBLIC_API_URL (built in, so rebuild)
-#                    and the suite's E2E_API_URL must name the same port
+#   E2E_API_PORT     the API (3000); the dashboard's NEXT_PUBLIC_API_URL must name the same port
+#                    (restart or rebuild the dashboard; the suite reads the same value)
 #   E2E_APP_ORIGINS  the dashboard origins the API and the bucket accept, comma-separated
 #                    (http://localhost:3001); set it when the dashboard runs elsewhere
 # E2E_BIND_HOST is the address Postgres, Redis and the S3 store listen on (127.0.0.1). On Docker
