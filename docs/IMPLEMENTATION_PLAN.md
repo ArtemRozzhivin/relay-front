@@ -955,7 +955,8 @@ X-TIME, X-FMT · SESSION-01, 08, 10–12, 17–20 · RT-01, 02, 15 · SPEC-01, S
   - **Accept:** T0-06; X-ENV-01; X-ERR-02, X-ERR-04 (copy); X-429-01 (copy); X-IDEM-03 (copy).
   - **Tests:** route builders (no `/api`, id encoded); every `API_ERROR_CODES` member resolves to copy
     or a message rule; 59 s → "59 s", 3600 s → "60 min".
-  - **Docs:** TSDoc on the copy map (why framework codes don't echo).
+  - **Docs:** TSDoc on the copy map (why framework codes don't echo). _Superseded by U22: one
+    why-comment, no TSDoc._
 
 - [x] **F1.2 · Transport, errors, shared helpers and hooks** · lane S · deps F1.1 · W1b · parallel-safe
   - **Files:** `src/shared/api/{api,base-query,api-error,fetch-error-middleware,index}.ts`,
@@ -1004,7 +1005,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     (`safeReturnPath` gives `/` for `//evil.com`, `/\\evil.com`, `/\t/evil.com`, `https://evil.com`; `payload.skus` → `skus` via `fieldMap`); the key is stable
     until `reset`; the countdown reaches 0 under fake timers.
   - **Docs:** TSDoc on `baseQuery`, `getRelayError`, `getErrorMessage`, `applyServerFieldErrors`,
-    `useIdempotencyKey`.
+    `useIdempotencyKey`. _Superseded by U22: no TSDoc by default (`CLAUDE.md` § Comments)._
 
 - [x] **F1.3 · UI kit completion, palette and status tokens** · lane S · deps F0.3 · W1a · parallel-safe (owns `src/shared/ui/**`, `globals.css`)
   - **Build:**
@@ -1177,7 +1178,8 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     `INVALID_CREDENTIALS` → no refresh; signed-out → `sessionEnded`; a 401 after the refresh settled →
     resend, no second refresh; the resend's 401 → error, still signed in; no locks, sign-out during an
     in-flight refresh → the holder stays empty.
-  - **Docs:** TSDoc; why-comments on the lock name, the shared promise, "retry once".
+  - **Docs:** why-comments on the lock name, the shared promise, "retry once". _The TSDoc this
+    asked for is superseded by U22._
 
 - [x] **F1.8 · Realtime transport core** · lane S · deps F1.2, F1.6 · W1c · parallel-safe (owns `src/shared/api/realtime/**`)
   - **Files:** `src/shared/api/realtime/{create-relay-socket,socket-status.slice,invalidation-batcher,index}.ts`.
@@ -1220,7 +1222,8 @@ dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra
   - **Build:** `session` and `socketStatus` registered beside `api`, `// plop:reducer` kept;
     `makeStore(preloadedState?)`; tree `ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
 ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRenderer` and `Toaster`
-    outside `SessionGate`; the four slots as pass-throughs whose TSDoc names the filling task.
+    outside `SessionGate`; the four slots as pass-throughs (the TSDoc naming the filling task is
+    superseded by U22).
   - **Accept:** SHELL-06; C11.
   - **Tests:** three reducers; preloaded state applied; `Provider` renders children.
 
