@@ -106,7 +106,9 @@ worker's and the setup steps' logs. A test that passes on its retry is marked fl
 
 The same stack boots on a Linux machine (or Docker Desktop with host networking turned on) with
 `e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`; the script's header lists the ports it can
-move to beside a running dev stack.
+move beside a running dev stack, and what has to follow the API's. Postgres, Redis and the S3 store
+listen on 127.0.0.1 only, but the API listens on every interface (relay-api has no host setting)
+with the stack's public JWT secrets: don't run it on an untrusted network.
 
 ## Stack
 

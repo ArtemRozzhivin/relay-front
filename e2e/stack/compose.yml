@@ -5,6 +5,8 @@
 # Every service shares the host's network: the API signs upload and download links for the S3
 # store's address, and the browser, the API and the worker must all reach it at that same
 # localhost address. Host networking works as such on Linux (CI); Docker Desktop needs it turned on.
+# On the host network a service is reachable from the LAN unless it listens on loopback, so each one
+# listens on 127.0.0.1, except the API: relay-api has no host setting, so it listens everywhere.
 name: relay-e2e
 
 x-relay-api: &relay-api
@@ -32,7 +34,14 @@ services:
   postgres:
     image: postgres:17-alpine
     network_mode: host
-    command: ['postgres', '-p', '${E2E_PG_PORT:-5432}']
+    command:
+      [
+        'postgres',
+        '-p',
+        '${E2E_PG_PORT:-5432}',
+        '-c',
+        'listen_addresses=127.0.0.1',
+      ]
     environment:
       POSTGRES_USER: relay
       POSTGRES_PASSWORD: relay
@@ -49,7 +58,16 @@ services:
   redis:
     image: redis:7-alpine
     network_mode: host
-    command: ['redis-server', '--port', '${E2E_REDIS_PORT:-6379}', '--save', '']
+    command:
+      [
+        'redis-server',
+        '--port',
+        '${E2E_REDIS_PORT:-6379}',
+        '--bind',
+        '127.0.0.1',
+        '--save',
+        '',
+      ]
     healthcheck:
       test: ['CMD', 'redis-cli', '-p', '${E2E_REDIS_PORT:-6379}', 'ping']
       interval: 2s
@@ -62,7 +80,7 @@ services:
     image: rustfs/rustfs:1.0.7
     network_mode: host
     environment:
-      RUSTFS_ADDRESS: ':${E2E_S3_PORT:-9000}'
+      RUSTFS_ADDRESS: '127.0.0.1:${E2E_S3_PORT:-9000}'
       RUSTFS_REGION: eu-central-1
       RUSTFS_ACCESS_KEY: relay-e2e
       RUSTFS_SECRET_KEY: relay-e2e-secret-key
