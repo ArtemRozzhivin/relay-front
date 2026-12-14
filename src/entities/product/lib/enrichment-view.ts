@@ -1,13 +1,13 @@
 import type { BadgeTone } from '@/shared/ui';
 
 import {
-	CATEGORY_LABELS,
 	ENRICHMENT_STATE_LABELS,
 	ENRICHMENT_STATE_TONES,
 	type EnrichmentState,
 } from '../config/product-labels';
 import type { Category } from '../model/category';
 import type { Product } from '../model/product';
+import { categoryLabel } from './category-label';
 
 export type EnrichmentView = {
 	state: EnrichmentState | 'unknown';
@@ -36,8 +36,7 @@ export function enrichmentView(
 		case 'READY':
 			return {
 				state: 'ready',
-				// Covers a category the API adds after this build.
-				label: CATEGORY_LABELS[enrichment.category] ?? enrichment.category,
+				label: categoryLabel(enrichment.category),
 				tone: ENRICHMENT_STATE_TONES.ready,
 				category: enrichment.category,
 				tags: enrichment.tags,

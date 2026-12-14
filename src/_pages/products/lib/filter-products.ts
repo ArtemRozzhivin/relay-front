@@ -1,13 +1,10 @@
-import { CATEGORY_LABELS, type Product } from '@/entities/product';
+import { categoryLabel, type Product } from '@/entities/product';
 
 function searchableText(product: Product): string[] {
 	const { enrichment } = product;
 	const enriched =
 		enrichment.status === 'READY'
-			? [
-					CATEGORY_LABELS[enrichment.category] ?? enrichment.category,
-					...enrichment.tags,
-				]
+			? [categoryLabel(enrichment.category), ...enrichment.tags]
 			: [];
 	return [product.sku, product.name, ...enriched];
 }

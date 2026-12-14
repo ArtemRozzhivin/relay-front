@@ -1,4 +1,3 @@
-export * from './category-badge';
 export * from './enrichment-status';
 export * from './image-status';
 export * from './price-label';
