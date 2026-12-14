@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useRef } from 'react';
+import type { JSX } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 import {
@@ -17,7 +17,7 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
-	CopyButton,
+	CodeBlock,
 	H2,
 	H3,
 	Text,
@@ -39,7 +39,6 @@ interface ApiKeyUsageProps {
 }
 
 export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
-	const exampleRef = useRef<HTMLElement>(null);
 	const example = curlExample(baseUrl);
 
 	return (
@@ -56,14 +55,11 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-6">
-					<pre
-						role="region"
-						aria-label="Authorization header"
-						tabIndex={0}
-						className="overflow-x-auto rounded-lg border border-border bg-muted p-3 font-mono text-sm text-foreground"
-					>
-						<code>{AUTHORIZATION_HEADER}</code>
-					</pre>
+					<CodeBlock
+						code={AUTHORIZATION_HEADER}
+						overflow="scroll"
+						label="Authorization header"
+					/>
 					<div className="flex flex-col gap-3">
 						<H3>What a key may do</H3>
 						<dl className="flex flex-col gap-2">
@@ -95,21 +91,12 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 							the <code className="font-mono">RELAY_API_KEY</code> environment
 							variable first.
 						</Text>
-						<div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3">
-							<pre
-								role="region"
-								aria-label="Example request"
-								tabIndex={0}
-								className="min-w-0 flex-1 overflow-x-auto font-mono text-sm text-foreground"
-							>
-								<code ref={exampleRef}>{example}</code>
-							</pre>
-							<CopyButton
-								value={example}
-								targetRef={exampleRef}
-								label="Copy example"
-							/>
-						</div>
+						<CodeBlock
+							code={example}
+							overflow="scroll"
+							label="Example request"
+							copyLabel="Copy example"
+						/>
 					</div>
 					<Text>
 						Every request a key can make is in the{' '}
