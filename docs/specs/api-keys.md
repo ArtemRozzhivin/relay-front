@@ -58,10 +58,12 @@ wait ("Too many requests — try again in 60 min."). The hint is linked to the b
 
 "New key" opens the "New API key" dialog: a **name** (trimmed, 1–100 characters, the API's own
 limit) and **scopes**, `Read` and/or `Write`, each with what it allows. No scope is pre-ticked: the
-user chooses what the key may do. The form checks both before sending: "Enter a name.", "Use 100
-characters or fewer.", "Choose at least one scope.". A failed check moves focus to the first field
-with an error (Name, or else the first scope), which carries the message as its description, so a
-screen reader reads it; every scope box carries the scopes message.
+user chooses what the key may do. Both are marked as required before any submit: Name with
+"(required)" and `aria-required`, the scopes in their legend, "Scopes (choose at least one)". The
+form checks both before sending: "Enter a name.", "Use 100 characters or fewer.", "Choose at least
+one scope.". A failed check moves focus to the first field with an error (Name, or else the first
+scope), which carries the message as its description, so a screen reader reads it; every scope box
+carries the scopes message.
 
 ### 3. Create
 
@@ -174,7 +176,8 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Hint, an unrevoked key exists | "Revoke your current key to create a new one."                                                                         |
 | Form dialog                   | Title "New API key"; "A key lets your own scripts call Relay. You can hold one active key at a time."                  |
 | Name                          | "Name"; hint "Where the key is used, for example “Shop sync”."; "Enter a name."; "Use 100 characters or fewer."        |
-| Scopes                        | "Scopes"; "Read" — "Read jobs, pipelines and products (the GET requests)."                                             |
+|                               | "(required)" beside the "Name" label                                                                                   |
+| Scopes                        | "Scopes (choose at least one)"; "Read" — "Read jobs, pipelines and products (the GET requests)."                       |
 |                               | "Write" — "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)."                    |
 |                               | "Choose at least one scope."                                                                                           |
 | Form buttons                  | "Cancel"; "Create key" / "Creating…"                                                                                   |

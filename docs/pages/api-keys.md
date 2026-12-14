@@ -33,8 +33,9 @@ afterwards.
 
 - **Starts from:** **New key**, at the top right of "Your keys".
 - **Goal:** get a secret for a script.
-- **Steps:** press **New key** → type a name and tick **Read**, **Write** or both → **Create key**
-  → the secret shows once → **Copy key** → **Done**.
+- **Steps:** press **New key** → type a name (marked "(required)") and tick **Read**, **Write** or
+  both (the form says "choose at least one") → **Create key** → the secret shows once → **Copy
+  key** → **Done**.
 - **Result:** the new key appears in the list as Active, without its secret. **New key** looks
   disabled and ignores presses; closing the dialog puts focus back on it, and screen readers read
   why it can't be used ("Revoke your current key to create a new one.").
@@ -103,7 +104,7 @@ The browser tab reads "API keys · Relay".
 | Created          | Column | —        | The day the key was made, e.g. "Dec 5, 2026".                                                                                                                                                                                         |
 | Last used        | Column | —        | How long ago a script last used it ("3 minutes ago"), or "Never". Updated at most once a minute.                                                                                                                                      |
 | Status           | Status | —        | **Active**: the key works. **Revoked**, with the day: it no longer works, and stays listed.                                                                                                                                           |
-| Name (New key)   | Field  | Always   | Trimmed; 1–100 characters. "Enter a name." / "Use 100 characters or fewer."                                                                                                                                                           |
+| Name (New key)   | Field  | Always   | Marked "(required)". Trimmed; 1–100 characters. "Enter a name." / "Use 100 characters or fewer."                                                                                                                                      |
 | Scopes (New key) | Field  | Always   | At least one: **Read** "Read jobs, pipelines and products (the GET requests)." **Write** "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)." None ticked at first. "Choose at least one scope." |
 
 ## States & messages

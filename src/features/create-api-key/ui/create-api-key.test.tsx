@@ -849,4 +849,19 @@ describe('CreateApiKey', () => {
 			expect.stringContaining('Enter a name.'),
 		);
 	});
+
+	it('WHEN the form opens THEN Name and Scopes say they are required before any submit', async () => {
+		answerList([[]]);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+
+		expect(within(form).getByRole('textbox', { name: 'Name' })).toBeRequired();
+		expect(within(form).getByText('(required)')).toBeVisible();
+		expect(
+			within(form).getByRole('group', {
+				name: 'Scopes (choose at least one)',
+			}),
+		).toBeVisible();
+	});
 });

@@ -65,10 +65,17 @@ export function CreateApiKeyForm({
 				control={control}
 				render={({ field }) => (
 					<div className="flex flex-col gap-2">
-						<Label htmlFor="create-api-key-name">Name</Label>
+						<div className="flex items-baseline gap-1">
+							<Label htmlFor="create-api-key-name">Name</Label>
+							{/* For sighted users: aria-required already says it to screen readers. */}
+							<Text as="span" size="sm" variant="secondary" aria-hidden="true">
+								(required)
+							</Text>
+						</div>
 						<Input
 							id="create-api-key-name"
 							autoComplete="off"
+							aria-required
 							aria-invalid={Boolean(errors.name)}
 							aria-describedby={
 								errors.name
@@ -98,7 +105,10 @@ export function CreateApiKeyForm({
 				render={({ field }) => (
 					<fieldset className="flex flex-col gap-3">
 						<legend className="mb-3 text-sm leading-none font-medium">
-							Scopes
+							Scopes{' '}
+							<Text as="span" size="sm" variant="secondary">
+								(choose at least one)
+							</Text>
 						</legend>
 						{API_KEY_SCOPES.map((scope, index) => (
 							<div key={scope} className="flex items-start gap-3">
