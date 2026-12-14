@@ -30,8 +30,8 @@
 
 ## Checklist
 
-- [ ] Follows FSD — downward imports, public-API only (`npm run lint` + `npm run lint:fsd` pass)
-- [ ] `npm run type-check`, `npm run test`, and `npm run build` pass
+- [ ] Follows FSD — downward imports, public-API only
+- [ ] `npm run verify` passes (format check, lint, lint:fsd, type-check, test, build)
 - [ ] New slices were scaffolded with `npm run g`
 - [ ] `docs/pages` updated if a page changed; `docs/specs` updated if a complex or sensitive flow changed
 - [ ] Conventional commit messages

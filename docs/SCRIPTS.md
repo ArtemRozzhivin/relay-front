@@ -10,8 +10,12 @@ npm run analyze      # Bundle analyzer, served on http://localhost:4000
 npm run start        # Start production server on http://localhost:3001
 ```
 
-**Port 3001.** The Relay API holds port 3000, so `dev`, `dev:https` and
-`start` pass `-p 3001`. Start the API and its worker first, in `../relay-api`
+**Port 3001, this machine only.** The Relay API holds port 3000, so `dev`, `dev:https` and
+`start` pass `-p 3001`. They also pass `-H 127.0.0.1`: Next listens on every interface by
+default, which would put the dev server, and its dev-only endpoints, on your network. To open it
+from another device on purpose, override it: `npm run dev -- -H 0.0.0.0` (the last `-H` wins).
+
+Start the API and its worker first, in `../relay-api`
 ([`docs/relay/README.md`](relay/README.md#run-both-locally)), and set
 `NEXT_PUBLIC_API_URL` in `.env.local` (copied from `.env.example`). Docker
 Compose reads `.env` instead.
@@ -30,7 +34,7 @@ folder away to compare two runs. Like `build`, it needs `NEXT_PUBLIC_API_URL`.
 Run these commands before committing to ensure code quality:
 
 ```bash
-npm run format       # Format source files with Prettier
+npm run format       # Format with Prettier
 npm run lint:fix     # Auto-fix ESLint issues
 ```
 
@@ -44,20 +48,16 @@ npm run format && npm run lint:fix
 
 ---
 
-## Before Push (Manual Pre-checks)
-
-Run these before pushing to catch issues early:
+## The Gate: `npm run verify`
 
 ```bash
-npm run type-check   # TypeScript type checking (recommended)
-npm run test         # Run unit tests (optional but recommended)
+npm run verify       # format:check → lint → lint:fsd → type-check → test → build
 ```
 
-**Full pre-push check:**
-
-```bash
-npm run type-check && npm run test
-```
+One script runs every check, in that order, and stops at the first failure. It is what CLAUDE.md
+calls done, what the pre-push hook runs and what CI runs. The build validates
+`NEXT_PUBLIC_API_URL` and reads it from `.env.local`; with none (a fresh worktree), set it inline:
+`NEXT_PUBLIC_API_URL=http://localhost:3000 npm run verify`.
 
 ---
 
@@ -66,18 +66,13 @@ npm run type-check && npm run test
 ### Formatting (Prettier)
 
 ```bash
-npm run format              # Format source files (.js, .ts, .tsx, json, etc.)
-npm run format:all          # Format ALL files including configs
-npm run format:check        # Check formatting without changes (CI/CD)
-npm run format:staged       # Format staged files only (used by hooks)
+npm run format              # Format every file Prettier can parse, configs and .mjs/.mts included
+npm run format:check        # The same files, checked without changes (part of verify)
+npm run format:staged       # lint-staged on the staged files (the pre-commit hook runs it)
 ```
 
-**When to use:**
-
-- `format` - Universal command, use anytime
-- `format:all` - After merge/pull to sync formatting
-- `format:check` - In CI/CD pipelines
-- `format:staged` - Automatically called by git hooks
+`.prettierignore` skips `plop/templates/`: Prettier reads `.hbs` as Glimmer HTML and would
+break the TypeScript inside, so the generator templates are formatted by hand.
 
 ### Linting (ESLint)
 
@@ -150,13 +145,16 @@ tests.
 npm run clean            # Clean .next and cache
 npm run clean:all        # Remove node_modules and builds
 npm run reinstall        # Full cleanup + reinstall dependencies
-npm run prepare          # Husky: points Git at .husky/ (npm install runs it)
-npm run prepare-hooks    # Legacy: writes basic hooks to .git/hooks, which Git ignores under Husky
+npm run prepare          # Husky: points Git at .husky/ (npm install and npm ci run it)
 ```
 
 ---
 
 ## Git Hooks (Automatic)
+
+Husky installs them: `npm install` runs `prepare`, which sets `core.hooksPath` to `.husky/_`. If
+`git config core.hooksPath` prints anything else (say, after `npm install --ignore-scripts`), run
+`npm run prepare`. Husky runs each hook with `sh -e`, so the first failing command stops it.
 
 ### Pre-commit Hook
 
@@ -176,7 +174,7 @@ git commit -m "updated stuff"               # ❌ rejected
 
 ### Pre-push Hook
 
-**Runs automatically on push** — the full quality gate:
+**Runs automatically on push** — the full gate, `npm run verify`:
 
 ```
 format:check → lint → lint:fsd (Steiger) → type-check → test → build
@@ -185,24 +183,27 @@ format:check → lint → lint:fsd (Steiger) → type-check → test → build
 ### Skip Hooks (Use Carefully!)
 
 ```bash
-git commit --no-verify -m "WIP: work in progress"
+git commit --no-verify -m "chore: work in progress"
 git push --no-verify
 ```
 
-**⚠️ Warning:** Only skip hooks when necessary (e.g., WIP commits, hotfixes)
+**⚠️ Warning:** Only skip hooks when necessary (e.g., WIP commits, hotfixes). Skipping them only
+moves the failure to the pull request: CI runs `npm run verify` and commitlint over every commit
+the PR adds, so even a skipped commit needs a Conventional Commits message.
 
 ---
 
 ## Quick Reference Table
 
-| Command              | When to Use                | Duration |
-| -------------------- | -------------------------- | -------- |
-| `npm run format`     | Before commit, anytime     | ~2-5s    |
-| `npm run lint:fix`   | Before commit              | ~3-5s    |
-| `npm run type-check` | Before push                | ~10-20s  |
-| `npm run test`       | Before push, after changes | ~5-15s   |
-| `npm run build`      | Before push (hook), CI     | ~30-60s  |
-| `npm run e2e`        | Against the running API    | ~2min    |
+| Command              | When to Use                                                 | Duration |
+| -------------------- | ----------------------------------------------------------- | -------- |
+| `npm run format`     | Before commit, anytime                                      | ~2-5s    |
+| `npm run lint:fix`   | Before commit                                               | ~3-5s    |
+| `npm run type-check` | Before push                                                 | ~10-20s  |
+| `npm run test`       | Before push, after changes                                  | ~5-15s   |
+| `npm run build`      | Before push (hook), CI                                      | ~30-60s  |
+| `npm run verify`     | Before push (hook), CI                                      | ~3-6min  |
+| `npm run e2e`        | Against the running API; CI runs it on every PR (`e2e.yml`) | ~2min    |
 
 ---
 
@@ -223,8 +224,8 @@ npm run format
 git add .
 git commit -m "feat: new feature"
 
-# 5. Before push (optional, but recommended)
-npm run type-check
+# 5. Before push (optional: the hook runs it anyway)
+npm run verify
 
 # 6. Push (the pre-push hook runs the full gate, build included)
 git push
@@ -234,7 +235,6 @@ git push
 
 ```bash
 npm install              # Update dependencies
-npm run format:all       # Sync formatting across team
 npm run type-check       # Ensure types are valid
 ```
 
@@ -242,17 +242,14 @@ npm run type-check       # Ensure types are valid
 
 ```bash
 npm ci                   # Clean install
-npm run type-check       # Check types
-npm run lint             # ESLint + FSD boundaries
-npm run lint:fsd         # Steiger (FSD architecture)
-npm run test             # Run unit tests
-npm run format:check     # Check formatting
-npm run build            # Build project
+npm run verify           # format:check, lint, lint:fsd, type-check, test, build
 ```
 
-The same steps run in `.github/workflows/ci.yml` (Node 24) on every pull request and push to
-`main`. `.github/workflows/e2e.yml` runs the e2e suite on the same events and on demand, against a
-Relay stack it starts (README → End-to-end tests → In CI).
+That is `.github/workflows/ci.yml` on every pull request and push to `main`, on the Node version
+in `.nvmrc` (24, the API's; `package.json` `engines` asks for it too). On a pull request it also
+runs commitlint over every commit the PR adds, so a commit made with `--no-verify` is caught.
+`.github/workflows/e2e.yml` runs the e2e suite on the same events and on demand, against a Relay
+stack it starts (README → End-to-end tests → In CI).
 
 ```bash
 npm run e2e              # E2E, by hand against the running API (RATE_LIMITS=false)
