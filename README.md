@@ -77,6 +77,7 @@ switches go in `.env.local` or the shell, which wins (`.env.example` lists them)
 | `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. A server already listening there is reused; otherwise Playwright starts `npm run dev` (on 3001). With `CI` set it always starts its own: `npm run start`, which serves the last `npm run build`                                                                                                           |
 | `E2E_WEBKIT_BASE_URL`                    | `E2E_BASE_URL`          | Another address for the WebKit project, where Playwright starts a dev server: WebKit drops a production build's `Secure` refresh cookie on `http://localhost`. CI sets `http://localhost:3002`; leave it unset locally, where the dashboard is a dev server already and a second `next dev` can't run in the same folder |
 | `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                                                                                                                                                                                                 |
+| `E2E_ALLOW_REMOTE_API`                   | off                     | `1` lets the suite run against an API that isn't on localhost; off, a remote `NEXT_PUBLIC_API_URL` stops the run before it registers accounts or starts jobs there                                                                                                                                                       |
 | `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                                                                                                                                                                                                         |
 
 **Reading the result.** The terminal lists each test per project. A failed test keeps its trace and
@@ -113,7 +114,8 @@ also needs the dashboard's `NEXT_PUBLIC_API_URL` pointed at it, and the suite fo
 Postgres, Redis and the S3 store listen on `E2E_BIND_HOST` (127.0.0.1), but the API listens on every
 interface (relay-api has no host setting) with the stack's public JWT secrets: don't run it on an
 untrusted network. On Docker Desktop, if the stack doesn't answer from the Mac, set
-`E2E_BIND_HOST=0.0.0.0`; on a Linux host keep the default.
+`E2E_BIND_HOST=0.0.0.0`, on a trusted network only: Docker Desktop may forward those ports to your
+network, and Redis has no password. On a Linux host keep the default.
 
 ## Stack
 
