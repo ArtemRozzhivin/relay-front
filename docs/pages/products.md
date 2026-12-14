@@ -206,7 +206,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
 - **Live refresh (PROD-11).** This page has no socket code: the realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
-  may write products (any type but Mock job and Charge, or a type the cache doesn't know). That
+  may write products (any type but Mock job, Charge or Summary, or one the cache doesn't know). That
   tag's window is one second per loaded page of every cached product list (each `getProducts`
   entry, added up), and at least one second (`src/app/providers/realtime/invalidation-window.ts`,
   `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
