@@ -8,12 +8,16 @@ export function formatCount(value: number): string {
 
 export type CountNoun = { one: string; other: string };
 
+export function nounFor(count: number, noun: CountNoun): string {
+	return count === 1 ? noun.one : noun.other;
+}
+
 export function formatShownCount(
 	count: number,
 	hasMore: boolean,
 	noun: CountNoun,
 ): string {
 	if (count === 0) return `No ${noun.other} to show.`;
-	const shown = `${formatCount(count)} ${count === 1 ? noun.one : noun.other} shown`;
+	const shown = `${formatCount(count)} ${nounFor(count, noun)} shown`;
 	return hasMore ? `${shown}, more to load.` : `${shown}.`;
 }

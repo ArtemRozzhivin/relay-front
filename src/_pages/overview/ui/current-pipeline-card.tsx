@@ -9,19 +9,18 @@ import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
 import { PipelineStatusAnnouncer } from '@/entities/pipeline';
 
-import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import {
 	Button,
 	DateTime,
 	EmptyState,
-	ErrorState,
 	LoadingAnnouncer,
 	SectionCard,
 	Skeleton,
 } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
+import { CardState } from './card-state';
 import { SectionLink } from './section-link';
 
 const HEADING_ID = 'overview-current-pipeline';
@@ -63,15 +62,6 @@ export function CurrentPipelineCard({
 	const { pipeline, importJob, isLoading, error, refetch } =
 		useCurrentPipeline();
 
-	const errorState = error ? (
-		<ErrorState
-			message={error.message}
-			requestId={error.requestId}
-			retryAfterSeconds={rateLimitWait(error)}
-			onRetry={refetch}
-		/>
-	) : null;
-
 	return (
 		<SectionCard
 			headingId={HEADING_ID}
@@ -92,21 +82,25 @@ export function CurrentPipelineCard({
 				) : null
 			}
 		>
-			{pipeline ? (
-				<>
-					<PipelineStages
-						pipeline={pipeline}
-						importJob={importJob}
-						variant="compact"
-					/>
-					<PipelineStatusAnnouncer key={pipeline.id} status={pipeline.status} />
-					{errorState}
-				</>
-			) : isLoading ? (
-				<CurrentPipelineSkeleton />
-			) : (
-				(errorState ?? <NoPipelineYet />)
-			)}
+			<CardState
+				data={pipeline}
+				isLoading={isLoading}
+				error={error}
+				onRetry={refetch}
+				loading={<CurrentPipelineSkeleton />}
+				empty={<NoPipelineYet />}
+			>
+				{(shown) => (
+					<>
+						<PipelineStages
+							pipeline={shown}
+							importJob={importJob}
+							variant="compact"
+						/>
+						<PipelineStatusAnnouncer key={shown.id} status={shown.status} />
+					</>
+				)}
+			</CardState>
 		</SectionCard>
 	);
 }

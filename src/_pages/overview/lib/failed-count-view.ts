@@ -1,6 +1,6 @@
-import { formatCount } from '@/shared/lib';
+import { formatCount, nounFor } from '@/shared/lib';
 
-import { FAILED_COUNT_LIMIT } from '../config';
+import { FAILED_COUNT_LIMIT, OVERVIEW_COPY as COPY } from '../config';
 
 export type FailedCountView = {
 	value: string;
@@ -11,15 +11,10 @@ export function failedCountView(
 	count: number,
 	hasMore: boolean,
 ): FailedCountView {
-	if (hasMore) {
-		return {
-			value: `${formatCount(FAILED_COUNT_LIMIT)}+`,
-			noun: 'failed jobs',
-		};
-	}
+	const shown = hasMore ? FAILED_COUNT_LIMIT : count;
 
 	return {
-		value: formatCount(count),
-		noun: count === 1 ? 'failed job' : 'failed jobs',
+		value: hasMore ? `${formatCount(shown)}+` : formatCount(shown),
+		noun: nounFor(shown, COPY.failedJobNoun),
 	};
 }

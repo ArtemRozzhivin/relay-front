@@ -266,7 +266,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   Copy.
 - **Gotchas:**
   - A card shows its data and its error together after a failed refresh; it shows the error alone
-    only when it has nothing to show.
+    only when it has nothing to show. The pipeline and failed-jobs cards pick their state in
+    `CardState`, passing their placeholder, empty state and data view.
   - The navigation entry list is frozen: a new screen adds its entry through a one-line change
     request (`roles: ['ADMIN']` for an admin screen, `testJobTypesOnly: true` for one that needs
     test jobs).

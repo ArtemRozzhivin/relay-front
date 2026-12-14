@@ -9,17 +9,9 @@ import { OVERVIEW_COPY as COPY } from '../config';
 
 const HEADING_ID = 'overview-quick-actions';
 
-type QuickActionsProps = {
-	className?: string;
-};
-
-export function QuickActions({ className }: QuickActionsProps): JSX.Element {
+export function QuickActions(): JSX.Element {
 	return (
-		<SectionCard
-			headingId={HEADING_ID}
-			title={COPY.quickActions}
-			className={className}
-		>
+		<SectionCard headingId={HEADING_ID} title={COPY.quickActions}>
 			<div className="flex flex-wrap gap-3">
 				<Button asChild>
 					<Link href={ROUTING_PATH.IMPORTS.NEW}>
