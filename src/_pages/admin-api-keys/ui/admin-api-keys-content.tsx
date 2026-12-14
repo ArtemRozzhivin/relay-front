@@ -26,13 +26,14 @@ export function AdminApiKeysContent(): JSX.Element {
 	const {
 		filters,
 		emailInput,
-		isEmailInvalid,
+		emailError,
 		revokeTarget,
 		hasFilters,
 		setEmail,
 		setStatus,
 		clearFilters,
 	} = useAdminApiKeysFilters();
+	const isEmailInvalid = emailError !== null;
 	// A mistyped address must not list every account's keys as though it were no filter.
 	const list = useGetAdminApiKeys(isEmailInvalid ? null : filters);
 
@@ -49,7 +50,7 @@ export function AdminApiKeysContent(): JSX.Element {
 			</div>
 			<AdminApiKeysFilterBar
 				emailInput={emailInput}
-				isEmailInvalid={isEmailInvalid}
+				emailError={emailError}
 				status={filters.status}
 				canClear={hasFilters}
 				onEmailChange={setEmail}

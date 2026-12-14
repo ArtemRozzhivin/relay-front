@@ -227,7 +227,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
     the access copy: `AdminApiKeysForbidden` and `AdminApiKeysContent` each render the page title.
   - The URL email is read as raw text (`parseAsString`) and validated in the hook, not dropped by
     a nuqs parser: a bad address must hold the list and block the revoke, never turn into "every
-    account".
+    account". The hook and **Filter** share one rule, `parseEmailFilter` (`lib`): blank is no
+    filter, anything else must pass `emailSchema`.
   - The revoke body is never passed through `compactParams`: it would drop an empty `email` and
     widen the revoke to every account.
   - While revoking or waiting, **Revoke {n} keys** is `aria-disabled`, never `disabled`, so
