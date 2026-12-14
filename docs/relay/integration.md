@@ -311,11 +311,25 @@ page stays where it is. Don't `fetch()` it: that would need another bucket CORS 
 
 - `image.thumb`, `image.medium`, `image.large` are **signed S3 links, valid 1 hour from the
   `GET /products` that returned them**, and **different on every fetch** (re-signed each time).
+- **They always point at relay-api's own storage.** Each is
+  `storage.signDownload(productImageKey(…))` (`relay-api/src/products/products.service.ts`,
+  `toView`), never the seller's `imageUrl`; an image not processed yet is `PENDING` or `FAILED`,
+  with no link. No host check is needed before rendering one.
+- **A new picture always has a new path.** The key is
+  `products/{user}/{product}/{hash(sourceUrl)}/{size}.webp` (`relay-api/src/storage/object-keys.ts`),
+  and a source URL already processed isn't processed again. Two links with the same path
+  (everything before `?`) are the same picture, signed twice.
 - Use a plain `<img>` (or `next/image` with `unoptimized`), inside a fixed square box with
   `object-fit: contain`. The files are already resized WebP: Next's optimizer would only add a copy
   per signature, and the host would have to be allowed in `images.remotePatterns`.
-- Keep the links you have for a product while they're valid, so a refetch doesn't reload every
-  thumbnail. If an image fails to load (expired after an hour on screen), refetch the page once.
+- Keep a link once it has loaded, by its path, across refetches and remounts, so neither downloads
+  the picture again: the two facts above make it the right picture. Don't keep one that hasn't
+  loaded yet; the newer link outlasts it.
+- If an image fails to load (expired after an hour on screen, or its stored file gone for good),
+  refetch the list, which asks again for every loaded page. **Space those refetches**: the products
+  page waits at least a minute between them. A link broken for good fails again after every
+  refetch, so unspaced refetches would loop against the 300-a-minute `GET /products` limit, each
+  loaded page counting once.
 - A link opened outside an `<img>` (a "full size" link) can't tell you it expired: S3 answers an
   expired one with an `AccessDenied` "Request has expired" page. Offer it only while the page that
   brought it is under about 55 minutes old (relay-api signs for 3 600 s), and refetch otherwise.
