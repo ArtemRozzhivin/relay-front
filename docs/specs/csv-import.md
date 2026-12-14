@@ -212,19 +212,22 @@ idempotencyKey })`.
 `/pipelines/[id]` for a pipeline, `/jobs/[id]` for an import alone (`ROUTING_PATH.PIPELINE_DETAILS`,
 `ROUTING_PATH.JOB_DETAILS`). The key is dropped.
 
-### Optional: rename the header (column mapping)
+### Not built: the page tells users to rename columns in the file
 
-The API maps no columns (IMPORT-16). A browser-side mapping rewrites only the header row:
-`renameHeader(file, header, names)` uploads `new Blob([newHeader, file.slice(header.bytes)])`.
+The API maps no columns (IMPORT-16), and no screen offers a mapping: the page's rules ask users to
+rename their columns in the file before they upload it. A browser-side mapping step, if one is
+built, would rewrite only the header row and upload
+`new Blob([newHeader, file.slice(header.bytes)])`:
 
-- `header.bytes` is the old header's length **in bytes in the file**: the BOM (3 bytes), any blank
-  lines before it, every byte of its cells and its line ending. It is counted on the bytes, not on
-  decoded text, so it stays exact for a header that isn't valid UTF-8 (an Excel "CSV" in
-  Windows-1252).
-- The new header keeps the old line ending (none for a header-only file) and quotes a name that
-  holds a comma, a quote or a line break. It carries no BOM; the API accepts either.
-- Every byte after the header goes up unchanged. The renamed file is checked again before a slip is
-  requested.
+- `header.bytes` (from `readCsvPreview`) is the old header's length **in bytes in the file**: the
+  BOM (3 bytes), any blank lines before it, every byte of its cells and its line ending. It is
+  counted on the bytes, not on decoded text, so it stays exact for a header that isn't valid UTF-8
+  (an Excel "CSV" in Windows-1252).
+- The new header would keep the old line ending (`header.lineEnding`; none for a header-only
+  file) and quote a name that holds a comma, a quote or a line break. It needs no BOM; the API
+  accepts either.
+- Every byte after the header would go up unchanged, and the renamed file must be checked again
+  before a slip is requested.
 
 ## States & transitions
 
@@ -413,8 +416,7 @@ readers hear the shared "You can try again now."
     `previewCaption`, `moreColumnsNote`). The slice's index also exports `MAX_FILE_MB` and
     `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
     buttons' names, which the Imports page's Kind column uses.
-  - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `renameHeader`,
-    `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
+  - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
     `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
   - `api/` — `uploadToPresignedPost`, `toUploadPercent`.
   - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `lastStartUnsure`,
@@ -428,7 +430,7 @@ readers hear the shared "You can try again now."
 - **API:** `POST /uploads` → S3 presigned POST → `POST /pipelines` or `POST /jobs`, the last two with
   `Idempotency-Key` ([`api.md`](../relay/api.md)).
 - **Tests:** `lib/check-csv-file.test.ts`, `lib/read-csv-preview.test.ts`,
-  `lib/rename-header.test.ts`, `lib/upload-failure-message.test.ts`,
+  `lib/upload-failure-message.test.ts`,
   `api/upload-to-presigned-post.test.ts` (MSW on `https://bucket.test/`, Node's `FormData`, `Blob`
   and `File` per test; jsdom's `Blob` has no `arrayBuffer()`, so a test that reads a `File` calls
   `installNodeFormData()` first), `lib/start-import-failure.test.ts`,
