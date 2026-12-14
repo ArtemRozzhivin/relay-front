@@ -10,6 +10,7 @@ import {
 	JobStatusAnnouncer,
 	JobStatusBadge,
 	JobTypeLabel,
+	jobTypeLabel,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
@@ -56,6 +57,10 @@ export function SubmittedTestJob({
 	onSendAgain,
 }: SubmittedTestJobProps): JSX.Element {
 	const sendAgainHintId = useId();
+	// Both cards can show a result: the type tells their link and button apart.
+	const forType = (
+		<span className="sr-only">{` (${jobTypeLabel(job.type)})`}</span>
+	);
 	// Held for a mock job's progress (a charge has none), so its first report moves nothing below.
 	const reservesProgress = job.type === 'MOCK' && !isJobFinal(job.status);
 
@@ -92,6 +97,7 @@ export function SubmittedTestJob({
 					className="self-start"
 				>
 					{SUBMIT_TEST_JOB_COPY.openJob}
+					{forType}
 				</TextLink>
 				<Text size="sm" variant="secondary">
 					{SUBMIT_TEST_JOB_COPY.openJobHint}
@@ -112,6 +118,7 @@ export function SubmittedTestJob({
 					{pending === 'send-again'
 						? SUBMIT_TEST_JOB_COPY.sendingAgain
 						: SUBMIT_TEST_JOB_COPY.sendAgain}
+					{forType}
 				</Button>
 				<Text id={sendAgainHintId} size="sm" variant="secondary">
 					{SUBMIT_TEST_JOB_COPY.sendAgainHint}

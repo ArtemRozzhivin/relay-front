@@ -46,7 +46,6 @@ export const CHARGE_JOB_COPY = {
 	reference: {
 		label: 'Reference',
 		hint: `Your own label for the payment, such as an order number: up to ${formatCount(REFERENCE_MAX_LENGTH)} characters.`,
-		placeholder: 'order-1042',
 		required: 'Enter a reference.',
 		tooLong: `Use ${formatCount(REFERENCE_MAX_LENGTH)} characters or fewer.`,
 	},
@@ -64,6 +63,7 @@ export const MAX_ATTEMPTS_COPY = {
 } as const;
 
 export const SUBMIT_TEST_JOB_COPY = {
+	required: '(required)',
 	submitting: 'Submitting…',
 	submitted: 'Job submitted.',
 	replayed: 'Relay already had this request; here is the same job.',

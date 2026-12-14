@@ -15,11 +15,7 @@ const FIELDS: readonly TestJobField<ChargeJobInput>[] = [
 		copy: CHARGE_JOB_COPY.amountCents,
 		inputMode: 'numeric',
 	},
-	{
-		name: 'reference',
-		copy: CHARGE_JOB_COPY.reference,
-		placeholder: CHARGE_JOB_COPY.reference.placeholder,
-	},
+	{ name: 'reference', copy: CHARGE_JOB_COPY.reference, required: true },
 	{ name: 'delayMs', copy: CHARGE_JOB_COPY.delayMs, inputMode: 'numeric' },
 	{ name: 'maxAttempts', copy: MAX_ATTEMPTS_COPY, inputMode: 'numeric' },
 ];

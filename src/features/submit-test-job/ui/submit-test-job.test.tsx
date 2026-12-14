@@ -104,7 +104,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 		expect(isUuid(sent[0].key ?? '')).toBe(true);
 		expect(sent[0].body).toStrictEqual(DEFAULT_MOCK_BODY);
 		expect(
-			within(mockCard()).getByRole('link', { name: 'Open the job' }),
+			within(mockCard()).getByRole('link', { name: 'Open the job (Mock job)' }),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(answer.id));
 		expect(within(mockCard()).getByText('Waiting')).toBeInTheDocument();
 	});
@@ -181,7 +181,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 		await findShown(chargeCard(), 'Job submitted.');
 		await user.click(
 			within(chargeCard()).getByRole('button', {
-				name: 'Send the same request again',
+				name: 'Send the same request again (Charge)',
 			}),
 		);
 
@@ -194,7 +194,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 		});
 		expect(sent[1]).toStrictEqual(sent[0]);
 		expect(
-			within(chargeCard()).getByRole('link', { name: 'Open the job' }),
+			within(chargeCard()).getByRole('link', { name: 'Open the job (Charge)' }),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(answer.id));
 	});
 
@@ -293,12 +293,12 @@ describe('SubmitTestJob: double submit', () => {
 		await user.click(submitMock());
 		await findShown(mockCard(), 'Job submitted.');
 		const sendAgain = within(mockCard()).getByRole('button', {
-			name: 'Send the same request again',
+			name: 'Send the same request again (Mock job)',
 		});
 
 		await user.click(sendAgain);
 
-		expect(sendAgain).toHaveAccessibleName('Sending…');
+		expect(sendAgain).toHaveAccessibleName('Sending… (Mock job)');
 		expect(sendAgain).toHaveAttribute('aria-disabled', 'true');
 		expect(sendAgain).toBeEnabled();
 		expect(sendAgain).toHaveFocus();
@@ -365,7 +365,7 @@ describe('SubmitTestJob: double submit', () => {
 	it('WHEN the form is submitted again in the same tick THEN one POST is sent', async () => {
 		const { sent, release } = holdSubmits();
 		renderPlayground();
-		const form = within(mockCard()).getByRole('form');
+		const form = submitMock().closest('form') as HTMLFormElement;
 
 		fireEvent.submit(form);
 		fireEvent.submit(form);
@@ -652,7 +652,7 @@ describe('SubmitTestJob: the result', () => {
 		await user.click(submitMock());
 		await findShown(mockCard(), 'Job submitted.');
 		const sendAgain = within(mockCard()).getByRole('button', {
-			name: 'Send the same request again',
+			name: 'Send the same request again (Mock job)',
 		});
 		await user.click(sendAgain);
 		await waitFor(() => expect(status).toHaveTextContent(REPLAYED));
@@ -683,7 +683,7 @@ describe('SubmitTestJob: the result', () => {
 		await user.click(submitMock());
 
 		const link = within(mockCard()).getByRole('link', {
-			name: 'Open the job',
+			name: 'Open the job (Mock job)',
 		});
 		expect(link).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(first.id));
 		expect(link.closest('[aria-busy="true"]')).not.toBeNull();
@@ -715,7 +715,9 @@ describe('SubmitTestJob: the result', () => {
 			MAY_HAVE_STARTED,
 		);
 		expect(
-			within(mockCard()).queryByRole('link', { name: 'Open the job' }),
+			within(mockCard()).queryByRole('link', {
+				name: 'Open the job (Mock job)',
+			}),
 		).not.toBeInTheDocument();
 		expect(status).toBeEmptyDOMElement();
 	});
@@ -729,7 +731,7 @@ describe('SubmitTestJob: the result', () => {
 
 		await user.click(
 			within(mockCard()).getByRole('button', {
-				name: 'Send the same request again',
+				name: 'Send the same request again (Mock job)',
 			}),
 		);
 
@@ -737,7 +739,7 @@ describe('SubmitTestJob: the result', () => {
 			/^Can't reach Relay\. Check your connection\.$/,
 		);
 		expect(
-			within(mockCard()).getByRole('link', { name: 'Open the job' }),
+			within(mockCard()).getByRole('link', { name: 'Open the job (Mock job)' }),
 		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(answer.id));
 	});
 
@@ -806,5 +808,59 @@ describe('SubmitTestJob: the result', () => {
 		expect(await findShown(chargeCard(), REPLAYED)).toBeInTheDocument();
 		expect(within(chargeCard()).getByText('Done')).toBeInTheDocument();
 		expect(within(chargeCard()).queryByText(DEDUPLICATED, SHOWN)).toBeNull();
+	});
+});
+
+describe('SubmitTestJob: names and landmarks', () => {
+	it('WHEN both cards show a result THEN their links and resend buttons are told apart by job type', async () => {
+		answerSubmits(
+			accepted(submittedJob({ type: 'MOCK' })),
+			accepted(submittedJob({ type: 'CHARGE' })),
+		);
+		const { user } = renderPlayground();
+
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+		await replaceValue(user, chargeCard(), 'Reference', 'order-1');
+		await user.click(submitCharge());
+		await findShown(chargeCard(), 'Job submitted.');
+
+		expect(
+			screen
+				.getAllByRole('link', { name: /^Open the job/ })
+				.map((link) => link.textContent),
+		).toStrictEqual(['Open the job (Mock job)', 'Open the job (Charge)']);
+		expect(
+			screen
+				.getAllByRole('button', { name: /^Send the same request again/ })
+				.map((button) => button.textContent),
+		).toStrictEqual([
+			'Send the same request again (Mock job)',
+			'Send the same request again (Charge)',
+		]);
+	});
+
+	it('WHEN the charge form shows THEN Reference is marked required on screen and to screen readers, with no sample value in it', () => {
+		renderPlayground();
+		const reference = within(chargeCard()).getByLabelText('Reference');
+
+		expect(reference).toHaveAttribute('aria-required', 'true');
+		expect(reference).not.toHaveAttribute('placeholder');
+		expect(within(chargeCard()).getByText('(required)')).toHaveAttribute(
+			'aria-hidden',
+			'true',
+		);
+		expect(
+			within(chargeCard()).getByLabelText('Amount (cents)'),
+		).toHaveAttribute('aria-required', 'false');
+	});
+
+	it('WHEN the cards show THEN each is one landmark named by its title, not a region and a form', () => {
+		renderPlayground();
+
+		expect(screen.getAllByRole('region', { name: 'Mock job' })).toHaveLength(1);
+		expect(screen.getAllByRole('region', { name: 'Charge' })).toHaveLength(1);
+		expect(screen.queryByRole('form', { name: 'Mock job' })).toBeNull();
+		expect(screen.queryByRole('form', { name: 'Charge' })).toBeNull();
 	});
 });

@@ -94,7 +94,7 @@ The browser tab reads "Playground · Relay".
 | Steps           | Field  | Always   | Mock job. A whole number from 1 to 100; starts at 10. The sleep is split into this many steps, each reported as progress. "Enter a whole number of steps from 1 to 100."                                             |
 | Failure rate    | Field  | Always   | Mock job. A number from 0 (never) to 1 (always), decimals allowed ("0,3" reads as 0.3, for comma-decimal keypads); starts at 0. The chance each attempt fails on purpose. "Enter a number from 0 to 1, such as 0.3." |
 | Amount (cents)  | Field  | Always   | Charge. A whole number of cents above 0; starts at 1999. "Enter a whole number of cents above 0."                                                                                                                    |
-| Reference       | Field  | Always   | Charge. Spaces around it are dropped; 1–200 characters; empty at first. "Enter a reference." / "Use 200 characters or fewer."                                                                                        |
+| Reference       | Field  | Always   | Charge. Marked "(required)", and empty at first, with no sample value in it. Spaces around it are dropped; 1–200 characters. "Enter a reference." / "Use 200 characters or fewer."                                   |
 | Delay (ms)      | Field  | Always   | Charge. How long it keeps running after the payment is recorded: a whole number from 0 to 60,000; starts at 0. "Enter a whole number of milliseconds from 0 to 60,000."                                              |
 | Max attempts    | Field  | Always   | Both cards. How many times Relay tries before the job counts as failed: a whole number from 1 to 20; starts at 5. "Enter a whole number of attempts from 1 to 20."                                                   |
 | Status (result) | Status | —        | The submitted job's status, live: **Waiting**, **Retrying**, **Running**, **Stopping…**, **Done**, **Failed** or **Cancelled**, as on the job's own page.                                                            |
@@ -120,7 +120,9 @@ The browser tab reads "Playground · Relay".
 Screen readers hear each answer once, politely, from a region the card keeps: "Job submitted." or
 "Relay already had this request; here is the same job.", even when it repeats the last one, and
 "Charged exactly once: …" when that highlight appears later. A change of the submitted job's
-status is read out once ("Job status: Done"); progress updates aren't.
+status is read out once ("Job status: Done"); progress updates aren't. Each card is one landmark,
+named by its title. To screen readers, **Open the job** and **Send the same request again** also
+name the job's type ("Open the job (Mock job)"), so the two cards' results can be told apart.
 
 ## Known limitations
 

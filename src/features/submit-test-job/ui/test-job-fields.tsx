@@ -11,7 +11,7 @@ export type TestJobField<TInput extends TextValues> = {
 	name: Path<TInput>;
 	copy: { label: string; hint: string };
 	inputMode?: 'numeric' | 'decimal';
-	placeholder?: string;
+	required?: boolean;
 };
 
 type TestJobFieldsProps<TInput extends TextValues, TValues> = {
@@ -25,7 +25,7 @@ export function TestJobFields<TInput extends TextValues, TValues>({
 	fields,
 	control,
 }: TestJobFieldsProps<TInput, TValues>): JSX.Element[] {
-	return fields.map(({ name, copy, inputMode, placeholder }) => (
+	return fields.map(({ name, copy, inputMode, required }) => (
 		<Controller
 			key={name}
 			name={name}
@@ -36,7 +36,7 @@ export function TestJobFields<TInput extends TextValues, TValues>({
 					label={copy.label}
 					hint={copy.hint}
 					inputMode={inputMode}
-					placeholder={placeholder}
+					required={required}
 					error={fieldState.error?.message}
 					field={field}
 				/>

@@ -69,7 +69,6 @@ export function TestJobCard({
 						ref={formRef}
 						onSubmit={onSubmit}
 						noValidate
-						aria-labelledby={titleId}
 						className="flex flex-col gap-4"
 					>
 						{children}
