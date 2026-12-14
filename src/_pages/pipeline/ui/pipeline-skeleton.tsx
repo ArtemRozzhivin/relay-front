@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 
-import { FactListSkeleton, Skeleton, Text } from '@/shared/ui';
+import { FactListSkeleton, LoadingAnnouncer, Skeleton } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 
@@ -8,10 +8,8 @@ const SKELETON_FACTS = 4;
 
 export function PipelineSkeleton(): JSX.Element {
 	return (
-		<div aria-busy="true">
-			<Text as="span" role="status" className="sr-only">
-				{COPY.loading}
-			</Text>
+		<div>
+			<LoadingAnnouncer label={COPY.loading} />
 			<div aria-hidden="true" className="flex flex-col gap-6">
 				<Skeleton className="h-10 w-48" />
 				<FactListSkeleton count={SKELETON_FACTS} />

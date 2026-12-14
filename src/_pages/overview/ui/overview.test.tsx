@@ -11,6 +11,7 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { job, pipeline } from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { OverviewPage } from './overview';
@@ -248,18 +249,22 @@ describe('OverviewPage', () => {
 			return ok(page([]));
 		};
 		serve({ imports: [later], activity: [later], failed: [later] });
+		const regions = watchLiveRegions();
 
 		renderPage();
 
-		expect(
+		regions.expectReadOut(
 			within(region('Current pipeline')).getByRole('status'),
-		).toHaveTextContent('Loading the current pipeline…');
-		expect(within(region('Failed jobs')).getByRole('status')).toHaveTextContent(
+			'Loading the current pipeline…',
+		);
+		regions.expectReadOut(
+			within(region('Failed jobs')).getByRole('status'),
 			'Loading failed jobs…',
 		);
-		expect(
+		regions.expectReadOut(
 			within(region('Recent activity')).getByText('Loading jobs…'),
-		).toHaveAttribute('role', 'status');
+			'Loading jobs…',
+		);
 
 		release();
 		expect(

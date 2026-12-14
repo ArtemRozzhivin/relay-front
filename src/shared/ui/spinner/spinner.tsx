@@ -1,9 +1,8 @@
-'use client';
-
-import { type JSX, useEffect, useRef } from 'react';
+import type { JSX } from 'react';
 
 import { cn } from '@/shared/lib';
 
+import { LoadingAnnouncer } from '../status-announcer';
 import { Text } from '../text';
 
 const DEFAULT_LABEL = 'Loading';
@@ -32,14 +31,6 @@ export const LoadingSpinner = ({
 	variant = 'brand',
 	text,
 }: LoadingSpinnerProps): JSX.Element => {
-	const statusRef = useRef<HTMLSpanElement>(null);
-	const label = text ?? DEFAULT_LABEL;
-
-	useEffect(() => {
-		// Written after mount: a live region that appears with its text already inside isn't read out.
-		if (statusRef.current) statusRef.current.textContent = label;
-	}, [label]);
-
 	return (
 		<div className="flex flex-col items-center justify-center gap-3">
 			<div
@@ -56,7 +47,7 @@ export const LoadingSpinner = ({
 					{text}
 				</Text>
 			) : null}
-			<span ref={statusRef} role="status" className="sr-only" />
+			<LoadingAnnouncer label={text ?? DEFAULT_LABEL} />
 		</div>
 	);
 };

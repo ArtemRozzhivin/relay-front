@@ -16,6 +16,7 @@ import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { ApiKeysPage } from './api-keys';
@@ -112,9 +113,11 @@ describe('ApiKeysPage', () => {
 				return ok([]);
 			}),
 		);
+		const regions = watchLiveRegions();
 		renderPage();
 
-		expect(within(keysSection()).getByRole('status')).toHaveTextContent(
+		regions.expectReadOut(
+			within(keysSection()).getByRole('status'),
 			'Loading API keys…',
 		);
 		expect(newKeyButton()).toBeDisabled();

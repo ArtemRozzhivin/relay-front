@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { watchLiveRegions } from '@/__tests__/live-region';
+
 import { Table, TableBody, TableCell, TableRow } from './table';
 import { TableSkeleton } from './table-skeleton';
 
@@ -37,6 +39,7 @@ describe('Table', () => {
 
 describe('TableSkeleton', () => {
 	it('WHEN rows are loading THEN placeholder rows show under the columns, out of the accessibility tree, and the loading label is announced', () => {
+		const regions = watchLiveRegions();
 		const { container } = render(
 			<TableSkeleton
 				columns={['Type', 'Status']}
@@ -45,7 +48,7 @@ describe('TableSkeleton', () => {
 			/>,
 		);
 
-		expect(screen.getByRole('status')).toHaveTextContent('Loading jobs…');
+		regions.expectReadOut(screen.getByRole('status'), 'Loading jobs…');
 		expect(screen.queryByRole('table')).toBeNull();
 		const table = container.querySelector('table');
 		expect(table).toHaveAttribute('aria-hidden', 'true');

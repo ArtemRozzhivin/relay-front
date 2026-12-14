@@ -36,6 +36,7 @@ import {
 	startedPipeline,
 	uploadSlip,
 } from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { PipelinePage } from './pipeline';
@@ -262,9 +263,13 @@ describe('PipelinePage: errors — X-STATE-01', () => {
 		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
 
 		broken = false;
+		const regions = watchLiveRegions();
 		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
 
-		expect(await screen.findByText('Loading pipeline…')).toBeInTheDocument();
+		regions.expectReadOut(
+			await screen.findByText('Loading pipeline…'),
+			'Loading pipeline…',
+		);
 		expect(screen.queryByRole('alert')).toBeNull();
 		release();
 		expect(
@@ -750,6 +755,37 @@ describe('PipelinePage: failed batches — PIPE-09, PIPE-14, PIPE-15, U11, M2', 
 });
 
 describe('PipelinePage: the summary step — PIPE-11', () => {
+	it('WHILE the failed summary step is looked up THEN screen readers hear "Looking up the failed summary step…"', async () => {
+		const subject = pipeline({
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'pipeline.finalize': { DEAD_LETTERED: 1 },
+			},
+		});
+		const held = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, async () => {
+				await held.promise;
+				return ok(page([]));
+			}),
+		);
+		const regions = watchLiveRegions();
+
+		await renderLoaded(subject);
+
+		const summary = stageItem('Summary');
+		regions.expectReadOut(
+			await within(summary).findByText('Looking up the failed summary step…'),
+			'Looking up the failed summary step…',
+		);
+		held.resolve();
+		expect(
+			await within(summary).findByText(/wasn't found among recent failures/),
+		).toBeInTheDocument();
+	});
+
 	it('WHEN the summary step dead-lettered THEN its Retry is the pipeline.finalize dead letter of this pipeline', async () => {
 		const user = userEvent.setup();
 		const subject = pipeline({

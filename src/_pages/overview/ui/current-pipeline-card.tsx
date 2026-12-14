@@ -16,8 +16,8 @@ import {
 	DateTime,
 	EmptyState,
 	ErrorState,
+	LoadingAnnouncer,
 	Skeleton,
-	Text,
 } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
@@ -29,10 +29,8 @@ const SKELETON_STAGES = 4;
 
 function CurrentPipelineSkeleton(): JSX.Element {
 	return (
-		<div className="flex flex-col gap-3" aria-busy="true">
-			<Text as="span" role="status" className="sr-only">
-				{COPY.loadingPipeline}
-			</Text>
+		<div className="flex flex-col gap-3">
+			<LoadingAnnouncer label={COPY.loadingPipeline} />
 			{Array.from({ length: SKELETON_STAGES }, (_, stage) => (
 				<Skeleton key={stage} aria-hidden="true" className="h-6 w-full" />
 			))}

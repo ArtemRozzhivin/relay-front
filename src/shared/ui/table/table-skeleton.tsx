@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import { Skeleton } from '../skeleton';
+import { LoadingAnnouncer } from '../status-announcer';
 import { Text } from '../text';
 import {
 	Table,
@@ -49,10 +50,8 @@ export function TableSkeleton({
 	className,
 }: TableSkeletonProps): JSX.Element {
 	return (
-		<div className={className} aria-busy="true">
-			<Text as="span" role="status" className="sr-only">
-				{loadingLabel}
-			</Text>
+		<div className={className}>
+			<LoadingAnnouncer label={loadingLabel} />
 			<Table aria-hidden="true">
 				<TableColumnsHeader columns={columns} />
 				<TableBody>
