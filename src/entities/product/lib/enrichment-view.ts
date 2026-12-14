@@ -18,6 +18,21 @@ export type EnrichmentView = {
 	reason: string | null;
 };
 
+function view(
+	state: EnrichmentState,
+	label: string,
+	extra: Partial<Pick<EnrichmentView, 'category' | 'tags' | 'reason'>> = {},
+): EnrichmentView {
+	return {
+		state,
+		label,
+		tone: ENRICHMENT_STATE_TONES[state],
+		category: extra.category ?? null,
+		tags: extra.tags ?? [],
+		reason: extra.reason ?? null,
+	};
+}
+
 export function enrichmentView(
 	product: Pick<Product, 'enrichment'>,
 ): EnrichmentView {
@@ -25,32 +40,16 @@ export function enrichmentView(
 
 	switch (enrichment.status) {
 		case 'PENDING':
-			return {
-				state: 'pending',
-				label: ENRICHMENT_STATE_LABELS.pending,
-				tone: ENRICHMENT_STATE_TONES.pending,
-				category: null,
-				tags: [],
-				reason: null,
-			};
+			return view('pending', ENRICHMENT_STATE_LABELS.pending);
 		case 'READY':
-			return {
-				state: 'ready',
-				label: categoryLabel(enrichment.category),
-				tone: ENRICHMENT_STATE_TONES.ready,
+			return view('ready', categoryLabel(enrichment.category), {
 				category: enrichment.category,
 				tags: enrichment.tags,
-				reason: null,
-			};
+			});
 		case 'FAILED':
-			return {
-				state: 'failed',
-				label: ENRICHMENT_STATE_LABELS.failed,
-				tone: ENRICHMENT_STATE_TONES.failed,
-				category: null,
-				tags: [],
+			return view('failed', ENRICHMENT_STATE_LABELS.failed, {
 				reason: enrichment.error,
-			};
+			});
 	}
 
 	// Reachable when the API adds a status after this build.
