@@ -324,6 +324,30 @@ describe('ProductsPage', () => {
 		).toBeInTheDocument();
 	});
 
+	it('WHEN a status with a reason is tapped THEN the dialog opens, and the name is the row’s only control', async () => {
+		serveProducts(() => ({
+			items: [
+				product({
+					name: 'Desk lamp',
+					image: { status: 'FAILED', error: 'The server answered 404' },
+					enrichment: productEnrichment('FAILED'),
+				}),
+			],
+		}));
+		const { user } = renderPage();
+		const [row] = rowsOf(await table());
+
+		expect(
+			Array.from(row.querySelectorAll('a, button, [tabindex]')),
+		).toStrictEqual([within(row).getByRole('button', { name: 'Desk lamp' })]);
+
+		await user.click(within(row).getByText('Image failed'));
+
+		expect(
+			await screen.findByRole('dialog', { name: 'Desk lamp' }),
+		).toBeInTheDocument();
+	});
+
 	it('WHEN the current pipeline is running THEN a pending image reads "Processing" (PROD-15, PROD-04)', async () => {
 		serveCurrentPipeline(pipeline({ status: 'RUNNING' }));
 		serveProducts(() => ({

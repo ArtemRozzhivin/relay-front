@@ -46,11 +46,13 @@ export function StatusWithReason({
 		);
 	}
 
+	// Not a control, so a tap reaches the row, whose dialog writes the reason out.
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<Badge tone={tone} asChild className={cn('cursor-help', className)}>
-					<button type="button">{label}</button>
+				<Badge tone={tone} className={cn('cursor-help', className)}>
+					{label}
+					<span className="sr-only">{`: ${reason}`}</span>
 				</Badge>
 			</TooltipTrigger>
 			<TooltipContent>{reason}</TooltipContent>

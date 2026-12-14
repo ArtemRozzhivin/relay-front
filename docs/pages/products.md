@@ -30,8 +30,7 @@ this page after signing in.
 - **Result:** the next products are added under the ones already shown. **Load more** disappears
   once the last product is shown. Screen readers hear how many came ("Loaded 100 more.", or "Loaded
   {n} more. Nothing more to load." once the last came); when it disappears, focus moves to the last
-  row shown (its name, or its status when that has a reason), or to **Clear filter** when nothing
-  matches the filter.
+  row shown (its name), or to **Clear filter** when nothing matches the filter.
 - **Next:** filter the loaded products, or open one.
 - **Blocked when:** —
 
@@ -62,8 +61,8 @@ this page after signing in.
 
 - **Starts from:** a row of the list.
 - **Goal:** see one product in full.
-- **Steps:** click the product's name, or anywhere else on its row. Clicking a status that has a
-  reason doesn't open the product: the reason shows when the status is hovered or focused.
+- **Steps:** click the product's name, or anywhere else on its row, a status included. The name is
+  the row's only stop for the keyboard.
 - **Result:** a dialog opens with the product's name, a larger image, **Open the large image**
   (the full-size picture, in a new tab), its SKU, price, category and tags, image status,
   description, and the reason for anything that failed, written out. When the product failed or is
@@ -119,7 +118,8 @@ The notes, word for word:
 | Processing        | Status | Conditional | A waiting image while the account's newest import is running, or while a batch of its images or categories, retried after it finished, still waits or runs                                                                            |
 | Not processed     | Status | Conditional | A waiting image at any other time                                                                                                                                                                                                     |
 
-A reason shows when the status is hovered or focused in the list, and written out in the dialog.
+In the list, a reason shows when the status is hovered, and screen readers read it with the status
+("Image failed: {reason}"); a tap on the status opens the dialog, which writes the reason out.
 
 ## States & messages
 
@@ -164,8 +164,9 @@ A reason shows when the status is hovered or focused in the list, and written ou
   (`products-table.tsx`, `product-row.tsx`), filter, empty states, `StatusExplainer` and
   `ProductDetailsModal` (the shared `Modal`) from the product entity's pieces: `ProductThumbnail`
   (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
-  and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog, the default
-  tooltip in the list. The row thumbnail's `alt` is empty (the name is in the same row); the
+  and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog; the list's
+  default `"tooltip"` is a badge that isn't a control, with the reason in visually hidden text and
+  a hover tooltip, so a status never holds focus that a refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the
   dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The

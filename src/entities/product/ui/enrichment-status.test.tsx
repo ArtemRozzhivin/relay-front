@@ -51,9 +51,9 @@ describe('EnrichmentStatus', () => {
 		expect(screen.queryByRole('list')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the enrichment FAILED THEN "Couldn\'t categorise", and focusing it shows the API’s error as a tooltip', async () => {
+	it('WHEN the enrichment FAILED THEN "Couldn\'t categorise" carries the API’s error for screen readers, shows it as a tooltip on hover, and takes no focus', async () => {
 		const user = userEvent.setup();
-		renderWithProviders(
+		const { container } = renderWithProviders(
 			<EnrichmentStatus
 				enrichment={{
 					status: 'FAILED',
@@ -62,12 +62,15 @@ describe('EnrichmentStatus', () => {
 			/>,
 		);
 
-		const badge = screen.getByRole('button', { name: "Couldn't categorise" });
+		const badge = screen.getByText("Couldn't categorise");
 		expect(badge).toHaveAttribute('data-tone', 'failed');
+		expect(badge).toHaveTextContent(
+			'Couldn\'t categorise: category: "gadgets" is not one of the categories',
+		);
+		expect(container.querySelector('button, a, [tabindex]')).toBeNull();
 
-		await user.tab();
+		await user.hover(badge);
 
-		expect(badge).toHaveFocus();
 		expect(
 			await screen.findByRole('tooltip', {
 				name: 'category: "gadgets" is not one of the categories',
