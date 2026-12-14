@@ -148,7 +148,7 @@ names its import for them ("View pipeline for products.csv, started 3 minutes ag
   `{Job,'LIST'}` (every loaded page) when a job changes status, R8 refetches each cached unfinished
   pipeline on any job event, and every connect invalidates `Job`, `Pipeline` and `Product`
   ([`docs/specs/realtime.md`](../specs/realtime.md)). A row's first pipeline read that job events
-  or a reconnect overtook is read again once while the pipeline is unfinished
+  or a reconnect overtook is read again while the pipeline is unfinished, up to 3 times
   (`rereadWhileOvertaken` in `src/entities/pipeline/api/pipeline.ts`); a final pipeline never is.
 - **Spec:** none; the page only reads.
 - **Gotchas:**

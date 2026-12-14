@@ -34,54 +34,44 @@ type CacheAccess = Pick<
 
 const JOB_LIST_TAG = { type: 'Job', id: LIST_TAG_ID } as const;
 
-type Read = {
+// A reread can be overtaken too: RTK counts an initiate it skips as a finished request, so a
+// delayed invalidation can run, and its refetch be skipped, while one is out. 3 bounds the reads.
+const MAX_REREADS = 3;
+
+type Landed = {
 	pipeline: Pipeline;
 	sentAt: RealtimeCounts;
-};
-
-type Landed = Read & {
 	// Out as the copy was written: the upsert keeps its requestId, so its answer would replace it.
 	readOut: boolean;
 };
 
-async function readAgain(
-	{ dispatch, getState }: CacheAccess,
-	id: string,
-): Promise<Read | null> {
-	const { status } = pipelineApi.endpoints.getPipeline.select(id)(getState());
-	// A read out now began after the copy landed, and RTK miscounts an initiate it skips.
-	if (status === QueryStatus.pending) return null;
-
-	const sentAt = realtimeCounts();
-	const reread = await dispatch(
-		pipelineApi.endpoints.getPipeline.initiate(id, {
-			subscribe: false,
-			forceRefetch: true,
-		}),
-	);
-	return reread.isSuccess ? { pipeline: reread.data, sentAt } : null;
-}
-
-// Events name no pipeline, so those that land while no unfinished copy is cached refresh nothing.
+// Events name no pipeline, so the ones that land while a read is out refresh no copy of it.
 async function rereadWhileOvertaken(
-	cache: CacheAccess,
+	{ dispatch, getState }: CacheAccess,
 	id: string,
 	{ pipeline, sentAt, readOut }: Landed,
 ): Promise<void> {
-	let landed: Read = { pipeline, sentAt };
-	if (readOut) {
-		// A forced read's new requestId makes RTK drop that older read's answer.
-		const forced = await readAgain(cache, id);
-		// An unfinished answer was cached while it was out, so events refreshed it.
-		if (forced === null || isPipelineUnfinished(pipeline)) return;
-		landed = forced;
-	}
-	// Once an unfinished copy is cached, events refresh it, so one read covers the ones it missed.
-	if (
-		isPipelineUnfinished(landed.pipeline) &&
-		realtimeMovedSince(landed.sentAt)
-	) {
-		await readAgain(cache, id);
+	let latest = pipeline;
+	let since = sentAt;
+	// A forced read's new requestId makes RTK drop that older read's answer.
+	let supersede = readOut;
+	for (let rereads = 0; rereads < MAX_REREADS; rereads += 1) {
+		const overtaken = isPipelineUnfinished(latest) && realtimeMovedSince(since);
+		if (!overtaken && !supersede) return;
+		supersede = false;
+		const { status } = pipelineApi.endpoints.getPipeline.select(id)(getState());
+		// A read out now began after the copy landed, and RTK miscounts an initiate it skips.
+		if (status === QueryStatus.pending) return;
+
+		since = realtimeCounts();
+		const reread = await dispatch(
+			pipelineApi.endpoints.getPipeline.initiate(id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
+		);
+		if (!reread.isSuccess) return;
+		latest = reread.data;
 	}
 }
 
@@ -98,7 +88,7 @@ export const pipelineApi = api.injectEndpoints({
 				const { getState, queryFulfilled } = lifecycle;
 				const cached =
 					pipelineApi.endpoints.getPipeline.select(id)(getState()).data;
-				// Job events refresh an unfinished copy, during this read too, but leave a final one alone.
+				// Job events refresh an unfinished copy but leave a final one alone.
 				if (cached !== undefined && isPipelineUnfinished(cached)) return;
 
 				const sentAt = realtimeCounts();

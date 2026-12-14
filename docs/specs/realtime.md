@@ -345,22 +345,23 @@ a comparison can't be fooled by a reset in between.
 - **A pipeline.** When a `startPipeline` answer, or a `getPipeline` read sent while the entry held
   no copy or a final one (a page's first read, or a refetch of a finished pipeline after a retry or
   a reconnect), lands; the counts moved while it was out; and the pipeline is unfinished (as R8
-  decides) → one more `GET /pipelines/:id`, unsubscribed, the copy shown meanwhile. Only one: the
-  unfinished copy that landed is cached, so R8 refreshes it on every later event, those during
-  that read included, and a second read would repeat R8's refetch. Never after a failed read:
-  events never retry one, which would poll a failing route once a window from every tab. Never for
-  a final pipeline, so the finished rows of the import history cost nothing. Never while a read of
-  it started after the copy landed: that read began after the counted events (R6 on why no
-  `initiate` on a pending entry). A read already out as a `startPipeline` answer lands (a replayed
-  start whose pipeline is open) may predate the answer and would replace it, as for a job's answer
+  decides) → one more `GET /pipelines/:id`, unsubscribed, the copy shown meanwhile. Repeated while
+  the counts keep moving during each read and the pipeline stays unfinished, at most 3 times; then
+  R8 refreshes the copy on events as usual. More than one, though R8 refreshes the unfinished copy
+  now cached: RTK counts an `initiate` it skips (a page subscribing to the read already out) as a
+  finished request, so R8's delayed invalidation can run while the read is out, and its refetch is
+  skipped. Never after a failed read: events never retry one, which would poll a failing route once
+  a window from every tab. Never for a final pipeline, so the finished rows of the import history
+  cost nothing. Never while a read of it started after the copy landed: that read began after the
+  counted events (R6 on why no `initiate` on a pending entry). A read already out as a
+  `startPipeline` answer lands (a replayed start whose pipeline is open) may predate the answer and
+  would replace it, as for a job's answer
   ([An event before the answer](#an-event-before-the-answer)), so one forced read follows the
-  answer whatever the counts and the status, and RTK drops the older read's answer. When that
-  answer was final, R8 skipped it while the forced read was out, so the forced read is checked as
-  above and may bring one more read; when it was unfinished, R8 covered it, and nothing follows. A
-  refetch of an unfinished copy is R8's alone, for the same reason. R8 skips a final copy, so
-  without the check the events during its refetch would be lost: a batch retried after its
-  pipeline finished, which claims and finishes while the retry's refetch is out, would leave the
-  copy `QUEUED` and its stage Running for good. _Why: an all-bad
+  answer whatever the counts and the status, and RTK drops the older read's answer; it counts as
+  one of the 3. A refetch of an unfinished copy is R8's alone. R8 skips a final copy, so without the
+  check the events during its refetch would be lost: a batch retried after its pipeline finished,
+  which claims and finishes while the retry's refetch is out, would leave the copy `QUEUED` and its
+  stage Running for good. _Why: an all-bad
   import fails its pipeline within milliseconds on an idle worker (the import's dead letter enqueues
   the summary step, which writes `FAILED` before its own `SUCCEEDED` event:
   `relay-api/src/jobs/engine/job-transition.service.ts:120-139`,
@@ -385,8 +386,8 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `retryDeadLetters`                                        | —                                           | nothing on a dry run; otherwise `{Job,'LIST'}` and `'Pipeline'`                                |
 | `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                              |
 | `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                              |
-| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, once             |
-| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts and re-reads `getPipeline`       |
+| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, at most 3 times  |
+| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts, rereads as getPipeline does     |
 | `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                              |
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`. The secret lives only in the mutation result                |
@@ -460,7 +461,7 @@ handler and the account: `relay-api/node_modules/@nestjs/throttler/dist/throttle
 | `GET /jobs` (`relay-api/src/jobs/api/jobs.controller.ts:192`)                | `{Job,'LIST'}`: one request per loaded page of each mounted `getJobs`                  | about 60 a minute (L26)                                                  |
 | `GET /jobs/dead-letters` (`relay-api/src/jobs/api/jobs.controller.ts:160`)   | the same tag: one request per loaded page of each mounted `getDeadLetters`             | inside the same window                                                   |
 | `GET /jobs/:id` (`relay-api/src/jobs/api/jobs.controller.ts:172`)            | R6: one per job that turns final while its details are mounted, or one per answer      | one per job, at most once a second; one per action                       |
-| `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:68`)   | R8: one per mounted, unfinished pipeline per window; one after an overtaken read       | 60 a minute while such a pipeline is on screen                           |
+| `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:68`)   | R8: one per mounted, unfinished pipeline per window; up to 3 after an overtaken read   | 60 a minute while such a pipeline is on screen                           |
 | `GET /products` (`relay-api/src/products/products.controller.ts:23`)         | R9: one request per loaded page per window                                             | about 60 a minute (L26)                                                  |
 | `POST /auth/refresh`, 60 a minute per address, through the Next server (M11) | `connect_error 'unauthorized'`: one refresh, shared with every other caller in the tab | at most one per 15 s per socket; about one a minute while refusals go on |
 | every route above                                                            | each `connect`: one refetch of every mounted query, every loaded page                  | one round per reconnect                                                  |
@@ -515,7 +516,7 @@ jobs to make up for missed events (RT-14).
 | A bulk retry re-drives 500 jobs, or a pipeline of 5 000 products runs                                     | Hundreds of events: `{Job,'LIST'}` once per window, each unfinished pipeline once a second, products once per window; no GET per job                                                                                                                                                                              | Lists and stages move in steps of a few seconds |
 | Events arrive out of order                                                                                | R1 keeps the newer copy                                                                                                                                                                                                                                                                                           | No flicker backwards                            |
 | A job's events arrive before the answer of the submit, cancel or retry that moved it (an idle worker)     | The events are kept; the answer takes the newer one and writes that; one that made the job final brings one `GET /jobs/:id` ([An event before the answer](#an-event-before-the-answer))                                                                                                                           | The newer state; its times a moment later       |
-| A pipeline's jobs report before its start's answer is handled (an all-bad import, an idle worker)         | The answer is written, then one read brings the pipeline as it is; R8 refreshes it from then on                                                                                                                                                                                                                   |
+| A pipeline's jobs report before its start's answer is handled (an all-bad import, an idle worker)         | The answer is written, then a read brings the pipeline as it is, again while events overtake it (up to 3)                                                                                                                                                                                                         |
 | A pipeline read fails (a `404`, a `5xx`, a `429`) while other jobs' events keep coming                    | Not read again: the error stays until a reconnect, a remount or the user's retry                                                                                                                                                                                                                                  |
 | The socket reconnects while a submit, cancel, retry or start is out                                       | An unfinished answer is written, then one read brings the job or pipeline as it is                                                                                                                                                                                                                                |
 | A bulk retry's 1000 events land between a submit and its answer                                           | The submitted job's final event is still kept; past 2000 final events the answer reads its job                                                                                                                                                                                                                    |
