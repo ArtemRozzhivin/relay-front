@@ -1,8 +1,6 @@
 'use client';
 
-import type { BaseSyntheticEvent, RefObject } from 'react';
-import { type Control, type FieldErrors, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { type FormEvent, type RefObject, useState } from 'react';
 
 import { useFocusFirstInvalid } from '@/shared/lib/hooks';
 
@@ -20,9 +18,11 @@ interface UseAdminRevokeApiKeysFormOptions {
 
 interface UseAdminRevokeApiKeysFormResult {
 	formRef: RefObject<HTMLFormElement | null>;
-	control: Control<AdminRevokeApiKeysValues>;
-	errors: FieldErrors<AdminRevokeApiKeysValues>;
-	onSubmit: (event?: BaseSyntheticEvent) => void;
+	phrase: string;
+	setPhrase: (phrase: string) => void;
+	phraseError: string | null;
+	submitCount: number;
+	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
 export function useAdminRevokeApiKeysForm({
@@ -30,31 +30,41 @@ export function useAdminRevokeApiKeysForm({
 	isBusy,
 	onConfirm,
 }: UseAdminRevokeApiKeysFormOptions): UseAdminRevokeApiKeysFormResult {
-	const {
-		control,
-		handleSubmit,
-		formState: { errors, submitCount },
-	} = useForm<AdminRevokeApiKeysValues>({
-		resolver: zodResolver(adminRevokeApiKeysSchema(requiresPhrase)),
-		defaultValues: adminRevokeApiKeysDefaultValues,
-		shouldFocusError: false,
-	});
+	const [values, setValues] = useState<AdminRevokeApiKeysValues>(
+		adminRevokeApiKeysDefaultValues,
+	);
+	const [phraseError, setPhraseError] = useState<string | null>(null);
+	const [submitCount, setSubmitCount] = useState(0);
 	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 
-	const submit = handleSubmit(async (values) => {
-		await onConfirm(values.phrase);
-	});
+	const validate = (next: AdminRevokeApiKeysValues): string | null => {
+		const result = adminRevokeApiKeysSchema(requiresPhrase).safeParse(next);
+		return result.success ? null : (result.error.issues[0]?.message ?? null);
+	};
 
-	const onSubmit = (event?: BaseSyntheticEvent): void => {
+	const setPhrase = (phrase: string): void => {
+		const next = { ...values, phrase };
+		setValues(next);
+		// Checked while typed only after a submit, so the message never shows before the first try.
+		if (submitCount > 0) setPhraseError(validate(next));
+	};
+
+	const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
+		event.preventDefault();
 		// A second press can land before the button re-renders aria-disabled.
-		if (isBusy) event?.preventDefault();
-		else void submit(event);
+		if (isBusy) return;
+		const error = validate(values);
+		setPhraseError(error);
+		setSubmitCount((count) => count + 1);
+		if (error === null) void onConfirm(values.phrase);
 	};
 
 	return {
 		formRef,
-		control,
-		errors,
+		phrase: values.phrase,
+		setPhrase,
+		phraseError,
+		submitCount,
 		onSubmit,
 	};
 }

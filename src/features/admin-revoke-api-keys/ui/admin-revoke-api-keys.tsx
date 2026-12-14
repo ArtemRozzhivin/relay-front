@@ -11,16 +11,16 @@ import {
 	confirmTitle,
 	doneMessage,
 	nothingToRevoke,
+	outcomeUnknownFor,
 	revokeAccountLabel,
 } from '../config';
 import {
+	type AdminRevokeConfirmingView,
 	type AdminRevokeView,
 	type RevokeTarget,
 	useAdminRevokeApiKeys,
 } from '../model';
 import { AdminRevokeApiKeysForm } from './admin-revoke-api-keys-form';
-
-type ConfirmView = Extract<AdminRevokeView, { phase: 'confirming' }>;
 
 interface AdminRevokeApiKeysProps {
 	target: RevokeTarget;
@@ -39,6 +39,8 @@ function statusMessage(view: AdminRevokeView): string | null {
 			return nothingToRevoke(view.target);
 		case 'done':
 			return doneMessage(view.target, view.revoked, view.counted);
+		case 'unknown':
+			return outcomeUnknownFor(view.target);
 		default:
 			return null;
 	}
@@ -51,13 +53,17 @@ export function AdminRevokeApiKeys({
 	const { view, waitSeconds, start, confirm, dismiss } = useAdminRevokeApiKeys({
 		target,
 	});
+	const isOpen = view.phase === 'confirming';
 	// Kept after the dialog closes, so its title and body don't change while it fades out.
-	const [shown, setShown] = useState<ConfirmView | null>(null);
+	const [shown, setShown] = useState<AdminRevokeConfirmingView | null>(null);
 	if (view.phase === 'confirming' && view !== shown) {
 		setShown(view);
 	}
-
-	const isOpen = view.phase === 'confirming';
+	// A reopen during that fade-out reuses the mounted form: a new key per opening empties its phrase.
+	const [opening, setOpening] = useState({ count: 0, isOpen: false });
+	if (opening.isOpen !== isOpen) {
+		setOpening({ count: opening.count + (isOpen ? 1 : 0), isOpen });
+	}
 	const isChecking = view.phase === 'checking';
 	const isWaiting = waitSeconds > 0;
 	const isUnavailable = isChecking || isWaiting;
@@ -78,7 +84,16 @@ export function AdminRevokeApiKeys({
 			>
 				{isChecking ? ADMIN_REVOKE_COPY.checking : triggerLabel(target)}
 			</Button>
-			<Text role="status" variant="secondary" className="empty:sr-only">
+			{/* aria-live spelled out: a closing dialog still aria-hides everything else but [aria-live]. */}
+			<Text
+				role="status"
+				aria-live="polite"
+				variant="secondary"
+				className={cn(
+					'empty:sr-only',
+					view.phase === 'unknown' && 'text-destructive-text',
+				)}
+			>
 				{statusMessage(view)}
 			</Text>
 			{view.phase === 'refused' ? (
@@ -100,12 +115,8 @@ export function AdminRevokeApiKeys({
 			>
 				{shown ? (
 					<AdminRevokeApiKeysForm
-						key={shown.key}
-						target={shown.target}
-						matched={shown.matched}
-						recounted={shown.recounted}
-						sending={shown.sending}
-						message={shown.message}
+						key={opening.count}
+						view={shown}
 						waitSeconds={waitSeconds}
 						onConfirm={confirm}
 						onCancel={dismiss}

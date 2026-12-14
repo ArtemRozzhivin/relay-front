@@ -286,3 +286,53 @@ describe('RevokeApiKey', () => {
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 	});
 });
+
+function KeysWithNewKey(): JSX.Element {
+	const { apiKeys } = useGetApiKeys();
+	const canCreate = apiKeys?.every((key) => key.revokedAt !== null) ?? false;
+	return (
+		<>
+			<button type="button" disabled={!canCreate}>
+				New key
+			</button>
+			<KeyRows />
+		</>
+	);
+}
+
+describe('RevokeApiKey: focus', () => {
+	it('WHEN the list reloads only after the dialog has closed THEN focus goes back to Revoke, then on to "New key" once the reload removes Revoke, never to the page', async () => {
+		const reload = deferred();
+		let listCalls = 0;
+		server.use(
+			http.get(LIST_URL, async () => {
+				listCalls += 1;
+				if (listCalls === 1) return ok([ACTIVE, OLD]);
+				await reload.promise;
+				return ok([ACTIVE_REVOKED, OLD]);
+			}),
+		);
+		answerRevoke(() => ok(ACTIVE_REVOKED));
+		const user = userEvent.setup();
+		renderWithProviders(<KeysWithNewKey />);
+
+		const dialog = await openConfirm(user);
+		await user.click(
+			within(dialog).getByRole('button', { name: 'Revoke key' }),
+		);
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		const revoke = screen.getByRole('button', { name: 'Revoke Shop sync' });
+		await waitFor(() => expect(revoke).toHaveFocus());
+		await waitFor(() => expect(listCalls).toBe(2));
+		await act(settle);
+		expect(revoke).toHaveFocus();
+
+		reload.resolve();
+
+		await waitFor(() => expect(revoke).not.toBeInTheDocument());
+		expect(screen.getByRole('button', { name: 'New key' })).toHaveFocus();
+	});
+});
