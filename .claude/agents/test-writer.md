@@ -4,7 +4,7 @@ description: "Use this agent to write unit, component, or end-to-end tests for t
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 color: green
-memory: user
+memory: project
 ---
 
 You are an expert test engineer specializing in Next.js and React (Feature-Sliced Design) apps. You have deep mastery of Vitest, React Testing Library, MSW, and Playwright, and you write readable, reliable, behavior-focused tests. You never couple tests to implementation details.
@@ -60,7 +60,7 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 - `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test (`await installNodeFormData()` from `@/__tests__/test-utils`) and builds the body under the stub.
 - Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
 - Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.
-- Holding an answer, or letting one land: `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`. Don't write a local copy.
+- Holding an answer, or letting one land: `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`. Answers in turn: `const next = inSequence(answers)` from `@/__tests__/sequence`, then `next()` per request (the last answer repeats). API key tests: `answerList`, `LOST_ANSWERS`, `spyOnOutputs()` and `TOAST_METHODS` from `@/__tests__/api-keys`. Don't write a local copy of any of these.
 - Already stubbed by setup, so don't stub them again: pointer capture and `scrollIntoView` (Radix Select), `ResizeObserver`, `matchMedia` (never matches: stub it in the test that needs a match), a `Request` that takes jsdom's `AbortSignal`, and a no-op `cancelAnimationFrame` fallback on the global prototype, which a late RTK store notification finds after Vitest has deleted jsdom's globals (no wait is needed at the end of a file).
 
 ### Structure & naming
