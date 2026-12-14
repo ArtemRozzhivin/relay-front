@@ -855,3 +855,42 @@ describe('AdminRevokeApiKeys: refusals', () => {
 		expect(trigger('Revoke the keys of bob@example.com…')).toBeEnabled();
 	});
 });
+
+describe('AdminRevokeApiKeys: focus', () => {
+	const closes: [
+		string,
+		(user: UserEvent, dialog: HTMLElement) => Promise<void>,
+	][] = [
+		[
+			'Cancel',
+			(user, dialog) =>
+				user.click(within(dialog).getByRole('button', { name: 'Cancel' })),
+		],
+		['Escape', (user) => user.keyboard('{Escape}')],
+		[
+			'its close button',
+			(user, dialog) =>
+				user.click(within(dialog).getByRole('button', { name: 'Close' })),
+		],
+		['a finished revoke', (user, dialog) => user.click(confirmButton(dialog))],
+	];
+
+	it.each(closes)(
+		'WHEN the dialog is closed by %s THEN focus goes back to the button that opened it',
+		async (_, close) => {
+			answerRevoke();
+			const { user } = renderRevoke(BOB);
+			const dialog = await openConfirm(
+				user,
+				'Revoke the keys of bob@example.com…',
+			);
+
+			await close(user, dialog);
+
+			await waitFor(() =>
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+			);
+			expect(trigger('Revoke the keys of bob@example.com…')).toHaveFocus();
+		},
+	);
+});
