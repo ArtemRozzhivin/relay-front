@@ -136,6 +136,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
 | Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
 | Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                             |
 | Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                   |
+| Link expiring | the dialog is open as its links near the hour   | **Open the large image** hides, and the list reloads; the link comes back with the reloaded list                                                                                                                                                                    |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
 
@@ -153,7 +154,8 @@ A reason shows when the status is hovered or focused in the list, and written ou
   finished, a waiting image may read "Not processed" until the page is reloaded.
 - Image links last an hour. A link that runs out reloads the whole list, each loaded page counting
   as one request, at most once a minute: an image that runs out within a minute of the last reload
-  stays a placeholder until that minute is up.
+  stays a placeholder until that minute is up. **Open the large image** hides 55 minutes after its
+  product's page of the list loaded, until the list has reloaded.
 - Relay sends the account's products at most 300 times a minute, every open tab together, and each
   page of the list counts once; past that, the "Too many requests" message counts the wait down, and
   **Retry** works again once it ends.
@@ -194,6 +196,13 @@ A reason shows when the status is hovered or focused in the list, and written ou
   failed, and never rejects. RTK skips a refetch while **Load more** is in flight, and **Load
   more** signs only the page it adds, so `refetch` then waits for it and refetches every page
   after it. Unmounting cancels a pending trailing refetch.
+- **The large image link:** nothing would notice it expire, since the dialog's medium image may
+  come from the browser's cache and never fail. Each page of the list carries `receivedAt`, when
+  it arrived (`getProducts`' `transformResponse`); `useProductLinksFresh(productId)` (product
+  entity, over `selectProductLinksReceivedAt`) is true while the product's page is under 55
+  minutes old, checked once a minute. `ui/open-large-image-link.tsx` renders the link only then;
+  otherwise it renders nothing and calls `onExpired`, and the link comes back with the refetched
+  page. A product in no loaded page gets no link.
 - **Live refresh (PROD-11).** This page has no socket code: the realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that

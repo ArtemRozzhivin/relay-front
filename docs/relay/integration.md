@@ -316,6 +316,9 @@ page stays where it is. Don't `fetch()` it: that would need another bucket CORS 
   per signature, and the host would have to be allowed in `images.remotePatterns`.
 - Keep the links you have for a product while they're valid, so a refetch doesn't reload every
   thumbnail. If an image fails to load (expired after an hour on screen), refetch the page once.
+- A link opened outside an `<img>` (a "full size" link) can't tell you it expired: S3 answers an
+  expired one with an `AccessDenied` "Request has expired" page. Offer it only while the page that
+  brought it is under about 55 minutes old (relay-api signs for 3 600 s), and refetch otherwise.
 - Link host, for reference: `https://<bucket>.s3.<region>.amazonaws.com/products/…`.
 
 ---

@@ -220,8 +220,16 @@ async function cacheJobList(store: AppStore, pages: Job[][]) {
 
 async function cacheProductList(store: AppStore, pageCount: number) {
 	const pages = pagesOf(pageCount, () => product());
+	const loaded = loadedPages(pages);
 	await store.dispatch(
-		productApi.util.upsertQueryData('getProducts', {}, loadedPages(pages)),
+		productApi.util.upsertQueryData(
+			'getProducts',
+			{},
+			{
+				...loaded,
+				pages: loaded.pages.map((one) => ({ ...one, receivedAt: Date.now() })),
+			},
+		),
 	);
 	return pages;
 }
