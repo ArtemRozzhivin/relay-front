@@ -951,11 +951,9 @@ describe('AdminRevokeApiKeys: the phrase on a reopen', () => {
 		expect(first).toBeInTheDocument();
 		expect(first).toHaveAttribute('data-state', 'closed');
 
+		// Aria-hidden by the closing dialog, so it has no accessible name to be found by.
 		await user.click(
-			screen.getByRole('button', {
-				name: "Revoke every account's keys…",
-				hidden: true,
-			}),
+			screen.getByText("Revoke every account's keys…", { selector: 'button' }),
 		);
 		await waitFor(() => expect(revoke.dryRuns()).toHaveLength(2));
 		const second = await screen.findByRole('dialog');
@@ -1016,5 +1014,121 @@ describe('AdminRevokeApiKeys: the phrase before a submit', () => {
 		expect(phrase).toHaveAttribute('aria-invalid', 'false');
 		expect(phrase).not.toHaveAccessibleDescription();
 		expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+	});
+});
+
+const lostWarning = (whose: string) =>
+	`It isn't known whether ${whose} were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking.`;
+
+async function loseRevokeUnderAnotherTarget(
+	from: RevokeTarget,
+	to: RevokeTarget,
+	lost: () => Response = () => HttpResponse.error(),
+) {
+	const held = deferred();
+	const revoke = answerRevoke(async (body) => {
+		if (body.dryRun) return ok({ matched: 3, revoked: 0 });
+		await held.promise;
+		return lost();
+	});
+	const rendered = renderRevoke(from);
+	const dialog = await openConfirm(rendered.user);
+	if (from.kind === 'every-account') {
+		await rendered.user.type(
+			within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`),
+			PHRASE,
+		);
+	}
+	await rendered.user.click(confirmButton(dialog));
+	await within(dialog).findByRole('button', { name: 'Revoking…' });
+
+	rendered.retarget(to);
+	await act(async () => {
+		held.resolve();
+		await settle();
+	});
+	return { ...rendered, revoke };
+}
+
+describe('AdminRevokeApiKeys: a lost revoke under another target', () => {
+	it.each(LOST_ANSWERS)(
+		'WHEN the email filter changes during Revoking… and the answer is lost (%s) THEN the dialog closes, the toast shows, and a warning under the button names the email the revoke was sent for',
+		async (_, lost) => {
+			const toastError = vi.spyOn(toast, 'error');
+
+			const { revoke } = await loseRevokeUnderAnotherTarget(BOB, ALICE, lost);
+
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			expect(screen.getByRole('status')).toHaveTextContent(
+				lostWarning('the keys of bob@example.com'),
+			);
+			expect(toastError).toHaveBeenCalledOnce();
+			expect(revoke.revokes()).toStrictEqual([
+				{ email: 'bob@example.com', dryRun: false },
+			]);
+			expect(trigger('Revoke the keys of alice@example.com…')).toHaveAttribute(
+				'aria-disabled',
+				'false',
+			);
+		},
+	);
+
+	it('WHEN an every-account revoke loses its answer after an email is set THEN the warning names every account', async () => {
+		await loseRevokeUnderAnotherTarget(EVERYONE, BOB);
+
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(screen.getByRole('status')).toHaveTextContent(
+			lostWarning("every account's keys"),
+		);
+	});
+
+	it('WHEN the email filter changes while the dialog shows a lost answer THEN the dialog closes and the warning stays, under the button', async () => {
+		answerRevoke((body) =>
+			body.dryRun ? ok({ matched: 3, revoked: 0 }) : HttpResponse.error(),
+		);
+		const { user, retarget } = renderRevoke(BOB);
+		const dialog = await openConfirm(user);
+		await user.click(confirmButton(dialog));
+		expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+			OUTCOME_UNKNOWN,
+		);
+
+		retarget(ALICE);
+		await act(settle);
+
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(screen.getByRole('status')).toHaveTextContent(
+			lostWarning('the keys of bob@example.com'),
+		);
+	});
+
+	it('WHEN the warning shows THEN it stays through further filter changes, and goes once the button starts a new count', async () => {
+		const { user, retarget } = await loseRevokeUnderAnotherTarget(BOB, ALICE);
+		const status = screen.getByRole('status');
+
+		retarget(EVERYONE);
+		await act(settle);
+		expect(status).toHaveTextContent(
+			lostWarning('the keys of bob@example.com'),
+		);
+
+		retarget(ALICE);
+		await user.click(trigger('Revoke the keys of alice@example.com…'));
+
+		await screen.findByRole('dialog');
+		expect(status).toBeEmptyDOMElement();
+	});
+
+	it('WHEN the dialog that lost its answer is still fading out THEN the warning is not hidden from screen readers with the rest of the page', async () => {
+		holdDialogExit();
+
+		await loseRevokeUnderAnotherTarget(BOB, ALICE);
+
+		const status = screen.getByText(lostWarning('the keys of bob@example.com'));
+		expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute(
+			'data-state',
+			'closed',
+		);
+		expect(status.closest('[aria-hidden="true"]')).toBeNull();
 	});
 });

@@ -11,6 +11,7 @@ import {
 	confirmTitle,
 	doneMessage,
 	nothingToRevoke,
+	outcomeUnknownFor,
 	revokeAccountLabel,
 } from '../config';
 import {
@@ -38,6 +39,8 @@ function statusMessage(view: AdminRevokeView): string | null {
 			return nothingToRevoke(view.target);
 		case 'done':
 			return doneMessage(view.target, view.revoked, view.counted);
+		case 'unknown':
+			return outcomeUnknownFor(view.target);
 		default:
 			return null;
 	}
@@ -81,7 +84,16 @@ export function AdminRevokeApiKeys({
 			>
 				{isChecking ? ADMIN_REVOKE_COPY.checking : triggerLabel(target)}
 			</Button>
-			<Text role="status" variant="secondary" className="empty:sr-only">
+			{/* aria-live spelled out: a closing dialog still aria-hides everything else but [aria-live]. */}
+			<Text
+				role="status"
+				aria-live="polite"
+				variant="secondary"
+				className={cn(
+					'empty:sr-only',
+					view.phase === 'unknown' && 'text-destructive-text',
+				)}
+			>
 				{statusMessage(view)}
 			</Text>
 			{view.phase === 'refused' ? (

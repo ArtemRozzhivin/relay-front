@@ -323,7 +323,13 @@ revokes every key in the system, the admin's own included. What the API does is 
    whether these keys were revoked: Relay's answer didn't come through. The list reloads to show
    where they stand, and the next press counts again before revoking." The next press is a dry run
    (step 6). A refusal below 500 (`400`, `401`, `403`, `429`) comes before the revoke runs, so it
-   invalidates nothing.
+   invalidates nothing. If the email filter (the target) changed while the revoke ran, or changes
+   while that message shows, the dialog closes as for any target change, but the warning moves
+   under the trigger (state Unknown), naming the target the revoke was sent for: "It isn't known
+   whether the keys of {email} were revoked: …" or "It isn't known whether every account's keys
+   were revoked: …", with the same end. It stays through later filter changes until the trigger
+   starts a new count. Its status region spells out `aria-live`, so the closing dialog's
+   `aria-hidden` on the rest of the page doesn't silence it.
 
 ### States & transitions
 
@@ -345,6 +351,9 @@ revokes every key in the system, the admin's own included. What the API does is 
 | Revoking   | `200`                                                   | Done                 | Outcome line; `ADMIN_LIST` and `LIST` invalidated                                                   |
 | Revoking   | Refusal below 500                                       | Confirming           | Copy in the dialog (or a toast); the next confirm checks again                                      |
 | Revoking   | No answer, unreadable answer, 5xx                       | Confirming           | "It isn't known…" in the dialog; `ADMIN_LIST` and `LIST` invalidated; the next confirm checks again |
+| Revoking   | No answer, unreadable answer, 5xx, target changed       | Unknown              | Dialog closes; the warning under the trigger names the revoke's target; both tags invalidated       |
+| Confirming | Target changes after a lost answer                      | Unknown              | Dialog closes; its warning moves under the trigger                                                  |
+| Unknown    | Trigger                                                 | Checking             | The warning goes; dry run with the current target                                                   |
 | Checking   | Target changes before the answer                        | Idle                 | The answer opens no dialog                                                                          |
 
 ### Rules & invariants
@@ -374,7 +383,7 @@ revokes every key in the system, the admin's own included. What the API does is 
 - **Never:** request or show the list while the URL email isn't a whole, valid address: it would
   show every account's keys under a filter that reads as one account's.
 - **Never:** treat a revoke whose answer was lost as refused: refetch both lists and say the
-  outcome is unknown.
+  outcome is unknown, under the trigger and naming its target if the filter changed meanwhile.
 
 ### Failure & edge cases
 
@@ -388,6 +397,7 @@ revokes every key in the system, the admin's own included. What the API does is 
 | `400 VALIDATION_FAILED` (an email the API refuses)                           | Shown; nothing revoked                                                                                                                              | "Some fields aren't valid."                                                                                                                                                                                       |
 | Any other error on the dry run                                               | Toast from the entity hook; back to idle                                                                                                            | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
 | No answer, an unreadable answer (proxy HTML 502/504) or a 5xx, on the revoke | The revoke may have committed: `ADMIN_LIST` and `LIST` invalidated, so both lists refetch; the dialog stays open; the next press checks again first | "It isn't known whether these keys were revoked: Relay's answer didn't come through. …" and a toast ("Something went wrong. Reference: {requestId}" / "Can't reach Relay. Check your connection.")                |
+| Email filter changed during "Revoking…", then the answer is lost             | Both lists refetch; a toast; the dialog closes and the warning moves under the trigger, naming the revoke's target, until the next press            | "It isn't known whether the keys of {email} were revoked: …" / "It isn't known whether every account's keys were revoked: …"                                                                                      |
 | Any other refusal below 500 on the revoke                                    | Toast; nothing invalidated; the dialog stays open; the next press checks again first                                                                | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
 | Double click on the trigger or the confirm                                   | One request                                                                                                                                         | "Checking…" / "Revoking…"                                                                                                                                                                                         |
 | Email filter changed while the dialog is open (Back, a bookmark)             | The dialog closes, nothing sent; the next trigger counts the new target. A status change leaves it open: the count never depends on status          | The new trigger label                                                                                                                                                                                             |

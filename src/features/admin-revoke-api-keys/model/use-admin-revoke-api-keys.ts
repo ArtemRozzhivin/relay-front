@@ -32,6 +32,7 @@ type Confirming = {
 	recounted: boolean;
 	sending: 'recheck' | 'revoke' | null;
 	message: string | null;
+	outcomeUnknown: boolean;
 };
 
 type Run =
@@ -40,6 +41,7 @@ type Run =
 	| { phase: 'refused'; key: string; message: string }
 	| { phase: 'nothing'; key: string; target: RevokeTarget }
 	| Confirming
+	| { phase: 'unknown'; key: string; target: RevokeTarget }
 	| {
 			phase: 'done';
 			key: string;
@@ -63,8 +65,9 @@ const isSending = (run: Run): boolean =>
 
 const belongsElsewhere = (run: Run, key: string): boolean =>
 	run.phase !== 'idle' &&
-	// A finished revoke names its own target, so it may stay shown under another one.
+	// A finished or lost revoke names its own target, so it may stay shown under another one.
 	run.phase !== 'done' &&
+	run.phase !== 'unknown' &&
 	run.key !== key &&
 	// A run in flight is left to its answer, so its dialog never closes on a revoke still running.
 	!isSending(run);
@@ -100,7 +103,12 @@ export function useAdminRevokeApiKeys({
 
 	// A count belongs to the target it was made for: another target starts over.
 	if (belongsElsewhere(run, key)) {
-		setRun(IDLE);
+		setRun(
+			// A lost revoke may still have run: its warning outlives the dialog the new target closes.
+			run.phase === 'confirming' && run.outcomeUnknown
+				? { phase: 'unknown', key: run.key, target: run.target }
+				: IDLE,
+		);
 	}
 
 	const refusal = useCallback(
@@ -146,6 +154,7 @@ export function useAdminRevokeApiKeys({
 							recounted: false,
 							sending: null,
 							message: null,
+							outcomeUnknown: false,
 						},
 			);
 		});
@@ -168,6 +177,7 @@ export function useAdminRevokeApiKeys({
 					...current,
 					sending: isStale ? 'recheck' : 'revoke',
 					message: null,
+					outcomeUnknown: false,
 				});
 
 				// The snapshot, never the current target: the count was made for it.
@@ -180,16 +190,17 @@ export function useAdminRevokeApiKeys({
 				}
 
 				if (!result.ok) {
+					// A recount is a dry run: losing its answer revoked nothing.
+					const outcomeUnknown = !isStale && isOutcomeUnknown(result.error);
 					setRun({
 						...current,
 						// Whether a failed revoke changed anything is unknown: count again before the next try.
 						checkedAt: isStale ? current.checkedAt : 0,
 						sending: null,
-						message:
-							// A recount is a dry run: losing its answer revoked nothing.
-							!isStale && isOutcomeUnknown(result.error)
-								? ADMIN_REVOKE_COPY.outcomeUnknown
-								: refusal(result.error),
+						message: outcomeUnknown
+							? ADMIN_REVOKE_COPY.outcomeUnknown
+							: refusal(result.error),
+						outcomeUnknown,
 					});
 					return;
 				}
@@ -206,6 +217,7 @@ export function useAdminRevokeApiKeys({
 									recounted: true,
 									sending: null,
 									message: null,
+									outcomeUnknown: false,
 								},
 					);
 					return;

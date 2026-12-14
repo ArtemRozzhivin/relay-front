@@ -112,7 +112,11 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Goal:** never take a lost answer for "nothing was revoked".
 - **Steps:** the dialog stays open and says "It isn't known whether these keys were revoked:
   Relay's answer didn't come through. The list reloads to show where they stand, and the next press
-  counts again before revoking." The list and your own API keys page reload meanwhile.
+  counts again before revoking." The list and your own API keys page reload meanwhile. If the email
+  filter changed while the revoke ran (for example with the browser's Back button), or changes
+  while this shows, the dialog closes and the warning moves under the button instead, naming whose
+  keys the revoke was for: "It isn't known whether the keys of {email} were revoked: …" (or
+  "… whether every account's keys were revoked: …"). It stays until the button is pressed again.
 - **Result:** the list shows which keys are now Revoked. The next press counts the keys still
   active; 0 closes the dialog with "… has no active keys."
 - **Next:** press again to revoke what is left, or **Cancel**.
@@ -122,7 +126,7 @@ If the email filter changes while the dialog is open (for example with the brows
 the dialog closes and nothing is revoked: a count is only ever used for the email it was made for.
 A status change leaves the dialog open, since the count doesn't depend on status. A revoke already
 on its way keeps the dialog on **Revoking…** until Relay answers, and its outcome names the email
-it was sent for.
+it was sent for, even when the answer is lost.
 
 ## What's on the page
 
@@ -182,6 +186,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Not an Admin, on revoke         | Relay refuses the count or the revoke                                                      | "You don't have access to this page." under the button, or in the dialog                                                                                                                                                                                                                                                                                                             |
 | Email refused by Relay          | Relay refuses the email                                                                    | "Some fields aren't valid."                                                                                                                                                                                                                                                                                                                                                          |
 | Outcome unknown                 | The answer to a revoke is lost: no answer, an answer that isn't Relay's, or a server error | In the dialog: "It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking."; also a notification ("Something went wrong. Reference: {reference}" or "Can't reach Relay. Check your connection."); the list reloads                                              |
+| Outcome unknown, filter changed | The email filter changes while a revoke runs, or while its lost answer shows               | The dialog closes and the warning shows under the button instead: "It isn't known whether the keys of {email} were revoked: …" (or "… whether every account's keys were revoked: …"), until the button is pressed again; also the notification; the list reloads                                                                                                                     |
 | Unexpected failure              | The count fails for another reason, or Relay refuses the revoke in another way             | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first                                                                                                                                                                                  |
 
 The table is announced to screen readers as "API keys of every account", and the keyboard can
