@@ -5,6 +5,22 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import unusedImports from 'eslint-plugin-unused-imports';
 import tseslint from 'typescript-eslint';
 
+const PUBLIC_API = {
+	pages: { to: { element: { type: 'pages', fileInternalPath: 'index.ts' } } },
+	widgets: {
+		to: { element: { type: 'widgets', fileInternalPath: 'index.ts' } },
+	},
+	features: {
+		to: { element: { type: 'features', fileInternalPath: 'index.ts' } },
+	},
+	entities: {
+		to: {
+			element: { type: 'entities', fileInternalPath: ['index.ts', '@x/*.ts'] },
+		},
+	},
+	shared: { to: { element: { type: 'shared' } } },
+};
+
 const eslintConfig = [
 	{
 		ignores: [
@@ -94,44 +110,62 @@ const eslintConfig = [
 				'src/shared/**',
 			],
 			'boundaries/elements': [
-				{ type: 'app', pattern: 'src/app', mode: 'folder' },
-				{ type: 'pages', pattern: 'src/_pages/*', mode: 'folder' },
-				{ type: 'widgets', pattern: 'src/widgets/*', mode: 'folder' },
-				{ type: 'features', pattern: 'src/features/*', mode: 'folder' },
-				{ type: 'entities', pattern: 'src/entities/*', mode: 'folder' },
-				{ type: 'shared', pattern: 'src/shared', mode: 'folder' },
+				{ type: 'app', pattern: 'src/app' },
+				{ type: 'pages', pattern: 'src/_pages/*' },
+				{ type: 'widgets', pattern: 'src/widgets/*' },
+				{ type: 'features', pattern: 'src/features/*' },
+				{ type: 'entities', pattern: 'src/entities/*' },
+				{ type: 'shared', pattern: 'src/shared' },
 			],
 		},
 		rules: {
-			'boundaries/element-types': [
+			'boundaries/dependencies': [
 				'error',
 				{
 					default: 'disallow',
-					rules: [
+					message:
+						"{{from.type}} may not import {{to.type}} file {{to.internalPath}}: import only from a lower layer, through its public API (index.ts, or an entity's @x/*.ts).",
+					policies: [
 						{
-							from: 'app',
-							allow: ['pages', 'widgets', 'features', 'entities', 'shared'],
+							from: { element: { type: 'app' } },
+							allow: [
+								PUBLIC_API.pages,
+								PUBLIC_API.widgets,
+								PUBLIC_API.features,
+								PUBLIC_API.entities,
+								PUBLIC_API.shared,
+							],
 						},
 						{
-							from: 'pages',
-							allow: ['widgets', 'features', 'entities', 'shared'],
+							from: { element: { type: 'pages' } },
+							allow: [
+								PUBLIC_API.widgets,
+								PUBLIC_API.features,
+								PUBLIC_API.entities,
+								PUBLIC_API.shared,
+							],
 						},
-						{ from: 'widgets', allow: ['features', 'entities', 'shared'] },
-						{ from: 'features', allow: ['entities', 'shared'] },
+						{
+							from: { element: { type: 'widgets' } },
+							allow: [
+								PUBLIC_API.features,
+								PUBLIC_API.entities,
+								PUBLIC_API.shared,
+							],
+						},
+						{
+							from: { element: { type: 'features' } },
+							allow: [PUBLIC_API.entities, PUBLIC_API.shared],
+						},
 						// entities → entities for @x only: Steiger refuses cross-entity imports that skip it.
-						{ from: 'entities', allow: ['entities', 'shared'] },
-						{ from: 'shared', allow: ['shared'] },
-					],
-				},
-			],
-			'boundaries/entry-point': [
-				'error',
-				{
-					default: 'disallow',
-					rules: [
-						{ target: ['pages', 'widgets', 'features'], allow: 'index.ts' },
-						{ target: ['entities'], allow: ['index.ts', '@x/*.ts'] },
-						{ target: ['app', 'shared'], allow: '**' },
+						{
+							from: { element: { type: 'entities' } },
+							allow: [PUBLIC_API.entities, PUBLIC_API.shared],
+						},
+						{
+							from: { element: { type: 'shared' } },
+							allow: [PUBLIC_API.shared],
+						},
 					],
 				},
 			],
