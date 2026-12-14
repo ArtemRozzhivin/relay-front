@@ -3,10 +3,9 @@ import Link from 'next/link';
 import { Package, Upload } from 'lucide-react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button } from '@/shared/ui';
+import { Button, SectionCard } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { OverviewSection } from './overview-section';
 
 const HEADING_ID = 'overview-quick-actions';
 
@@ -16,7 +15,7 @@ type QuickActionsProps = {
 
 export function QuickActions({ className }: QuickActionsProps): JSX.Element {
 	return (
-		<OverviewSection
+		<SectionCard
 			headingId={HEADING_ID}
 			title={COPY.quickActions}
 			className={className}
@@ -35,6 +34,6 @@ export function QuickActions({ className }: QuickActionsProps): JSX.Element {
 					</Link>
 				</Button>
 			</div>
-		</OverviewSection>
+		</SectionCard>
 	);
 }

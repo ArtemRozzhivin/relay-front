@@ -11,13 +11,14 @@ import {
 	EmptyState,
 	ErrorState,
 	LoadingAnnouncer,
+	SectionCard,
 	Skeleton,
 	Text,
 } from '@/shared/ui';
 
 import { FAILED_COUNT_LIMIT, OVERVIEW_COPY as COPY } from '../config';
 import { failedCountView } from '../lib';
-import { OverviewSection, SectionLink } from './overview-section';
+import { SectionLink } from './section-link';
 
 const HEADING_ID = 'overview-failed-jobs';
 
@@ -79,7 +80,7 @@ export function FailedJobsCard({
 	) : null;
 
 	return (
-		<OverviewSection
+		<SectionCard
 			headingId={HEADING_ID}
 			title={COPY.failedJobs}
 			className={className}
@@ -105,6 +106,6 @@ export function FailedJobsCard({
 					/>
 				))
 			)}
-		</OverviewSection>
+		</SectionCard>
 	);
 }

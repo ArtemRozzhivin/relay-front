@@ -164,7 +164,7 @@ src/shared/
             #   refreshed each minute),
             #   FactList and FactListSkeleton (labelled facts on a grid), DateTime (an instant as <time>),
             #   StatusBadge (a status badge with its detail as text under it, or read out with the
-            #   label and shown on hover)
+            #   label and shown on hover), SectionCard (a page section in a card, named by its H2)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound),

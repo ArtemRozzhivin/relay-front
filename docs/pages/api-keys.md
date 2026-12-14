@@ -158,8 +158,8 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
   (`features/create-api-key`) in the "Your keys" card header, `ApiKeysList` (the table: the key's
   cells from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, both from `entities/api-key` and
   shared with the admin list, then `RevokeApiKey` from `features/revoke-api-key`; and the
-  loading, empty and error states), and `ApiKeyUsage`. Route file:
-  `app/(dashboard)/settings/api-keys/page.tsx`.
+  loading, empty and error states), and `ApiKeyUsage`, each in a `SectionCard` from `@/shared/ui`.
+  Route file: `app/(dashboard)/settings/api-keys/page.tsx`.
 - **Data:** `GET /api-keys` through `useGetApiKeys`, one cache entry shared by the list, "New key"
   and every Revoke button. Create invalidates `{ApiKey,'LIST'}` (also after a `5xx` or no answer,
   when the key may exist), revoke `{ApiKey,id}`; neither
@@ -183,5 +183,6 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
   - **New key** is `aria-disabled` too, never `disabled`: the dialog gives focus back to it on
     close even when a key is now active, and its hint is read as its description.
   - The header's action has a fixed width (16rem) and stacks under the description below a 36rem
-    card (`@container/keys-card`); while the list loads, its hint keeps two empty lines. Otherwise
-    the hint, which comes with the list, widens the column and pushes the page down.
+    card (`@container/keys-card`, on the card's section); while the list loads, its hint keeps two
+    empty lines. Otherwise the hint, which comes with the list, widens the column and pushes the
+    page down.

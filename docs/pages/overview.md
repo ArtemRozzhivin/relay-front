@@ -217,7 +217,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   `src/features/find-current-pipeline`, `PipelineStages variant="compact"` from
   `src/widgets/pipeline-stages`), `FailedJobsCard` (`useDeadLetters({}, { limit: 100 })`,
   `failedCountView` in `lib`), `RecentActivity` (`JobsTable` from `src/widgets/jobs-table`,
-  `limit: 20`, `showLoadMore={false}`) and `QuickActions`, each in an `OverviewSection` card.
+  `limit: 20`, `showLoadMore={false}`) and `QuickActions`, each in a `SectionCard` from
+  `@/shared/ui`, its link to the full page a `SectionLink`.
   Copy and the two limits are in `config`. Route file `app/(dashboard)/page.tsx`;
   `app/(dashboard)/layout.tsx` wraps every dashboard route in `RequireSession`
   (`src/app/providers`) and `AppShell` (`src/widgets/app-shell`).

@@ -17,11 +17,12 @@ import {
 	EmptyState,
 	ErrorState,
 	LoadingAnnouncer,
+	SectionCard,
 	Skeleton,
 } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { OverviewSection, SectionLink } from './overview-section';
+import { SectionLink } from './section-link';
 
 const HEADING_ID = 'overview-current-pipeline';
 
@@ -72,7 +73,7 @@ export function CurrentPipelineCard({
 	) : null;
 
 	return (
-		<OverviewSection
+		<SectionCard
 			headingId={HEADING_ID}
 			title={COPY.currentPipeline}
 			className={className}
@@ -106,6 +107,6 @@ export function CurrentPipelineCard({
 			) : (
 				(errorState ?? <NoPipelineYet />)
 			)}
-		</OverviewSection>
+		</SectionCard>
 	);
 }
