@@ -22,6 +22,7 @@ interface UseAdminRevokeApiKeysFormResult {
 	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<AdminRevokeApiKeysValues>;
 	errors: FieldErrors<AdminRevokeApiKeysValues>;
+	submitCount: number;
 	onSubmit: (event?: BaseSyntheticEvent) => void;
 }
 
@@ -55,6 +56,7 @@ export function useAdminRevokeApiKeysForm({
 		formRef,
 		control,
 		errors,
+		submitCount,
 		onSubmit,
 	};
 }
