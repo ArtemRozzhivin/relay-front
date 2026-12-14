@@ -197,7 +197,7 @@ Every script is explained in `docs/SCRIPTS.md`.
 
 ## Docker: don't rely on it yet
 
-Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template: the image copies `.env` into itself, and nothing here is tested against them. Run the dashboard with `npm run dev` as above until hosting is decided.
+Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template, and nothing here builds or tests them. The image installs with `npm ci` on Node 24 (pinned by digest) and runs as the `node` user; `.env*` stays out of it, so compose passes the `NEXT_PUBLIC_*` values from `.env` as build arguments, and publishes port 3001 on 127.0.0.1 only. Run the dashboard with `npm run dev` as above until hosting is decided.
 
 ## Documentation
 

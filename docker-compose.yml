@@ -5,7 +5,7 @@ services:
       target: dev
     container_name: frontend-dev
     ports:
-      - 3001:3001
+      - 127.0.0.1:3001:3001
     restart: always
     volumes:
       - .:/app
@@ -17,9 +17,12 @@ services:
     build:
       context: .
       target: prod
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_TEST_JOB_TYPES: ${NEXT_PUBLIC_TEST_JOB_TYPES:-false}
     container_name: frontend-prod
     ports:
-      - 3001:3001
+      - 127.0.0.1:3001:3001
     restart: always
     env_file:
       - .env
