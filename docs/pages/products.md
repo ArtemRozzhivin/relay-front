@@ -175,8 +175,17 @@ A reason shows when the status is hovered or focused in the list, and written ou
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went
   final moves the counts, never the status: PIPE-14). The lead's rule; it covers both batch types
   even though only images show "Processing".
-- **Expired image links (PROD-09, R17):** each `ProductThumbnail` keeps its signed link until it
-  fails to load, then calls `onExpired` once. `model/use-refetch-on-expiry.ts` (over
+- **Held image links:** the list re-signs every link on each fetch, so `ProductThumbnail` keeps a
+  link once it has loaded and shows it until it fails, even after a refetch. It holds loaded links
+  across remounts too, in a module-level map by image path
+  (`src/entities/product/lib/held-image-links.ts`, at most 5 000 paths, the least recently loaded
+  dropped first), so a row the filter brings back or a
+  reopened dialog uses the browser's copy instead of downloading a re-signed link. A link that
+  hasn't loaded yet gives way to a newer one, which may outlast it. A new picture always has a new
+  path, so the same path is always the same picture.
+- **Expired image links (PROD-09, R17):** when the shown link fails and the list holds a newer one
+  for it (a held link after a remount), the thumbnail tries that first; otherwise it calls
+  `onExpired` once. `model/use-refetch-on-expiry.ts` (over
   `lib/expiry-refetch-throttle.ts`) turns those calls into list refetches at least
   `IMAGE_EXPIRY_REFETCH_GAP_MS` (60 s, `config/products-copy.ts`) apart, counted from each
   refetch's start: a call while a refetch is in flight or inside the gap is folded into one

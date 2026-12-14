@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { product, productImage } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -10,21 +10,30 @@ import { EnrichmentStatus } from './enrichment-status';
 import { ImageStatus } from './image-status';
 import { ProductThumbnail } from './product-thumbnail';
 
-const OBJECT =
-	'https://example-bucket.s3.eu-central-1.amazonaws.com/products/user-1/product-1';
-const OTHER_OBJECT =
-	'https://example-bucket.s3.eu-central-1.amazonaws.com/products/user-1/product-1-new-link';
+const PRODUCTS =
+	'https://example-bucket.s3.eu-central-1.amazonaws.com/products/user-1';
 const SELLER_LINK = 'https://seller.example.com/images/mug.png';
 const ALT = 'Stoneware mug';
 
-const signed = (object: string, size: string, signature: string) =>
-	`${object}/${size}.webp?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-Signature=${signature}`;
+// Held links outlive a render, so each test gets pictures of its own.
+let pictures = 0;
+let object = '';
+let otherObject = '';
 
-const ready = (signature: string, object = OBJECT): ProductImage => ({
+beforeEach(() => {
+	pictures += 1;
+	object = `${PRODUCTS}/product-${pictures}/source-a`;
+	otherObject = `${PRODUCTS}/product-${pictures}/source-b`;
+});
+
+const signed = (picture: string, size: string, signature: string) =>
+	`${picture}/${size}.webp?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-Signature=${signature}`;
+
+const ready = (signature: string, picture = object): ProductImage => ({
 	status: 'READY',
-	thumb: signed(object, 'thumb', signature),
-	medium: signed(object, 'medium', signature),
-	large: signed(object, 'large', signature),
+	thumb: signed(picture, 'thumb', signature),
+	medium: signed(picture, 'medium', signature),
+	large: signed(picture, 'large', signature),
 });
 
 function renderThumbnail(image: ProductImage | null) {
@@ -48,7 +57,7 @@ describe('ProductThumbnail', () => {
 		renderThumbnail(image);
 
 		const img = thumbnail();
-		expect(img).toHaveAttribute('src', signed(OBJECT, 'thumb', 'first'));
+		expect(img).toHaveAttribute('src', signed(object, 'thumb', 'first'));
 		expect(img).toHaveClass('size-full', 'object-contain');
 		expect(img.parentElement).toHaveClass('size-12', 'overflow-hidden');
 		expect(screen.getAllByRole('img')).toHaveLength(1);
@@ -65,7 +74,7 @@ describe('ProductThumbnail', () => {
 			);
 
 			const img = thumbnail();
-			expect(img).toHaveAttribute('src', signed(OBJECT, size, 'first'));
+			expect(img).toHaveAttribute('src', signed(object, size, 'first'));
 			expect(img.parentElement).toHaveClass(box);
 			expect(img.parentElement).not.toHaveClass('size-12');
 		},
@@ -95,31 +104,110 @@ describe('ProductThumbnail', () => {
 		expect(onExpired).toHaveBeenCalledTimes(1);
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OBJECT, 'medium', 'second'),
+			signed(object, 'medium', 'second'),
 		);
 	});
 
-	it('WHEN a refetch re-signs the same image and nothing failed THEN the link already shown stays', () => {
+	it('WHEN the shown link loaded and a refetch re-signs the same image THEN the loaded link stays', () => {
 		const { show, onExpired } = renderThumbnail(ready('first'));
+		fireEvent.load(thumbnail());
 
 		show(ready('second'));
 		show(ready('third'));
 
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OBJECT, 'thumb', 'first'),
+			signed(object, 'thumb', 'first'),
 		);
 		expect(onExpired).not.toHaveBeenCalled();
+	});
+
+	it('WHEN the shown link never loaded and a refetch re-signs the same image THEN the re-signed link shows, since the first may expire before it loads', () => {
+		const { show, onExpired } = renderThumbnail(ready('first'));
+
+		show(ready('second'));
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(object, 'thumb', 'second'),
+		);
+		expect(onExpired).not.toHaveBeenCalled();
+	});
+
+	it('WHEN a thumbnail whose link loaded mounts again after a refetch re-signed it THEN the loaded link shows, so the browser’s copy is used', () => {
+		const first = renderThumbnail(ready('first'));
+		fireEvent.load(thumbnail());
+		first.unmount();
+
+		renderThumbnail(ready('second'));
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(object, 'thumb', 'first'),
+		);
+	});
+
+	it('WHEN the dialog’s medium image loaded and the dialog opens again after a refetch THEN the loaded link shows', () => {
+		const first = renderWithProviders(
+			<ProductThumbnail image={ready('first')} alt={ALT} size="medium" />,
+		);
+		fireEvent.load(thumbnail());
+		first.unmount();
+
+		renderWithProviders(
+			<ProductThumbnail image={ready('second')} alt={ALT} size="medium" />,
+		);
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(object, 'medium', 'first'),
+		);
+	});
+
+	it('WHEN a thumbnail whose link never loaded mounts again THEN the current link shows', () => {
+		renderThumbnail(ready('first')).unmount();
+
+		renderThumbnail(ready('second'));
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(object, 'thumb', 'second'),
+		);
+	});
+
+	it('WHEN a held link fails after a remount THEN the newer link from the list shows without a refetch, and later mounts no longer use the failed one', () => {
+		const first = renderThumbnail(ready('first'));
+		fireEvent.load(thumbnail());
+		first.unmount();
+
+		const second = renderThumbnail(ready('second'));
+		fireEvent.error(thumbnail());
+
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(object, 'thumb', 'second'),
+		);
+		expect(second.onExpired).not.toHaveBeenCalled();
+
+		fireEvent.error(thumbnail());
+		expect(second.onExpired).toHaveBeenCalledTimes(1);
+		second.unmount();
+
+		renderThumbnail(ready('third'));
+		expect(thumbnail()).toHaveAttribute(
+			'src',
+			signed(object, 'thumb', 'third'),
+		);
 	});
 
 	it('WHEN the path changes THEN the new link shows at once', () => {
 		const { show } = renderThumbnail(ready('first'));
 
-		show(ready('second', OTHER_OBJECT));
+		show(ready('second', otherObject));
 
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OTHER_OBJECT, 'thumb', 'second'),
+			signed(otherObject, 'thumb', 'second'),
 		);
 	});
 
@@ -155,7 +243,7 @@ describe('ProductThumbnail', () => {
 		show(ready('second'));
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OBJECT, 'thumb', 'second'),
+			signed(object, 'thumb', 'second'),
 		);
 
 		fireEvent.error(thumbnail());
@@ -164,7 +252,7 @@ describe('ProductThumbnail', () => {
 		show(ready('third'));
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OBJECT, 'thumb', 'third'),
+			signed(object, 'thumb', 'third'),
 		);
 		expect(onExpired).toHaveBeenCalledTimes(2);
 	});
@@ -179,16 +267,17 @@ describe('ProductThumbnail', () => {
 		expect(onExpired).toHaveBeenCalledTimes(1);
 	});
 
-	it('WHEN a link failed and the image is then re-signed and shown, re-signing again without a failure THEN that link stays', () => {
+	it('WHEN a link failed and the re-signed link then loaded, re-signing again THEN that link stays', () => {
 		const { show } = renderThumbnail(ready('first'));
 
 		fireEvent.error(thumbnail());
 		show(ready('second'));
+		fireEvent.load(thumbnail());
 		show(ready('third'));
 
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OBJECT, 'thumb', 'second'),
+			signed(object, 'thumb', 'second'),
 		);
 	});
 
@@ -201,7 +290,7 @@ describe('ProductThumbnail', () => {
 		show(ready('second'));
 		expect(thumbnail()).toHaveAttribute(
 			'src',
-			signed(OBJECT, 'thumb', 'second'),
+			signed(object, 'thumb', 'second'),
 		);
 	});
 
