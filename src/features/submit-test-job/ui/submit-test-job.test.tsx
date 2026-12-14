@@ -675,6 +675,63 @@ describe('SubmitTestJob: the rate limit', () => {
 		expect(sent).toHaveLength(1);
 	});
 
+	it.each([
+		['Submit mock job', 0, () => submitMock()],
+		[
+			'Send the same request again',
+			1,
+			() =>
+				within(mockCard()).getByRole('button', {
+					name: 'Send the same request again (Mock job)',
+				}),
+		],
+	])(
+		'WHEN "%s" is pressed from the keyboard and a 429 wait follows THEN it keeps focus through the wait, and no button is ever disabled',
+		async (_name, earlierSubmits, pressed) => {
+			vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+			const tooMany = () =>
+				fail(
+					HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+					'TOO_MANY_REQUESTS',
+					'Too many requests; retry after the seconds in Retry-After',
+					{ headers: { 'Retry-After': '5' } },
+				);
+			answerSubmits(
+				...Array.from({ length: earlierSubmits }, () =>
+					accepted(submittedJob({ type: 'MOCK' })),
+				),
+				tooMany,
+			);
+			const { user } = renderPlayground();
+			if (earlierSubmits > 0) {
+				await user.click(submitMock());
+				await findShown(mockCard(), 'Job submitted.');
+			}
+			const button = pressed();
+			button.focus();
+
+			await user.keyboard('{Enter}');
+			await within(mockCard()).findByRole('timer');
+
+			const buttons = () => [
+				submitMock(),
+				submitCharge(),
+				...within(mockCard()).queryAllByRole('button', {
+					name: /^Send the same request again/,
+				}),
+			];
+			expect(button).toHaveFocus();
+			expect(button).toHaveAttribute('aria-disabled', 'true');
+			for (const each of buttons()) expect(each).toBeEnabled();
+			act(() => vi.advanceTimersByTime(4000));
+			expect(button).toHaveFocus();
+			act(() => vi.advanceTimersByTime(1000));
+			expect(button).toHaveFocus();
+			expect(button).toHaveAttribute('aria-disabled', 'false');
+			for (const each of buttons()) expect(each).toBeEnabled();
+		},
+	);
+
 	it('WHEN the shared 429 wait ends THEN "You can try again now." is read out once, from a region there from the start', async () => {
 		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
 		answerSubmits(() =>
