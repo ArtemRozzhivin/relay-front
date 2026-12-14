@@ -1,20 +1,19 @@
 import { api, LIST_TAG_ID } from '@/shared/api';
 import { API_MAX_PAGE_LIMIT, API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
-import type { Page } from '@/shared/types';
 
 import type {
 	GetProductsParams,
 	GetProductsResponse,
+	ProductPage,
 } from '../model/get-products';
-import type { Product } from '../model/product';
 
 export type GetProductsArgs = Omit<GetProductsParams, 'cursor'>;
 
 export const productApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		getProducts: build.infiniteQuery<
-			Page<Product>,
+			ProductPage,
 			GetProductsArgs,
 			string | null
 		>({
@@ -34,7 +33,11 @@ export const productApi = api.injectEndpoints({
 					cursor: pageParam,
 				}),
 			}),
-			transformResponse: (response: GetProductsResponse) => response.data,
+			// Each page's links are signed by its own request, so a Load more page is younger than page 1.
+			transformResponse: (response: GetProductsResponse): ProductPage => ({
+				...response.data,
+				receivedAt: Date.now(),
+			}),
 			providesTags: [{ type: 'Product', id: LIST_TAG_ID }],
 		}),
 		// plop:endpoint

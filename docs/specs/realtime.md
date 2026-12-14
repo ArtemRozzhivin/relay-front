@@ -328,8 +328,10 @@ copy yet refresh nothing: see
 [What an answer or a first read can miss](#what-an-answer-or-a-first-read-can-miss).
 
 **R9 · Products** (`refreshProductsOnJobEvent(event, cachedType)`, F6.1). An event with status
-`SUCCEEDED` whose cached type is not `MOCK` or `CHARGE` → `{Product,'LIST'}`. An unknown type counts
-(a `pipeline.finalize` or a batch the cache never held): RT-12, DC3.
+`SUCCEEDED` whose cached type is not `MOCK`, `CHARGE` or `pipeline.finalize` → `{Product,'LIST'}`.
+`pipeline.finalize` writes only its pipeline (`relay-api/src/jobs/handlers/pipeline-finalize/`), and
+the batches before it already refreshed the list. An unknown type counts (a batch, or a
+`pipeline.finalize`, the cache never held): RT-12, DC3.
 
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
 it turns final again, so `finishedAt` and "Took" are shown only for a final status

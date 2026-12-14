@@ -11,6 +11,7 @@ import {
 import { Modal, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY } from '../config';
+import { OpenLargeImageLink } from './open-large-image-link';
 import { StatusExplainer } from './status-explainer';
 
 const COPY = PRODUCTS_COPY.details;
@@ -65,17 +66,11 @@ export function ProductDetailsModal({
 							onExpired={onExpired}
 						/>
 						{image?.status === 'READY' ? (
-							<Text as="span" size="sm">
-								<a
-									href={image.large}
-									target="_blank"
-									rel="noreferrer"
-									className="font-medium text-primary-text underline-offset-4 hover:underline"
-								>
-									{COPY.openLarge}
-									<span className="sr-only">{COPY.newTab}</span>
-								</a>
-							</Text>
+							<OpenLargeImageLink
+								productId={product.id}
+								href={image.large}
+								onExpired={onExpired}
+							/>
 						) : null}
 					</div>
 					<dl className="flex min-w-0 flex-1 flex-col gap-4">
@@ -96,7 +91,7 @@ export function ProductDetailsModal({
 						<Detail term={COPY.image}>
 							<ImageStatus
 								image={image}
-								pipelineRunning={processing}
+								processing={processing}
 								reasonAs="text"
 							/>
 						</Detail>

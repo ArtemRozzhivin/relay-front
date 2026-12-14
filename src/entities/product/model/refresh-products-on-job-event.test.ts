@@ -70,7 +70,7 @@ describe('refreshProductsOnJobEvent', () => {
 		['import.csv', PRODUCTS_LIST],
 		['image.process', PRODUCTS_LIST],
 		['ai.enrich', PRODUCTS_LIST],
-		['pipeline.finalize', PRODUCTS_LIST],
+		['pipeline.finalize', []],
 		[undefined, PRODUCTS_LIST],
 	])(
 		'WHEN a SUCCEEDED event comes for a job the cache knows as %s THEN %j',
@@ -126,6 +126,19 @@ describe('refreshProductsOnJobEvent', () => {
 		await waitFor(() => expect(searches).toHaveLength(4));
 		await act(settle);
 		expect(searches.slice(2)).toStrictEqual(searches.slice(0, 2));
+	});
+
+	it('WHEN a pipeline’s summary step succeeds and its tags are invalidated THEN the products list on screen sends nothing', async () => {
+		const { store, searches } = await loadTwoProductPages();
+		const tags = refreshProductsOnJobEvent(
+			eventFor('SUCCEEDED', 'pipeline.finalize'),
+			'pipeline.finalize',
+		);
+
+		store.dispatch(api.util.invalidateTags(tags));
+		await act(settle);
+
+		expect(searches).toHaveLength(2);
 	});
 
 	it('WHEN a MOCK job succeeds and its tags are invalidated THEN the products list on screen sends nothing', async () => {

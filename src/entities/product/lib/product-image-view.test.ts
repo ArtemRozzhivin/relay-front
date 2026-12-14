@@ -36,74 +36,69 @@ function product(image: ProductImage | null): Product {
 }
 
 describe('productImageView — PROD-04, PROD-07', () => {
-	it('WHEN the product has no image THEN "No image" and nothing to render', () => {
-		expect(
-			productImageView(product(null), { pipelineRunning: true }),
-		).toStrictEqual({
-			state: 'none',
-			label: 'No image',
-			tone: 'neutral',
-			src: null,
-			reason: null,
-		});
+	it('WHEN the product has no image THEN "No image"', () => {
+		expect(productImageView(product(null), { processing: true })).toStrictEqual(
+			{
+				state: 'none',
+				label: 'No image',
+				tone: 'neutral',
+				reason: null,
+			},
+		);
 	});
 
-	it('WHEN the image is PENDING while a pipeline runs THEN "Processing"', () => {
+	it('WHEN the image is PENDING while the products are being processed THEN "Processing"', () => {
 		const view = productImageView(product({ status: 'PENDING' }), {
-			pipelineRunning: true,
+			processing: true,
 		});
 
 		expect(view.state).toBe('processing');
 		expect(view.label).toBe('Processing');
 		expect(view.tone).toBe('running');
-		expect(view.src).toBeNull();
 	});
 
-	it('WHEN the image is PENDING and no pipeline runs THEN "Not processed"', () => {
+	it('WHEN the image is PENDING and nothing is being processed THEN "Not processed"', () => {
 		const view = productImageView(product({ status: 'PENDING' }), {
-			pipelineRunning: false,
+			processing: false,
 		});
 
 		expect(view.state).toBe('not-processed');
 		expect(view.label).toBe('Not processed');
 		expect(view.tone).toBe('waiting');
-		expect(view.src).toBeNull();
 	});
 
 	it.each([true, false])(
-		'WHEN the image is READY (pipeline running: %s) THEN the thumbnail, and never imageUrl',
-		(pipelineRunning) => {
-			const view = productImageView(product(READY), { pipelineRunning });
+		'WHEN the image is READY (processing: %s) THEN "Ready", and never imageUrl',
+		(processing) => {
+			const view = productImageView(product(READY), { processing });
 
 			expect(view).toStrictEqual({
 				state: 'ready',
 				label: 'Ready',
 				tone: 'done',
-				src: READY.thumb,
 				reason: null,
 			});
 			expect(JSON.stringify(view)).not.toContain(SELLER_LINK);
 		},
 	);
 
-	it('WHEN the image FAILED THEN a placeholder with the API’s error as its reason', () => {
+	it('WHEN the image FAILED THEN "Image failed" with the API’s error as its reason', () => {
 		const view = productImageView(
 			product({ status: 'FAILED', error: 'The server answered 404' }),
-			{ pipelineRunning: false },
+			{ processing: false },
 		);
 
 		expect(view).toStrictEqual({
 			state: 'failed',
 			label: 'Image failed',
 			tone: 'failed',
-			src: null,
 			reason: 'The server answered 404',
 		});
 	});
 
 	it('WHEN the image FAILED without an error THEN the reason is null', () => {
 		const view = productImageView(product({ status: 'FAILED', error: null }), {
-			pipelineRunning: true,
+			processing: true,
 		});
 
 		expect(view.state).toBe('failed');
@@ -115,27 +110,26 @@ describe('productImageView — PROD-04, PROD-07', () => {
 		['PENDING', { status: 'PENDING' }],
 		['FAILED', { status: 'FAILED', error: 'Timed out' }],
 	])(
-		'WHEN the image is %s and the seller gave a link THEN the link is never the src',
+		'WHEN the image is %s and the seller gave a link THEN the view never mentions it',
 		(_, image) => {
 			const withLink = { ...product(image), imageUrl: SELLER_LINK };
 
 			expect(
-				productImageView(withLink, { pipelineRunning: false }).src,
-			).toBeNull();
+				JSON.stringify(productImageView(withLink, { processing: false })),
+			).not.toContain(SELLER_LINK);
 		},
 	);
 
-	it('WHEN the API sends an image status this build doesn’t know THEN it is shown as it is, with nothing to render', () => {
+	it('WHEN the API sends an image status this build doesn’t know THEN it is shown as it is', () => {
 		const view = productImageView(
 			{ image: { status: 'QUARANTINED' } as unknown as ProductImage },
-			{ pipelineRunning: false },
+			{ processing: false },
 		);
 
 		expect(view).toStrictEqual({
 			state: 'unknown',
 			label: 'QUARANTINED',
 			tone: 'neutral',
-			src: null,
 			reason: null,
 		});
 	});

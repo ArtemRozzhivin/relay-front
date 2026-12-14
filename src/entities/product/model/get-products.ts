@@ -8,3 +8,5 @@ export type GetProductsParams = {
 };
 
 export type GetProductsResponse = ApiSuccessResponse<Page<Product>>;
+
+export type ProductPage = Page<Product> & { receivedAt: number };
