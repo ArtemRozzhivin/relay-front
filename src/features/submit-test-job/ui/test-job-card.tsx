@@ -2,6 +2,8 @@
 
 import { type JSX, type ReactNode, useId } from 'react';
 
+import { resultSummary, useJob } from '@/entities/job';
+
 import { rateLimitMessage } from '@/shared/config';
 import {
 	Button,
@@ -16,6 +18,7 @@ import {
 
 import { SUBMIT_TEST_JOB_COPY } from '../config';
 import type { TestJobFormState } from '../model';
+import { SubmissionAnnouncer } from './submission-announcer';
 import { SubmittedTestJob } from './submitted-test-job';
 
 type TestJobCardProps = {
@@ -35,6 +38,8 @@ export function TestJobCard({
 		onSubmit,
 		formError,
 		outcome,
+		answer,
+		isOutcomeStale,
 		pending,
 		sendAgain,
 		isBlocked,
@@ -44,6 +49,11 @@ export function TestJobCard({
 }: TestJobCardProps): JSX.Element {
 	const titleId = useId();
 	const waitId = useId();
+	// The submit wrote the answer into the cache, so this reads it, and socket updates, without a GET.
+	const { job: cached } = useJob(outcome?.job.id ?? null);
+	const job = outcome ? (cached ?? outcome.job) : null;
+	const deduplicated =
+		job !== null && resultSummary(job)?.deduplicated === true;
 
 	return (
 		<section aria-labelledby={titleId}>
@@ -89,14 +99,18 @@ export function TestJobCard({
 								: submitLabel}
 						</Button>
 					</form>
-					{outcome ? (
+					{outcome && job ? (
 						<SubmittedTestJob
 							outcome={outcome}
+							job={job}
+							deduplicated={deduplicated}
+							isStale={isOutcomeStale}
 							pending={pending}
 							isBlocked={isBlocked}
 							onSendAgain={() => void sendAgain()}
 						/>
 					) : null}
+					<SubmissionAnnouncer answer={answer} deduplicated={deduplicated} />
 				</CardContent>
 			</Card>
 		</section>

@@ -8,6 +8,8 @@ export interface TestJobFormState {
 	onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 	formError: string | null;
 	outcome: TestJobOutcome | null;
+	answer: TestJobOutcome | null;
+	isOutcomeStale: boolean;
 	pending: TestJobAction | null;
 	sendAgain: () => Promise<void>;
 	isBlocked: boolean;

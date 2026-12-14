@@ -4,15 +4,16 @@ import { type JSX, type ReactNode, useId } from 'react';
 import { type LucideIcon, Repeat2, ShieldCheck } from 'lucide-react';
 
 import {
+	isJobFinal,
+	type Job,
 	JobProgressBar,
 	JobStatusAnnouncer,
 	JobStatusBadge,
 	JobTypeLabel,
-	resultSummary,
-	useJob,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
+import { cn } from '@/shared/lib';
 import { Button, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
 import { SUBMIT_TEST_JOB_COPY } from '../config';
@@ -37,6 +38,9 @@ function Highlight({ icon: Icon, children }: HighlightProps): JSX.Element {
 
 type SubmittedTestJobProps = {
 	outcome: TestJobOutcome;
+	job: Job;
+	deduplicated: boolean;
+	isStale: boolean;
 	pending: TestJobAction | null;
 	isBlocked: boolean;
 	onSendAgain: () => void;
@@ -44,31 +48,38 @@ type SubmittedTestJobProps = {
 
 export function SubmittedTestJob({
 	outcome,
+	job,
+	deduplicated,
+	isStale,
 	pending,
 	isBlocked,
 	onSendAgain,
 }: SubmittedTestJobProps): JSX.Element {
 	const sendAgainHintId = useId();
-	// The submit wrote the answer into the cache, so this reads it, and socket updates, without a GET.
-	const { job: cached } = useJob(outcome.job.id);
-	const job = cached ?? outcome.job;
-	const deduplicated = resultSummary(job)?.deduplicated === true;
+	// Held for a mock job's progress (a charge has none), so its first report moves nothing below.
+	const reservesProgress = job.type === 'MOCK' && !isJobFinal(job.status);
 
 	return (
-		<div className="flex flex-col gap-4 border-t border-border pt-6">
-			<div role="status">
-				{outcome.job.replayed ? (
-					<Highlight icon={Repeat2}>{SUBMIT_TEST_JOB_COPY.replayed}</Highlight>
-				) : (
-					<Text className="font-medium">{SUBMIT_TEST_JOB_COPY.submitted}</Text>
-				)}
-			</div>
+		<div
+			aria-busy={isStale}
+			className={cn(
+				'flex flex-col gap-4 border-t border-border pt-6 transition-opacity',
+				isStale && 'opacity-60',
+			)}
+		>
+			{outcome.job.replayed ? (
+				<Highlight icon={Repeat2}>{SUBMIT_TEST_JOB_COPY.replayed}</Highlight>
+			) : (
+				<Text className="font-medium">{SUBMIT_TEST_JOB_COPY.submitted}</Text>
+			)}
 			<div className="flex flex-wrap items-start gap-3">
 				<JobTypeLabel type={job.type} className="font-medium" />
 				<JobStatusBadge job={job} />
 				<JobStatusAnnouncer key={job.id} job={job} />
 			</div>
-			<JobProgressBar job={job} />
+			<div className={reservesProgress ? 'min-h-6.5' : 'empty:hidden'}>
+				<JobProgressBar job={job} />
+			</div>
 			{deduplicated ? (
 				<Highlight icon={ShieldCheck}>
 					{SUBMIT_TEST_JOB_COPY.deduplicated}

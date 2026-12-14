@@ -17,6 +17,7 @@ import { isUuid } from '@/shared/lib';
 
 import { deferred } from '@/__tests__/async';
 import { jobUpdatedEvent, submittedJob } from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { SubmitTestJob } from './submit-test-job';
@@ -70,6 +71,15 @@ const submitMock = () =>
 const submitCharge = () =>
 	within(chargeCard()).getByRole('button', { name: 'Submit charge' });
 
+// The card's status region repeats the result's text off screen; these find the text shown.
+const SHOWN = { ignore: '[role="status"], script, style' };
+const findShown = (card: HTMLElement, text: string) =>
+	within(card).findByText(text, SHOWN);
+const sharedStatus = () =>
+	screen
+		.getAllByRole('status')
+		.filter((region) => !region.closest('section'))[0];
+
 async function replaceValue(
 	user: UserEvent,
 	card: HTMLElement,
@@ -89,9 +99,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 
 		await user.click(submitMock());
 
-		expect(
-			await within(mockCard()).findByText('Job submitted.'),
-		).toBeInTheDocument();
+		expect(await findShown(mockCard(), 'Job submitted.')).toBeInTheDocument();
 		expect(sent).toHaveLength(1);
 		expect(isUuid(sent[0].key ?? '')).toBe(true);
 		expect(sent[0].body).toStrictEqual(DEFAULT_MOCK_BODY);
@@ -109,7 +117,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 		const { user } = renderPlayground();
 
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 		await user.click(submitMock());
 		await waitFor(() => expect(sent).toHaveLength(2));
 
@@ -134,7 +142,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 
 		await user.click(submitMock());
 
-		expect(await within(mockCard()).findByText(REPLAYED)).toBeInTheDocument();
+		expect(await findShown(mockCard(), REPLAYED)).toBeInTheDocument();
 		expect(sent).toHaveLength(2);
 		expect(sent[1].key).toBe(sent[0].key);
 		expect(within(mockCard()).queryByRole('alert')).not.toBeInTheDocument();
@@ -151,7 +159,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 		await within(mockCard()).findByRole('alert');
 		await replaceValue(user, mockCard(), 'Duration (ms)', '1000');
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 
 		expect(sent[1].key).not.toBe(sent[0].key);
 		expect(sent[1].body).toStrictEqual({
@@ -170,14 +178,14 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 
 		await replaceValue(user, chargeCard(), 'Reference', 'order-1042');
 		await user.click(submitCharge());
-		await within(chargeCard()).findByText('Job submitted.');
+		await findShown(chargeCard(), 'Job submitted.');
 		await user.click(
 			within(chargeCard()).getByRole('button', {
 				name: 'Send the same request again',
 			}),
 		);
 
-		expect(await within(chargeCard()).findByText(REPLAYED)).toBeInTheDocument();
+		expect(await findShown(chargeCard(), REPLAYED)).toBeInTheDocument();
 		expect(sent).toHaveLength(2);
 		expect(sent[0].body).toStrictEqual({
 			type: 'CHARGE',
@@ -207,7 +215,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 			'Something went wrong. Please try again.',
 		);
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 
 		expect(sent[1].key).not.toBe(sent[0].key);
 	});
@@ -229,7 +237,7 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 			`Something went wrong. Reference: ${TEST_REQUEST_ID} ${MAY_HAVE_STARTED}`,
 		);
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 
 		expect(sent[1].key).toBe(sent[0].key);
 	});
@@ -265,7 +273,7 @@ describe('SubmitTestJob: double submit', () => {
 		await user.keyboard('{Enter}');
 		fireEvent.submit(busy);
 		release();
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 		expect(sent).toHaveLength(1);
 	});
 
@@ -283,7 +291,7 @@ describe('SubmitTestJob: double submit', () => {
 		});
 		const { user } = renderPlayground();
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 		const sendAgain = within(mockCard()).getByRole('button', {
 			name: 'Send the same request again',
 		});
@@ -302,7 +310,7 @@ describe('SubmitTestJob: double submit', () => {
 		await user.click(sendAgain);
 		await user.keyboard('{Enter}');
 		held.resolve();
-		expect(await within(mockCard()).findByText(REPLAYED)).toBeInTheDocument();
+		expect(await findShown(mockCard(), REPLAYED)).toBeInTheDocument();
 		expect(sendAgain).toHaveFocus();
 		expect(sent).toHaveLength(2);
 	});
@@ -315,7 +323,7 @@ describe('SubmitTestJob: double submit', () => {
 		const { user } = renderPlayground();
 
 		await user.dblClick(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 
 		expect(sent).toHaveLength(1);
 	});
@@ -363,7 +371,7 @@ describe('SubmitTestJob: double submit', () => {
 		fireEvent.submit(form);
 		await waitFor(() => expect(sent).toHaveLength(1));
 		release();
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 
 		expect(sent).toHaveLength(1);
 	});
@@ -454,13 +462,13 @@ describe('SubmitTestJob: the ranges', () => {
 		await replaceValue(user, mockCard(), 'Failure rate', '1');
 		await replaceValue(user, mockCard(), 'Max attempts', '20');
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 		await replaceValue(user, chargeCard(), 'Amount (cents)', '1');
 		await replaceValue(user, chargeCard(), 'Reference', '  order-7  ');
 		await replaceValue(user, chargeCard(), 'Delay (ms)', '60000');
 		await replaceValue(user, chargeCard(), 'Max attempts', '1');
 		await user.click(submitCharge());
-		await within(chargeCard()).findByText('Job submitted.');
+		await findShown(chargeCard(), 'Job submitted.');
 
 		expect(sent.map(({ body }) => body)).toStrictEqual([
 			{
@@ -482,7 +490,7 @@ describe('SubmitTestJob: the ranges', () => {
 
 		await replaceValue(user, mockCard(), 'Failure rate', '0,3');
 		await user.click(submitMock());
-		await within(mockCard()).findByText('Job submitted.');
+		await findShown(mockCard(), 'Job submitted.');
 
 		expect(sent[0].body).toStrictEqual({
 			...DEFAULT_MOCK_BODY,
@@ -585,7 +593,7 @@ describe('SubmitTestJob: the rate limit', () => {
 			),
 		);
 		const { user } = renderPlayground();
-		const status = screen.getByRole('status');
+		const status = sharedStatus();
 		expect(status).toBeEmptyDOMElement();
 
 		await user.click(submitMock());
@@ -593,7 +601,7 @@ describe('SubmitTestJob: the rate limit', () => {
 		expect(status).toBeEmptyDOMElement();
 
 		act(() => vi.advanceTimersByTime(2000));
-		expect(screen.getByRole('status')).toBe(status);
+		expect(sharedStatus()).toBe(status);
 		expect(status).toHaveTextContent('You can try again now.');
 	});
 
@@ -617,15 +625,150 @@ describe('SubmitTestJob: the rate limit', () => {
 });
 
 describe('SubmitTestJob: the result', () => {
+	it('WHEN a submit is answered THEN its message is read out from a status region the card had from the start, apart from the text shown', async () => {
+		answerSubmits(accepted(submittedJob({ type: 'MOCK' })));
+		const { user } = renderPlayground();
+		const status = within(mockCard()).getByRole('status');
+		expect(status).toBeEmptyDOMElement();
+		const regions = watchLiveRegions();
+
+		await user.click(submitMock());
+		const shown = await findShown(mockCard(), 'Job submitted.');
+
+		regions.expectReadOut(status, 'Job submitted.');
+		expect(status).not.toContainElement(shown);
+	});
+
+	it('WHEN the same request is sent again twice THEN the region empties while it is out, and the same replay is read out again', async () => {
+		const answer = submittedJob({ type: 'MOCK' });
+		const replayed = { ...answer, replayed: true };
+		const held = deferred();
+		answerSubmits(accepted(answer), accepted(replayed), async () => {
+			await held.promise;
+			return ok(replayed, { status: HTTP_STATUS_CODES.ACCEPTED });
+		});
+		const { user } = renderPlayground();
+		const status = within(mockCard()).getByRole('status');
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+		const sendAgain = within(mockCard()).getByRole('button', {
+			name: 'Send the same request again',
+		});
+		await user.click(sendAgain);
+		await waitFor(() => expect(status).toHaveTextContent(REPLAYED));
+		const regions = watchLiveRegions();
+
+		await user.click(sendAgain);
+		expect(status).toBeEmptyDOMElement();
+		held.resolve();
+
+		await waitFor(() => expect(status).toHaveTextContent(REPLAYED));
+		regions.expectReadOut(status, REPLAYED);
+	});
+
+	it('WHEN a new submit is under way THEN the previous result stays, dimmed and busy, until the new job replaces it', async () => {
+		const first = submittedJob({ type: 'MOCK' });
+		const second = submittedJob({ type: 'MOCK' });
+		const held = deferred();
+		answerSubmits(accepted(first), async () => {
+			await held.promise;
+			return ok(second, { status: HTTP_STATUS_CODES.ACCEPTED });
+		});
+		const { user } = renderPlayground();
+		const status = within(mockCard()).getByRole('status');
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+		const regions = watchLiveRegions();
+
+		await user.click(submitMock());
+
+		const link = within(mockCard()).getByRole('link', {
+			name: 'Open the job',
+		});
+		expect(link).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(first.id));
+		expect(link.closest('[aria-busy="true"]')).not.toBeNull();
+		expect(status).toBeEmptyDOMElement();
+		held.resolve();
+		await waitFor(() =>
+			expect(link).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(second.id)),
+		);
+		expect(link.closest('[aria-busy="true"]')).toBeNull();
+		regions.expectReadOut(status, 'Job submitted.');
+	});
+
+	it('WHEN a new submit fails THEN the previous result goes and nothing is read out but the error', async () => {
+		answerSubmits(accepted(submittedJob({ type: 'MOCK' })), () =>
+			fail(
+				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+				'INTERNAL_ERROR',
+				'Internal server error',
+			),
+		);
+		const { user } = renderPlayground();
+		const status = within(mockCard()).getByRole('status');
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+
+		await user.click(submitMock());
+
+		expect(await within(mockCard()).findByRole('alert')).toHaveTextContent(
+			MAY_HAVE_STARTED,
+		);
+		expect(
+			within(mockCard()).queryByRole('link', { name: 'Open the job' }),
+		).not.toBeInTheDocument();
+		expect(status).toBeEmptyDOMElement();
+	});
+
+	it('WHEN a resend fails THEN its job stays, with the plain error and no "may have received it" line', async () => {
+		const answer = submittedJob({ type: 'MOCK' });
+		answerSubmits(accepted(answer), () => HttpResponse.error());
+		const { user } = renderPlayground();
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+
+		await user.click(
+			within(mockCard()).getByRole('button', {
+				name: 'Send the same request again',
+			}),
+		);
+
+		expect(await within(mockCard()).findByRole('alert')).toHaveTextContent(
+			/^Can't reach Relay\. Check your connection\.$/,
+		);
+		expect(
+			within(mockCard()).getByRole('link', { name: 'Open the job' }),
+		).toHaveAttribute('href', ROUTING_PATH.JOB_DETAILS(answer.id));
+	});
+
+	it('WHEN a mock job is answered before any progress THEN a row is held for its progress, and a charge holds none', async () => {
+		answerSubmits(
+			accepted(submittedJob({ type: 'MOCK' })),
+			accepted(submittedJob({ type: 'CHARGE' })),
+		);
+		const { user } = renderPlayground();
+
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+		await replaceValue(user, chargeCard(), 'Reference', 'order-1');
+		await user.click(submitCharge());
+		await findShown(chargeCard(), 'Job submitted.');
+
+		expect(mockCard().querySelector('.min-h-6\\.5')).toBeEmptyDOMElement();
+		expect(chargeCard().querySelector('.min-h-6\\.5')).toBeNull();
+	});
+
 	it('WHEN a submitted charge succeeds with deduplicated THEN the exactly-once proof is highlighted', async () => {
 		const answer = submittedJob({ type: 'CHARGE' });
 		answerSubmits(accepted(answer));
 		const { user, store } = renderPlayground();
 
+		const status = within(chargeCard()).getByRole('status');
 		await replaceValue(user, chargeCard(), 'Reference', 'order-1001');
 		await user.click(submitCharge());
-		await within(chargeCard()).findByText('Job submitted.');
-		expect(within(chargeCard()).queryByText(DEDUPLICATED)).toBeNull();
+		await findShown(chargeCard(), 'Job submitted.');
+		expect(within(chargeCard()).queryByText(DEDUPLICATED, SHOWN)).toBeNull();
+		const regions = watchLiveRegions();
 
 		act(() => {
 			store.dispatch(
@@ -644,10 +787,9 @@ describe('SubmitTestJob: the result', () => {
 			);
 		});
 
-		expect(
-			await within(chargeCard()).findByText(DEDUPLICATED),
-		).toBeInTheDocument();
+		expect(await findShown(chargeCard(), DEDUPLICATED)).toBeInTheDocument();
 		expect(within(chargeCard()).getByText('Done')).toBeInTheDocument();
+		regions.expectReadOut(status, `Job submitted. ${DEDUPLICATED}`);
 	});
 
 	it('WHEN a charge succeeds without deduplicated THEN no exactly-once note shows', async () => {
@@ -661,8 +803,8 @@ describe('SubmitTestJob: the result', () => {
 		await replaceValue(user, chargeCard(), 'Reference', 'order-1001');
 		await user.click(submitCharge());
 
-		expect(await within(chargeCard()).findByText(REPLAYED)).toBeInTheDocument();
+		expect(await findShown(chargeCard(), REPLAYED)).toBeInTheDocument();
 		expect(within(chargeCard()).getByText('Done')).toBeInTheDocument();
-		expect(within(chargeCard()).queryByText(DEDUPLICATED)).toBeNull();
+		expect(within(chargeCard()).queryByText(DEDUPLICATED, SHOWN)).toBeNull();
 	});
 });

@@ -103,7 +103,7 @@ The browser tab reads "Playground · Relay".
 
 | State                      | When                                                             | What the user sees                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Submitting                 | A submit is on its way                                           | The button reads "Submitting…", looks disabled and ignores presses; a second click starts nothing                                                                                                                               |
+| Submitting                 | A submit is on its way                                           | The button reads "Submitting…", looks disabled and ignores presses; a second click starts nothing. The card's previous result stays, dimmed, until the new job replaces it; if this submit fails, it goes                       |
 | Field errors               | A value is out of range                                          | The message under each field; nothing is sent                                                                                                                                                                                   |
 | Field errors from Relay    | Relay refuses a value the form let through                       | Relay's message under the field; one it can't place shows above the button; "Some fields aren't valid." when Relay names no field                                                                                               |
 | Success                    | A job was started                                                | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows every attempt, and lets you cancel it."), **Send the same request again**                                                      |
@@ -113,11 +113,14 @@ The browser tab reads "Playground · Relay".
 | Wait over                  | The countdown ends                                               | The message goes; a screen reader hears "You can try again now." once, for both cards                                                                                                                                           |
 | Too many requests, no wait | Relay refuses without saying how long to wait                    | "Too many requests — try again shortly."; the button stays usable                                                                                                                                                               |
 | No answer                  | The connection failed, or Relay failed on its side               | "Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}"), then "Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one." |
+| Resend failed              | **Send the same request again** got no answer, or was refused    | The plain error above the submit button, without "Relay may have received it anyway…": resending the same request is always safe. The job's result stays                                                                        |
 | Request mix-up             | Relay saw the same request id with other values                  | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
 | Unexpected failure         | Anything else                                                    | "Something went wrong. Reference: {reference}"                                                                                                                                                                                  |
 
-A change of the submitted job's status is read out to screen readers once, politely ("Job status:
-Done"); progress updates aren't.
+Screen readers hear each answer once, politely, from a region the card keeps: "Job submitted." or
+"Relay already had this request; here is the same job.", even when it repeats the last one, and
+"Charged exactly once: …" when that highlight appears later. A change of the submitted job's
+status is read out once ("Job status: Done"); progress updates aren't.
 
 ## Known limitations
 
@@ -172,6 +175,12 @@ Done"); progress updates aren't.
   - The `429` wait (`useRetryAfterCountdown`) is held by `SubmitTestJob` and shared by both cards:
     they post to the same route, whose counter the wait is about. Its end is read from one
     `StatusAnnouncer` there, not one per card. `MOCK` and `CHARGE` have no per-account cap.
+  - The result's message is read from `SubmissionAnnouncer`, a status region mounted with the
+    card, outside the result: it empties when a request goes out and fills when its answer lands
+    (keyed per answer), so the same message twice is read twice; the visible text isn't in it. A
+    re-submit keeps the previous result, `aria-busy` and dimmed, until its answer replaces it, or
+    removes it if it fails. A mock job's progress row is held until the job is final, so its first
+    progress report moves nothing below it; a charge reports no progress, so holds none.
   - Inputs are text fields (`inputMode` numeric or decimal); the schema trims them and turns them
     into numbers, so an empty field fails instead of becoming 0. The ranges mirror the API's
     (`relay-api` `src/jobs/jobs.schema.ts`), whole numbers included.

@@ -32,6 +32,14 @@ export type TestJobOutcome = {
 	job: SubmittedJob;
 	request: SubmitJobRequest;
 	idempotencyKey: string;
+	// Counts the answers, so one that repeats the last one's text is still a new announcement.
+	answerId: number;
+};
+
+type Result = {
+	outcome: TestJobOutcome | null;
+	isAnswer: boolean;
+	sending: TestJobAction | null;
 };
 
 export interface UseTestJobSubmissionOptions {
@@ -41,6 +49,8 @@ export interface UseTestJobSubmissionOptions {
 
 export interface TestJobSubmission {
 	outcome: TestJobOutcome | null;
+	answer: TestJobOutcome | null;
+	isOutcomeStale: boolean;
 	formError: string | null;
 	pending: TestJobAction | null;
 	exclusive: (
@@ -61,8 +71,14 @@ export function useTestJobSubmission({
 	const { pending, run: exclusive } = useSingleFlight<TestJobAction>(
 		rateLimit.isBlocked,
 	);
-	const [outcome, setOutcome] = useState<TestJobOutcome | null>(null);
+	const [result, setResult] = useState<Result>({
+		outcome: null,
+		isAnswer: false,
+		sending: null,
+	});
+	const answers = useRef(0);
 	const [formError, setFormError] = useState<string | null>(null);
+	const { outcome } = result;
 
 	const applyFailure = (
 		error: RelayError,
@@ -78,26 +94,39 @@ export function useTestJobSubmission({
 	};
 
 	const post = async (
+		action: TestJobAction,
 		request: SubmitJobRequest,
 		key: string,
-		canResend: boolean,
 	): Promise<RelayError | null> => {
 		setFormError(null);
-		const result = await submitJob({ ...request, idempotencyKey: key });
-		if (result.ok) {
-			setOutcome({ job: result.data, request, idempotencyKey: key });
+		setResult((shown) => ({ ...shown, isAnswer: false, sending: action }));
+		const answer = await submitJob({ ...request, idempotencyKey: key });
+		if (answer.ok) {
+			answers.current += 1;
+			const next: TestJobOutcome = {
+				job: answer.data,
+				request,
+				idempotencyKey: key,
+				answerId: answers.current,
+			};
+			setResult({ outcome: next, isAnswer: true, sending: null });
 			return null;
 		}
-		setFormError(applyFailure(result.error, canResend));
-		return result.error;
+		// The result answers the last submit, so a failed one takes it away; a resend is about the job shown.
+		setResult((shown) => ({
+			outcome: action === 'submit' ? null : shown.outcome,
+			isAnswer: false,
+			sending: null,
+		}));
+		setFormError(applyFailure(answer.error, action === 'submit'));
+		return answer.error;
 	};
 
 	const submit = async (request: SubmitJobRequest): Promise<void> => {
 		if (!isSameRequest(intent.current, request)) idempotencyKey.reset();
 		intent.current = request;
-		setOutcome(null);
 
-		const error = await post(request, idempotencyKey.get(), true);
+		const error = await post('submit', request, idempotencyKey.get());
 		if (
 			error === null ||
 			error.code === API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED
@@ -110,8 +139,17 @@ export function useTestJobSubmission({
 	const sendAgain = (): Promise<void> =>
 		exclusive('send-again', async () => {
 			if (outcome === null) return;
-			await post(outcome.request, outcome.idempotencyKey, false);
+			await post('send-again', outcome.request, outcome.idempotencyKey);
 		});
 
-	return { outcome, formError, pending, exclusive, submit, sendAgain };
+	return {
+		outcome,
+		answer: result.isAnswer ? outcome : null,
+		isOutcomeStale: result.sending === 'submit' && outcome !== null,
+		formError,
+		pending,
+		exclusive,
+		submit,
+		sendAgain,
+	};
 }
