@@ -133,11 +133,12 @@ export function ProductsPage(): JSX.Element {
 		<main className="py-16">
 			<Container className="flex flex-col gap-6">
 				<H1>{PRODUCTS_COPY.title}</H1>
+				{renderList()}
+				{/* Live data shows and hides it: above the list, it would move the rows under the pointer. */}
 				<StatusExplainer
 					failed={products.some(isFailed)}
 					pending={products.some(isPending)}
 				/>
-				{renderList()}
 			</Container>
 			{opened === null ? null : (
 				<ProductDetailsModal

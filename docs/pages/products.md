@@ -82,11 +82,12 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, when a loaded product's image or category failed, or is waiting, a
-short note explains when Relay tries it again (below). Then the filter, and the list of products:
-each row shows the thumbnail, the SKU, the name, the price, the category with its tags, and the
-image's status. **Load more** sits under the list while more products remain. The list never says
-how many products there are in total.
+The title "Products". Under it, the filter, and the list of products: each row shows the thumbnail,
+the SKU, the name, the price, the category with its tags, and the image's status. **Load more** sits
+under the list while more products remain. Under all of them, when a loaded product's image or
+category failed, or is waiting, a short note explains when Relay tries it again (below): it comes
+and goes as the products change, so it sits where it can't move the rows. The list never says how
+many products there are in total.
 
 While the page is open, the list reloads by itself within a few seconds whenever an import, an image
 batch or an AI batch finishes successfully; the more pages are loaded, the longer it waits between

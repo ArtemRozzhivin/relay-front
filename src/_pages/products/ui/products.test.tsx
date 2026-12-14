@@ -410,6 +410,29 @@ describe('ProductsPage', () => {
 		expect(screen.getByText(/can also mean out of date/)).toBeInTheDocument();
 	});
 
+	it('WHEN live data shows or hides the explainer THEN it sits under the list and Load more, so no row moves', async () => {
+		serveProducts(() => ({
+			items: [
+				product({
+					image: { status: 'FAILED', error: 'The server answered 404' },
+				}),
+			],
+			next: 'cursor-2',
+		}));
+
+		renderPage();
+
+		const found = await table();
+		const explainer = screen.getByText(/tried again only by the next import/);
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+		expect(found.compareDocumentPosition(explainer)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		expect(loadMore.compareDocumentPosition(explainer)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+	});
+
 	it('WHEN every loaded product is ready THEN no explainer shows', async () => {
 		serveProducts();
 
