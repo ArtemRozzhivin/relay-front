@@ -1,10 +1,8 @@
 'use client';
 
 import { type JSX, type ReactNode, useId } from 'react';
-import type { FieldValues } from 'react-hook-form';
 
 import { rateLimitMessage } from '@/shared/config';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
 import {
 	Button,
 	Card,
@@ -17,26 +15,33 @@ import {
 } from '@/shared/ui';
 
 import { SUBMIT_TEST_JOB_COPY } from '../config';
-import type { TestJobForm } from '../model';
+import type { TestJobFormState } from '../model';
 import { SubmittedTestJob } from './submitted-test-job';
 
-type TestJobCardProps<TInput extends FieldValues, TValues> = {
+type TestJobCardProps = {
 	title: string;
 	description: string;
 	submitLabel: string;
-	form: TestJobForm<TInput, TValues>;
-	rateLimit: RetryAfterCountdown;
+	form: TestJobFormState;
 	children: ReactNode;
 };
 
-export function TestJobCard<TInput extends FieldValues, TValues>({
+export function TestJobCard({
 	title,
 	description,
 	submitLabel,
-	form: { formRef, onSubmit, formError, outcome, pending, sendAgain },
-	rateLimit: { isBlocked, remaining },
+	form: {
+		formRef,
+		onSubmit,
+		formError,
+		outcome,
+		pending,
+		sendAgain,
+		isBlocked,
+		remaining,
+	},
 	children,
-}: TestJobCardProps<TInput, TValues>): JSX.Element {
+}: TestJobCardProps): JSX.Element {
 	const titleId = useId();
 	const waitId = useId();
 

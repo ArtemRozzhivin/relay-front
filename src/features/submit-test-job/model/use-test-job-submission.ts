@@ -64,7 +64,10 @@ export function useTestJobSubmission({
 	const [outcome, setOutcome] = useState<TestJobOutcome | null>(null);
 	const [formError, setFormError] = useState<string | null>(null);
 
-	const describe = (error: RelayError, canResend: boolean): string | null => {
+	const applyFailure = (
+		error: RelayError,
+		canResend: boolean,
+	): string | null => {
 		switch (error.code) {
 			case API_ERROR_CODES.VALIDATION_FAILED:
 				return applyValidationFailure(error);
@@ -85,7 +88,7 @@ export function useTestJobSubmission({
 			setOutcome({ job: result.data, request, idempotencyKey: key });
 			return null;
 		}
-		setFormError(describe(result.error, canResend));
+		setFormError(applyFailure(result.error, canResend));
 		return result.error;
 	};
 

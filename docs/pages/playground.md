@@ -137,8 +137,10 @@ Done"); progress updates aren't.
 
 - **Code:** `src/_pages/playground` — `PlaygroundPage` (a server component) with the shared-queue
   note, composing `SubmitTestJob` from `features/submit-test-job`: one `MockJobForm` and one
-  `ChargeJobForm`, each a react-hook-form + Zod form (`model/submit-test-job.schema.ts`) over
-  `useTestJobSubmission`, and `SubmittedTestJob` for the result. Route file:
+  `ChargeJobForm`. Both run `useTestJobForm` (react-hook-form + Zod over `useTestJobSubmission`)
+  with their own schema, defaults, server-field map and request (`model/test-job-forms.ts`,
+  `model/submit-test-job.schema.ts`), render their fields with `TestJobFields`, and sit in a
+  `TestJobCard`, with `SubmittedTestJob` for the result. Route file:
   `app/(dashboard)/playground/page.tsx`. Nav entry: `src/widgets/app-shell/config/nav-items.ts`.
 - **Flag:** `NEXT_PUBLIC_TEST_JOB_TYPES` (`"true"` or `"false"`, default `false`), read once in
   `src/shared/config/env.ts` and exposed as `TEST_JOB_TYPES_ENABLED`. Off, the route file calls
