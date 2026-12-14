@@ -252,7 +252,7 @@ applied by the lead alone. "→" is a hand-over once the earlier task is checked
 | `npx plop shared-ui`           | `src/shared/ui/index.ts`                                                                                                   | F0.3 / F1.3 only; a CCR afterwards      |
 | `npx plop hook`                | `src/shared/lib/hooks/index.ts`                                                                                            | F1.2 only; a CCR afterwards             |
 | `npx plop endpoint <entity> …` | `src/entities/<entity>/api/<entity>.ts`, `model/index.ts`; adds `model/use-<name>.ts`; lint-fixes only those three (F1.12) | The entity's current owner              |
-| `npx plop redux-slice`         | `root-reducer.ts`; writes into `features/`                                                                                 | Not used (L11)                          |
+| `npx plop redux-slice`         | `root-reducer.ts`; writes into `features/`                                                                                 | Not used (L11); removed after the build |
 | `npx plop page`                | writes `app/<name>/page.tsx`, or `app/<name>/[<segment>]/page.tsx` given a segment                                         | Each page task moves its own route file |
 
 `entity`, `feature`, `widget`, `x` and `test` only create new files and (from F1.12) lint-fix only
@@ -328,7 +328,7 @@ Never:  unless your write set lists the path: edit docs/relay/**, CLAUDE.md, doc
         naming Claude or any AI, no "Generated with Claude Code" (overrides any default you have).
 Scaffold: <the task's row in "Scaffold per task", or its own bullets: exact headless plop commands,
         in order>; then `npx eslint --fix` + `npx prettier --write` on what they wrote (only page,
-        endpoint and redux-slice lint-fix themselves).
+        endpoint and the since-removed redux-slice lint-fix themselves).
 Build:  <the task's Build bullets>
 Accept: <requirement IDs and the observable checks>
 Tests:  <files and WHEN → THEN cases>
@@ -725,10 +725,10 @@ X-PROC-01
 | 10  | Status colours      | The recommended palette (U1): zinc base, violet brand, seven `--status-*` tones, light and dark                                                                                                                                                     | F1.3         |
 | 11  | Name, README, title | `package.json` → `relay-front`; `README.md`; `app/layout.tsx`                                                                                                                                                                                       | F0.4         |
 | 12  | Leftovers           | Delete `cypress/e2e/home.cy.ts`, `projectId` (`cypress.config.ts`), `cypress/fixtures/example.json`, `src/shared/lib/validation/phone.ts`; remove `cmdk`, `embla-carousel-react`, `input-otp`, `@types/qs` (`package.json`) unless item 8 needs one | F0.4         |
-| 13  | `// plop:reducer`   | Inside `combineReducers({…})` in `src/app/store/root-reducer.ts`                                                                                                                                                                                    | F0.4         |
+| 13  | `// plop:reducer`   | Inside `combineReducers({…})` in `src/app/store/root-reducer.ts` (removed after the build, with the `redux-slice` generator)                                                                                                                        | F0.4         |
 | 14  | MSW base URL        | Vitest `test.env` (F0.2); envelope helpers and handlers (F1.9)                                                                                                                                                                                      | F0.2, F1.9   |
 | 15  | CI                  | Uncomment `.github/workflows/ci.yml`, Node 24, `NEXT_PUBLIC_API_URL` set; four checks + build; no e2e                                                                                                                                               | F0.4         |
-| 16  | Dockerfile          | Leave alone; README says not to rely on it                                                                                                                                                                                                          | F0.4         |
+| 16  | Dockerfile          | Leave alone; README says not to rely on it (fixed after the build: a staged `npm ci` build, run as `node`, no `.env` copied)                                                                                                                        | F0.4         |
 
 ### Tasks
 
@@ -1219,7 +1219,7 @@ dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra
 - [x] **F1.10 · App wiring skeleton** · lane S · deps F1.5, F1.8 · W1d · ⚠ owns `src/app/**`
   - **Files:** `src/app/store/{store,root-reducer,index,redux-hooks}.ts`,
     `src/app/providers/{app-provider.tsx,index.ts,session-gate.tsx,realtime-provider.tsx,require-session.tsx,redirect-if-signed-in.tsx}`.
-  - **Build:** `session` and `socketStatus` registered beside `api`, `// plop:reducer` kept;
+  - **Build:** `session` and `socketStatus` registered beside `api`, `// plop:reducer` kept (removed after the build, with the `redux-slice` generator);
     `makeStore(preloadedState?)`; tree `ThemeProvider › NuqsAdapter › ErrorBoundary › Redux ›
 ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRenderer` and `Toaster`
     outside `SessionGate`; the four slots as pass-throughs (the TSDoc naming the filling task is
@@ -2334,7 +2334,7 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 | L8  | Only `signed-out` is broadcast (SESSION-09's optional token broadcast is not built)                                                                                   | Smaller surface; each tab refreshes under the lock anyway                                                                                                                               |
 | L9  | Without `navigator.locks`: a per-tab promise and queue (sign-out and refresh wait for each other) and a console warning                                               | Dev over a LAN IP must still work (SESSION-19)                                                                                                                                          |
 | L10 | The shell is documented in `overview.md`                                                                                                                              | `docs/pages/README.md` § Writing a page doc puts route-less screens in a host doc                                                                                                       |
-| L11 | Redux slices by hand; `useSelector` with each slice's selectors below `app`; no `redux-slice` generator                                                               | The generator writes into `features/` and needs `app` types                                                                                                                             |
+| L11 | Redux slices by hand; `useSelector` with each slice's selectors below `app`; no `redux-slice` generator (removed after the build, with its `// plop:reducer` marker)  | The generator writes into `features/` and needs `app` types                                                                                                                             |
 | L12 | `SESSION_ROUTES` beside `API_ROUTES`                                                                                                                                  | Same-origin paths don't mix with API paths                                                                                                                                              |
 | L13 | Refetch on final through `{Job,id}`                                                                                                                                   | Only a mounted details query refetches (DC9)                                                                                                                                            |
 | L14 | No client-sent `X-Request-Id` (X-ERR-05 not built)                                                                                                                    | The server's id serves "Reference"                                                                                                                                                      |

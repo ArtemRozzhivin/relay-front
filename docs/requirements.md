@@ -52,10 +52,10 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **T0-10** · Must · `relay/README.md` § Task 0. Status colour tokens in `src/app/styles/globals.css`: waiting, running, retrying, done, failed, cancelled, completed-with-errors. **Ask the user** before replacing the existing brand colours.
 - **T0-11** · Optional (cleanup, own commit) · `relay/README.md` § Task 0. `package.json` name `relay-front`; README (what this is, how to run beside the API); page title in `app/layout.tsx`.
 - **T0-12** · Optional (cleanup) · `relay/README.md` § Task 0. Remove template leftovers: `cypress/e2e/home.cy.ts` (fails today), Cypress `projectId` and example fixture, `src/shared/lib/validation/phone.ts` and its exports, unused packages (`cmdk`, `embla-carousel-react`, `input-otp`, `@types/qs`) unless a shadcn component needs them.
-- **T0-13** · Optional (cleanup) · `relay/README.md` § Task 0. Add the `// plop:reducer` marker to `src/app/store/root-reducer.ts`.
+- **T0-13** · Optional (cleanup) · `relay/README.md` § Task 0. Add the `// plop:reducer` marker to `src/app/store/root-reducer.ts`. **Superseded:** the `redux-slice` generator and its marker were removed; Redux slices are written by hand (L11).
 - **T0-14** · Optional (cleanup; Must before writing MSW tests) · `relay/README.md` § Task 0. MSW handlers use the app's base URL (`${apiUrl}/jobs`) and return Relay's envelope.
 - **T0-15** · Optional (cleanup) · `relay/README.md` § Task 0. `.github/workflows/ci.yml` is commented out and on Node 20; the API uses Node 24.
-- **T0-16** · Must (constraint) · `relay/README.md` § Task 0. Leave the `Dockerfile` (which copies `.env` into the image) alone until hosting is decided, and don't rely on it.
+- **T0-16** · Must (constraint) · `relay/README.md` § Task 0. Leave the `Dockerfile` (which then copied `.env` into the image) alone until hosting is decided, and don't rely on it. **Since fixed:** it builds in stages with `npm ci`, runs as `node`, takes `NEXT_PUBLIC_*` as build args and no longer copies `.env`; hosting is still undecided (U3, U4).
 - **T0-17** · Must · `relay/README.md` § Task 0. Until T0-05 is done, where the fsd skill, the plop templates or the code disagree with `docs/relay/` about the API, `docs/relay/` wins.
 
 ---

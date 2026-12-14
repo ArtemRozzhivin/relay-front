@@ -167,12 +167,14 @@ Cleanup — any time, in their own commit:
       fixture, `src/shared/lib/validation/phone.ts` and its exports, unused packages (`cmdk`,
       `embla-carousel-react`, `input-otp`, `@types/qs`) unless a shadcn component needs them.
 - [x] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
-      generator writes at.
+      generator writes at. _Since removed, with the generator: Redux slices are written by hand._
 - [x] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
       Relay's envelope.
 - [x] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
 - [x] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
       hosting is decided ([integration.md §5](integration.md#5-deployment)), but don't rely on it.
+      _Since fixed: it builds in stages with `npm ci`, runs as `node`, takes `NEXT_PUBLIC_*` as
+      build args and keeps `.env*` out. Hosting is still undecided._
 
 ---
 
