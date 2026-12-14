@@ -1,10 +1,10 @@
 'use client';
 
 import { type JSX, type ReactNode, useId } from 'react';
-import type { FieldValues } from 'react-hook-form';
+
+import { resultSummary, useJob } from '@/entities/job';
 
 import { rateLimitMessage } from '@/shared/config';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
 import {
 	Button,
 	Card,
@@ -17,28 +17,43 @@ import {
 } from '@/shared/ui';
 
 import { SUBMIT_TEST_JOB_COPY } from '../config';
-import type { TestJobForm } from '../model';
+import type { TestJobFormState } from '../model';
+import { SubmissionAnnouncer } from './submission-announcer';
 import { SubmittedTestJob } from './submitted-test-job';
 
-type TestJobCardProps<TInput extends FieldValues, TValues> = {
+type TestJobCardProps = {
 	title: string;
 	description: string;
 	submitLabel: string;
-	form: TestJobForm<TInput, TValues>;
-	rateLimit: RetryAfterCountdown;
+	form: TestJobFormState;
 	children: ReactNode;
 };
 
-export function TestJobCard<TInput extends FieldValues, TValues>({
+export function TestJobCard({
 	title,
 	description,
 	submitLabel,
-	form: { formRef, onSubmit, formError, outcome, pending, sendAgain },
-	rateLimit: { isBlocked, remaining },
+	form: {
+		formRef,
+		onSubmit,
+		formError,
+		outcome,
+		answer,
+		isOutcomeStale,
+		pending,
+		sendAgain,
+		isBlocked,
+		remaining,
+	},
 	children,
-}: TestJobCardProps<TInput, TValues>): JSX.Element {
+}: TestJobCardProps): JSX.Element {
 	const titleId = useId();
 	const waitId = useId();
+	// The submit wrote the answer into the cache, so this reads it, and socket updates, without a GET.
+	const { job: cached } = useJob(outcome?.job.id ?? null);
+	const job = outcome ? (cached ?? outcome.job) : null;
+	const deduplicated =
+		job !== null && resultSummary(job)?.deduplicated === true;
 
 	return (
 		<section aria-labelledby={titleId}>
@@ -54,7 +69,10 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 						ref={formRef}
 						onSubmit={onSubmit}
 						noValidate
-						aria-labelledby={titleId}
+						onKeyDown={(event) => {
+							// A held Enter repeats the submit, and a fast answer would let each repeat start a job.
+							if (event.key === 'Enter' && event.repeat) event.preventDefault();
+						}}
 						className="flex flex-col gap-4"
 					>
 						{children}
@@ -84,14 +102,18 @@ export function TestJobCard<TInput extends FieldValues, TValues>({
 								: submitLabel}
 						</Button>
 					</form>
-					{outcome ? (
+					{outcome && job ? (
 						<SubmittedTestJob
 							outcome={outcome}
+							job={job}
+							deduplicated={deduplicated}
+							isStale={isOutcomeStale}
 							pending={pending}
 							isBlocked={isBlocked}
 							onSendAgain={() => void sendAgain()}
 						/>
 					) : null}
+					<SubmissionAnnouncer answer={answer} deduplicated={deduplicated} />
 				</CardContent>
 			</Card>
 		</section>

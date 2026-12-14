@@ -11,7 +11,7 @@ import {
 } from '@/entities/api-key';
 
 import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
-import { applyServerFieldErrors } from '@/shared/lib';
+import { applyRateLimitFailure, applyValidationFailure } from '@/shared/lib';
 import {
 	type RetryAfterCountdown,
 	useFocusFirstInvalid,
@@ -82,19 +82,11 @@ export function useCreateApiKeyForm({
 
 		const { error } = result;
 		switch (error.code) {
-			case API_ERROR_CODES.VALIDATION_FAILED: {
-				const unplaced = applyServerFieldErrors(
-					setError,
-					error.details,
-					SERVER_FIELDS,
-				);
-				if (unplaced.length > 0) setFormError(unplaced.join(' '));
-				else if (error.details.length === 0) setFormError(error.message);
+			case API_ERROR_CODES.VALIDATION_FAILED:
+				setFormError(applyValidationFailure(setError, error, SERVER_FIELDS));
 				return;
-			}
 			case API_ERROR_CODES.TOO_MANY_REQUESTS:
-				if (error.retryAfterSeconds === null) setFormError(error.message);
-				else rateLimit.start(error.retryAfterSeconds);
+				setFormError(applyRateLimitFailure(error, rateLimit.start));
 				return;
 			case API_ERROR_CODES.TOO_MANY_API_KEYS:
 				setFormError(error.message);

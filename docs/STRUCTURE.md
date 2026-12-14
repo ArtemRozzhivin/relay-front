@@ -179,7 +179,8 @@ src/shared/
             #   of every mocked answer against relay-openapi.json (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
             #   guards (isRecord, isText, trimmedText: for reading unknown answers),
-            #   form (applyServerFieldErrors, parseValidationDetails),
+            #   form (applyServerFieldErrors, parseValidationDetails, and applyValidationFailure /
+            #   applyRateLimitFailure: the form-level line after a 400 or a 429),
             #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
             #   money (formatMoney), format-number (formatCount, formatShownCount), date (format-date,

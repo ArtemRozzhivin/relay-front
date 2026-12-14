@@ -4,6 +4,7 @@ import {
 	CHARGE_JOB_COPY,
 	MAX_ATTEMPTS_COPY,
 	MOCK_JOB_COPY,
+	REFERENCE_MAX_LENGTH,
 	TEST_JOB_LIMITS,
 } from '../config';
 import { numberInput } from '../lib';
@@ -53,8 +54,8 @@ export const chargeJobSchema = z.object({
 	reference: z
 		.string()
 		.trim()
-		.min(TEST_JOB_LIMITS.reference.min, CHARGE_JOB_COPY.reference.required)
-		.max(TEST_JOB_LIMITS.reference.max, CHARGE_JOB_COPY.reference.tooLong),
+		.min(1, CHARGE_JOB_COPY.reference.required)
+		.max(REFERENCE_MAX_LENGTH, CHARGE_JOB_COPY.reference.tooLong),
 	delayMs: numberInput({
 		...TEST_JOB_LIMITS.delayMs,
 		integer: true,

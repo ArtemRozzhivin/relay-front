@@ -1,9 +1,10 @@
 import type { UseFormSetError } from 'react-hook-form';
 import * as z from 'zod';
 
-import { API_ERROR_CODES, VALIDATION_ERROR_MESSAGE } from '@/shared/config';
+import { API_ERROR_CODES } from '@/shared/config';
 import {
-	applyServerFieldErrors,
+	applyRateLimitFailure,
+	applyValidationFailure,
 	emailSchema,
 	passwordSchema,
 } from '@/shared/lib';
@@ -35,22 +36,11 @@ export function credentialsFailureMessage(
 	error: RelayError,
 	{ setError, startWait, otherwise }: CredentialsFailureHandlers,
 ): string | null {
-	if (
-		error.code === API_ERROR_CODES.TOO_MANY_REQUESTS &&
-		error.retryAfterSeconds
-	) {
-		startWait(error.retryAfterSeconds);
-		return null;
-	}
-	if (error.code === API_ERROR_CODES.VALIDATION_FAILED) {
-		const unplaced = applyServerFieldErrors(
-			setError,
-			error.details,
-			CREDENTIALS_FIELDS,
-		);
-		return unplaced.length > 0 || error.details.length === 0
-			? VALIDATION_ERROR_MESSAGE
-			: null;
+	switch (error.code) {
+		case API_ERROR_CODES.TOO_MANY_REQUESTS:
+			return applyRateLimitFailure(error, startWait);
+		case API_ERROR_CODES.VALIDATION_FAILED:
+			return applyValidationFailure(setError, error, CREDENTIALS_FIELDS);
 	}
 	return otherwise(error);
 }

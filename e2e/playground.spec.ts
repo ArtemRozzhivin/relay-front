@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import { API_URL, TEST_JOB_TYPES } from './support/env';
@@ -8,6 +8,10 @@ const REPLAYED = 'Relay already had this request; here is the same job.';
 
 const card = (page: Page, title: 'Mock job' | 'Charge') =>
 	page.getByRole('region', { name: title });
+
+// The card's status region repeats the result's text off screen; this finds the text shown.
+const shown = (scope: Locator, text: string) =>
+	scope.getByText(text).and(scope.locator(':not([role="status"])'));
 
 async function openPlayground(page: Page): Promise<void> {
 	await page.goto('/playground');
@@ -37,7 +41,7 @@ test.describe('Playground', () => {
 		await mock.getByLabel('Max attempts').fill('2');
 		await mock.getByRole('button', { name: 'Submit mock job' }).click();
 
-		await expect(mock.getByText('Job submitted.')).toBeVisible();
+		await expect(shown(mock, 'Job submitted.')).toBeVisible();
 		await expect(mock.getByText('Attempt 2 of 2')).toBeVisible({
 			timeout: 45_000,
 		});
@@ -56,7 +60,7 @@ test.describe('Playground', () => {
 		const mock = card(page, 'Mock job');
 		await mock.getByLabel('Duration (ms)').fill('500');
 		await mock.getByRole('button', { name: 'Submit mock job' }).click();
-		await expect(mock.getByText('Job submitted.')).toBeVisible();
+		await expect(shown(mock, 'Job submitted.')).toBeVisible();
 		const jobLink = mock.getByRole('link', { name: 'Open the job' });
 		const href = await jobLink.getAttribute('href');
 
@@ -64,7 +68,7 @@ test.describe('Playground', () => {
 			.getByRole('button', { name: 'Send the same request again' })
 			.click();
 
-		await expect(mock.getByText(REPLAYED)).toBeVisible();
+		await expect(shown(mock, REPLAYED)).toBeVisible();
 		await expect(jobLink).toHaveAttribute('href', href ?? '');
 		expect((await relay.listJobs({ type: 'MOCK' })).items).toHaveLength(1);
 	});
@@ -100,7 +104,7 @@ test.describe('Playground', () => {
 
 		await charge.getByRole('button', { name: 'Submit charge' }).click();
 
-		await expect(charge.getByText(REPLAYED)).toBeVisible();
+		await expect(shown(charge, REPLAYED)).toBeVisible();
 		await expect(charge.getByText('Done', { exact: true })).toBeVisible({
 			timeout: 45_000,
 		});
