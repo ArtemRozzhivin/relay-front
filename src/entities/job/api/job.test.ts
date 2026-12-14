@@ -351,6 +351,57 @@ describe('cancelJob and retryJob', () => {
 		expect(reads).toHaveLength(1);
 	});
 
+	it.each([
+		[
+			'a retry',
+			(store: Store, id: string) =>
+				store.dispatch(jobApi.endpoints.retryJob.initiate({ id })),
+			2,
+		],
+		[
+			'a cancel',
+			(store: Store, id: string) =>
+				store.dispatch(jobApi.endpoints.cancelJob.initiate(id)),
+			1,
+		],
+		[
+			'a submit',
+			(store: Store) =>
+				store.dispatch(
+					jobApi.endpoints.submitJob.initiate({
+						idempotencyKey: 'key-1',
+						type: 'MOCK',
+						payload: {},
+					}),
+				),
+			1,
+		],
+	] as const)(
+		'WHEN %s succeeds THEN the job lists refetch, and the dead letters only after a retry',
+		async (_action, send, deadLetterReads) => {
+			const store = makeStore();
+			const subject = job({ status: 'DEAD_LETTERED' });
+			const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));
+			const deadLetters = countRequests(
+				'get',
+				API_ROUTES.JOBS.DEAD_LETTERS,
+				page([subject]),
+			);
+			const answer = { ...subject, status: 'QUEUED', attempts: 0 };
+			countRequests('post', API_ROUTES.JOBS.RETRY(subject.id), answer);
+			countRequests('post', API_ROUTES.JOBS.CANCEL(subject.id), answer);
+			countRequests('post', API_ROUTES.JOBS.CREATE, submittedJob());
+			await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
+			await store.dispatch(jobApi.endpoints.getDeadLetters.initiate({}));
+
+			await send(store, subject.id);
+
+			await waitFor(() => expect(lists).toHaveLength(2));
+			await settle();
+			expect(deadLetters).toHaveLength(deadLetterReads);
+		},
+	);
+
 	it('WHEN a cancel is refused THEN nothing refetches', async () => {
 		const store = makeStore();
 		const done = job({ status: 'SUCCEEDED' });
@@ -776,7 +827,7 @@ describe('retryDeadLetters', () => {
 		).toStrictEqual([1, 1, 1]);
 	});
 
-	it('WHEN a re-drive answers THEN the job lists and every pipeline refetch', async () => {
+	it('WHEN a re-drive answers THEN the job lists, the dead letters and every pipeline refetch', async () => {
 		const store = makeStore();
 		const pipelineId = crypto.randomUUID();
 		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));

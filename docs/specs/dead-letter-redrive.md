@@ -149,7 +149,8 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
   (busy, waiting, or disabled by the page) it is `aria-disabled` and ignores presses, never
   `disabled`, so it keeps focus through every phase and when a run empties the list.
 - **Invalidate on success only.** Each loop call that succeeds refetches the dead-letter list and
-  any pipeline on screen (`{Job,'LIST'}`, `'Pipeline'`); a dry run or a failure refetches nothing
+  any pipeline on screen (`{Job,'LIST'}`, `{Job,'DEAD_LETTERS'}`, `'Pipeline'`); a dry run or a
+  failure refetches nothing
   ([`realtime.md` → Tag contract](realtime.md#tag-contract)). Re-driven jobs also leave the list
   through their `job.updated` events, batched.
 - **Never:** resume after a `429` by itself, on a timer or when the wait ends. Only a click on

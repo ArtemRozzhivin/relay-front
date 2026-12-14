@@ -226,8 +226,9 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   import has a pipeline), `GET /jobs?limit=20` and `GET /jobs/dead-letters?limit=100`. The import
   job for the compact import stage is the one the lookup followed (`useCurrentPipeline`'s
   `importJob`), so it costs no request of its own. No polling: the realtime provider
-  invalidates tags. Every `{Job,'LIST'}` invalidation refetches the three lists once each, R8
-  refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
+  invalidates tags. Every `{Job,'LIST'}` invalidation refetches the two job lists once each, and
+  `{Job,'DEAD_LETTERS'}` the failed count, only when a job joins or leaves the dead letters (R5);
+  R8 refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
   too) refetches all four once ([`docs/specs/realtime.md`](../specs/realtime.md) §1). A first read
   of the pipeline that job events overtook, and that is still unfinished, is read again, up to 3
   times ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).

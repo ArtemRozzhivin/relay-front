@@ -9,7 +9,10 @@ import { job } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import type { Job } from './job';
-import { selectLoadedJobListPages } from './select-loaded-job-list-pages';
+import {
+	selectLoadedDeadLetterPages,
+	selectLoadedJobListPages,
+} from './select-loaded-job-list-pages';
 import { useDeadLetters } from './use-dead-letters';
 import { useJob } from './use-job';
 import { useJobs } from './use-jobs';
@@ -58,21 +61,23 @@ async function mountDeadLetters(store: Store, pages: Job[][]) {
 	await loadPages(result, pages);
 }
 
-describe('selectLoadedJobListPages', () => {
-	it('WHEN no list is cached THEN it is 0', () => {
+describe('selectLoadedJobListPages and selectLoadedDeadLetterPages', () => {
+	it('WHEN no list is cached THEN both are 0', () => {
 		const { store } = renderHookWithProviders(() => null);
 
 		expect(selectLoadedJobListPages(store.getState())).toBe(0);
+		expect(selectLoadedDeadLetterPages(store.getState())).toBe(0);
 	});
 
-	it('WHEN two jobs lists and the dead letters are loaded THEN their loaded pages add up', async () => {
+	it('WHEN two jobs lists and the dead letters are loaded THEN each adds up the loaded pages of its own lists', async () => {
 		const { store } = renderHookWithProviders(() => null);
 		await mountJobs(store, [[job()], [job()]]);
 		await mountJobs(store, [[job({ type: 'CHARGE' })]], 'CHARGE');
 		const dead = () => job({ status: 'DEAD_LETTERED' });
-		await mountDeadLetters(store, [[dead()], [dead()], [dead()]]);
+		await mountDeadLetters(store, [[dead()], [dead()], [dead()], [dead()]]);
 
-		expect(selectLoadedJobListPages(store.getState())).toBe(6);
+		expect(selectLoadedJobListPages(store.getState())).toBe(3);
+		expect(selectLoadedDeadLetterPages(store.getState())).toBe(4);
 	});
 
 	it('WHEN only job details are cached THEN they count for nothing', async () => {
@@ -86,5 +91,6 @@ describe('selectLoadedJobListPages', () => {
 		await waitFor(() => expect(result.current.job).toStrictEqual(cached));
 
 		expect(selectLoadedJobListPages(store.getState())).toBe(0);
+		expect(selectLoadedDeadLetterPages(store.getState())).toBe(0);
 	});
 });

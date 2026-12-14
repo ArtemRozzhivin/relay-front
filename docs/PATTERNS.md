@@ -53,7 +53,8 @@ src/entities/<entity>/api/index.ts   ← re-exports
   and `LIST_TAG_ID` sits beside it, in `@/shared/api`: never write `'LIST'`
   yourself, since the realtime batcher sizes a list's window by that id.
   A cursor list provides only its list tag (`LIST`; the admin key list
-  `ADMIN_LIST`), never one per row: invalidating
+  `ADMIN_LIST`; the dead letters `DEAD_LETTERS_TAG` from `@/entities/job`, whose
+  own window the batcher sizes too), never one per row: invalidating
   `{ type: 'Job', id }` would otherwise refetch every loaded page of every list
   holding that job.
 - Use `transformResponse` to unwrap `.data` (extract a mapper into `lib/` when
@@ -384,7 +385,9 @@ is a plain array and a plain query. Scaffold one with
   position, so a cursor never crosses filters.
 - Provide only the list tag the tag contract names, `{ type, id: LIST_TAG_ID }`
   (`{ type: 'ApiKey', id: 'ADMIN_LIST' }` for the admin key list, so creating
-  a key doesn't refetch its pages), never a per-row tag.
+  a key doesn't refetch its pages; `DEAD_LETTERS_TAG` for the dead letters, so
+  a job changing status refetches them only when it joins or leaves them),
+  never a per-row tag.
 - **One invalidation costs one request per loaded page**: a 3-page list
   refetches 3 pages in sequence from the first, keeps the old pages on screen
   until all succeed, and keeps them if one fails. Socket-driven invalidations

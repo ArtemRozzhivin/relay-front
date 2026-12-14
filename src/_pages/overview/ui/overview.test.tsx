@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Job } from '@/entities/job';
+import { DEAD_LETTERS_TAG, type Job } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { api } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
+import { settle } from '@/__tests__/async';
 import { job, pipeline } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
@@ -380,6 +381,30 @@ describe('OverviewPage', () => {
 
 		await waitFor(() => expect(requests).toHaveLength(8));
 		expect(new Set(requests).size).toBe(4);
+	});
+
+	it('WHEN only the job lists are invalidated, as most job events do THEN the failed count is not asked again; the dead letters tag asks for it alone', async () => {
+		const { backend } = busyAccount();
+		const requests = serve(backend);
+		const { store } = renderPage();
+		await findEveryCardLoaded();
+		const failedCounts = () =>
+			requests.filter((request) => request === FAILED_REQUEST);
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags([{ type: 'Job', id: 'LIST' }]));
+		});
+
+		await waitFor(() => expect(requests).toHaveLength(6));
+		await act(settle);
+		expect(failedCounts()).toHaveLength(1);
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
+		});
+
+		await waitFor(() => expect(failedCounts()).toHaveLength(2));
+		expect(requests).toHaveLength(7);
 	});
 
 	it('WHEN opened THEN the quick actions link to New import and Products (OVER-04)', () => {
