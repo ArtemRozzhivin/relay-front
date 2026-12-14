@@ -3,7 +3,7 @@
 Companion to the Relay guide in [`docs/relay/`](relay/README.md), which says what the API does and
 what the dashboard must do about it. This file sets the order of work and how a lead agent splits
 it among sub-agents. It is the **PG · Dashboard** track that
-`relay-api/docs/IMPLEMENTATION_PLAN.md:37` leaves to the owner.
+`relay-api/docs/IMPLEMENTATION_PLAN.md` leaves to the owner.
 
 Eleven milestones, F0–F10. Each ends at a gate (G0–G10): the four checks and the build on the whole
 tree plus a demo against the running API.
@@ -11,7 +11,7 @@ tree plus a demo against the running API.
 - **F0–F1** make the repository safe for parallel work: Task 0 and the spikes, then a **contract
   freeze** (G1).
 - **F2–F8** follow the build order in [`screens.md`](relay/screens.md#build-order)
-  (`docs/relay/screens.md:16-28`, steps 1–7).
+  (`docs/relay/screens.md` § Build order, steps 1–7).
 - **F9** holds step 8's screens: the playground, import history and admin API keys (U17,
   U17b). **F10** hardens the app and hands it over.
 
@@ -21,7 +21,8 @@ Conventions used below:
   built from, [`docs/requirements.md`](requirements.md); every ID is mapped in the
   [coverage index](#requirement-coverage-index).
 - PR01–PR40 are the pull requests of the [PR map](#pr-map); work reaches `main` only through them.
-- Citations are `path:line` from the repo root, or from `relay-api/` when prefixed so.
+- Citations name a doc by its path from the repo root and a section (`docs/relay/api.md` § Lists),
+  or a source file by its path alone (from `relay-api/` when prefixed so): line numbers drift.
 - Tables at the end: AD = API discrepancy, DC = doc contradiction, U = decision for the user,
   L = lead decision, M = gap in the API, R = risk. C = a contract frozen at G1.
 
@@ -138,7 +139,7 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`. Written down in `
 
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` shares one 300-a-minute counter across tabs
-(`docs/relay/api.md:174-191`)._
+(`docs/relay/api.md` § Rate limits and 429)._
 
 ### Lanes and waves
 
@@ -354,7 +355,7 @@ The lead checks all of these before ticking a task:
    - `grep -rnE "#[0-9a-fA-F]{3,8}\b|style=\{|\[[0-9.]+(px|vh|vw|rem|%)\]" <paths> --include=*.tsx` (tokens only);
    - `grep -rn "credentials: 'include'\|localStorage\|sessionStorage\|console.log" <paths>`;
    - `grep -rn "TODO(generated)" <paths>` (generator leftovers).
-5. **Docs:** page doc with every applicable section of `docs/pages/README.md:33-93`, plain language
+5. **Docs:** page doc with every applicable section of `docs/pages/README.md` § Template, plain language
    above "For developers", copy identical to C3; spec with failure at every step and **Never:**
    lines, linked from its page docs; code comments only where `CLAUDE.md` → Comments allows them
    (U22).
@@ -411,7 +412,7 @@ A CCR that changes behaviour updates the spec and docs that describe it in the s
 
 ### When the API disagrees with the docs mid-task
 
-The rule (`docs/relay/README.md:86-87`, `CLAUDE.md` → Project Docs): **the API wins, `docs/relay/`
+The rule (`docs/relay/README.md` § Rules that hold everywhere, `CLAUDE.md` → Project Docs): **the API wins, `docs/relay/`
 is corrected, the user is told.**
 
 1. **Sub-agent:** codes to the API's behaviour **only** with evidence — a `relay-api/src/…:line` or
@@ -422,16 +423,16 @@ is corrected, the user is told.**
    (the same change, as `CLAUDE.md` asks), appends the row to
    [API discrepancies found](#api-discrepancies-found), and queues a note for the user.
 4. **Lead:** raises a CCR when a frozen contract changes.
-5. **If the gap blocks a screen** (X-STATE-03, `docs/relay/screens.md:7-9`): stop that task, ask
+5. **If the gap blocks a screen** (X-STATE-03, `docs/relay/screens.md` (intro)): stop that task, ask
    the user. Never invent a route or data.
 
 ### Demo environment
 
-- **The API stack** (`docs/relay/README.md:34-59`): in `../relay-api`, `docker compose up -d`,
+- **The API stack** (`docs/relay/README.md` § Run both locally): in `../relay-api`, `docker compose up -d`,
   `npm run start:dev`, `npm run start:worker:dev`. The user starts it, or the lead does with the
   user's OK. Never change `relay-api` files or its `.env`. For the demo kit (F4.9, U16) the user
   starts the local worker with `FAKE_LLM_DIRECTIVES=true`.
-- **CORS preflight** (fails as a network error otherwise; `relay-api/.env.example:36` ships
+- **CORS preflight** (fails as a network error otherwise; `relay-api/.env.example` ships
   `http://localhost:3000`):
 
   ```bash
@@ -443,7 +444,7 @@ is corrected, the user is told.**
 
 - **One demo account**, registered once (5 registrations an hour per address, and locally every
   account shares `::1`). Credentials stay in the lead's notes, never committed. Admin demos need the
-  user to promote an account (`docs/relay/README.md:68`).
+  user to promote an account (`docs/relay/README.md` § Run both locally).
 - **The dashboard:** `npm run dev` on `http://localhost:3001` after F0.2. Only the lead runs it, in
   one worktree at a time (the branch being demoed): the API's CORS allows that one origin.
 
@@ -465,50 +466,50 @@ targets `main` directly; it stacks on another PR only when it needs that PR's co
 is the stacking order when stacking is needed. **Gn** marks the PR whose branch passes that gate.
 Every PR also passes the gate recipe before it is offered.
 
-| PR    | Title                                                                           | Branch                    | Tasks             | Base   | The reviewer gets                                                                                                                                       | Proof                                                                                                       |
-| ----- | ------------------------------------------------------------------------------- | ------------------------- | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| PR01  | `docs: add the relay guide, requirements and implementation plan`               | `docs/relay-guide`        | F0.1              | `main` | The docs every task reads: `docs/relay/**`, `docs/requirements.md`, this plan, and the doc edits already in the tree (the `CLAUDE.md` rules included)   | `npm run format:check`; the F0.1 baseline in the body                                                       |
-| PR02  | `chore: wire the template to the relay api contract`                            | `chore/task-0-wiring`     | F0.2              | PR01   | Task 0's blocking group as one change: port 3001, `NEXT_PUBLIC_API_URL`, Relay's envelope types and `api-error.ts`, the corrected skill and template    | `api-error.test.ts`; `npm run dev` serves `:3001`                                                           |
-| PR03  | `feat(ui): add the shadcn primitives and socket.io-client`                      | `feat/ui-primitives`      | F0.3              | PR02   | Task 0 items 8–9: twelve primitives in the kit's folder shape, `socket.io-client@~4.8.4`                                                                | Progress, tabs and select tests; the `package.json` diff                                                    |
-| PR04  | `chore: remove the template leftovers and turn on ci`                           | `chore/task-0-cleanup`    | F0.4              | PR03   | Task 0's cleanup, apart from the blocking group as `docs/relay/README.md:146` asks: name, README, title, dead files and packages, `// plop:reducer`, CI | **G0**                                                                                                      |
-| —     | no PR                                                                           | —                         | F0.5, F0.6a, F0.6 | —      | Nothing: the spikes are deleted; F0.6a and F0.6 write only the lead's notes                                                                             | Their findings reach F1.6, F1.9, F1.12, F1.13                                                               |
-| PR05  | `docs(relay): correct the relay guide against the api source`                   | `docs/relay-corrections`  | F1.13             | PR04   | AD1–AD8, DC12–DC15 and the deployment facts fixed in `docs/relay/`, each claim citing `relay-api/src/…:line`                                            | `npx prettier --check docs/relay`; the citations                                                            |
-| PR06  | `docs(specs): add the session and realtime specs and adrs 0001-0004`            | `docs/contract-specs`     | F1.6              | PR05   | The two specs four lanes code against, and the four ADRs, before any code that follows them                                                             | `npx prettier --check docs/specs docs/adr`                                                                  |
-| PR07  | `feat(shared): add relay config, transport, errors and form helpers`            | `feat/shared-transport`   | F1.1, F1.2        | PR06   | C1–C4 and C9: routes, codes and copy, timings, the base query, `RelayError`, `Result<T>`, form and URL helpers, the two hooks                           | Base-query, error, route and copy tests                                                                     |
-| PR08  | `feat(ui): complete the ui kit with the relay palette and status tones`         | `feat/ui-kit`             | F1.3              | PR07   | C6: the recommended palette (U1), seven AA status tones, `Badge` tones, `ErrorState`, `EmptyState`, `LoadMoreButton`, `CopyButton`, three fixes         | The contrast test; badge and error-state tests                                                              |
-| PR09  | `feat(entities): add the relay domain models and view logic`                    | `feat/entity-models`      | F1.4, F1.5        | PR08   | C5: job, pipeline, product, API-key, upload and session models, labels, `@x`, the session slice                                                         | The `domain.md:65-78` table tests; `@x` passes lint                                                         |
-| PR10  | `feat(session): add the session client with refresh lock and re-auth`           | `feat/session-client`     | F1.7              | PR09   | C7: `refreshSession` under the Web Lock, the cross-tab channel, retry-once re-auth in the base query                                                    | Two-tab lock and concurrent-401 tests                                                                       |
-| PR11  | `feat(realtime): add the socket factory, status slice and invalidation batcher` | `feat/realtime-transport` | F1.8              | PR10   | C8's code: the socket with a live token, the five connection states, one batcher with per-tag windows                                                   | Batcher dedupe and window tests                                                                             |
-| PR12  | `feat(app): wire the store and the provider tree with empty slots`              | `feat/app-wiring`         | F1.10             | PR11   | C11: `makeStore`, three reducers, the provider tree, four pass-through slots that later tasks fill                                                      | Reducer and provider tests                                                                                  |
-| PR13  | `test(shared): add the relay test harness`                                      | `test/harness`            | F1.9              | PR12   | C10: envelope MSW helpers, fixtures shaped like the F0.6 samples, `renderWithProviders`, polyfills, the socket.io mock                                  | `harness.test.tsx`                                                                                          |
-| PR14  | `chore(plop): align the generators and conventions with the contracts`          | `chore/conventions`       | F1.11, F1.12      | PR13   | C12: PATTERNS, STRUCTURE and skill updates, the `session-server` lint guard, generators that emit the frozen shapes                                     | The F1.12 probe                                                                                             |
-| PR14a | `refactor: keep comments only where the code needs them`                        | `refactor/trim-comments`  | — (U22)           | PR14   | Comments only: informational comments and TSDoc removed, one-line whys kept                                                                             | Each changed file's AST printed without comments equals its base; **G1** (freeze, live contract probe)      |
-| PR15  | `feat(session): add the session route handlers and proxy`                       | `feat/session-handlers`   | F2.1              | PR14a  | This repo's own API: login, refresh and logout handlers, the `relay_rt` cookie (`__Host-relay_rt` in production), the `Origin` check, `proxy.ts`        | Node-env handler tests; `curl -i` the login handler with an `Origin`: `HttpOnly` cookie, no refresh token   |
-| PR16  | `feat(session): add the session runtime and the session gate`                   | `feat/session-gate`       | F2.2, F2.3        | PR15   | The browser half of the session: sign-in, register and sign-out hooks, start-up and proactive refresh, cross-tab sign-out, the route guards             | Strict-Mode one-refresh, broadcast and sign-out-order tests                                                 |
-| PR17  | `feat(session): add the sign-in and register pages`                             | `feat/sign-in-register`   | F2.4, F2.5        | PR16   | `/login` and `/register` with every error copy, the 429 countdown, safe return paths; two page docs                                                     | Register → signed in; wrong password → the exact copy                                                       |
-| PR18  | `feat(shell): add the app shell, sign-out and the dashboard layout`             | `feat/app-shell`          | F2.6, F2.7        | PR17   | Nav, the connection badge (silent until PR22), the user menu, "Sign out (all devices)", the signed-in layout, the overview stub                         | **G2**                                                                                                      |
-| PR19  | `feat(jobs): add the job endpoints, event merge and job ui pieces`              | `feat/job-entity`         | F3.1, F3.2, F3.3  | PR18   | The job entity's runtime: cursor lists, action transport with `Idempotency-Key`, the R1–R7 cache merge, badges and views                                | "200 events → no requests"; cursor and upsert tests                                                         |
-| PR20  | `feat(pipeline): add the pipeline and upload data layer`                        | `feat/pipeline-entity`    | F4.1              | PR19   | `getPipeline`, `startPipeline`, the upload slip, the unfinished-pipeline reaction, `PipelineStatusBadge`                                                | The reaction table tests                                                                                    |
-| PR21  | `feat(products): add the product data layer and product ui pieces`              | `feat/product-entity`     | F6.1, F6.2        | PR20   | `getProducts`, the SUCCEEDED reaction, the loaded-pages selector, thumbnails that survive re-signed URLs                                                | Reaction and thumbnail `onExpired` tests                                                                    |
-| PR22  | `feat(realtime): add the realtime provider`                                     | `feat/realtime-provider`  | F3.4              | PR21   | The one join of lanes J, P, C and A: the socket follows the session; every reaction batched under L26                                                   | Burst tests; signed in, the badge shows Live; API restarted → Reconnecting… → Live                          |
-| PR23  | `feat(jobs): add cancel, retry and error-report actions`                        | `feat/job-actions`        | F3.7, F3.8        | PR22   | Cancel, Retry, Start over and the report download, with `job-actions.md` and its **Never:** lines                                                       | 409 → refetch, warning-confirm and fresh-link tests                                                         |
-| PR24  | `feat(jobs): add the jobs list page`                                            | `feat/jobs-pages`         | F3.5, F3.6        | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                         | **G3**                                                                                                      |
-| PR25  | `feat(imports): add csv checks, the s3 uploader and the start-import flow`      | `feat/start-import`       | F4.3, F4.4        | PR24   | The import feature without its page: CSV checks in the browser, XHR upload to the slip, the submit state machine; `csv-import.md`, ADR 0005             | Order, same-key retry and `AccessDenied` tests                                                              |
-| PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.5              | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                             | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
-| PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.8        | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                     | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
-| PR28  | `docs(demo): add the failed-ai-batch demo kit`                                  | `docs/demo-kit`           | F4.9              | PR27   | `docs/demo.md`, two CSVs and a README link: a failed AI batch, fixed and retried in three minutes                                                       | **G4**, the kit's story included, on the user's local worker with `FAKE_LLM_DIRECTIVES=true`                |
-| PR29  | `feat(failed): add the failed-jobs page with retry all`                         | `feat/failed-jobs`        | F4.7, F5.1, F5.2  | PR28   | `/failed`: reason tabs with counts, Retry one, the capped Retry-all loop with Resume; `dead-letter-redrive.md`                                          | **G5**                                                                                                      |
-| PR30  | `feat(products): add the products page`                                         | `feat/products-page`      | F6.3              | PR29   | `/products` with Load more, live refresh, the loaded-rows filter, the detail modal                                                                      | **G6**                                                                                                      |
-| PR31  | `feat(api-keys): add api key creation, revocation and the keys page`            | `feat/api-keys`           | F7.1, F7.2, F7.3  | PR30   | `/settings/api-keys`: the secret shown once, one active key, revoke behind a confirm; `api-keys.md`                                                     | Create → `curl` with the key → 200; revoke → 401                                                            |
-| PR32  | `feat(account): add the account page`                                           | `feat/account`            | F7.4              | PR31   | `/settings`: email, role, `createdAt` when known, sign out of every device                                                                              | **G7**                                                                                                      |
-| PR33  | `feat(overview): complete the overview`                                         | `feat/overview`           | F8.1              | PR32   | `/` from real data: the current pipeline, recent activity, the failed count                                                                             | **G8**                                                                                                      |
-| PR34  | `feat(playground): add the test-job playground`                                 | `feat/playground`         | F9.1              | PR33   | `/playground`: MOCK and CHARGE forms, one key per submit, `deduplicated` shown; its nav entry                                                           | A MOCK with `failureRate: 0.5` retries; the same CHARGE twice is deduplicated                               |
-| PR35  | `feat(imports): add the import history page`                                    | `feat/import-history`     | F9.2              | PR34   | `/imports`: one page of imports with their pipelines (N+1, labelled); its nav entry                                                                     | Import history lists the G4 imports, each linked to its pipeline                                            |
-| PR36  | `feat(admin): add the admin api keys page`                                      | `feat/admin-api-keys`     | F9.3              | PR35   | An `ADMIN`-only page over every account's keys: filters, a dry run, bulk revoke behind a typed phrase                                                   | **G9** · Promoted account: dry run, then revoke by email; a `USER` sees no entry                            |
-| PR37  | `test(e2e): add cypress journeys against the real api`                          | `test/e2e`                | F10.1             | PR36   | Session, jobs, failed and API-key specs (the import one on demand) against the running stack                                                            | `npx cypress run` green                                                                                     |
-| PR38  | `fix: close the states and accessibility sweep findings`                        | `fix/states-a11y-sweep`   | F10.2             | PR37   | One `fix(<scope>)` commit per finding: states, keyboard paths, focus, labels, both themes                                                               | The sweep's per-page list, both themes                                                                      |
-| PR39  | `docs: sweep the docs and hand over`                                            | `docs/handover`           | F10.3             | PR38   | Page docs equal to the pages, Task 0 all ticked, README and SCRIPTS current, the CCR log closed                                                         | **G10** while F10.4 is parked                                                                               |
-| PR40  | `chore(deploy): prepare the production build` — **blocked on U3, U4**           | `chore/deploy`            | F10.4             | PR39   | The production `NEXT_PUBLIC_API_URL`, hosting, the CI env, a hosting ADR                                                                                | `npm run build` with the production env; **G10** once F10.4 is done                                         |
+| PR    | Title                                                                           | Branch                    | Tasks             | Base   | The reviewer gets                                                                                                                                            | Proof                                                                                                       |
+| ----- | ------------------------------------------------------------------------------- | ------------------------- | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| PR01  | `docs: add the relay guide, requirements and implementation plan`               | `docs/relay-guide`        | F0.1              | `main` | The docs every task reads: `docs/relay/**`, `docs/requirements.md`, this plan, and the doc edits already in the tree (the `CLAUDE.md` rules included)        | `npm run format:check`; the F0.1 baseline in the body                                                       |
+| PR02  | `chore: wire the template to the relay api contract`                            | `chore/task-0-wiring`     | F0.2              | PR01   | Task 0's blocking group as one change: port 3001, `NEXT_PUBLIC_API_URL`, Relay's envelope types and `api-error.ts`, the corrected skill and template         | `api-error.test.ts`; `npm run dev` serves `:3001`                                                           |
+| PR03  | `feat(ui): add the shadcn primitives and socket.io-client`                      | `feat/ui-primitives`      | F0.3              | PR02   | Task 0 items 8–9: twelve primitives in the kit's folder shape, `socket.io-client@~4.8.4`                                                                     | Progress, tabs and select tests; the `package.json` diff                                                    |
+| PR04  | `chore: remove the template leftovers and turn on ci`                           | `chore/task-0-cleanup`    | F0.4              | PR03   | Task 0's cleanup, apart from the blocking group as `docs/relay/README.md` § Task 0 asks: name, README, title, dead files and packages, `// plop:reducer`, CI | **G0**                                                                                                      |
+| —     | no PR                                                                           | —                         | F0.5, F0.6a, F0.6 | —      | Nothing: the spikes are deleted; F0.6a and F0.6 write only the lead's notes                                                                                  | Their findings reach F1.6, F1.9, F1.12, F1.13                                                               |
+| PR05  | `docs(relay): correct the relay guide against the api source`                   | `docs/relay-corrections`  | F1.13             | PR04   | AD1–AD8, DC12–DC15 and the deployment facts fixed in `docs/relay/`, each claim citing `relay-api/src/…:line`                                                 | `npx prettier --check docs/relay`; the citations                                                            |
+| PR06  | `docs(specs): add the session and realtime specs and adrs 0001-0004`            | `docs/contract-specs`     | F1.6              | PR05   | The two specs four lanes code against, and the four ADRs, before any code that follows them                                                                  | `npx prettier --check docs/specs docs/adr`                                                                  |
+| PR07  | `feat(shared): add relay config, transport, errors and form helpers`            | `feat/shared-transport`   | F1.1, F1.2        | PR06   | C1–C4 and C9: routes, codes and copy, timings, the base query, `RelayError`, `Result<T>`, form and URL helpers, the two hooks                                | Base-query, error, route and copy tests                                                                     |
+| PR08  | `feat(ui): complete the ui kit with the relay palette and status tones`         | `feat/ui-kit`             | F1.3              | PR07   | C6: the recommended palette (U1), seven AA status tones, `Badge` tones, `ErrorState`, `EmptyState`, `LoadMoreButton`, `CopyButton`, three fixes              | The contrast test; badge and error-state tests                                                              |
+| PR09  | `feat(entities): add the relay domain models and view logic`                    | `feat/entity-models`      | F1.4, F1.5        | PR08   | C5: job, pipeline, product, API-key, upload and session models, labels, `@x`, the session slice                                                              | The `domain.md` § Statuses table tests; `@x` passes lint                                                    |
+| PR10  | `feat(session): add the session client with refresh lock and re-auth`           | `feat/session-client`     | F1.7              | PR09   | C7: `refreshSession` under the Web Lock, the cross-tab channel, retry-once re-auth in the base query                                                         | Two-tab lock and concurrent-401 tests                                                                       |
+| PR11  | `feat(realtime): add the socket factory, status slice and invalidation batcher` | `feat/realtime-transport` | F1.8              | PR10   | C8's code: the socket with a live token, the five connection states, one batcher with per-tag windows                                                        | Batcher dedupe and window tests                                                                             |
+| PR12  | `feat(app): wire the store and the provider tree with empty slots`              | `feat/app-wiring`         | F1.10             | PR11   | C11: `makeStore`, three reducers, the provider tree, four pass-through slots that later tasks fill                                                           | Reducer and provider tests                                                                                  |
+| PR13  | `test(shared): add the relay test harness`                                      | `test/harness`            | F1.9              | PR12   | C10: envelope MSW helpers, fixtures shaped like the F0.6 samples, `renderWithProviders`, polyfills, the socket.io mock                                       | `harness.test.tsx`                                                                                          |
+| PR14  | `chore(plop): align the generators and conventions with the contracts`          | `chore/conventions`       | F1.11, F1.12      | PR13   | C12: PATTERNS, STRUCTURE and skill updates, the `session-server` lint guard, generators that emit the frozen shapes                                          | The F1.12 probe                                                                                             |
+| PR14a | `refactor: keep comments only where the code needs them`                        | `refactor/trim-comments`  | — (U22)           | PR14   | Comments only: informational comments and TSDoc removed, one-line whys kept                                                                                  | Each changed file's AST printed without comments equals its base; **G1** (freeze, live contract probe)      |
+| PR15  | `feat(session): add the session route handlers and proxy`                       | `feat/session-handlers`   | F2.1              | PR14a  | This repo's own API: login, refresh and logout handlers, the `relay_rt` cookie (`__Host-relay_rt` in production), the `Origin` check, `proxy.ts`             | Node-env handler tests; `curl -i` the login handler with an `Origin`: `HttpOnly` cookie, no refresh token   |
+| PR16  | `feat(session): add the session runtime and the session gate`                   | `feat/session-gate`       | F2.2, F2.3        | PR15   | The browser half of the session: sign-in, register and sign-out hooks, start-up and proactive refresh, cross-tab sign-out, the route guards                  | Strict-Mode one-refresh, broadcast and sign-out-order tests                                                 |
+| PR17  | `feat(session): add the sign-in and register pages`                             | `feat/sign-in-register`   | F2.4, F2.5        | PR16   | `/login` and `/register` with every error copy, the 429 countdown, safe return paths; two page docs                                                          | Register → signed in; wrong password → the exact copy                                                       |
+| PR18  | `feat(shell): add the app shell, sign-out and the dashboard layout`             | `feat/app-shell`          | F2.6, F2.7        | PR17   | Nav, the connection badge (silent until PR22), the user menu, "Sign out (all devices)", the signed-in layout, the overview stub                              | **G2**                                                                                                      |
+| PR19  | `feat(jobs): add the job endpoints, event merge and job ui pieces`              | `feat/job-entity`         | F3.1, F3.2, F3.3  | PR18   | The job entity's runtime: cursor lists, action transport with `Idempotency-Key`, the R1–R7 cache merge, badges and views                                     | "200 events → no requests"; cursor and upsert tests                                                         |
+| PR20  | `feat(pipeline): add the pipeline and upload data layer`                        | `feat/pipeline-entity`    | F4.1              | PR19   | `getPipeline`, `startPipeline`, the upload slip, the unfinished-pipeline reaction, `PipelineStatusBadge`                                                     | The reaction table tests                                                                                    |
+| PR21  | `feat(products): add the product data layer and product ui pieces`              | `feat/product-entity`     | F6.1, F6.2        | PR20   | `getProducts`, the SUCCEEDED reaction, the loaded-pages selector, thumbnails that survive re-signed URLs                                                     | Reaction and thumbnail `onExpired` tests                                                                    |
+| PR22  | `feat(realtime): add the realtime provider`                                     | `feat/realtime-provider`  | F3.4              | PR21   | The one join of lanes J, P, C and A: the socket follows the session; every reaction batched under L26                                                        | Burst tests; signed in, the badge shows Live; API restarted → Reconnecting… → Live                          |
+| PR23  | `feat(jobs): add cancel, retry and error-report actions`                        | `feat/job-actions`        | F3.7, F3.8        | PR22   | Cancel, Retry, Start over and the report download, with `job-actions.md` and its **Never:** lines                                                            | 409 → refetch, warning-confirm and fresh-link tests                                                         |
+| PR24  | `feat(jobs): add the jobs list page`                                            | `feat/jobs-pages`         | F3.5, F3.6        | PR23   | `/jobs` with URL filters and Load more; `/jobs/[id]` with every field and action; two page docs                                                              | **G3**                                                                                                      |
+| PR25  | `feat(imports): add csv checks, the s3 uploader and the start-import flow`      | `feat/start-import`       | F4.3, F4.4        | PR24   | The import feature without its page: CSV checks in the browser, XHR upload to the slip, the submit state machine; `csv-import.md`, ADR 0005                  | Order, same-key retry and `AccessDenied` tests                                                              |
+| PR26  | `feat(imports): add the new-import page and the sample csv`                     | `feat/new-import-page`    | F4.5              | PR25   | `/imports/new` with the current-pipeline lookup and hint, the sample CSV with the U15 links                                                                  | The sample starts a pipeline (`/jobs` shows the import; its page is PR27); a semicolon CSV sends no request |
+| PR27  | `feat(pipeline): add the pipeline page with stages and failed batches`          | `feat/pipeline-page`      | F4.6, F4.8        | PR26   | `/pipelines/[id]`: live stages, failed batches by scan, the summary retry, the AI cost when complete; `pipeline.md`                                          | The sample runs live to Completed; worker stopped 40 s → the page stays calm                                |
+| PR28  | `docs(demo): add the failed-ai-batch demo kit`                                  | `docs/demo-kit`           | F4.9              | PR27   | `docs/demo.md`, two CSVs and a README link: a failed AI batch, fixed and retried in three minutes                                                            | **G4**, the kit's story included, on the user's local worker with `FAKE_LLM_DIRECTIVES=true`                |
+| PR29  | `feat(failed): add the failed-jobs page with retry all`                         | `feat/failed-jobs`        | F4.7, F5.1, F5.2  | PR28   | `/failed`: reason tabs with counts, Retry one, the capped Retry-all loop with Resume; `dead-letter-redrive.md`                                               | **G5**                                                                                                      |
+| PR30  | `feat(products): add the products page`                                         | `feat/products-page`      | F6.3              | PR29   | `/products` with Load more, live refresh, the loaded-rows filter, the detail modal                                                                           | **G6**                                                                                                      |
+| PR31  | `feat(api-keys): add api key creation, revocation and the keys page`            | `feat/api-keys`           | F7.1, F7.2, F7.3  | PR30   | `/settings/api-keys`: the secret shown once, one active key, revoke behind a confirm; `api-keys.md`                                                          | Create → `curl` with the key → 200; revoke → 401                                                            |
+| PR32  | `feat(account): add the account page`                                           | `feat/account`            | F7.4              | PR31   | `/settings`: email, role, `createdAt` when known, sign out of every device                                                                                   | **G7**                                                                                                      |
+| PR33  | `feat(overview): complete the overview`                                         | `feat/overview`           | F8.1              | PR32   | `/` from real data: the current pipeline, recent activity, the failed count                                                                                  | **G8**                                                                                                      |
+| PR34  | `feat(playground): add the test-job playground`                                 | `feat/playground`         | F9.1              | PR33   | `/playground`: MOCK and CHARGE forms, one key per submit, `deduplicated` shown; its nav entry                                                                | A MOCK with `failureRate: 0.5` retries; the same CHARGE twice is deduplicated                               |
+| PR35  | `feat(imports): add the import history page`                                    | `feat/import-history`     | F9.2              | PR34   | `/imports`: one page of imports with their pipelines (N+1, labelled); its nav entry                                                                          | Import history lists the G4 imports, each linked to its pipeline                                            |
+| PR36  | `feat(admin): add the admin api keys page`                                      | `feat/admin-api-keys`     | F9.3              | PR35   | An `ADMIN`-only page over every account's keys: filters, a dry run, bulk revoke behind a typed phrase                                                        | **G9** · Promoted account: dry run, then revoke by email; a `USER` sees no entry                            |
+| PR37  | `test(e2e): add cypress journeys against the real api`                          | `test/e2e`                | F10.1             | PR36   | Session, jobs, failed and API-key specs (the import one on demand) against the running stack                                                                 | `npx cypress run` green                                                                                     |
+| PR38  | `fix: close the states and accessibility sweep findings`                        | `fix/states-a11y-sweep`   | F10.2             | PR37   | One `fix(<scope>)` commit per finding: states, keyboard paths, focus, labels, both themes                                                                    | The sweep's per-page list, both themes                                                                      |
+| PR39  | `docs: sweep the docs and hand over`                                            | `docs/handover`           | F10.3             | PR38   | Page docs equal to the pages, Task 0 all ticked, README and SCRIPTS current, the CCR log closed                                                              | **G10** while F10.4 is parked                                                                               |
+| PR40  | `chore(deploy): prepare the production build` — **blocked on U3, U4**           | `chore/deploy`            | F10.4             | PR39   | The production `NEXT_PUBLIC_API_URL`, hosting, the CI env, a hosting ADR                                                                                     | `npm run build` with the production env; **G10** once F10.4 is done                                         |
 
 F3.9 left PR24 (2026-12-07): the job details page needs PR20 (pipeline data) and PR23 (job actions),
 so it gets its own PR once both have merged; PR24 ships the jobs list alone.
@@ -645,7 +646,7 @@ PR can merge once the PRs below it have.
 
 **Tests are written with the code they cover, in every task.** Each task names its test files; it
 isn't done until they pass. The four checks pass at every gate (X-PROC-01). Test names follow
-WHEN → THEN (`.claude/agents/test-writer.md:45`).
+WHEN → THEN (`.claude/agents/test-writer.md` § Structure & naming).
 
 | Scope                                                                                                                | Written when       | Runner and how                                                                                                                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -660,7 +661,7 @@ WHEN → THEN (`.claude/agents/test-writer.md:45`).
 | End-to-end                                                                                                           | F10.1              | Cypress against the **real** API (:3000) and app (:3001); sign in once per spec, no `cy.session()`; the import spec on demand only                                                                    |
 | Demo checks                                                                                                          | Every gate         | The lead, by hand, following the milestone's _Done when_                                                                                                                                              |
 
-Coverage thresholds stay at 0 (`vitest.config.mts:24`); the requirement trace in each review is the
+Coverage thresholds stay at 0 (`vitest.config.mts`); the requirement trace in each review is the
 bar. CI runs the four checks and `next build`, not e2e (L17).
 
 ---
@@ -670,30 +671,30 @@ bar. CI runs the four checks and `next build`, not e2e (L17).
 **Goal:** the template is wired to Relay as Task 0 asks, the unknowns that would break the freeze are
 answered by throwaway spikes, and the live API is checked from `:3001` — before anything runs in
 parallel.
-**Refs:** `docs/relay/README.md:34-59` (run both), `:103-159` (Task 0) · T0-01..17 · X-ENV-01/02 ·
+**Refs:** `docs/relay/README.md` § Run both locally, § Task 0 · T0-01..17 · X-ENV-01/02 ·
 X-PROC-01
 **Lanes:** serial (W0). Every task touches repo-wide files.
 
-**Task 0 checklist → change → task** (`docs/relay/README.md:121-168`):
+**Task 0 checklist → change → task** (`docs/relay/README.md` § Task 0):
 
-| #   | Item (README line)             | Exact change (evidence)                                                                                                                                                                                                                                        | Task         |
-| --- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 1   | Port 3001 (:114-115)           | `-p 3001` on `dev`, `dev:https`, `start` (`package.json:6,7,10`); Cypress `baseUrl` (`cypress.config.ts:6`); compose ports (`docker-compose.yml:8,22`); README (`README.md:21,98-102`); drop the note at `docs/SCRIPTS.md:13-17`                               | F0.2         |
-| 2   | `.env.example` (:116-117)      | `NEXT_PUBLIC_API_URL=http://localhost:3000` with a comment naming the Relay API (`.env.example:1-3`); required in `env.ts:16` (L4); also in Vitest `test.env`                                                                                                  | F0.2         |
-| 3   | Envelope types (:118-121)      | Rewrite `src/shared/types/api-response.ts:1-20` to Relay's shapes (`docs/relay/api.md:63-77, 108-110`); export from `types/index.ts`                                                                                                                           | F0.2         |
-| 4   | `api-error.ts` (:122-124)      | `api-error.ts:30-35, 44-58`: top-level `requestId`, no `category`, `details: string[]`; `parseValidationDetails`. Header fallback comes with the base query                                                                                                    | F0.2, F1.2   |
-| 5   | Teaching material (:125-128)   | `.claude/skills/fsd/SKILL.md` (a Relay-contract block; correct :74, :80), `plop/templates/entity/model/entity.ts.hbs:2` → `id: string`, comment examples in `api-routes.ts:5-10`, `path-routes.ts:5`, `msw/handlers.ts:7-10`                                   | F0.2         |
-| 6   | `HTTP_STATUS_CODES` (:132-133) | `src/shared/config/http.ts:9-20` + 202, 413, 415, 422, 503                                                                                                                                                                                                     | F1.1         |
-| 7   | Query failures (:134-135)      | U2 → inline `ErrorState`; recorded in PATTERNS; middleware copy (`fetch-error-middleware.ts:21`)                                                                                                                                                               | F1.2/3/11/12 |
-| 8   | Shared UI (:136-140)           | `npx shadcn add input label textarea select checkbox table badge card tabs tooltip dropdown-menu progress`, each moved into `src/shared/ui/<name>/`; no `dialog`                                                                                               | F0.3         |
-| 9   | `socket.io-client` (:141)      | `npm install socket.io-client@~4.8.4` (server: `relay-api/package.json:66`)                                                                                                                                                                                    | F0.3         |
-| 10  | Status colours (:142-144)      | The recommended palette (U1): zinc base, violet brand, seven `--status-*` tones, light and dark                                                                                                                                                                | F1.3         |
-| 11  | Name, README, title (:148-149) | `package.json:2` → `relay-front`; `README.md:1-22`; `app/layout.tsx:19-22`                                                                                                                                                                                     | F0.4         |
-| 12  | Leftovers (:150-152)           | Delete `cypress/e2e/home.cy.ts`, `projectId` (`cypress.config.ts:4`), `cypress/fixtures/example.json`, `src/shared/lib/validation/phone.ts`; remove `cmdk`, `embla-carousel-react`, `input-otp`, `@types/qs` (`package.json:40-42,70`) unless item 8 needs one | F0.4         |
-| 13  | `// plop:reducer` (:153-154)   | Inside `combineReducers({…})` in `src/app/store/root-reducer.ts:5-7`                                                                                                                                                                                           | F0.4         |
-| 14  | MSW base URL (:155-156)        | Vitest `test.env` (F0.2); envelope helpers and handlers (F1.9)                                                                                                                                                                                                 | F0.2, F1.9   |
-| 15  | CI (:157)                      | Uncomment `.github/workflows/ci.yml:1-38`, Node 24, `NEXT_PUBLIC_API_URL` set; four checks + build; no e2e                                                                                                                                                     | F0.4         |
-| 16  | Dockerfile (:158-159)          | Leave alone; README says not to rely on it                                                                                                                                                                                                                     | F0.4         |
+| #   | Item                | Exact change (evidence)                                                                                                                                                                                                                             | Task         |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1   | Port 3001           | `-p 3001` on `dev`, `dev:https`, `start` (`package.json`); Cypress `baseUrl` (`cypress.config.ts`); compose ports (`docker-compose.yml`); README; drop the note at `docs/SCRIPTS.md` § Development                                                  | F0.2         |
+| 2   | `.env.example`      | `NEXT_PUBLIC_API_URL=http://localhost:3000` with a comment naming the Relay API (`.env.example`); required in `env.ts` (L4); also in Vitest `test.env`                                                                                              | F0.2         |
+| 3   | Envelope types      | Rewrite `src/shared/types/api-response.ts` to Relay's shapes (`docs/relay/api.md` § The envelope); export from `types/index.ts`                                                                                                                     | F0.2         |
+| 4   | `api-error.ts`      | `api-error.ts`: top-level `requestId`, no `category`, `details: string[]`; `parseValidationDetails`. Header fallback comes with the base query                                                                                                      | F0.2, F1.2   |
+| 5   | Teaching material   | `.claude/skills/fsd/SKILL.md` (a Relay-contract block; correct its generator notes), `plop/templates/entity/model/entity.ts.hbs` → `id: string`, comment examples in `api-routes.ts`, `path-routes.ts`, `msw/handlers.ts`                           | F0.2         |
+| 6   | `HTTP_STATUS_CODES` | `src/shared/config/http.ts` + 202, 413, 415, 422, 503                                                                                                                                                                                               | F1.1         |
+| 7   | Query failures      | U2 → inline `ErrorState`; recorded in PATTERNS; middleware copy (`fetch-error-middleware.ts`)                                                                                                                                                       | F1.2/3/11/12 |
+| 8   | Shared UI           | `npx shadcn add input label textarea select checkbox table badge card tabs tooltip dropdown-menu progress`, each moved into `src/shared/ui/<name>/`; no `dialog`                                                                                    | F0.3         |
+| 9   | `socket.io-client`  | `npm install socket.io-client@~4.8.4` (server: `relay-api/package.json`)                                                                                                                                                                            | F0.3         |
+| 10  | Status colours      | The recommended palette (U1): zinc base, violet brand, seven `--status-*` tones, light and dark                                                                                                                                                     | F1.3         |
+| 11  | Name, README, title | `package.json` → `relay-front`; `README.md`; `app/layout.tsx`                                                                                                                                                                                       | F0.4         |
+| 12  | Leftovers           | Delete `cypress/e2e/home.cy.ts`, `projectId` (`cypress.config.ts`), `cypress/fixtures/example.json`, `src/shared/lib/validation/phone.ts`; remove `cmdk`, `embla-carousel-react`, `input-otp`, `@types/qs` (`package.json`) unless item 8 needs one | F0.4         |
+| 13  | `// plop:reducer`   | Inside `combineReducers({…})` in `src/app/store/root-reducer.ts`                                                                                                                                                                                    | F0.4         |
+| 14  | MSW base URL        | Vitest `test.env` (F0.2); envelope helpers and handlers (F1.9)                                                                                                                                                                                      | F0.2, F1.9   |
+| 15  | CI                  | Uncomment `.github/workflows/ci.yml`, Node 24, `NEXT_PUBLIC_API_URL` set; four checks + build; no e2e                                                                                                                                               | F0.4         |
+| 16  | Dockerfile          | Leave alone; README says not to rely on it                                                                                                                                                                                                          | F0.4         |
 
 ### Tasks
 
@@ -715,7 +716,7 @@ X-PROC-01
       notes as the baseline.
     - **`@x` probe:** a throwaway `src/entities/zz-a/@x/zz-b.ts` imported from
       `src/entities/zz-b/index.ts`; run `npx eslint src/entities`; record whether
-      `boundaries/element-types` rejects it (`eslint.config.mjs:124` allows entities → shared
+      `boundaries/element-types` rejects it (`eslint.config.mjs` allows entities → shared
       only); delete both folders.
     - Ask the user U15 and U20 now (U1, U14, U16, U17, U17b and U19 were answered on 2026-12-04),
       so F1 isn't held up. For U15 the lead proposes about 10 candidate image links already checked
@@ -726,16 +727,16 @@ X-PROC-01
       F0.2–F0.5.
   - **Accept:** T0-17 (a line in every brief: `docs/relay/` wins until Task 0 is done).
   - **Done check:** `ls src/entities` shows no `zz-*`.
-    _Why the probe: `docs/STRUCTURE.md:19` promises `@x`, but the lint config likely forbids it;
+    _Why the probe: `docs/STRUCTURE.md` § Layers promises `@x`, but the lint config likely forbids it;
     knowing before F1.4 avoids a red gate mid-freeze._
 
 - [x] **F0.2 · Task 0 blocking group — one change** · 1 agent · deps F0.1 · W0 · ⚠ runs alone
   - **Files:** `package.json` (scripts), `cypress.config.ts` (`baseUrl`), `docker-compose.yml`,
-    `README.md` (ports), `docs/SCRIPTS.md:13-17`, `.env.example`, `src/shared/config/env.ts`,
+    `README.md` (ports), `docs/SCRIPTS.md` § Development, `.env.example`, `src/shared/config/env.ts`,
     `vitest.config.mts`, `src/shared/types/{api-response,index}.ts`, `src/shared/api/api-error.ts`,
     `.claude/skills/fsd/SKILL.md`, `plop/templates/entity/model/entity.ts.hbs`, comment fixes in
     `src/shared/config/{api-routes,path-routes}.ts` and `src/shared/api/msw/handlers.ts`;
-    `eslint.config.mjs:124` → `allow: ['entities', 'shared']` **only if** F0.1 found `@x` rejected
+    `eslint.config.mjs` → `allow: ['entities', 'shared']` **only if** F0.1 found `@x` rejected
     (Steiger's `fsd/forbidden-imports` still refuses non-`@x` cross-entity imports).
   - **Build:** items 1–5 and the Vitest half of 14. Vitest also gets
     `environmentOptions.jsdom.url = 'http://localhost:3001'` so session calls and API calls have
@@ -746,7 +747,7 @@ X-PROC-01
     error and one form-level error; WHEN the body isn't an envelope THEN `null`.
   - **Docs:** README run section on 3001; `docs/SCRIPTS.md`; SKILL.md.
   - **Verify:** the gate checks on the whole tree; the lead starts `npm run dev`, sees `:3001`, stops it.
-    _Why one change: `docs/relay/README.md:114-115` asks for it, and every later file is typed
+    _Why one change: `docs/relay/README.md` § Task 0 asks for it, and every later file is typed
     against these shapes._
 
 - [x] **F0.3 · Dependencies and UI primitives** · 1 agent · deps F0.2 · W0 · ⚠ `package.json`, `src/shared/ui/**`
@@ -755,7 +756,7 @@ X-PROC-01
   - **Build:** items 8 and 9. Per primitive: `npx plop shared-ui <name>` → `npx shadcn add <name>` →
     move the flat file over the placeholder, siblings imported relatively, `'use client'` where Radix
     holds state, adapt `buttonVariants({ variant: 'default' | … })` calls to the kit's `variant` ×
-    `color` Button (`src/shared/ui/button/button.tsx:12-30`). Review the `globals.css` and
+    `color` Button (`src/shared/ui/button/button.tsx`). Review the `globals.css` and
     `package.json` diffs. **No `dialog` or `alert-dialog`** (reuse `Modal`).
   - **Accept:** T0-08, T0-09; X-STYLE-01; X-A11Y-01 (Radix keyboard support kept).
   - **Tests:** `progress.test.tsx` (`aria-valuenow`), `tabs.test.tsx` (ArrowRight moves),
@@ -769,20 +770,20 @@ X-PROC-01
     `.github/workflows/ci.yml`, `.github/pull_request_template.md`, `next.config.ts`,
     `src/shared/config/env.ts`, `.env.example`, `src/app/store/root-reducer.ts` (marker only).
   - **Build:** items 11, 12, 13, 15, 16. The PR template lists all 11 commit types
-    (`.github/pull_request_template.md:7-11` vs `CLAUDE.md`) and gains **Requirements**, **How to
+    (`.github/pull_request_template.md` § Type vs `CLAUDE.md`) and gains **Requirements**, **How to
     check** and **Based on** sections and a "No AI attribution" checklist line
     ([PR lifecycle](#pr-lifecycle)). Drop `NEXT_PUBLIC_MEDIA_HOST` and
-    `images.remotePatterns` (`next.config.ts:20-29`, `env.ts:17,21`, `.env.example:5-6`): products use
+    `images.remotePatterns` (`next.config.ts`, `env.ts`, `.env.example`): products use
     a plain `<img>` (L18).
   - **Accept:** T0-11, T0-12, T0-13, T0-15, T0-16; SHELL-08; PROD-08 (no `remotePatterns`).
   - **Docs:** README — what the dashboard is, running it beside the API (link
     `docs/relay/README.md`), `.env.local`, "Docker: don't rely on it yet".
   - **Verify:** gate checks; `npm run build` with `.env.local` set.
-    _Why separate: `docs/relay/README.md:155` asks for the cleanup in its own commit, so it is its
+    _Why separate: `docs/relay/README.md` § Task 0 asks for the cleanup in its own commit, so it is its
     own PR (PR04)._
 
 - [x] **F0.5 · Spikes (throwaway)** · 1 agent · deps F0.4 · W0 · writes only `src/__tests__/spikes/**`, deleted at the end · no PR (runs in PR04's worktree after F0.4's commit; nothing is staged)
-  - **S1 · RTK 2.12 infinite queries** (lockfile `package-lock.json:6302`): against MSW, prove
+  - **S1 · RTK 2.12 infinite queries** (lockfile `package-lock.json`): against MSW, prove
     `build.infiniteQuery` with `initialPageParam: null` / `getNextPageParam`; `updateQueryData`
     patching `data.pages[i].items`; how many requests one invalidation of a 3-page query costs;
     whether `api.util.selectCachedArgsForQuery` exists for an infinite endpoint; `maxPages`.
@@ -846,7 +847,7 @@ X-PROC-01
 - [x] **F0.6a · API source stamp and route diff** · lead · deps — · W0, any time (read-only, no stack)
   - `git -C ../relay-api log -1 --format=%h`, `git -C ../relay-api diff --stat 3b0a7de HEAD -- src`
     and the same diff without `-- src` (it shows deploy changes:
-    [Deployment facts](#deployment-facts)), for the stamp at `docs/relay/api.md:4` (F1.13).
+    [Deployment facts](#deployment-facts)), for the stamp at the top of `docs/relay/api.md` (F1.13).
   - Diff the routes in `relay-api/src/**/*.controller.ts` against api.md's route list.
   - **Accept:** any difference → the discrepancy protocol, folded into F1.13.
   - **Superseded (2026-12-10):** the route diff is now continuous. `src/shared/api/msw/relay-openapi.json`
@@ -856,10 +857,10 @@ X-PROC-01
 - [x] **F0.6 · Ground truth against the running API** · lead · deps F0.2 · runs beside F0.3–F0.5 (writes nothing in the repo) · needs the user's API stack · the one F0 task that may stay open past G0; G1 needs it (or the waiver in G1)
   - `curl -s localhost:3000/health`; the CORS preflight; a real `GET /jobs` with
     `Origin: http://localhost:3001` shows `Access-Control-Expose-Headers` with `X-Request-Id` and
-    `Retry-After` (`relay-api/src/configure-app.ts:49`).
+    `Retry-After` (`relay-api/src/configure-app.ts`).
   - Save `/docs/openapi.json`; diff its paths (`{id}` placeholders normalised) with `API_ROUTES`-to-be
-    minus `ADMIN` (`@ApiExcludeController`, `relay-api/src/api-keys/admin-api-keys.controller.ts:19`),
-    `SOCKET.NAMESPACE` and `DOCS`; check `ADMIN` against that controller (`:21-31`).
+    minus `ADMIN` (`@ApiExcludeController`, `relay-api/src/api-keys/admin-api-keys.controller.ts`),
+    `SOCKET.NAMESPACE` and `DOCS`; check `ADMIN` against that controller.
   - Capture one real answer each — login, `POST /jobs` (MOCK, with `Idempotency-Key`),
     `GET /jobs?limit=1`, a dead letter, `GET /products?limit=1`, `GET /api-keys` — into the lead's
     notes (not committed: they hold the account's email). F1.4/F1.5 types and F1.9 fixtures are
@@ -905,16 +906,16 @@ X-TIME, X-FMT · SESSION-01, 08, 10–12, 17–20 · RT-01, 02, 15 · SPEC-01, S
     - `API_ROUTES` for every route in api.md (AUTH, JOBS incl. `DEAD_LETTERS`, `BULK_RETRY`,
       `ERROR_REPORT(id)`, PIPELINES, UPLOADS, PRODUCTS, API_KEYS, ADMIN; `SOCKET.NAMESPACE = '/events'`,
       `DOCS`). No `/api`; ids through `encodeURIComponent`.
-    - `ROUTING_PATH` for every screen, optional ones included (shape: `docs/PATTERNS.md:640-651`);
+    - `ROUTING_PATH` for every screen, optional ones included (shape: `docs/PATTERNS.md` § Config: Routes & API Routes);
       `SESSION_ROUTES` `{LOGIN,REFRESH,LOGOUT}` (L12); `HTTP_STATUS_CODES` (item 6).
-    - `API_ERROR_CODES` — every code in api.md §9 (`docs/relay/api.md:685-704`) plus
+    - `API_ERROR_CODES` — every code in `docs/relay/api.md` § Every error code plus
       `SERVICE_UNAVAILABLE` (AD3); `CAP_ERROR_CODES` (the four caps).
-    - `ERROR_COPY` from `docs/relay/domain.md:318-346`, with these deltas: framework codes never echo
+    - `ERROR_COPY` from `docs/relay/domain.md` § What to tell the user, with these deltas: framework codes never echo
       `error.message` (AD2); `PIPELINE_NOT_FOUND` gets pipeline wording (U9c).
     - `messages.ts`: network, unknown-with-reference, retry, "Some fields aren't valid.",
       session-ended, rate-limit copy in seconds below 120 s and in whole minutes from 120 s (L25).
     - `realtime.ts`, each with a why-comment: `INVALIDATION_BATCH_MS = 1000`
-      (`docs/relay/integration.md:226-227`), `LIST_MS_PER_LOADED_PAGE = 1000` (L26),
+      (`docs/relay/integration.md` § Realtime), `LIST_MS_PER_LOADED_PAGE = 1000` (L26),
       `SOCKET_UNAVAILABLE_RETRY_MS = 5000`, `PROACTIVE_REFRESH_LEAD_MS = 60_000`,
       `OFFLINE_AFTER_MS = 30_000` (U9a), `REFRESH_RETRY_MS = 15_000`, `IMPORT_QUIET_MS = 10_000` (R14).
   - **Accept:** T0-06; X-ENV-01; X-ERR-02, X-ERR-04 (copy); X-429-01 (copy); X-IDEM-03 (copy).
@@ -1022,9 +1023,9 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     - New: `ErrorState` (message, "Reference: {requestId}" with `CopyButton`, Retry; a `not-found`
       variant without Retry), `EmptyState`, `LoadMoreButton` (busy, hidden without a next page),
       `CopyButton` (falls back to selecting the text; `aria-live` "Copied").
-    - Fix: `ErrorBoundary` fallback (`error-boundary.tsx:41-79`; `bg-primary-500` at :76 has no
-      token, white on white); `Spinner` raw greys (`spinner.tsx:20-34`); `PageLoading`
-      `min-h-[40vh]` (`page-loading.tsx:16`).
+    - Fix: `ErrorBoundary` fallback (`error-boundary.tsx`; `bg-primary-500` there has no
+      token, white on white); `Spinner` raw greys (`spinner.tsx`); `PageLoading`
+      `min-h-[40vh]` (`page-loading.tsx`).
   - **Accept:** T0-07 (`ErrorState`), T0-10; X-STATE-01 (blocks), X-ERR-03, X-STYLE-01, X-A11Y-01,
     X-PROG-01 (bar); KEYS-10 (clipboard fallback).
   - **Tests:** `error-state`, `load-more-button`, `copy-button` (clipboard rejects → text selected),
@@ -1039,20 +1040,20 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
 - [x] **F1.4 · Job and pipeline domain model** · lane S → J/P · deps F1.1, F0.2 (`@x`) · W1b · parallel-safe (new folders)
   - **Scaffold:** `npx plop entity job`, `npx plop entity pipeline`, `npx plop x job pipeline`,
     `npx plop x pipeline job`, `npx plop x job product` (the `x` generator checks only that the
-    producer exists, `plopfile.mjs:349-358`, so it runs before F1.5 creates `product`); then lint-fix
+    producer exists, `plopfile.mjs`, so it runs before F1.5 creates `product`); then lint-fix
     and format. Each root `index.ts` re-exports every segment barrel **once**, so later tasks edit
     only their own segment's barrel. `api/*.ts` stays as generated (F3.1, F4.1 own it). Keep
     `// plop:model` as the last line of every `model/index.ts`, and `// plop:endpoint` /
     `// plop:hook` in `api/<entity>.ts`: the endpoint generator injects at them and silently does
-    nothing without them (`plopfile.mjs:39-49, 411-416`).
+    nothing without them (`plopfile.mjs`).
   - **Build (`job`):** leaf files `model/{job-type,job-status,job-error-code}.ts`
     (`FINAL_JOB_STATUSES`); `model/job.ts` (`Job` with `effectCommitted`, `modelUsage`,
     `correlationId`; `payload`/`result` unions on `type` with every field of
-    `docs/relay/api.md:314-322`, DC13); `model/job-updated-event.ts` (`type?`, `pipelineId?`
-    optional for the API additions in `relay-api/docs/IMPLEMENTATION_PLAN.md:677-683`); one type file
+    `docs/relay/api.md` § Jobs, DC13); `model/job-updated-event.ts` (`type?`, `pipelineId?`
+    optional for the API additions in `relay-api/docs/IMPLEMENTATION_PLAN.md`); one type file
     per operation (`get-jobs`, `get-job`, `submit-job`, `cancel-job`, `retry-job`,
     `get-dead-letters`, `retry-dead-letters`, `get-error-report`); `lib/`: `jobStatusView`
-    (`docs/relay/domain.md:70-83`, Stopping…, decided by `status` only), `canCancel` (adds
+    (`docs/relay/domain.md` § Statuses, Stopping…, decided by `status` only), `canCancel` (adds
     `!effectCommitted`, DC12), `canRetry`, `canStartOver`, `canDownloadErrorReport`,
     `attemptsLabel`, `progressView` (determinate whenever `total` is present), `resultSummary`,
     `deadLetterReason`; `config/`: type, status and reason labels (U9b); `@x/pipeline.ts` (types from
@@ -1060,11 +1061,11 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
     `JobStatus` from their leaf files (plus the job-type constants if F6.1 needs them at runtime).
   - **Build (`pipeline`):** leaf `model/{pipeline-status,pipeline-summary}.ts`, `pipeline.ts`,
     `get-pipeline.ts`, `start-pipeline.ts` (`Pipeline & { replayed }`); `lib/pipelineStatusView`,
-    `countBatchStage(jobs, type)` (`docs/relay/domain.md:250-254`; absent key → 0 and not present),
+    `countBatchStage(jobs, type)` (`docs/relay/domain.md` § Its stages; absent key → 0 and not present),
     `isPipelineFinal`; `@x/job.ts`.
   - **Accept:** X-DATA-02, X-BADGE-01/02, X-ATT-01, X-PROG-01, X-FMT-02 (job labels), RT-16 (event
     type); the logic of JOB-02, 03, 06, 16, PIPE-04, FAIL-02 labels; ids are `string` (T0-05).
-  - **Tests:** every row of `domain.md:70-83` (CANCELLED with an old `ATTEMPT_FAILED` isn't a
+  - **Tests:** every row of `domain.md` § Statuses (CANCELLED with an old `ATTEMPT_FAILED` isn't a
     failure); action rules (finalize, final, `cancelRequested`, `effectCommitted` → no Cancel; Retry
     only for DEAD_LETTERED; Start over only for a dead-lettered import; report only for a SUCCEEDED
     import with `invalid > 0`); attempts clamp; progress view; `countBatchStage` (missing key).
@@ -1092,9 +1093,9 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Files:** `docs/specs/session.md`, `docs/specs/realtime.md`, `docs/adr/0001-session-bff-and-memory-token.md`,
     `0002-server-only-session-slice.md`, `0003-socket-as-cache-hint.md`,
     `0004-infinite-queries-for-cursor-lists.md`.
-  - **Build:** template `docs/specs/README.md:36-90`.
+  - **Build:** template `docs/specs/README.md` § Template.
     - `session.md` (SPEC-01) covers its required list and fixes: success bodies bare
-      `{ accessToken, user }` as `docs/relay/integration.md:44`, errors as Relay envelopes (L6,
+      `{ accessToken, user }` as `docs/relay/integration.md` § Session, errors as Relay envelopes (L6,
       DC11); logout inside the `relay-refresh` lock (L7); only `signed-out` broadcast (L8); no
       `navigator.locks` → per-tab promise + warning (L9); `endReason` drives the message; return
       paths; register → automatic sign-in → its failure path; the sign-out copy (DC15); a missing
@@ -1106,20 +1107,20 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
       turned final → `{Job,id}`, so only a mounted `getJob` refetches (L13); unknown job →
       `{Job,'LIST'}`, never a GET; any event → `{Pipeline,id}` for each cached pipeline that is
       RUNNING or whose `jobs` counts hold any QUEUED or RUNNING (a batch retried after it finished:
-      only status and summary are frozen, `docs/relay/domain.md:154-155`); SUCCEEDED and not
+      only status and summary are frozen, `docs/relay/domain.md` § Retrying a failed job); SUCCEEDED and not
       MOCK/CHARGE → `{Product,'LIST'}`); **reactions return tags, the provider owns the batcher**;
       the LIST window rule for every infinite list (L26); connect → refetch on screen;
       `connect_error`; disconnect on sign-out; the tag contract; the rate budget.
     - ADRs: context, decision, alternatives, consequences. 0004 records the S1 result.
   - **Accept:** SPEC-01, SPEC-07; X-PROC-03, X-PROC-06; SESSION-20 (edge cases specified).
   - **Verify:** `npx prettier --check docs/specs docs/adr`.
-    _Why first: `docs/relay/integration.md:139-140` wants session.md before any session code, and
+    _Why first: `docs/relay/integration.md` § Session wants session.md before any session code, and
     four lanes code against realtime.md._
 
 - [x] **F1.7 · Session client core** · lane S · deps F1.2, F1.6 · W1c · ⚠ takes over `base-query.ts`, `session/**`
   - **Files:** `src/shared/api/base-query.ts`, `src/shared/api/session/{refresh-session,session-lock,session-channel,index}.ts`.
   - **Build:**
-    - `refreshSession()` (`docs/relay/integration.md:70-94`): calls `SESSION_ROUTES.REFRESH`;
+    - `refreshSession()` (`docs/relay/integration.md` § Session): calls `SESSION_ROUTES.REFRESH`;
       success → `setAccessToken`; 401 → `'signed-out'`; anything else or no answer →
       `'unavailable'`; inside the `relay-refresh` Web Lock with one shared promise per tab; L9
       fallback.
@@ -1148,7 +1149,7 @@ details, fieldMap?)` returning leftover form-level messages; `decodeJwtPayload` 
   - **Files:** `src/shared/api/realtime/{create-relay-socket,socket-status.slice,invalidation-batcher,index}.ts`.
   - **Build:** `createRelaySocket()` — `io(apiUrl + API_ROUTES.SOCKET.NAMESPACE, { auth: (cb) =>
 cb({ token: getAccessToken() }), autoConnect: false })`, defaults otherwise
-    (`docs/relay/integration.md:192-202`); the status slice `idle|connecting|live|reconnecting|offline`;
+    (`docs/relay/integration.md` § Realtime); the status slice `idle|connecting|live|reconnecting|offline`;
     `createInvalidationBatcher({ dispatch, windowFor })` → `{ schedule(tags), flush(extraTags?),
 dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra tags, nothing when
     both are empty: realtime.md, CCR-W1a-6), deduping tags and calling `api.util.invalidateTags` at most once per window per tag
@@ -1173,7 +1174,7 @@ dispose() }` (`flush` dispatches one `invalidateTags` with the pending and extra
     refresh after each test, keeps `onUnhandledRequest: 'error'`, guards browser-only lines for
     node-env files; a `socket.io-client` mock whose socket and Manager (`socket.io`) are **separate**
     emitters, since `reconnect_attempt`, `reconnect_error`, `reconnect_failed` and `reconnect` fire
-    only on the Manager (4.8.4: `build/esm/manager.js:324, 333, 341, 365` in
+    only on the Manager (4.8.4: `build/esm/manager.js` in
     `relay-api/node_modules/socket.io-client`).
   - **Accept:** T0-14; X-TEST-01 (infrastructure).
   - **Tests:** `src/__tests__/harness.test.tsx` — `ok()` through the real base query; nuqs params
@@ -1210,10 +1211,10 @@ ModalProvider › SessionGate › RealtimeProvider › children`, with `ModalRen
 
 - [x] **F1.12 · Generator templates follow the frozen shapes** · lane D · deps F1.2, F1.3, F1.4, F1.5, F1.11, F0.5 · W1d · owns `plop/**`, `plopfile.mjs` · runs while no generator runs
   - **Build:** `endpoint` gains an `infinite` kind and imports `API_ROUTES` with `HTTP_METHODS`
-    (fixing the missing import, `plopfile.mjs:33-38`); it keeps three positional args
+    (fixing the missing import, `plopfile.mjs`); it keeps three positional args
     `<entity> <name> <query|mutation|infinite>` (a mutation is always POST: every Relay mutation is);
     its `fix` covers only `api/<entity>.ts`, `model/use-<name>.ts` and `model/index.ts` (today the
-    whole entity folder, `plopfile.mjs:395, 417`, which would rewrite F3.2's files mid-edit);
+    whole entity folder, `plopfile.mjs`, which would rewrite F3.2's files mid-edit);
     `injectEndpoint` keeps matching the current anchors (`import { api } from '@/shared/api';`,
     `endpoints: () => ({`, `// plop:endpoint`, `// plop:hook`, `// plop:model`), adds its imports
     idempotently, and it and the model `modify` throw when their marker is missing;
@@ -1235,12 +1236,12 @@ get-probes infinite`; `npx plop endpoint zz-probe create-probe mutation </dev/nu
 
 - [x] **F1.13 · Correct `docs/relay/`** · lane D · deps F0.6a · W1a · lead-owned (a doc agent drafts; its write set is `docs/relay/*.md`; the lead checks every citation)
   - **Files:** `docs/relay/{README,api,domain,integration,screens}.md`.
-  - **Build:** apply AD1–AD8 and DC12–DC15 (the in-doc fixes); update the stamp at
-    `docs/relay/api.md:4` from F0.6a (the API checkout is `feature/auto-deploy` at `bcfd4ef`, the merge of `feature/deployment`, no
+  - **Build:** apply AD1–AD8 and DC12–DC15 (the in-doc fixes); update the stamp at the top of
+    `docs/relay/api.md` from F0.6a (the API checkout is `feature/auto-deploy` at `bcfd4ef`, the merge of `feature/deployment`, no
     `src/` change since `3b0a7de` when this plan was written); add `SERVICE_UNAVAILABLE` to api.md
     §9; record L6/L7/L8 in integration.md §1 and "reactions return tags" in §2; correct the
-    deployment facts ([below](#deployment-facts)) in `docs/relay/README.md:77` and integration.md §5
-    (`:289-299`, the example `NEXT_PUBLIC_API_URL` included); fold in, before G1, any discrepancy
+    deployment facts ([below](#deployment-facts)) in `docs/relay/README.md` § Run both locally and `integration.md` § Deployment
+    (the example `NEXT_PUBLIC_API_URL` included); fold in, before G1, any discrepancy
     F0.6 finds later (on PR05's branch while it is unmerged). Task 0 boxes are not ticked here: each
     is ticked by the commit of the task that delivers it ([Commit rules](#commit-rules)).
   - **Accept:** X-PROC-04; the user notes for AD1–AD8 and the deployment facts.
@@ -1257,7 +1258,7 @@ get-probes infinite`; `npx plop endpoint zz-probe create-probe mutation </dev/nu
 - [x] **Demo — live contract probe:** the F0.6 samples parse through the frozen types (a throwaway
       `satisfies` check); `/docs/openapi.json` paths (`{id}` normalised) equal `API_ROUTES` minus
       `ADMIN`, `SOCKET.NAMESPACE` and `DOCS`, and `ADMIN` matches
-      `relay-api/src/api-keys/admin-api-keys.controller.ts:21-31`; any difference followed the
+      `relay-api/src/api-keys/admin-api-keys.controller.ts`; any difference followed the
       discrepancy protocol before G1 closes. If the user can't start the stack, they may waive this
       item for G1 (U18): the lead checks the frozen types against the relay-api DTO source instead,
       logs the waiver (R18), and runs the probe at G2, a mismatch becoming a CCR
@@ -1277,8 +1278,8 @@ demo is its first live check, and a mismatch there becomes a CCR.
 
 **Goal:** register, sign in, stay signed in across reloads and tabs, sign out of every device, inside
 a signed-in layout with navigation and a user menu. Every later demo starts here.
-**Refs:** [`integration.md` §1](relay/integration.md#1-session), `docs/relay/screens.md:32-42,
-142-146`, `docs/specs/session.md` · SESSION-02..07, 09, 13–16, 18, 21 · AUTH-01..12 · SHELL-01..05,
+**Refs:** [`integration.md` §1](relay/integration.md#1-session), `docs/relay/screens.md` § Sign in, § Account,
+`docs/specs/session.md` · SESSION-02..07, 09, 13–16, 18, 21 · AUTH-01..12 · SHELL-01..05,
 07 · PDOC-01, 02, 03 (shell)
 **Lanes:** A. W2: F2.1 ∥ F2.2 → W3: F2.3 ∥ F2.4 ∥ F2.5 ∥ F2.6 → W4: F2.7. Gate **G2**.
 
@@ -1424,7 +1425,7 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
 **Goal:** the jobs list and job details stay live over the socket, with cancel, retry, start over and
 the error report; the connection badge works. Every later screen reuses this cache contract.
 **Refs:** [`integration.md` §2](relay/integration.md#2-realtime), `docs/relay/domain.md` §2–§4,
-`docs/relay/screens.md:44-64`, `docs/specs/realtime.md` · RT-01..17 · JOBS-01..07 · JOB-01..20 ·
+`docs/relay/screens.md` § Jobs, § Job details, `docs/specs/realtime.md` · RT-01..17 · JOBS-01..07 · JOB-01..20 ·
 X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 **Lanes:** J and R. W2: F3.1 ∥ F3.2 → W3: F3.3 ∥ F3.5 ∥ F3.7 ∥ F3.8 → W4: F3.4 ∥ F3.6 ∥ F3.9. Gate
 **G3** after F3.4, F3.6, F3.9.
@@ -1442,7 +1443,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     dry run; `countDeadLetters(filter)` is a **query** that POSTs `{ ...filter, dryRun: true }` to
     `BULK_RETRY` (the generated GET switched by hand), provides no tags, `keepUnusedDataFor: 60`, so a
     remount or Strict Mode's second effect reuses the count instead of spending another of the
-    route's 10 calls a minute (`relay-api/src/jobs/api/jobs.controller.ts:107-109`);
+    route's 10 calls a minute (`relay-api/src/jobs/api/jobs.controller.ts`);
     `getErrorReport` lazy, `keepUnusedDataFor: 0`; params through `compactParams` (one
     status, one type, `limit`, `cursor`; `?from=start`; dates encoded `+` → `%2B`); each filter set
     is its own cache entry, so the cursor resets (AD4). Shaped hooks: `useJobs(filters, { limit })` →
@@ -1506,7 +1507,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 - [x] **F3.5 · Jobs table widget** · lane J · deps F3.1, F3.2 · W3 · parallel-safe
   - **Files:** `src/widgets/jobs-table/**` (`npx plop widget jobs-table`).
   - **Build:** props `filters`, `limit`, `showLoadMore`, `emptyState`; columns per
-    `docs/relay/screens.md:46-47` (relative time, absolute in a tooltip); row → `ROUTING_PATH.JOB_DETAILS(id)`;
+    `docs/relay/screens.md` § Jobs (relative time, absolute in a tooltip); row → `ROUTING_PATH.JOB_DETAILS(id)`;
     `LoadMoreButton`; `ErrorState`; skeleton rows; no total.
   - **Accept:** JOBS-02, 03; X-STATE-01 (list), X-TIME-01.
   - **Tests:** a page renders and Load more appends; empty → `emptyState`; 500 → the reference;
@@ -1545,7 +1546,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 - [x] **F3.9 · Job details page** · lane J · deps F3.2, F3.7, F3.8, F4.1 · W4 · parallel-safe
   - **Inputs:** F4.1's pipeline query hook from `@/entities/pipeline`, skipped when `pipelineId` is
     null or the job isn't a dead-lettered import (the job alone can't tell FAILED from
-    COMPLETED_WITH_ERRORS, `docs/relay/domain.md:234-236`).
+    COMPLETED_WITH_ERRORS, `docs/relay/domain.md` § Pipelines).
   - **Files:** `src/_pages/job-details/**`, `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`),
     `docs/pages/job-details.md`, `docs/specs/job-actions.md` (the JOB-19 warning and the
     pipeline-import Cancel rule).
@@ -1554,7 +1555,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
     Reference; AI cost and tokens only when non-zero, labelled an estimate, no model (U7); pipeline
     link; actions; a dead-lettered import of a FAILED pipeline passes the JOB-19 warning; no Cancel
     on an import with a `pipelineId` (U13: cancelling it before fan-out fails the whole pipeline,
-    `docs/relay/domain.md:236`).
+    `docs/relay/domain.md` § Pipelines).
   - **Accept:** JOB-01, 04, 05, 13, 14, 15, 17, 19; X-VAL-03; X-STATE-01..03; M5, M10.
   - **Tests:** invalid id → not found, no request; 404 copy; zero `modelUsage` hidden; failed-pipeline
     import → Retry warns; a RUNNING import with a `pipelineId` → no Cancel; an `applyJobEvent` patch
@@ -1582,7 +1583,7 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
 **Goal:** upload a CSV straight to S3, start a pipeline (or an import only), and watch Import →
 AI enrichment ∥ Images → Summary live, retrying failed batches and the summary step.
 **Refs:** [`integration.md` §3](relay/integration.md#3-uploading-a-csv), `docs/relay/domain.md`
-§5–§6, `docs/relay/screens.md:66-109` · IMPORT-01..20 · PIPE-01..16 · X-IDEM-01..04, X-BADGE-02 ·
+§5–§6, `docs/relay/screens.md` § New import, § Pipeline · IMPORT-01..20 · PIPE-01..16 · X-IDEM-01..04, X-BADGE-02 ·
 SPEC-03, SPEC-04 · PDOC-06, 07
 **Lanes:** P. W2: F4.1 ∥ F4.3 → W3: F4.2 ∥ F4.4 → W4: F4.5 ∥ F4.6 ∥ F4.7 → W5: F4.8 → F4.9.
 Gate **G4**.
@@ -1618,7 +1619,7 @@ Gate **G4**.
     creates the slice), `src/features/start-import/{index.ts,ui/**,model/**}` as generator output
     left untouched for F4.4 (exempt from review grep 4 here; F4.4 clears its `TODO(generated)`),
     `docs/specs/csv-import.md`, `docs/adr/0005-browser-upload-via-xhr.md`.
-  - **Build:** `lib/check-csv-file.ts` (`docs/relay/integration.md:247-252`); `lib/read-csv-preview.ts`
+  - **Build:** `lib/check-csv-file.ts` (`docs/relay/integration.md` § Uploading a CSV); `lib/read-csv-preview.ts`
     (first 64 KiB, 10 rows, standard quoting, no dependency); `lib/rename-header.ts` (optional,
     byte-counted header incl. BOM and line ending); `api/upload-to-presigned-post.ts` (XHR, fields
     first, `file` last, no headers, progress, `AbortSignal`, S3 XML `Code` parsed into a typed
@@ -1658,16 +1659,16 @@ Gate **G4**.
 
 - [x] **F4.6 · Pipeline stages widget and spec** · lane P · deps F4.1, F3.2, F3.8 · W4 · parallel-safe
   - **Files:** `src/widgets/pipeline-stages/**`, `docs/specs/pipeline.md`.
-  - **Build:** `lib/derive-pipeline-stages.ts(pipeline, importJob)` (`docs/relay/domain.md:241-259`;
+  - **Build:** `lib/derive-pipeline-stages.ts(pipeline, importJob)` (`docs/relay/domain.md` § Its stages;
     absent key → "Waiting for the import" or, after import success, "Nothing to do");
     `model/use-import-quiet.ts` → "Finishing import…" when the import is RUNNING with no progress
     change for `IMPORT_QUIET_MS` (R14); import stage holds `DownloadErrorReportButton` only (no
     Cancel: cancelling the import before fan-out fails the whole pipeline, U13, PIPE-13); a `compact`
     variant for the overview.
   - **Accept:** PIPE-02..05; OVER-01 (card reuse).
-  - **Tests:** a derivation table over `domain.md:241-259`, including COMPLETED_WITH_ERRORS with
+  - **Tests:** a derivation table over `domain.md` § Its stages, including COMPLETED_WITH_ERRORS with
     `failedBatches: 0` (status counts first outcomes, the summary counts batches not SUCCEEDED at
-    finalize: `relay-api/src/jobs/handlers/pipeline-finalize/pipeline-summary.ts:30-47, 89-98`); the
+    finalize: `relay-api/src/jobs/handlers/pipeline-finalize/pipeline-summary.ts`); the
     quiet timer; WHEN a RUNNING import stage renders THEN no Cancel button.
   - **Docs:** `pipeline.md` (SPEC-04): derivation, absent keys, final statuses, live behaviour, the
     workarounds and their limits, AI batches that flap RUNNING ↔ QUEUED (R15), worker kill (R16), a
@@ -1696,7 +1697,7 @@ Gate **G4**.
 /jobs?type=ai.enrich&limit=100` until past `createdAt`, at most 3 pages, summing matching
     `estimatedCostUsd` → `{ costUsd, complete }`; `complete` only when a page reaches an item with
     `createdAt` before the pipeline's, or `nextCursor` is null; incomplete → no figure (a partial sum
-    would be a made-up number, `docs/relay/README.md:87-89`); an estimate, hidden when zero. Notes
+    would be a made-up number, `docs/relay/README.md` § Rules that hold everywhere); an estimate, hidden when zero. Notes
     near Failed batches for PIPE-14, 15.
   - **Accept:** PIPE-01, 06, 07, 09..16; JOB-18 (copy); X-VAL-03; M2, M9, M10.
   - **Tests:** not found; the scan sends `deadLetteredFrom` and `limit=100`, filters by
@@ -1710,16 +1711,16 @@ Gate **G4**.
   - **Files:** `docs/demo.md`, `docs/demo/{catalog,fix}.csv`.
   - **Needs the user:** the **local** worker started with `LLM_PROVIDER=fake FAKE_LLM_DIRECTIVES=true`
     (the directive works only on the fake model, which also keeps the run off the real key)
-    (`relay-api/src/config/env.schema.ts:92-94` marks it test-only). The user sets it; the lead asks
+    (`relay-api/src/config/env.schema.ts` marks it test-only). The user sets it; the lead asks
     before the run and never edits `relay-api` or its `.env`.
   - **Build:** the three-minute script, run on that worker: `catalog.csv`
     (~100 products, U15 image links, **one** name containing `[llm:down]`); watch that AI batch go
     Retrying → Failed while the others finish, the pipeline end Completed with errors, Failed
     batches list it; import `fix.csv` (that row, name corrected) with **Import only**; Retry the
     batch → Done. _Why it works: the fake model fails any request holding a `[llm:down]` product
-    (`relay-api/src/enrichment/fake-llm.provider.ts:11, 72-77`, enabled at
-    `relay-api/src/enrichment/enrichment.module.ts:24`), and a retried batch re-reads the products by
-    sku (`relay-api/src/jobs/handlers/ai-enrich/ai-enrich.handler.ts:44-50`)._ Run it once before
+    (`relay-api/src/enrichment/fake-llm.provider.ts`, enabled at
+    `relay-api/src/enrichment/enrichment.module.ts`), and a retried batch re-reads the products by
+    sku (`relay-api/src/jobs/handlers/ai-enrich/ai-enrich.handler.ts`)._ Run it once before
     writing the script; if the run doesn't tell the story, stop and ask the user, and G4 closes
     without it.
   - **Accept:** demo value for G4 (no requirement ID). Returns a README line linking `docs/demo.md`;
@@ -1804,8 +1805,8 @@ the caps and the 10-a-minute bulk limit.
 
 **Goal:** the catalogue in sku order with images and enrichment states, live during imports, never
 paging through everything.
-**Refs:** `docs/relay/domain.md:261-282`, `docs/relay/api.md:580-626`,
-`docs/relay/integration.md:300-309`, `docs/relay/screens.md:124-131` · PROD-01..15 · PDOC-09
+**Refs:** `docs/relay/domain.md` § Products, `docs/relay/api.md` § Products,
+`docs/relay/integration.md` § Product images, `docs/relay/screens.md` § Products · PROD-01..15 · PDOC-09
 **Lanes:** C. W2: F6.1 → W3: F6.2 → W5: F6.3. Gate **G6**.
 
 ### Tasks
@@ -1827,7 +1828,7 @@ paging through everything.
     keeps the signed URL it holds while its path (URL minus query) is unchanged, **until it fails to
     load**: on error it marks it stale and calls `onExpired` once, then adopts the next `src` prop
     even with the same path (the API re-signs the same object key on every GET,
-    `relay-api/src/products/products.service.ts:338-347`) and resets the once-guard (R17);
+    `relay-api/src/products/products.service.ts`) and resets the once-guard (R17);
     `ImageStatus`, `EnrichmentStatus`, `CategoryBadge`, `TagChips`, `PriceLabel`.
   - **Accept:** PROD-02..09.
   - **Tests:** `src` kept when only the signature changes without an error, switched when the path
@@ -1860,7 +1861,7 @@ paging through everything.
 
 **Goal:** create one API key and see its secret once, revoke it, learn how to use it; see the account
 with "Sign out (all devices)".
-**Refs:** `docs/relay/domain.md:284-295`, `docs/relay/api.md:630-672`, `docs/relay/screens.md:133-151`
+**Refs:** `docs/relay/domain.md` § API keys and roles, `docs/relay/api.md` § API keys, `docs/relay/screens.md` § API keys, § Account
 · KEYS-01..11 · ACCT-01..04 · SPEC-06 · PDOC-10, 11
 **Lanes:** K. W2: F7.1 → W3: F7.2 → W4: F7.3 ∥ F7.4. Gate **G7**.
 
@@ -1917,7 +1918,7 @@ with "Sign out (all devices)".
 
 **Goal:** the home page from real data only: the current pipeline, recent activity, the failed count,
 quick actions.
-**Refs:** `docs/relay/screens.md:153-166`, `docs/relay/README.md:176-177` · OVER-01..07 · PDOC-03
+**Refs:** `docs/relay/screens.md` § Overview, `docs/relay/README.md` § Notes on the stack · OVER-01..07 · PDOC-03
 **Lanes:** O. W5. Gate **G8**.
 
 ### Tasks
@@ -1942,7 +1943,7 @@ quick actions.
 
 # F9 · Playground, import history, admin keys
 
-**Goal:** step 8's screens (`docs/relay/screens.md:168-177`). U17 and U17b (2026-12-04): the playground,
+**Goal:** step 8's screens (`docs/relay/screens.md` § Optional). U17 and U17b (2026-12-04): the playground,
 import history and admin API keys are all in scope. Each is
 independent; the core works without them.
 **Refs:** PLAY-01..03 · HIST-01..02 · ADMIN-01..05 · SPEC-08 · PDOC-12..14 · SHELL-04
@@ -1956,7 +1957,7 @@ below it ([Branch model](#branch-model)).
 - [x] **F9.1 · Playground** · lane X · deps G3 · W6 · parallel-safe
   - **Files:** `src/features/submit-test-job/**`, `src/_pages/playground/**`,
     `app/(dashboard)/playground/page.tsx`, `docs/pages/playground.md`.
-  - **Build:** MOCK and CHARGE forms with the API's ranges (`docs/relay/api.md:331-366`), one
+  - **Build:** MOCK and CHARGE forms with the API's ranges (`docs/relay/api.md` § `POST /jobs`), one
     `Idempotency-Key` per submit, link to the job, `deduplicated: true` highlighted, the shared-queue
     note.
   - **Accept:** PLAY-01..03; X-IDEM-01; X-VAL-02 (ranges).
@@ -2046,7 +2047,7 @@ clear list of what deploying needs.
     keeps `Host` or sends `X-Forwarded-Host`; no `Referrer-Policy: no-referrer`); Dockerfile or the
     host's build; CI env; an ADR for hosting. Tell the user: the live API's `CORS_ORIGINS` and the
     prod bucket's CORS must name the dashboard's origin (the deploy template leaves `CORS_ORIGINS`
-    empty, `relay-api/deploy/.env.example:20-22`; the live value can't be read from the repo);
+    empty, `relay-api/deploy/.env.example`; the live value can't be read from the repo);
     sign-ins share one address (M11).
   - **Before the deploy, in code:** the U4 fix needs the dashboard's side too. `postAuth`
     (`session-server/api/relay-auth.ts`) builds its headers from scratch and sends no client
@@ -2136,36 +2137,36 @@ the stack runs in gate order.
 
 Each was confirmed against `relay-api` source, read-only, on branch `feature/deployment` at
 `7f9c97f` (`git diff --stat 3b0a7de HEAD -- src` is empty, so nothing changed since the commit
-`docs/relay/api.md:4` names). The API wins. **F1.13** corrects `docs/relay/`; each row is a note for
+named at the top of `docs/relay/api.md`). The API wins. **F1.13** corrects `docs/relay/`; each row is a note for
 the user. New ones found later follow the [protocol](#when-the-api-disagrees-with-the-docs-mid-task)
 and are appended as AD9 and on.
 
-| #   | `docs/relay/` says                                                                       | The API does                                                                                                                                                       | Evidence (`relay-api/…`)                                                                                                                                                                                                     | Plan impact                                                                       |
-| --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| AD1 | A 429 lasts "until the window ends" (`api.md:197-197`)                                   | The request over the limit starts a block of a **full `ttl`**: up to an hour on register and `POST /api-keys`                                                      | `node_modules/@nestjs/throttler/dist/throttler.guard.js:93` (block defaults to `ttl`); `node_modules/@nestjs/throttler/dist/throttler.service.js:135-138`; the API's own comment `src/common/rate-limit/rate-limit.ts:40-46` | Minutes from 120 s (L25); never auto-retry (F2.5, F7.2)                           |
-| AD2 | `error.message` is "safe to show" (`api.md:78-105`)                                      | Only for domain errors. Framework errors carry raw text (e.g. Nest's "Cannot GET /x", parser messages)                                                             | `src/common/filters/domain-exception.filter.ts:75-83, 96-114`                                                                                                                                                                | Framework codes never echo the message (F1.1, F1.2, F3.2)                         |
-| AD3 | `/ready` answers without the envelope (`api.md:110-110`)                                 | Its 503 goes through the global filter, which ignores `@NoEnvelope`: `{ success: false, error: { code: 'SERVICE_UNAVAILABLE' } }`                                  | `src/health/health.controller.ts:32-41`; `src/common/filters/domain-exception.filter.ts:45-54`; `NoEnvelope` read only at `src/common/interceptors/response-envelope.interceptor.ts:29`                                      | `SERVICE_UNAVAILABLE` in the code list (F1.1); the dashboard never calls `/ready` |
-| AD4 | "A cursor the list didn't give is a 400" (`api.md:144`)                                  | Cursors are unsigned and only shape-checked: a cursor from the same list under other filters is accepted and pages from its position                               | `src/common/pagination/cursor.ts:14-20, 37-60`                                                                                                                                                                               | Filters key the infinite query, so a filter change resets the cursor (F3.1)       |
-| AD5 | Retry clears `error`, `result`, `progress`, `startedAt`, `finishedAt` (`api.md:424-428`) | It also clears `cancelRequested`, for single and bulk re-drive                                                                                                     | `src/jobs/engine/job-transition.service.ts:31-51` (`REDRIVE_RESET`), used at `:622-623, 641`                                                                                                                                 | Upsert from the answer (F3.1); fixtures (F1.9)                                    |
-| AD6 | Batches' "first event is when a worker starts them" (`integration.md:159-160`)           | A batch cancelled before its claim, or dead-lettered by the stranded-job sweep, fires CANCELLED or DEAD_LETTERED first                                             | `src/worker/jobs.processor.ts:95-100`; `src/jobs/api/jobs.service.ts:416-422`; `src/worker/stranded-job.sweeper.ts:190, 209-211`                                                                                             | None: an unknown job → `{Job,'LIST'}` covers it (F3.3)                            |
-| AD7 | Importing the same catalogue again "costs nothing" (`domain.md:34`)                      | Products whose enrichment or image is FAILED are batched again (and, with Claude configured, billed again)                                                         | `src/jobs/handlers/import-csv/import-csv.fan-out.ts:29-37`; `src/products/product-state.ts:48-61`; `src/jobs/handlers/ai-enrich/ai-enrich.handler.ts:46-50`                                                                  | Copy on new-import and products (F4.5, F6.3)                                      |
-| AD8 | The API's `/docs` is "always current" (`README.md:64-65`)                                | The route schemas are; the introduction is not: it says only register and login skip the Bearer (refresh does too), omits `details`, calls every list newest first | `src/docs/api-docs.ts:21, 40, 50`; acknowledged at `relay-api/docs/IMPLEMENTATION_PLAN.md:667-669`                                                                                                                           | Briefs trust `docs/relay/` and the source over the `/docs` intro                  |
+| #   | `docs/relay/` says                                                                                        | The API does                                                                                                                                                       | Evidence (`relay-api/…`)                                                                                                                                                                                    | Plan impact                                                                       |
+| --- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| AD1 | A 429 lasts "until the window ends" (`api.md` § Rate limits and 429)                                      | The request over the limit starts a block of a **full `ttl`**: up to an hour on register and `POST /api-keys`                                                      | `node_modules/@nestjs/throttler/dist/throttler.guard.js` (block defaults to `ttl`); `node_modules/@nestjs/throttler/dist/throttler.service.js`; the API's own comment `src/common/rate-limit/rate-limit.ts` | Minutes from 120 s (L25); never auto-retry (F2.5, F7.2)                           |
+| AD2 | `error.message` is "safe to show" (`api.md` § The envelope)                                               | Only for domain errors. Framework errors carry raw text (e.g. Nest's "Cannot GET /x", parser messages)                                                             | `src/common/filters/domain-exception.filter.ts`                                                                                                                                                             | Framework codes never echo the message (F1.1, F1.2, F3.2)                         |
+| AD3 | `/ready` answers without the envelope (`api.md` § The envelope)                                           | Its 503 goes through the global filter, which ignores `@NoEnvelope`: `{ success: false, error: { code: 'SERVICE_UNAVAILABLE' } }`                                  | `src/health/health.controller.ts`; `src/common/filters/domain-exception.filter.ts`; `NoEnvelope` read only at `src/common/interceptors/response-envelope.interceptor.ts`                                    | `SERVICE_UNAVAILABLE` in the code list (F1.1); the dashboard never calls `/ready` |
+| AD4 | "A cursor the list didn't give is a 400" (`api.md` § Lists)                                               | Cursors are unsigned and only shape-checked: a cursor from the same list under other filters is accepted and pages from its position                               | `src/common/pagination/cursor.ts`                                                                                                                                                                           | Filters key the infinite query, so a filter change resets the cursor (F3.1)       |
+| AD5 | Retry clears `error`, `result`, `progress`, `startedAt`, `finishedAt` (`api.md` § `POST /jobs/:id/retry`) | It also clears `cancelRequested`, for single and bulk re-drive                                                                                                     | `src/jobs/engine/job-transition.service.ts` (`REDRIVE_RESET`), used by both re-drive paths                                                                                                                  | Upsert from the answer (F3.1); fixtures (F1.9)                                    |
+| AD6 | Batches' "first event is when a worker starts them" (`integration.md` § Realtime)                         | A batch cancelled before its claim, or dead-lettered by the stranded-job sweep, fires CANCELLED or DEAD_LETTERED first                                             | `src/worker/jobs.processor.ts`; `src/jobs/api/jobs.service.ts`; `src/worker/stranded-job.sweeper.ts`                                                                                                        | None: an unknown job → `{Job,'LIST'}` covers it (F3.3)                            |
+| AD7 | Importing the same catalogue again "costs nothing" (`domain.md` § The product in one page)                | Products whose enrichment or image is FAILED are batched again (and, with Claude configured, billed again)                                                         | `src/jobs/handlers/import-csv/import-csv.fan-out.ts`; `src/products/product-state.ts`; `src/jobs/handlers/ai-enrich/ai-enrich.handler.ts`                                                                   | Copy on new-import and products (F4.5, F6.3)                                      |
+| AD8 | The API's `/docs` is "always current" (`README.md` § Run both locally)                                    | The route schemas are; the introduction is not: it says only register and login skip the Bearer (refresh does too), omits `details`, calls every list newest first | `src/docs/api-docs.ts`; acknowledged at `relay-api/docs/IMPLEMENTATION_PLAN.md`                                                                                                                             | Briefs trust `docs/relay/` and the source over the `/docs` intro                  |
 
 Checked and **not** a discrepancy (so not listed above): result fields per type, the bulk-retry
 filter rule, refresh's `INVALID_CREDENTIALS`, and logout leaving access tokens alive are all already
-in `api.md` (`:274-282`, `:407-408`, `:200`, `:212-213`); where `domain.md` or `screens.md` say less
+in `api.md` (§ Jobs, § `POST /jobs/retry`, § Sessions); where `domain.md` or `screens.md` say less
 or otherwise, it is a doc contradiction (DC12–DC15). Token lifetimes match the API's env defaults
-(`src/config/env.schema.ts:101-102`); the plan reads `exp` anyway (SESSION-13).
+(`src/config/env.schema.ts`); the plan reads `exp` anyway (SESSION-13).
 
 ### Deployment facts
 
 Not a contract difference, so not an AD row, but `docs/relay/` is out of date and the user is told.
 The checked commit `7f9c97f` is "Deploy to relay-jobs.duckdns.org…" (`git -C ../relay-api log`):
 the API is live at `https://relay-jobs.duckdns.org` with `/docs` served
-(`relay-api/README.md:183-184`), while `docs/relay/README.md:77` and `integration.md:317-327` still
+(`relay-api/README.md`), while `docs/relay/README.md` § Run both locally and `integration.md` § Deployment still
 say the DuckDNS name "isn't chosen yet". F1.13 corrects both (the example `NEXT_PUBLIC_API_URL`
 included); U3 and R9 now cover only where the dashboard is hosted; F10.4 starts from that URL. The
-deploy template leaves `CORS_ORIGINS` empty (`relay-api/deploy/.env.example:20-22`), but the live
+deploy template leaves `CORS_ORIGINS` empty (`relay-api/deploy/.env.example`), but the live
 value isn't in the repo, so the docs mustn't claim it is empty: they say it must name the
 dashboard's origin.
 
@@ -2175,27 +2176,27 @@ dashboard's origin.
 
 Between files inside this repo. F1.11 and F1.13 write the resolution down.
 
-| #    | Contradiction                                                                                                                                                | Resolution                                                                                                 |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| DC1  | Query errors toast (`docs/PATTERNS.md:93-94`) vs open (`docs/relay/README.md:143-144`) with an in-page not-found (`domain.md:339`)                           | Inline `ErrorState`; toasts for mutations (U2, F1.11)                                                      |
-| DC2  | Jobs rows patched in place (`screens.md:50`) vs only when the status didn't change (`integration.md:219-221`)                                                | integration.md (F3.3)                                                                                      |
-| DC3  | Products refetch on import/image/AI success (`screens.md:129`) vs any SUCCEEDED but MOCK/CHARGE (`integration.md:228-230`)                                   | integration.md (F6.1)                                                                                      |
-| DC4  | Signed-out broadcast optional (`integration.md:99-100`) vs required (`:115-116`)                                                                             | Required; token broadcast not built (L8)                                                                   |
-| DC5  | Idempotency-Key on "every request that starts work" (`docs/relay/README.md:96-97`) vs two routes (`api.md:154`)                                              | api.md                                                                                                     |
-| DC6  | `PIPELINE_NOT_FOUND` copy says "job" (`domain.md:339`)                                                                                                       | Pipeline wording (U9c)                                                                                     |
-| DC7  | Connection badge in step 1 (`screens.md:21`), socket in step 2 (`:22`)                                                                                       | Built in F2.6 on the status slice, silent while idle; live in F3.4                                         |
-| DC8  | Tab counts per `errorCode` once on open vs URL filters (`screens.md:113-118`)                                                                                | Per reason, labelled, plus "Refresh counts" (U12)                                                          |
-| DC9  | Refetch on final (`integration.md:222`) vs no per-job GETs (`:199-200, 209-210`)                                                                             | `{Job,id}`: only a mounted `getJob` refetches (L13)                                                        |
-| DC10 | Retry any dead letter (`domain.md:70-76`) vs a FAILED pipeline's import starts no batches (`screens.md:92-94`)                                               | Retry warns, the page offers a new import (U13)                                                            |
-| DC11 | Handler success bare (`integration.md:44, 76`), error bodies unspecified                                                                                     | Bare success; Relay envelope for errors (L6)                                                               |
-| DC12 | "Show Cancel when…" omits `effectCommitted` (`domain.md:131-132`) though `:133` says such a CHARGE can't be cancelled                                        | `canCancel` adds `!effectCommitted` (F1.4)                                                                 |
-| DC13 | Results per type (`domain.md:184-184`) list fewer fields than `api.md:318-322`                                                                               | Types and UI follow api.md (F1.4, F3.2)                                                                    |
-| DC14 | "Retry all … with the current filters" (`domain.md:156-156`) vs at least one filter required (`api.md:451-452`)                                              | Send the current filters (`type`, `from`) with the tab's `errorCode` and the fixed `deadLetteredTo` (F5.1) |
-| DC15 | "Signs out every device" (`integration.md:126`, `screens.md:147`) vs access tokens and sockets live until `exp` (`api.md:250-253`, `integration.md:155-156`) | Copy: other devices are signed out within 15 minutes (F2.6, F7.4)                                          |
-| DC16 | Generators "land lint-clean" (`.claude/skills/fsd/SKILL.md:74`) vs `fix` only at `plopfile.mjs:280, 417, 456`                                                | F0.2 corrects the skill; F1.12 adds `fix` everywhere                                                       |
-| DC17 | Nested feature example (`docs/PATTERNS.md:339-342`) vs flat slices enforced (`eslint.config.mjs:134`)                                                        | Flat names (F1.11)                                                                                         |
-| DC18 | Entity mutation hook toasts and returns `undefined` (`docs/PATTERNS.md:146-167`) vs the form hook catching (`:549-558`)                                      | `Result<T>` + `handledCodes` (L2)                                                                          |
-| DC19 | Stub the network with `cy.intercept` (`.claude/agents/test-writer.md:79`) vs e2e against the real API                                                        | `cy.intercept` only to force rare failures (F1.11, F10.1)                                                  |
+| #    | Contradiction                                                                                                                                                                  | Resolution                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| DC1  | Query errors toast (`docs/PATTERNS.md` § Entity Model Hooks) vs open (`docs/relay/README.md` § Task 0) with an in-page not-found (`domain.md` § What to tell the user)         | Inline `ErrorState`; toasts for mutations (U2, F1.11)                                                      |
+| DC2  | Jobs rows patched in place (`screens.md` § Jobs) vs only when the status didn't change (`integration.md` § Realtime)                                                           | integration.md (F3.3)                                                                                      |
+| DC3  | Products refetch on import/image/AI success (`screens.md` § Products) vs any SUCCEEDED but MOCK/CHARGE (`integration.md` § Realtime)                                           | integration.md (F6.1)                                                                                      |
+| DC4  | Signed-out broadcast optional (`integration.md` § Session) vs required (same section)                                                                                          | Required; token broadcast not built (L8)                                                                   |
+| DC5  | Idempotency-Key on "every request that starts work" (`docs/relay/README.md` § Rules that hold everywhere) vs two routes (`api.md` § `Idempotency-Key`)                         | api.md                                                                                                     |
+| DC6  | `PIPELINE_NOT_FOUND` copy says "job" (`domain.md` § What to tell the user)                                                                                                     | Pipeline wording (U9c)                                                                                     |
+| DC7  | Connection badge in step 1 (`screens.md` § Build order), socket in step 2 (same section)                                                                                       | Built in F2.6 on the status slice, silent while idle; live in F3.4                                         |
+| DC8  | Tab counts per `errorCode` once on open vs URL filters (`screens.md` § Failed jobs)                                                                                            | Per reason, labelled, plus "Refresh counts" (U12)                                                          |
+| DC9  | Refetch on final (`integration.md` § Realtime) vs no per-job GETs (same section)                                                                                               | `{Job,id}`: only a mounted `getJob` refetches (L13)                                                        |
+| DC10 | Retry any dead letter (`domain.md` § Statuses) vs a FAILED pipeline's import starts no batches (`screens.md` § Pipeline)                                                       | Retry warns, the page offers a new import (U13)                                                            |
+| DC11 | Handler success bare (`integration.md` § Session), error bodies unspecified                                                                                                    | Bare success; Relay envelope for errors (L6)                                                               |
+| DC12 | "Show Cancel when…" omits `effectCommitted` (`domain.md` § Cancelling) though the same section says such a CHARGE can't be cancelled                                           | `canCancel` adds `!effectCommitted` (F1.4)                                                                 |
+| DC13 | Results per type (`domain.md` § Job types) list fewer fields than `api.md` § Jobs                                                                                              | Types and UI follow api.md (F1.4, F3.2)                                                                    |
+| DC14 | "Retry all … with the current filters" (`domain.md` § Retrying a failed job) vs at least one filter required (`api.md` § `POST /jobs/retry`)                                   | Send the current filters (`type`, `from`) with the tab's `errorCode` and the fixed `deadLetteredTo` (F5.1) |
+| DC15 | "Signs out every device" (`integration.md` § Session, `screens.md` § Account) vs access tokens and sockets live until `exp` (`api.md` § Sessions, `integration.md` § Realtime) | Copy: other devices are signed out within 15 minutes (F2.6, F7.4)                                          |
+| DC16 | Generators "land lint-clean" (`.claude/skills/fsd/SKILL.md` § Running non-interactively) vs `fix` only at `plopfile.mjs`                                                       | F0.2 corrects the skill; F1.12 adds `fix` everywhere                                                       |
+| DC17 | Nested feature example (`docs/PATTERNS.md` § Mappers) vs flat slices enforced (`eslint.config.mjs`)                                                                            | Flat names (F1.11)                                                                                         |
+| DC18 | Entity mutation hook toasts and returns `undefined` (`docs/PATTERNS.md` § Entity Model Hooks) vs the form hook catching (§ Forms)                                              | `Result<T>` + `handledCodes` (L2)                                                                          |
+| DC19 | Stub the network with `cy.intercept` (`.claude/agents/test-writer.md` (intro)) vs e2e against the real API                                                                     | `cy.intercept` only to force rare failures (F1.11, F10.1)                                                  |
 
 ---
 
@@ -2206,10 +2207,10 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 
 | #    | Decision                                                                                                                                                                                                                                                  | Recommended default, or the answer                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Needed by              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| U1   | Brand and status colours (`docs/relay/README.md:150-153`)                                                                                                                                                                                                 | **Answered 2026-12-04:** replace the template's brand (another product's copper) with a palette suited to an ops dashboard, recommended in F1.3: zinc base, violet accent, seven status tones at WCAG AA in both themes. The user may change it later, so every colour stays a `globals.css` token                                                                                                                                                                                            | F1.3                   |
-| U2   | How a failed query shows (`docs/relay/README.md:143-144`)                                                                                                                                                                                                 | Inline `ErrorState` with Reference and Retry; toasts for mutations only                                                                                                                                                                                                                                                                                                                                                                                                                       | F1.11                  |
+| U1   | Brand and status colours (`docs/relay/README.md` § Task 0)                                                                                                                                                                                                | **Answered 2026-12-04:** replace the template's brand (another product's copper) with a palette suited to an ops dashboard, recommended in F1.3: zinc base, violet accent, seven status tones at WCAG AA in both themes. The user may change it later, so every colour stays a `globals.css` token                                                                                                                                                                                            | F1.3                   |
+| U2   | How a failed query shows (`docs/relay/README.md` § Task 0)                                                                                                                                                                                                | Inline `ErrorState` with Reference and Retry; toasts for mutations only                                                                                                                                                                                                                                                                                                                                                                                                                       | F1.11                  |
 | U3   | Where the dashboard is hosted (the API is live at `https://relay-jobs.duckdns.org`: [Deployment facts](#deployment-facts))                                                                                                                                | Local only for now; F10.4 parked                                                                                                                                                                                                                                                                                                                                                                                                                                                              | F10.4                  |
-| U4   | Sign-in path once deployed (`relay-api/docs/IMPLEMENTATION_PLAN.md:684-687`, M11)                                                                                                                                                                         | Keep the Next handlers; accept shared limits (10 sign-ins, 60 refreshes a minute for everyone) until the API trusts the dashboard's `X-Forwarded-For`. Deliberate abuse is accepted too: a script that forges `Origin` can spend the shared budget and lock every user out of sign-in and renewal. F10.4 closes it before any deploy: relay-api's Caddy trusting the dashboard server's `X-Forwarded-For` and its `TRUST_PROXY` listing that server, or a per-client limit at a trusted edge. | F10.4                  |
+| U4   | Sign-in path once deployed (`relay-api/docs/IMPLEMENTATION_PLAN.md`, M11)                                                                                                                                                                                 | Keep the Next handlers; accept shared limits (10 sign-ins, 60 refreshes a minute for everyone) until the API trusts the dashboard's `X-Forwarded-For`. Deliberate abuse is accepted too: a script that forges `Origin` can spend the shared budget and lock every user out of sign-in and renewal. F10.4 closes it before any deploy: relay-api's Caddy trusting the dashboard server's `X-Forwarded-For` and its `TRUST_PROXY` listing that server, or a per-client limit at a trusted edge. | F10.4                  |
 | U5   | Wait for API additions (`GET /pipelines`, `pipelineId` filter, `/auth/me`, event `type`/`pipelineId`) or ship workarounds                                                                                                                                 | Ship the documented workarounds, each behind one function with `TODO(M#)`                                                                                                                                                                                                                                                                                                                                                                                                                     | F4.2, F4.8             |
 | U6   | Dev and e2e accounts under the shared `::1` limits                                                                                                                                                                                                        | One pre-registered account; sign in once per spec; `RATE_LIMITS=false` locally only if you choose                                                                                                                                                                                                                                                                                                                                                                                             | G2, F10.1              |
 | U7   | Name the AI model in the UI?                                                                                                                                                                                                                              | Never; "estimate" only (the API can't say which model answered)                                                                                                                                                                                                                                                                                                                                                                                                                               | F3.9                   |
@@ -2221,7 +2222,7 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 | U13  | Retrying a FAILED pipeline's import; a pipeline "stop" by cancelling its import job                                                                                                                                                                       | Retry warns and points to a new import; no stop button, so no Cancel on a pipeline's import (job details, pipeline page)                                                                                                                                                                                                                                                                                                                                                                      | F3.7, F3.9, F4.6, F4.8 |
 | U14  | Commits and pull requests during the build                                                                                                                                                                                                                | **Answered 2026-12-04:** agents commit on PR branches, never on `main`, with no AI attribution anywhere; one PR per logical part of the system ([PR map](#pr-map)), each reviewed by the user. The lead pushes and opens PRs without asking; only the user merges (U19)                                                                                                                                                                                                                       | F0.1 (PR01)            |
 | U15  | Image links in the sample CSV                                                                                                                                                                                                                             | Direct public file links that answer `200 image/*` without a redirect; you approve the list the lead proposes at F0.1. **Answered 2026-12-04:** approved; 12 checked Unsplash links in the lead's notes                                                                                                                                                                                                                                                                                       | F0.1, F4.5             |
-| U16  | Demo kit: run the **local** worker with `FAKE_LLM_DIRECTIVES=true` (a test-only switch, `relay-api/src/config/env.schema.ts:92-94`) to show a failed AI batch and its recovery                                                                            | **Answered 2026-12-04: yes.** F4.9 is in scope; the user runs the local worker with the flag; the dashboard never edits `relay-api` or its `.env`                                                                                                                                                                                                                                                                                                                                             | F4.9                   |
+| U16  | Demo kit: run the **local** worker with `FAKE_LLM_DIRECTIVES=true` (a test-only switch, `relay-api/src/config/env.schema.ts`) to show a failed AI batch and its recovery                                                                                  | **Answered 2026-12-04: yes.** F4.9 is in scope; the user runs the local worker with the flag; the dashboard never edits `relay-api` or its `.env`                                                                                                                                                                                                                                                                                                                                             | F4.9                   |
 | U17  | Which optional screens (step 8) to build                                                                                                                                                                                                                  | **Answered 2026-12-04:** the playground (F9.1) and import history (F9.2); admin keys too (U17b)                                                                                                                                                                                                                                                                                                                                                                                               | F9                     |
 | U17b | Admin API keys (F9.3)? Not the keys a seller pastes into their own server to drive Relay (that is the API keys screen, F7, in scope), but an `ADMIN`-role operator page that lists every account's keys and revokes them in bulk (`docs/relay/api.md` §8) | **Answered 2026-12-04:** build it (F9.3)                                                                                                                                                                                                                                                                                                                                                                                                                                                      | F9.3 (W6)              |
 | U18  | Start the relay-api stack at F0.1 (`CORS_ORIGINS` with `http://localhost:3001`, S3 configured), or waive G1's live contract probe                                                                                                                         | Start it at F0.1 so F0.6 runs beside F0.2–F0.5; waive only if it can't run, and the probe moves to G2 (R18)                                                                                                                                                                                                                                                                                                                                                                                   | F0.1, G1               |
@@ -2239,11 +2240,11 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 | L3  | Cursor lists use `build.infiniteQuery`, no `maxPages` at first (subject to S1)                                           | Filters key the cache (AD4); ADR 0004                                                                                                                                                   |
 | L4  | `NEXT_PUBLIC_API_URL` is required                                                                                        | A relative URL can't reach another origin                                                                                                                                               |
 | L5  | Build `proxy.ts`, a cookie-absent redirect only                                                                          | No flash of the dashboard; never refreshes (SESSION-15)                                                                                                                                 |
-| L6  | Handlers answer success bare `{ accessToken, user }`; errors as Relay envelopes                                          | Matches `integration.md:44`; one error parser everywhere (DC11)                                                                                                                         |
+| L6  | Handlers answer success bare `{ accessToken, user }`; errors as Relay envelopes                                          | Matches `integration.md` § Session; one error parser everywhere (DC11)                                                                                                                  |
 | L7  | Logout runs inside the `relay-refresh` lock                                                                              | A refresh mid-logout would mint a token after revocation                                                                                                                                |
 | L8  | Only `signed-out` is broadcast (SESSION-09's optional token broadcast is not built)                                      | Smaller surface; each tab refreshes under the lock anyway                                                                                                                               |
 | L9  | Without `navigator.locks`: a per-tab promise and queue (sign-out and refresh wait for each other) and a console warning  | Dev over a LAN IP must still work (SESSION-19)                                                                                                                                          |
-| L10 | The shell is documented in `overview.md`                                                                                 | `docs/pages/README.md:24` puts route-less screens in a host doc                                                                                                                         |
+| L10 | The shell is documented in `overview.md`                                                                                 | `docs/pages/README.md` § Writing a page doc puts route-less screens in a host doc                                                                                                       |
 | L11 | Redux slices by hand; `useSelector` with each slice's selectors below `app`; no `redux-slice` generator                  | The generator writes into `features/` and needs `app` types                                                                                                                             |
 | L12 | `SESSION_ROUTES` beside `API_ROUTES`                                                                                     | Same-origin paths don't mix with API paths                                                                                                                                              |
 | L13 | Refetch on final through `{Job,id}`                                                                                      | Only a mounted details query refetches (DC9)                                                                                                                                            |
@@ -2254,7 +2255,7 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 | L18 | Drop `NEXT_PUBLIC_MEDIA_HOST` and `remotePatterns`; plain `<img>`                                                        | Signed S3 links change on every fetch (PROD-08)                                                                                                                                         |
 | L19 | Realtime code in `shared/api/realtime`; reactions return tags; the provider owns the batcher                             | One batcher, pure testable reactions                                                                                                                                                    |
 | L20 | No `dead-letter` or `user` entity                                                                                        | A dead letter is a `Job`; the viewer is the only user                                                                                                                                   |
-| L21 | Widgets only for blocks with two users: app-shell, jobs-table, pipeline-stages, dead-letters-table                       | Pages First (`docs/STRUCTURE.md:46`)                                                                                                                                                    |
+| L21 | Widgets only for blocks with two users: app-shell, jobs-table, pipeline-stages, dead-letters-table                       | Pages First (`docs/STRUCTURE.md` § Slices)                                                                                                                                              |
 | L22 | A `beforeunload` warning while uploading or submitting                                                                   | IMPORT-18 asks the plan to decide                                                                                                                                                       |
 | L23 | `realtime.md` (SPEC-07) is written, as a contract                                                                        | Four lanes code against it                                                                                                                                                              |
 | L24 | The admin bulk revoke is a section of `api-keys.md` (SPEC-08)                                                            | Same domain, one file                                                                                                                                                                   |
@@ -2270,8 +2271,8 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 # Missing from the API
 
 From [`screens.md` → Missing from the API](relay/screens.md#missing-from-the-api)
-(`docs/relay/screens.md:181-197`). Each workaround sits behind one function so it can be swapped
-when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md:677-683`).
+(`docs/relay/screens.md` § Missing from the API). Each workaround sits behind one function so it can be swapped
+when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md`).
 
 | #   | Missing                                                   | Workaround                                                                                                                    | Task             |
 | --- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------- |
@@ -2299,21 +2300,21 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md:677-683`
 
 | #   | Risk                                                                                                                                                                    | Mitigation                                                                                                                                 | Where                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
-| R1  | The API's `CORS_ORIGINS` doesn't allow `:3001` (its `.env.example:36` names `:3000`)                                                                                    | Preflight at F0.6 and every gate; ask the user to set it                                                                                   | F0.6                   |
+| R1  | The API's `CORS_ORIGINS` doesn't allow `:3001` (its `.env.example` names `:3000`)                                                                                       | Preflight at F0.6 and every gate; ask the user to set it                                                                                   | F0.6                   |
 | R2  | The S3 bucket's CORS rule doesn't allow `:3001`                                                                                                                         | Checked at F0.6; build the upload anyway; tell the user (IMPORT-20)                                                                        | F0.6, G4               |
 | R3  | Shared `::1` limits: 5 registrations an hour, 10 sign-ins a minute for the machine                                                                                      | One demo account; sign in once per spec; `RATE_LIMITS=false` optional                                                                      | G2, F10.1              |
 | R4  | Single-use refresh tokens vs Strict Mode double effects, `cy.session`, racing tabs                                                                                      | Web Lock, a module-level start-up guard, no `cy.session`                                                                                   | F1.7, F2.3, F10.1      |
 | R5  | Rate budget: socket storms × infinite queries refetching every loaded page                                                                                              | The batcher; LIST only on status change; L26 window for jobs and products; burst tests; `maxPages` by CCR                                  | F1.8, F3.3, F3.4, F6.1 |
 | R6  | Parallel agents in one working tree                                                                                                                                     | One worktree per PR; within one, write sets, scoped checks, quiet gates, the review gate                                                   | all                    |
-| R7  | ESLint boundaries reject `@x` between entities (`eslint.config.mjs:124`)                                                                                                | Probe at F0.1; config fix at F0.2                                                                                                          | F0.1, F0.2             |
+| R7  | ESLint boundaries reject `@x` between entities (`eslint.config.mjs`)                                                                                                    | Probe at F0.1; config fix at F0.2                                                                                                          | F0.1, F0.2             |
 | R8  | RTK 2.12 infinite-query utilities unproven                                                                                                                              | Spike S1 before the freeze; fallback hand-accumulated cursors (ADR 0004)                                                                   | F0.5                   |
 | R9  | Deployment facts unknown (where the dashboard is hosted, HTTPS, the live `CORS_ORIGINS`, bucket CORS)                                                                   | F10.4 parked; U3, U4                                                                                                                       | F10.4                  |
-| R10 | The API changes during the build (emails lower-cased, event fields, billing, deploy fixes)                                                                              | Workarounds behind one function; unknown codes get generic copy + Reference; re-check the `api.md:4` stamp at gates                        | all gates              |
+| R10 | The API changes during the build (emails lower-cased, event fields, billing, deploy fixes)                                                                              | Workarounds behind one function; unknown codes get generic copy + Reference; re-check the `api.md` (intro) stamp at gates                  | all gates              |
 | R11 | Status colours lack contrast in dark mode                                                                                                                               | Every pair in the recommended palette clears AA at planning; F1.3's contrast test; fixes change lightness only; F10.2                      | F1.3, F10.2            |
 | R12 | jsdom limits (layout, XHR progress, locks, BroadcastChannel)                                                                                                            | Spike S2; polyfills; pure-function tests; real flows in demos and e2e                                                                      | F0.5, F1.9             |
 | R13 | Next 16 changes: `proxy.ts`, `params` as a Promise                                                                                                                      | Spike S3; F2.1 and F3.9 handle them with tests                                                                                             | F0.5, F2.1, F3.9       |
 | R14 | An import is silent after its last batch while it writes the report and fans out                                                                                        | "Finishing import…"                                                                                                                        | F4.6                   |
-| R15 | AI batches flap RUNNING ↔ QUEUED with `attempts` going down when the model is busy                                                                                      | Calm badge; pipeline.md explains it (`relay-api/src/jobs/engine/job-transition.service.ts:388-399`)                                        | F4.6                   |
+| R15 | AI batches flap RUNNING ↔ QUEUED with `attempts` going down when the model is busy                                                                                      | Calm badge; pipeline.md explains it (`relay-api/src/jobs/engine/job-transition.service.ts`)                                                | F4.6                   |
 | R16 | A killed worker leaves jobs RUNNING ~30 s, then `attempts + 1`                                                                                                          | No "stuck" UI; the G4 demo rehearses it                                                                                                    | G4                     |
 | R17 | Signed image links may expire early once deployed                                                                                                                       | On an image error, adopt the re-signed URL; one list refetch per burst of errors                                                           | F6.2, F6.3             |
 | R18 | G1 closes on the stack waiver, without the live contract probe                                                                                                          | Frozen types checked against the relay-api DTO source; the probe runs at G2; a mismatch is a CCR                                           | G1, G2                 |
@@ -2324,7 +2325,7 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md:677-683`
 # Out of scope
 
 - Billing: `/pricing`, `/settings/billing`, plans, spend limits (PI has no spec; U8).
-- Statistics, charts, a chart library (`docs/relay/README.md:176-177`; M3).
+- Statistics, charts, a chart library (`docs/relay/README.md` § Notes on the stack; M3).
 - Password change or reset, email change, account deletion (M8).
 - Server-side product search, filters or sorting (M4); column mapping on the API.
 - Pipeline cancel, or a stop through the import job (M9; U13).
