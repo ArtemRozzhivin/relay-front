@@ -25,7 +25,7 @@ import {
 	PRODUCTS_TABLE_COLUMNS,
 } from '../config';
 import { areProductsProcessing, filterProducts } from '../lib';
-import { useRefetchOnExpiry } from '../model';
+import { useOpenProduct, useRefetchOnExpiry } from '../model';
 import { ProductDetailsModal } from './product-details-modal';
 import { NoMatchingProducts, NoProductsYet } from './products-empty-state';
 import { ProductsFilter } from './products-filter';
@@ -55,14 +55,13 @@ export function ProductsPage(): JSX.Element {
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const [query, setQuery] = useState('');
 	const appliedQuery = useDeferredValue(query);
-	const [openId, setOpenId] = useState<string | null>(null);
 
 	const shown = useMemo(
 		() => filterProducts(products, appliedQuery),
 		[products, appliedQuery],
 	);
 	const isFiltering = appliedQuery.trim() !== '';
-	const opened = products.find((product) => product.id === openId) ?? null;
+	const { opened, open, close } = useOpenProduct(products);
 
 	const renderList = (): JSX.Element => {
 		if (isLoading) {
@@ -104,7 +103,7 @@ export function ProductsPage(): JSX.Element {
 					<ProductsTable
 						products={shown}
 						processing={processing}
-						onOpen={setOpenId}
+						onOpen={open}
 						onExpired={onExpired}
 					/>
 				)}
@@ -145,7 +144,7 @@ export function ProductsPage(): JSX.Element {
 					product={opened}
 					processing={processing}
 					onExpired={onExpired}
-					onClose={() => setOpenId(null)}
+					onClose={close}
 				/>
 			)}
 		</main>

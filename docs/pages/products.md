@@ -199,5 +199,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
   - An image that never loads (its stored file gone) fails again after each refetch, so each
     refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.
   - The dialog looks its product up by id in the loaded rows on every render, so it follows live
-    refetches and stays open while the filter hides its row.
+    refetches and stays open while the filter hides its row. When a refetch pushes it off the
+    loaded pages (an import adds SKUs that sort before it), it stays open with its last copy
+    (`model/use-open-product.ts`); closing it forgets the id, so **Load more** never reopens it.
   - Never render `imageUrl`: the seller's raw link (PROD-07). Every `<img>` uses `image.*`.

@@ -272,6 +272,46 @@ describe('ProductsPage', () => {
 		expect(dialog.innerHTML).not.toContain(opened.imageUrl);
 	});
 
+	it('WHEN a refetch pushes the open product onto the next page THEN its dialog stays open, and once closed Load more does not open it again', async () => {
+		const first = product({ sku: 'A-002', name: 'Stoneware mug' });
+		const opened = product({ sku: 'B-001', name: 'Desk lamp' });
+		const imported = product({ sku: 'A-001', name: 'Glass cup' });
+		let isImported = false;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
+				if (!isImported) return ok(page([first, opened], 'cursor-2'));
+				return new URL(request.url).searchParams.has('cursor')
+					? ok(page([opened]))
+					: ok(page([imported, first], 'cursor-2'));
+			}),
+		);
+		const { user, store } = renderPage();
+		await table();
+		await user.click(screen.getByRole('button', { name: 'Desk lamp' }));
+		await screen.findByRole('dialog', { name: 'Desk lamp' });
+
+		isImported = true;
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
+
+		expect(await screen.findByText('Glass cup')).toBeInTheDocument();
+		expect(
+			screen.getByRole('dialog', { name: 'Desk lamp' }),
+		).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(3));
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
 	it('WHEN a row is clicked outside its buttons THEN its dialog opens too', async () => {
 		serveProducts(() => ({ items: [product({ name: 'Desk lamp' })] }));
 		const { user } = renderPage();
