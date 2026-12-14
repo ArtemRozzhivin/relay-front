@@ -38,7 +38,7 @@ what matters most.
 | Postgres and Redis | `../relay-api` | `docker compose up -d`                                              |
 | The API            | `../relay-api` | `npm run start:dev` → `http://localhost:3000`, reference at `/docs` |
 | The worker         | `../relay-api` | `npm run start:worker:dev` — without it, jobs stay **Waiting**      |
-| The dashboard      | here           | `npm run dev` → **`http://localhost:3001`** (after Task 0)          |
+| The dashboard      | here           | `npm run dev` → **`http://localhost:3001`**                         |
 
 First-time setup of the API (database, `.env`, S3) is in `../relay-api/README.md`. Three settings
 tie the two together:
@@ -118,12 +118,12 @@ added to the API's `CORS_ORIGINS` and to the prod bucket's CORS rule:
 
 ## Task 0 — wire the template to Relay
 
-This repository started as a generic Next.js + FSD template, and several of its parts assume a
-different backend. Fix these first, as one change, before any feature. The docs in `docs/`
-(`PATTERNS.md`, `STRUCTURE.md`, `SCRIPTS.md`) already describe Relay's contract; the code, the fsd
-skill and the plop templates don't yet. Until they're fixed, **where
-`.claude/skills/fsd/SKILL.md`, the plop templates or the code disagree with this guide about the
-API, this guide is right.**
+**Done** (#7 and #9, merged 2026-12-06; F0 in `docs/IMPLEMENTATION_PLAN.md`). This repository
+started as a generic Next.js + FSD template whose parts assumed a different backend. Task 0 rewired
+them: the code, the fsd skill (`.claude/skills/fsd/SKILL.md`) and the plop templates now follow
+Relay's contract, as `docs/PATTERNS.md`, `STRUCTURE.md` and `SCRIPTS.md` describe it. The list
+stays as the record of what changed. If any of them disagrees with this guide about the API, the
+guide is right and the other is a bug.
 
 Blocking — nothing works without them:
 
@@ -167,12 +167,14 @@ Cleanup — any time, in their own commit:
       fixture, `src/shared/lib/validation/phone.ts` and its exports, unused packages (`cmdk`,
       `embla-carousel-react`, `input-otp`, `@types/qs`) unless a shadcn component needs them.
 - [x] `src/app/store/root-reducer.ts` lacks the `// plop:reducer` marker the `redux-slice`
-      generator writes at.
+      generator writes at. _Since removed, with the generator: Redux slices are written by hand._
 - [x] MSW handlers in tests must use the same base URL as the app (`${apiUrl}/jobs`), and return
       Relay's envelope.
 - [x] `.github/workflows/ci.yml` is commented out, on Node 20; the API uses Node 24.
 - [x] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
       hosting is decided ([integration.md §5](integration.md#5-deployment)), but don't rely on it.
+      _Since fixed: it builds in stages with `npm ci`, runs as `node`, takes `NEXT_PUBLIC_*` as
+      build args and keeps `.env*` out. Hosting is still undecided._
 
 ---
 

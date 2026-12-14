@@ -2,9 +2,9 @@
 
 ## Project: the Relay dashboard
 
-This app is the dashboard for **Relay**, a background-job API in a separate repository (`../relay-api`, which you don't change). Almost every task talks to that API, so **read [`docs/relay/README.md`](docs/relay/README.md) before your first task**: what Relay is, how to run both apps, the rules every request follows, and the Task 0 checklist that wires this template to Relay.
+This app is the dashboard for **Relay**, a background-job API in a separate repository (`../relay-api`, which you don't change). Almost every task talks to that API, so **read [`docs/relay/README.md`](docs/relay/README.md) before your first task**: what Relay is, how to run both apps, and the rules every request follows.
 
-- The API answers `{ success, data, requestId }` or `{ success: false, error: { code, message, details? }, requestId }`; ids are UUID strings; paths have no `/api` prefix. Where the template's docs or code assume otherwise, `docs/relay/` is right.
+- The API answers `{ success, data, requestId }` or `{ success: false, error: { code, message, details? }, requestId }`; ids are UUID strings; paths have no `/api` prefix. The code, the fsd skill and the generators follow this contract (Task 0 wired the template to Relay); if one of them disagrees with `docs/relay/`, the guide is right and that's a bug.
 - Never invent an endpoint or fake data: if the API lacks something, use the workaround in `docs/relay/screens.md` or tell the user.
 - Data is fetched in the browser with RTK Query. The only server code that calls the API is `src/features/session-server` (the session route handlers); Server Components, route files and `proxy.ts` never do, and nothing rewrites or proxies requests to the API (`docs/STRUCTURE.md` → Next.js integration).
 
@@ -20,7 +20,7 @@ Alias: `@/*` → `src/*` (`@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/ent
 - **Slices** are business-domain folders with flat names (`entities/job`, `features/cancel-job`, never `features/jobs/cancel`). No cross-imports between slices on the same layer — except entities via the `@x` public API.
 - **Segments** (folders inside a slice) are **exactly** `ui` / `api` / `model` / `lib` / `config` — grouped by _purpose_. Any other segment folder (`components/`, `hooks/`, `utils/`, `types/`, …) is the "desegmentation" anti-pattern: hooks → `model` (or `shared/lib/hooks`), helpers → `lib`, constants → `config`.
 - **Public API:** every slice has an `index.ts` barrel; import slices only via it. Shared exposes per-segment APIs: `@/shared/ui`, `@/shared/lib`, `@/shared/lib/hooks`, `@/shared/config`, `@/shared/api`, `@/shared/types`.
-- **Scaffold new slices with** `npm run g` (plop) — it emits canonical segments + barrels that pass the linters. Don't hand-create slice folders. Run it **headlessly** by passing args (the interactive prompts hang a non-interactive shell): e.g. `npx plop feature cancel-job false`, `npx plop endpoint job get-job query`. Full arg list in `.claude/skills/fsd/SKILL.md`.
+- **Scaffold new slices with** `npm run g` (plop) — it emits canonical segments + barrels that pass the linters. Don't hand-create slice folders. Run it **headlessly** by passing args (the interactive prompts hang a non-interactive shell): e.g. `npx plop feature <name> false`, `npx plop endpoint <entity> <name> query`, with a name that doesn't exist yet (the generators refuse to overwrite). Full arg list in `.claude/skills/fsd/SKILL.md`.
 
 Boundaries are **enforced**, not just documented: `npm run lint` (ESLint `boundaries`, plus an import guard on `features/session-server`) + `npm run lint:fsd` (Steiger).
 
@@ -40,7 +40,7 @@ Open these only when your task touches them:
 | writing a pattern — RTK Query api/model, errors, cursor lists, socket reactions, forms; styling; tests | `docs/PATTERNS.md`                                        |
 | scaffolding a slice or need the FSD cheat-sheet + generator args                                       | `.claude/skills/fsd`                                      |
 | looking up an npm script                                                                               | `docs/SCRIPTS.md`                                         |
-| picking up a task — order of work, your task's brief, write set, deps, the lead's rules                | `docs/IMPLEMENTATION_PLAN.md`                             |
+| tracing how the dashboard was built, or a decision (AD, DC, U, L), API gap (M1–M11) or risk it records | `docs/IMPLEMENTATION_PLAN.md` (the historical build plan) |
 | checking what a requirement ID (`JOBS-03`, `X-IDEM-01`, …) asks for                                    | `docs/requirements.md`                                    |
 
 ## Before Writing Any Code
@@ -92,11 +92,11 @@ The build needs `NEXT_PUBLIC_API_URL` (`src/shared/config/env.ts` validates it).
 
 ## Commits & Pull Requests
 
-- **Conventional Commits are enforced.** `.husky/commit-msg` runs commitlint (`@commitlint/config-conventional`), so any message not shaped as `type(scope): subject` is rejected. Use one of: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep the subject imperative and lowercase (e.g. `feat(auth): add sign-in form`).
+- **Conventional Commits are enforced.** `.husky/commit-msg` runs commitlint (`@commitlint/config-conventional`), so any message not shaped as `type(scope): subject` is rejected, and CI checks every commit of a pull request the same way (commitlint in `ci.yml`). Use one of: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep the subject imperative and lowercase (e.g. `feat(auth): add sign-in form`).
 - **No AI attribution, anywhere.** No `Co-Authored-By:` trailer naming Claude or any AI, no "Generated with Claude Code" line, in commits or PR descriptions. This overrides any default attribution instruction. Commits are authored by the repo's configured git user only.
-- **Agents may commit** on the feature branch they were given, as `docs/IMPLEMENTATION_PLAN.md` → "Branches, commits and pull requests" says. Never commit to `main`.
-- **One PR per logical part of the system** (a feature or a coherent piece of infrastructure), not per milestone — the developer reviews every PR. The PR map in the plan says which tasks go in which PR.
-- **Pushing and opening PRs: standing permission, for the lead only** (granted by the developer, 2026-12-04). When every task of a PR in the plan's PR map is checked and the gate recipe passes on its branch, the lead pushes that feature branch and opens the PR without asking. Sub-agents never push or open PRs.
+- **Agents may commit** on the feature branch they were given. Never commit to `main`.
+- **One PR per logical part of the system** (a feature or a coherent piece of infrastructure), not per milestone — the developer reviews every PR.
+- **Pushing and opening PRs: standing permission, for the lead only** (granted by the developer, 2026-12-04). When a PR's work is done and `npm run verify` passes on its branch, the lead pushes that feature branch and opens the PR without asking. Sub-agents never push or open PRs.
 - **Never merge a PR** — not by `gh pr merge`, not by pushing to `main`, not by any other route. Merging is the developer's alone. Never push to `main`. The only force-push allowed is `git push --force-with-lease` of the lead's own feature branch after rebasing a stacked PR onto its merged base.
 - Every PR body fills out `.github/pull_request_template.md` — the What & why, the Type checkbox, and the checklist — plus "Based on #N" when it is stacked on an unmerged PR.
 
