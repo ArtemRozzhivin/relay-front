@@ -1,21 +1,15 @@
-import { type Page, request } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
-import { API_URL } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
+import { jobRows } from './support/locators';
+import { RelayClient } from './support/relay-api';
 
 const keyRow = (page: Page, name: string) =>
 	page
 		.getByRole('table', { name: 'API keys' })
 		.getByRole('row')
 		.filter({ has: page.getByRole('cell', { name, exact: true }) });
-
-async function keyClient(key: string) {
-	return request.newContext({
-		baseURL: API_URL,
-		extraHTTPHeaders: { Authorization: `Bearer ${key}` },
-	});
-}
 
 test.describe('API keys', () => {
 	test('WHEN a key is created THEN its secret shows once, Copy key copies it, and closing the dialog hides it for good', async ({
@@ -79,20 +73,16 @@ test.describe('API keys', () => {
 	}) => {
 		const name = `script key ${randomUUID().slice(0, 8)}`;
 		const { key } = await relay.createApiKey(name);
-		const script = await keyClient(key);
+		const script = await RelayClient.withToken(key);
 
-		const submitted = await script.post('/jobs', {
-			data: { type: 'MOCK', payload: { durationMs: 500, steps: 1 } },
-			headers: { 'Idempotency-Key': randomUUID() },
+		await script.submitJob({
+			type: 'MOCK',
+			payload: { durationMs: 500, steps: 1 },
 		});
-		expect(submitted.status()).toBe(202);
 
 		await signIn(page, account);
 		await page.goto('/jobs');
-		const jobRow = page
-			.getByRole('table', { name: 'Jobs' })
-			.getByRole('row')
-			.filter({ has: page.getByRole('link', { name: 'Mock job' }) });
+		const jobRow = jobRows(page, 'Mock job');
 		await expect(jobRow).toHaveCount(1);
 		await expect(jobRow.getByText('Done', { exact: true })).toBeVisible({
 			timeout: 45_000,
@@ -111,7 +101,7 @@ test.describe('API keys', () => {
 		await expect(keyRow(page, name)).toContainText('Revoked');
 		await expect(page.getByRole('button', { name: 'New key' })).toBeEnabled();
 
-		const refused = await script.get('/jobs');
+		const refused = await script.raw.get('/jobs');
 		expect(refused.status()).toBe(401);
 		await script.dispose();
 	});

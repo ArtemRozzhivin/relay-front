@@ -1,43 +1,63 @@
 import type { Metadata } from 'next';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+
+import { PAGE_TITLES, ROUTING_PATH } from '@/shared/config';
+
+const RENAMED = vi.hoisted(() => ' (renamed)');
 
 vi.mock('next/font/google', () => ({
 	Geist: () => ({ variable: 'font-geist-sans' }),
 	Geist_Mono: () => ({ variable: 'font-geist-mono' }),
 }));
 
-const ROUTES: Array<[string, string, () => Promise<{ metadata: Metadata }>]> = [
-	['/', 'Overview', () => import('./(dashboard)/page')],
-	['/jobs', 'Jobs', () => import('./(dashboard)/jobs/page')],
-	['/jobs/[id]', 'Job details', () => import('./(dashboard)/jobs/[id]/page')],
-	[
-		'/pipelines/[id]',
-		'Pipeline',
-		() => import('./(dashboard)/pipelines/[id]/page'),
-	],
-	[
-		'/imports/new',
-		'New import',
-		() => import('./(dashboard)/imports/new/page'),
-	],
-	['/imports', 'Imports', () => import('./(dashboard)/imports/page')],
-	['/failed', 'Failed jobs', () => import('./(dashboard)/failed/page')],
-	['/products', 'Products', () => import('./(dashboard)/products/page')],
-	['/playground', 'Playground', () => import('./(dashboard)/playground/page')],
-	[
-		'/settings/api-keys',
-		'API keys',
-		() => import('./(dashboard)/settings/api-keys/page'),
-	],
-	['/settings', 'Account', () => import('./(dashboard)/settings/page')],
-	[
-		'/admin/api-keys',
-		'Admin · API keys',
-		() => import('./(dashboard)/admin/api-keys/page'),
-	],
-	['/login', 'Sign in', () => import('./(auth)/login/page')],
-	['/register', 'Create an account', () => import('./(auth)/register/page')],
-];
+// Renamed, so a route file that writes its title out instead of reading PAGE_TITLES fails.
+vi.mock('@/shared/config', async (importOriginal) => {
+	const original = await importOriginal<typeof import('@/shared/config')>();
+	const rename = (titles: object): object =>
+		Object.fromEntries(
+			Object.entries(titles).map(([key, title]) => [
+				key,
+				typeof title === 'string' ? `${title}${RENAMED}` : rename(title),
+			]),
+		);
+	return { ...original, PAGE_TITLES: rename(original.PAGE_TITLES) };
+});
+
+const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+const PARAM = '[param]';
+
+type NamedRoute = { route: string; title: string };
+
+const routeOfFile = (file: string): string =>
+	`/${file
+		.split(path.sep)
+		.slice(0, -1)
+		.filter((segment) => !/^\(.+\)$/.test(segment))
+		.map((segment) => (/^\[.+\]$/.test(segment) ? PARAM : segment))
+		.join('/')}`;
+
+function namedRoutes(paths: object, titles: object): NamedRoute[] {
+	return Object.entries(paths).flatMap(([key, value]): NamedRoute[] => {
+		const title: unknown = titles[key as keyof typeof titles];
+		if (typeof value === 'object') return namedRoutes(value, title as object);
+		const route =
+			typeof value === 'function'
+				? decodeURIComponent((value as (id: string) => string)(PARAM))
+				: String(value);
+		return [{ route, title: String(title) }];
+	});
+}
+
+const ROUTE_FILES = readdirSync(APP_DIR, { recursive: true, encoding: 'utf8' })
+	.filter((file) => path.basename(file) === 'page.tsx')
+	.sort()
+	.map((file) => ({ file, route: routeOfFile(file) }));
+
+const NAMED_ROUTES = namedRoutes(ROUTING_PATH, PAGE_TITLES);
 
 describe('page titles', () => {
 	it('WHEN the root layout is read THEN it titles every page "{page} · Relay", and "Relay dashboard" without one', async () => {
@@ -49,20 +69,33 @@ describe('page titles', () => {
 		});
 	});
 
-	it.each(ROUTES)(
-		'WHEN the route file of %s is read THEN it names the page "%s"',
-		async (_route, title, load) => {
-			const { metadata } = await load();
+	it.each(ROUTE_FILES)(
+		"WHEN the route file $file is read THEN its title is its page's name in PAGE_TITLES",
+		async ({ file, route }) => {
+			const named = NAMED_ROUTES.find((entry) => entry.route === route);
+			expect(
+				named,
+				`${route} needs a ROUTING_PATH entry and its name in PAGE_TITLES`,
+			).toBeDefined();
+			expect(named?.title).toContain(RENAMED);
 
-			expect(metadata.title).toBe(title);
+			const { metadata } = (await import(
+				/* @vite-ignore */ path.join(APP_DIR, file)
+			)) as { metadata?: Metadata };
+
+			expect(metadata?.title).toBe(named?.title);
 		},
 	);
 
-	it('WHEN every route file is read THEN no two pages share a title', async () => {
-		const titles = await Promise.all(
-			ROUTES.map(async ([, , load]) => (await load()).metadata.title),
+	it('WHEN ROUTING_PATH is read THEN every page in it has a route file', () => {
+		expect(ROUTE_FILES.map(({ route }) => route)).toEqual(
+			expect.arrayContaining(NAMED_ROUTES.map(({ route }) => route)),
 		);
+	});
 
-		expect(new Set(titles).size).toBe(ROUTES.length);
+	it('WHEN PAGE_TITLES is read THEN no two pages share a name', () => {
+		const titles = NAMED_ROUTES.map(({ title }) => title);
+
+		expect(new Set(titles).size).toBe(titles.length);
 	});
 });

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import { API_URL, TEST_JOB_TYPES } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
+import { pageHeading } from './support/locators';
 
 const REPLAYED = 'Relay already had this request; here is the same job.';
 
@@ -15,15 +16,13 @@ const shown = (scope: Locator, text: string) =>
 
 async function openPlayground(page: Page): Promise<void> {
 	await page.goto('/playground');
-	await expect(
-		page.getByRole('heading', { level: 1, name: 'Playground' }),
-	).toBeVisible();
+	await expect(pageHeading(page, 'Playground')).toBeVisible();
 }
 
 test.describe('Playground', () => {
 	test.skip(
 		!TEST_JOB_TYPES,
-		'E2E_TEST_JOB_TYPES=0: the app is built without the Playground (NEXT_PUBLIC_TEST_JOB_TYPES off).',
+		'NEXT_PUBLIC_TEST_JOB_TYPES is off, so the dashboard has no Playground: set it to true in .env.local and restart the dashboard.',
 	);
 
 	test('WHEN a mock job that fails on purpose is submitted THEN its result follows it through a retry to Failed', async ({

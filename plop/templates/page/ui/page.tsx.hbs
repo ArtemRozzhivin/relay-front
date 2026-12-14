@@ -4,7 +4,6 @@ import { PageShell } from '@/shared/ui';
 {{#if param}}
 
 interface {{pascalCase name}}PageProps {
-	/** The route's `[{{param}}]` segment, awaited by the route file. */
 	{{param}}: string;
 }
 {{/if}}
@@ -12,6 +11,6 @@ interface {{pascalCase name}}PageProps {
 // TODO(generated): compose the screen from widgets, features and entities (docs/relay/screens.md); data is fetched in client components.
 export function {{pascalCase name}}Page({{#if param}}{ {{param}} }: {{pascalCase name}}PageProps{{/if}}): JSX.Element {
 	return (
-		<PageShell title="{{pascalCase name}}"{{#if param}} description={ {{param}} }{{/if}} />
+		<PageShell title="{{sentenceCase name}}"{{#if param}} description={ {{param}} }{{/if}} />
 	);
 }

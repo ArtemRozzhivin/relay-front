@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expectNoAxeViolations, THEMES } from './support/axe';
 import { TEST_JOB_TYPES } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
+import { pageHeading } from './support/locators';
 import type { RelayClient } from './support/relay-api';
 
 type SignedOutPage = {
@@ -19,7 +20,7 @@ type SignedInPage = {
 };
 
 const heading = (page: Page, name: string) =>
-	expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+	expect(pageHeading(page, name)).toBeVisible();
 
 const tableRows = (page: Page, name: string) =>
 	page.getByRole('table', { name }).getByRole('row');

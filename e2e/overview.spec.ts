@@ -1,4 +1,5 @@
 import { expect, signIn, test } from './support/fixtures';
+import { jobRows, pageHeading } from './support/locators';
 
 test.describe('Overview', () => {
 	test('WHEN the account has run jobs THEN the overview shows its recent activity and failed count, live, and no pipeline yet', async ({
@@ -16,9 +17,7 @@ test.describe('Overview', () => {
 
 		await page.goto('/');
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Overview' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Overview')).toBeVisible();
 		const pipeline = page.getByRole('region', { name: 'Current pipeline' });
 		await expect(pipeline).toContainText('No pipeline yet');
 		await expect(
@@ -30,10 +29,7 @@ test.describe('Overview', () => {
 			failed.getByRole('link', { name: 'View failed jobs' }),
 		).toHaveAttribute('href', '/failed');
 		const activity = page.getByRole('region', { name: 'Recent activity' });
-		const rows = activity
-			.getByRole('table', { name: 'Jobs' })
-			.getByRole('row')
-			.filter({ has: page.getByRole('link', { name: 'Mock job' }) });
+		const rows = jobRows(page, 'Mock job', { within: activity });
 		await expect(rows).toHaveCount(3);
 		await expect(rows.getByText('Done', { exact: true })).toHaveCount(1);
 		await expect(rows.getByText('Failed', { exact: true })).toHaveCount(2);

@@ -3,16 +3,17 @@
 import type { JSX } from 'react';
 import { Controller } from 'react-hook-form';
 
-import { Button, Input, Label, Text } from '@/shared/ui';
+import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
+import { Button, Input, Label, StatusAnnouncer, Text } from '@/shared/ui';
 
 import { use{{pascalCase name}}Form } from '../model';
 
 export function {{pascalCase name}}Form(): JSX.Element {
-	const { control, errors, formError, onSubmit, isLoading } =
+	const { formRef, control, errors, formError, onSubmit, isLoading, isBlocked } =
 		use{{pascalCase name}}Form();
 
 	return (
-		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+		<form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
 			{/* TODO(generated): one Controller per schema field, each with its Label, aria-invalid and its error linked by aria-describedby; the submit label. */}
 			<Controller
 				name="name"
@@ -36,12 +37,14 @@ export function {{pascalCase name}}Form(): JSX.Element {
 			/>
 			{formError ? (
 				<Text role="alert" size="sm" className="text-destructive-text">
-					{formError}
+					{/* Announced once when it appears, not on every tick of the countdown. */}
+					<span aria-live="off">{formError}</span>
 				</Text>
 			) : null}
-			<Button type="submit" disabled={isLoading}>
+			<Button type="submit" aria-disabled={isLoading || isBlocked}>
 				Submit
 			</Button>
+			<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</form>
 	);
 }

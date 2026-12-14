@@ -134,7 +134,9 @@ npm run e2e:report       # Open the HTML report of the last run (traces of faile
 ```
 
 They run against the real stack (the API with `RATE_LIMITS=false`, its worker with
-`LLM_PROVIDER=fake`, and the dashboard on 3001 with `NEXT_PUBLIC_TEST_JOB_TYPES=true`).
+`LLM_PROVIDER=fake`, and the dashboard on 3001 with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in
+`.env.local`: restart `npm run dev` after changing it). Playwright reads `.env.local` as Next does,
+reuses a dashboard already on 3001 and otherwise starts `npm run dev` itself.
 Browsers once per machine: `npx playwright install chromium firefox webkit`. In CI, `.github/workflows/e2e.yml` starts that
 stack with `e2e/stack/stack.sh up` (relay-api's images, Postgres, Redis, an S3 store) and runs
 the whole suite. Setup, the `E2E_*` switches, CI and how to read a report: README → End-to-end

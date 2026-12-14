@@ -1,8 +1,9 @@
-import { request } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
-import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, HAS_ADMIN } from './support/env';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, HAS_ADMIN } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
+import { mainNav, pageHeading } from './support/locators';
+import { RelayClient } from './support/relay-api';
 
 const ADMIN_ENTRY = 'Admin · API keys';
 
@@ -13,7 +14,7 @@ test.describe('Admin keys', () => {
 	}) => {
 		await signIn(page, account);
 		await page.goto('/');
-		const nav = page.getByRole('navigation', { name: 'Main' });
+		const nav = mainNav(page);
 		await expect(nav.getByRole('link', { name: 'Overview' })).toBeVisible();
 		await expect(nav.getByRole('link', { name: ADMIN_ENTRY })).toHaveCount(0);
 
@@ -43,13 +44,11 @@ test.describe('Admin keys', () => {
 			const { key } = await relay.createApiKey(name);
 			await signIn(page, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
 			await page.goto('/');
-			const nav = page.getByRole('navigation', { name: 'Main' });
+			const nav = mainNav(page);
 
 			await nav.getByRole('link', { name: ADMIN_ENTRY }).click();
 
-			await expect(
-				page.getByRole('heading', { level: 1, name: ADMIN_ENTRY }),
-			).toBeVisible();
+			await expect(pageHeading(page, ADMIN_ENTRY)).toBeVisible();
 			await page.getByLabel('Owner email').fill(account.email);
 			await page.getByRole('button', { name: 'Filter', exact: true }).click();
 			const table = page.getByRole('table', {
@@ -72,11 +71,8 @@ test.describe('Admin keys', () => {
 				page.getByText(`Revoked 1 key of ${account.email}.`),
 			).toBeVisible();
 			await expect(row).toContainText('Revoked');
-			const script = await request.newContext({
-				baseURL: API_URL,
-				extraHTTPHeaders: { Authorization: `Bearer ${key}` },
-			});
-			expect((await script.get('/jobs')).status()).toBe(401);
+			const script = await RelayClient.withToken(key);
+			expect((await script.raw.get('/jobs')).status()).toBe(401);
 			await script.dispose();
 		});
 	});

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, signIn, test } from './support/fixtures';
+import { jobRows, pageHeading } from './support/locators';
 
 const GAVE_UP = 'Gave up after retries';
 
@@ -8,10 +9,7 @@ const GAVE_UP = 'Gave up after retries';
 const RETRY_ALL_SKIPS_MS = 10_000;
 
 const failedRows = (page: Page) =>
-	page
-		.getByRole('table', { name: 'Failed jobs' })
-		.getByRole('row')
-		.filter({ has: page.getByRole('link', { name: 'Mock job' }) });
+	jobRows(page, 'Mock job', { table: 'Failed jobs' });
 
 test.describe('Failed jobs', () => {
 	test('WHEN mock jobs fail for good THEN Failed jobs groups them under their reason, with its count', async ({
@@ -24,9 +22,7 @@ test.describe('Failed jobs', () => {
 
 		await page.goto('/failed');
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Failed jobs' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Failed jobs')).toBeVisible();
 		await expect(
 			page.getByRole('tab', { name: "Can't be fixed by retrying" }),
 		).toHaveAttribute('aria-selected', 'true');
