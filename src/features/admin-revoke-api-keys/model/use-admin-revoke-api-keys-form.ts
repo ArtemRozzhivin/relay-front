@@ -21,7 +21,6 @@ interface UseAdminRevokeApiKeysFormResult {
 	phrase: string;
 	setPhrase: (phrase: string) => void;
 	phraseError: string | null;
-	submitCount: number;
 	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -64,7 +63,6 @@ export function useAdminRevokeApiKeysForm({
 		phrase: values.phrase,
 		setPhrase,
 		phraseError,
-		submitCount,
 		onSubmit,
 	};
 }

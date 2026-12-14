@@ -876,28 +876,28 @@ describe('AdminRevokeApiKeys: focus', () => {
 });
 
 describe('AdminRevokeApiKeys: the phrase', () => {
-	it('WHEN Enter is pressed in the field on a wrong phrase THEN the mismatch is read out as an alert, and again on the next Enter', async () => {
+	it('WHEN Enter is pressed in the field on a wrong phrase THEN the field is left and focused again with the mismatch as its description, on every Enter', async () => {
 		const revoke = answerRevoke(() => ok({ matched: 57, revoked: 0 }));
 		const { user } = renderRevoke(EVERYONE);
 		const dialog = await openConfirm(user);
 		const phrase = within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`);
-
-		await user.type(phrase, 'revoke every{Enter}');
-		const first = await within(dialog).findByRole('alert');
-		expect(first).toHaveTextContent(`Type “${PHRASE}” exactly as shown.`);
-		expect(phrase).toHaveFocus();
+		await user.type(phrase, 'revoke every');
+		const onFocus = vi.fn();
+		phrase.addEventListener('focus', onFocus);
 
 		await user.keyboard('{Enter}');
 
-		await waitFor(() =>
-			expect(within(dialog).getByRole('alert')).not.toBe(first),
-		);
-		expect(within(dialog).getByRole('alert')).toHaveTextContent(
-			`Type “${PHRASE}” exactly as shown.`,
-		);
+		await waitFor(() => expect(onFocus).toHaveBeenCalledTimes(1));
+		expect(phrase).toHaveFocus();
 		expect(phrase).toHaveAccessibleDescription(
 			`Type “${PHRASE}” exactly as shown.`,
 		);
+
+		await user.keyboard('{Enter}');
+
+		await waitFor(() => expect(onFocus).toHaveBeenCalledTimes(2));
+		expect(phrase).toHaveFocus();
+		expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 		expect(revoke.revokes()).toHaveLength(0);
 	});
 });

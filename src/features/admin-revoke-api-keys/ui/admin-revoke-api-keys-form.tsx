@@ -39,7 +39,7 @@ export function AdminRevokeApiKeysForm({
 	const requiresPhrase = target.kind === 'every-account';
 	const isWaiting = waitSeconds > 0;
 	const isSending = sending !== null;
-	const { formRef, phrase, setPhrase, phraseError, submitCount, onSubmit } =
+	const { formRef, phrase, setPhrase, phraseError, onSubmit } =
 		useAdminRevokeApiKeysForm({
 			requiresPhrase,
 			isBusy: isSending || isWaiting,
@@ -82,11 +82,8 @@ export function AdminRevokeApiKeysForm({
 						aria-describedby={phraseError === null ? undefined : phraseErrorId}
 					/>
 					{phraseError === null ? null : (
-						// Enter leaves focus in the field, so only an alert, new on each submit, is read out.
 						<Text
-							key={submitCount}
 							id={phraseErrorId}
-							role="alert"
 							size="sm"
 							className="text-destructive-text"
 						>
