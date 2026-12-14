@@ -506,9 +506,7 @@ Server data lives in the RTK Query cache; a Redux slice holds only client state
 
 - Write slices **by hand** with `createSlice`, in the slice that owns the state:
   `entities/session/model/session.slice.ts`,
-  `shared/api/realtime/socket-status.slice.ts`. Don't use
-  `npx plop redux-slice`: it writes the slice into `features/` and edits
-  `src/app/store/root-reducer.ts`, which is frozen.
+  `shared/api/realtime/socket-status.slice.ts`. No generator writes them.
 - Register the reducer in `src/app/store/root-reducer.ts` (frozen after G1: a
   CCR, applied by the lead).
 - Export selectors beside the slice, typed on the slice's own key —

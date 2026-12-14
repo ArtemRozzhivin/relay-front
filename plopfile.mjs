@@ -151,14 +151,6 @@ function readTagTypes() {
 	return list ? [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
 }
 
-function addImportLine(content, line, file) {
-	if (content.includes(line)) return content;
-	const last = [...content.matchAll(/^import\s[^;]*;$/gm)].at(-1);
-	if (!last) throw new Error(`${file}: no import to place "${line}" after.`);
-	const end = last.index + last[0].length;
-	return `${content.slice(0, end)}\n${line}${content.slice(end)}`;
-}
-
 // Without a TTY inquirer waits for ever on a piped stdin: fail on a missing argument, default the optional ones.
 function registerHeadlessPrompts(plop) {
 	const prompts = plop.inquirer.prompt.prompts;
@@ -602,58 +594,6 @@ export default function (plop) {
 							`export * from './use-${kebab(data.name)}';`,
 							modelIndex,
 						),
-				},
-			]);
-		},
-	});
-
-	plop.setGenerator('redux-slice', {
-		description:
-			'Redux slice in a feature + its root-reducer entry (not used here: write slices by hand)',
-		prompts: [
-			{
-				type: 'input',
-				name: 'name',
-				message: 'Feature/slice name (kebab-case):',
-				validate: kebabValidate,
-			},
-		],
-		actions: () => {
-			const base = 'src/features/{{kebabCase name}}';
-			const rootReducer = 'src/app/store/root-reducer.ts';
-			return withFix([
-				{
-					type: 'add',
-					path: `${base}/index.ts`,
-					templateFile: 'plop/templates/redux-slice/index.ts.hbs',
-				},
-				{
-					type: 'add',
-					path: `${base}/model/index.ts`,
-					templateFile: 'plop/templates/redux-slice/model-index.ts.hbs',
-				},
-				{
-					type: 'add',
-					path: `${base}/model/{{kebabCase name}}.slice.ts`,
-					templateFile: 'plop/templates/redux-slice/slice.ts.hbs',
-				},
-				{
-					type: 'modify',
-					path: rootReducer,
-					transform: (content, data) => {
-						const key = camel(data.name);
-						const withImport = addImportLine(
-							content,
-							`import { ${key}Reducer } from '@/features/${kebab(data.name)}';`,
-							rootReducer,
-						);
-						return insertBeforeMarker(
-							withImport,
-							'// plop:reducer',
-							`${key}: ${key}Reducer,`,
-							rootReducer,
-						);
-					},
 				},
 			]);
 		},

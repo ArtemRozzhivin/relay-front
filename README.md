@@ -118,7 +118,7 @@ also needs the dashboard's `NEXT_PUBLIC_API_URL` pointed at it, and the suite fo
 - **Redux Toolkit + RTK Query**: one shared `api` instance that entities extend; **socket.io-client** for live job updates
 - **react-hook-form + zod** forms, **Tailwind v4** (CSS-first tokens) + **shadcn/Radix** UI kit in `src/shared/ui`, **Geist** font via `next/font`
 - **Typed env** (`@t3-oss/env-nextjs`), **conventional commits** (commitlint), **Husky** hooks, **Vitest** + Testing Library + **MSW**, **Playwright** e2e (Chromium, Firefox, WebKit) with **axe**
-- **Generators** (`npm run g`) for FSD slices, RTK Query endpoints, Redux slices, hooks and tests, with public-API barrels wired up
+- **Generators** (`npm run g`) for FSD slices, RTK Query endpoints, shared hooks, `@x` APIs and tests, with public-API barrels wired up
 
 ## Project structure
 
@@ -157,17 +157,16 @@ Segments inside a slice are `ui` / `api` / `model` / `lib` / `config`. See `docs
 
 ```bash
 npm run g                                  # interactive picker
-npx plop endpoint user get-users query      # or pass args to skip the prompts
+npx plop endpoint product get-product query # or pass args to skip the prompts
 ```
 
-| Generator                                              | What it does                                                         |
-| ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `entity` / `feature` / `widget` / `page` / `shared-ui` | New slice with canonical segments and a public-API `index.ts`        |
-| `hook`                                                 | A shared client hook in `shared/lib/hooks`                           |
-| `x`                                                    | An entity `@x` cross-import API                                      |
-| `endpoint`                                             | An RTK Query endpoint **and** its consumer hook in an entity         |
-| `redux-slice`                                          | Not used here: Redux slices are written by hand (`docs/PATTERNS.md`) |
-| `test`                                                 | A colocated component test using `renderWithProviders`               |
+| Generator                                              | What it does                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `entity` / `feature` / `widget` / `page` / `shared-ui` | New slice with canonical segments and a public-API `index.ts`                                |
+| `hook`                                                 | A shared client hook in `shared/lib/hooks`                                                   |
+| `x`                                                    | An entity `@x` cross-import API                                                              |
+| `endpoint`                                             | An RTK Query endpoint **and** its consumer hook in an entity                                 |
+| `test`                                                 | A colocated test: a component under jsdom (`renderWithProviders`), or server code under node |
 
 Generated slices pass the boundary linters out of the box. The full argument list for each generator is in `.claude/skills/fsd/SKILL.md`.
 

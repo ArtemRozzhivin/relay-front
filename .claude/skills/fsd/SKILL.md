@@ -57,7 +57,6 @@ npm run g
 | `x`                                                    | an entity `@x` cross-import API                                                                       |
 | `endpoint`                                             | adds an RTK Query endpoint **and** its consumer hook to an entity (`query`, `mutation` or `infinite`) |
 | `test`                                                 | a colocated test: a component under jsdom (`renderWithProviders`), or server code under node          |
-| `redux-slice`                                          | **not used**: write slices by hand (`docs/PATTERNS.md` → Redux)                                       |
 
 ### Running non-interactively (agents / CI)
 
