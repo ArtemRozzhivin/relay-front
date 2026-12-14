@@ -48,16 +48,22 @@ and display pieces (KEYS-01) and the page (KEYS-06, 10, 11) are described in the
 3. this tab hasn't just made a key the list doesn't show yet (step 4);
 4. no rate-limit wait is running (step 6).
 
-Otherwise it is disabled. When 2 or 3 fails, the hint under it reads "Revoke your current key to
-create a new one."; during a wait it reads the wait ("Too many requests — try again in 60 min.").
-The hint is linked to the button with `aria-describedby`.
+Otherwise it is `aria-disabled`: it ignores presses but keeps its place in the Tab order, so a
+dialog it opened gives focus back to it when it closes, and its hint is read. When 2 or 3 fails,
+the hint under it reads "Revoke your current key to create a new one."; during a wait it reads the
+wait ("Too many requests — try again in 60 min."). The hint is linked to the button with
+`aria-describedby`.
 
 ### 2. Fill in the form
 
 "New key" opens the "New API key" dialog: a **name** (trimmed, 1–100 characters, the API's own
 limit) and **scopes**, `Read` and/or `Write`, each with what it allows. No scope is pre-ticked: the
-user chooses what the key may do. The form checks both before sending: "Enter a name.", "Use 100
-characters or fewer.", "Choose at least one scope.".
+user chooses what the key may do. Both are marked as required before any submit: Name with
+"(required)" and `aria-required`, the scopes in their legend, "Scopes (choose at least one)". The
+form checks both before sending: "Enter a name.", "Use 100 characters or fewer.", "Choose at least
+one scope.". A failed check moves focus to the first field with an error (Name, or else the first
+scope), which carries the message as its description, so a screen reader reads it; every scope box
+carries the scopes message.
 
 ### 3. Create
 
@@ -65,10 +71,16 @@ characters or fewer.", "Choose at least one scope.".
    `read`, `write`) through `useCreateApiKey`. The button reads "Creating…" and is `aria-disabled`
    until the answer, and the form ignores a press or an Enter meanwhile, so one press makes one
    request and keyboard focus stays on the button. No `Idempotency-Key`: the route takes none.
-2. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
+2. Until the answer, the dialog can't be closed: Cancel is `aria-disabled`, and `Escape`, the close
+   button and a click outside do nothing. A create closed mid-flight would still make its key, and
+   its secret would have no dialog left to show in. The request gives up after 30 s without an
+   answer (`timeout` on the endpoint), so a hung request holds the dialog for 30 s at most.
+3. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
    key list, which refetches and now shows the new key, without its secret.
-3. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
-   Nothing is retried on its own.
+4. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
+   Nothing is retried on its own. When the outcome is unknown (`isOutcomeUnknown`: a `5xx`, no
+   answer, the 30 s timeout), the key may have been made, so the answer invalidates the key list
+   too: a key that was made shows in the list, and "New key" turns unavailable with its hint.
 
 ### 4. The secret, once
 
@@ -86,10 +98,14 @@ characters or fewer.", "Choose at least one scope.".
 ### 5. Close
 
 "Done", the close button or `Escape` close the dialog; a click outside doesn't, so a stray click
-can't lose the secret (the form step still closes on one). Closing **unmounts**
+can't lose the secret (the form step still closes on one, except while its create runs: step 3).
+Closing **unmounts**
 it: the secret leaves the DOM and the React tree, and no copy of it remains anywhere in the
 dashboard. Reopening "New key" (only possible once that key is revoked) shows an empty form, never
-the old secret. Reloading or leaving the page while the secret shows has the same effect.
+the old secret. Reloading or leaving the page while the secret shows has the same effect: on
+`pagehide` the dialog closes synchronously (`flushSync`), so the back/forward cache stores the page
+without it, and a page that comes back from that cache anyway (`pageshow` with `persisted`) closes
+it. The form step stays open across both.
 
 ### 6. Rate limit
 
@@ -131,8 +147,9 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | List unknown               | `GET /api-keys` answers                          | Can create / Can't      | "New key" enabled only with no unrevoked key                         |
 | Can create                 | "New key"                                        | Form open               | —                                                                    |
 | Form open                  | "Create key", 201                                | Secret shown            | List invalidated and refetched; the new key's id kept by the parent  |
-| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy in the form or a toast; `TOO_MANY_API_KEYS` also refetches list |
+| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy or a toast; 5xx, no answer, `TOO_MANY_API_KEYS`: list refetched |
 | Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited | Countdown starts; form and "New key" refuse presses until it ends    |
+| Form open, creating        | Cancel, close, `Escape`, outside click           | Form open, creating     | Nothing: the dialog stays until the answer (30 s at most)            |
 | Form open / Secret shown   | Done, close, `Escape` (outside click: form only) | Closed                  | The dialog unmounts; the secret is gone                              |
 | Closed, list not refetched | refetch lands with the new key                   | Can't create            | Hint "Revoke your current key to create a new one."                  |
 | Key active                 | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
@@ -165,7 +182,8 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Hint, an unrevoked key exists | "Revoke your current key to create a new one."                                                                         |
 | Form dialog                   | Title "New API key"; "A key lets your own scripts call Relay. You can hold one active key at a time."                  |
 | Name                          | "Name"; hint "Where the key is used, for example “Shop sync”."; "Enter a name."; "Use 100 characters or fewer."        |
-| Scopes                        | "Scopes"; "Read" — "Read jobs, pipelines and products (the GET requests)."                                             |
+|                               | "(required)" beside the "Name" label                                                                                   |
+| Scopes                        | "Scopes (choose at least one)"; "Read" — "Read jobs, pipelines and products (the GET requests)."                       |
 |                               | "Write" — "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)."                    |
 |                               | "Choose at least one scope."                                                                                           |
 | Form buttons                  | "Cancel"; "Create key" / "Creating…"                                                                                   |
@@ -186,12 +204,14 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | `429 TOO_MANY_API_KEYS` (another tab made a key this list doesn't show)          | In the form, not toasted; the list refetches, so "New key" turns disabled                                                                                            | "Revoke your current key to create a new one."                                               |
 | `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)   | Countdown; form and "New key" refuse presses; never retried                                                                                                          | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                        |
 | `429 TOO_MANY_REQUESTS` without `Retry-After`                                    | In the form; nothing disabled                                                                                                                                        | "Too many requests — try again shortly."                                                     |
-| Create, any other error                                                          | Toast from the entity hook; form stays open                                                                                                                          | "Something went wrong. Reference: {requestId}"                                               |
-| Create, no answer                                                                | One toast from the error middleware; form stays open. If the key was made, the next create answers `TOO_MANY_API_KEYS` (above)                                       | "Can't reach Relay. Check your connection."                                                  |
+| Create, any other error                                                          | Toast from the entity hook; form stays open; a `5xx` refetches the list, so a key it may have made shows                                                             | "Something went wrong. Reference: {requestId}"                                               |
+| Create, no answer (or none within 30 s)                                          | One toast from the error middleware; form stays open; the list refetches, so a key it may have made shows                                                            | "Can't reach Relay. Check your connection."                                                  |
+| Cancel, close, `Escape` or a click outside while the create runs                 | Ignored: the dialog stays open, so the answer's secret has somewhere to show                                                                                         | "Creating…"; Cancel looks disabled                                                           |
 | Double press on "Create key" / "Revoke key"                                      | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                    |
 | Dialog closed before the list refetch lands                                      | "New key" stays disabled: the parent waits for the new key's id in the list                                                                                          | The hint about revoking                                                                      |
 | The list refetch after a create fails                                            | The list keeps its last data; "New key" stays disabled (the safe side) until a later fetch shows the key                                                             | The page's list error state                                                                  |
 | Secret dialog closed by mistake (`Escape`, the close button), reload, navigation | The secret is gone for good; the key stays active                                                                                                                    | Revoke it and create a new one                                                               |
+| Back to the page from the back/forward cache after leaving with the secret shown | The dialog closed on `pagehide`, before the page was stored; a `persisted` `pageshow` closes it too                                                                  | The page without the dialog                                                                  |
 | Clipboard refused or missing                                                     | The secret is selected for copying by hand                                                                                                                           | "Couldn't copy. The text is selected: copy it by hand."                                      |
 | Revoke a key already revoked in another tab                                      | The API answers 200 with the first revoke's time (revoking twice is safe); the list refetches                                                                        | "API key revoked."                                                                           |
 | Revoke a key that doesn't exist or isn't this account's                          | `404 API_KEY_NOT_FOUND`; toast; dialog closes; the feature refetches the list                                                                                        | "This key no longer exists."                                                                 |
@@ -208,6 +228,13 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   `Result` (handed straight to the dialog and not kept), in `CreateApiKeyDialog`'s state and in the
   rendered secret block. The tests check, after the dialog closes, that the DOM, every store state
   seen during the flow, the URL, `console` and every toast hold no trace of it.
+- **Back/forward cache.** Leaving the page with the secret shown and pressing Back must not show it
+  to the next person at that browser: the dialog unmounts on `pagehide`, before the page is stored,
+  and again on a `persisted` `pageshow`.
+- **Page translation.** A browser that translates the page (Chrome's and Edge's are server-based)
+  would send the secret block's text to its translation service. The block's `<code>` carries
+  `translate="no"` and the `notranslate` class (for older translators), so they leave it alone; so
+  does every `CodeBlock`.
 - **Known residue.** RTK Query still dispatches the untracked mutation's `fulfilled` action with
   the answer as its payload. No reducer keeps it, but middleware sees it in passing, and in
   development builds the Redux DevTools extension, when installed, records it (DevTools is off in
@@ -228,13 +255,16 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   list and `RevokeApiKey` in each row, and links this spec from "For developers".
 - **Code:**
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates
-    `LIST` on success, never upserts), `revokeApiKey` (invalidates `{ApiKey,id}` on success);
+    `LIST` on success and on an unknown outcome, never upserts; a 30 s `timeout`), `revokeApiKey`
+    (invalidates `{ApiKey,id}` on success);
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
     `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions;
     `API_KEY_STATUSES` and their labels, the one source for the status badge and the admin filter.
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
-    the countdown, the created key's id, and the dialog mounted only while open);
-    `CreateApiKeyDialog` (the secret's state), `CreateApiKeyForm`, `ApiKeySecret`;
+    the countdown, the created key's id, and the dialog mounted only while open and loaded with
+    `next/dynamic` on first open, so react-hook-form isn't in the page's first load);
+    `CreateApiKeyDialog` (the secret's state, and the form's model, so it knows to refuse closing
+    while the create runs), `CreateApiKeyForm`, `ApiKeySecret`;
     `createApiKeySchema` and `useCreateApiKeyForm` (handles `VALIDATION_FAILED`,
     `API_KEYS_DISABLED`, `TOO_MANY_API_KEYS`, `TOO_MANY_REQUESTS`; every other failure is the
     entity hook's toast).

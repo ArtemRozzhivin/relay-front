@@ -60,10 +60,16 @@ export const apiKeyApi = api.injectEndpoints({
 				url: API_ROUTES.API_KEYS.CREATE,
 				method: HTTP_METHODS.POST,
 				body,
+				// The create form can't be closed while this runs, so a request that hangs must end on its own.
+				timeout: 30_000,
 			}),
 			transformResponse: (response: CreateApiKeyResponse) => response.data,
-			// A refetch, not an upsert of this answer: the answer holds the secret.
-			invalidatesTags: (result) => (result ? [LIST_TAG] : []),
+			// A refetch, not an upsert of this answer: the answer holds the secret. A lost answer may
+			// still have made a key, which the list must then show.
+			invalidatesTags: (result, error) =>
+				result !== undefined || (error !== undefined && isOutcomeUnknown(error))
+					? [LIST_TAG]
+					: [],
 		}),
 		revokeApiKey: build.mutation<ApiKey, RevokeApiKeyArgs>({
 			query: ({ id }) => ({

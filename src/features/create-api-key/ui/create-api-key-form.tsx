@@ -8,11 +8,9 @@ import {
 	API_KEY_SCOPE_LABELS,
 	API_KEY_SCOPES,
 	type ApiKeyScope,
-	type CreatedApiKey,
 } from '@/entities/api-key';
 
 import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
 import {
 	Button,
 	Checkbox,
@@ -22,12 +20,13 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import { useCreateApiKeyForm } from '../model';
+import type { UseCreateApiKeyFormResult } from '../model';
+
+const SCOPES_ERROR_ID = 'create-api-key-scopes-error';
 
 interface CreateApiKeyFormProps {
-	onCreated: (created: CreatedApiKey) => void;
+	form: UseCreateApiKeyFormResult;
 	onCancel: () => void;
-	rateLimit: RetryAfterCountdown;
 }
 
 function toggleScope(
@@ -41,9 +40,8 @@ function toggleScope(
 }
 
 export function CreateApiKeyForm({
-	onCreated,
+	form,
 	onCancel,
-	rateLimit,
 }: CreateApiKeyFormProps): JSX.Element {
 	const {
 		formRef,
@@ -53,7 +51,7 @@ export function CreateApiKeyForm({
 		onSubmit,
 		isLoading,
 		isBlocked,
-	} = useCreateApiKeyForm({ onCreated, rateLimit });
+	} = form;
 
 	return (
 		<form
@@ -67,10 +65,17 @@ export function CreateApiKeyForm({
 				control={control}
 				render={({ field }) => (
 					<div className="flex flex-col gap-2">
-						<Label htmlFor="create-api-key-name">Name</Label>
+						<div className="flex items-baseline gap-1">
+							<Label htmlFor="create-api-key-name">Name</Label>
+							{/* For sighted users: aria-required already says it to screen readers. */}
+							<Text as="span" size="sm" variant="secondary" aria-hidden="true">
+								(required)
+							</Text>
+						</div>
 						<Input
 							id="create-api-key-name"
 							autoComplete="off"
+							aria-required
 							aria-invalid={Boolean(errors.name)}
 							aria-describedby={
 								errors.name
@@ -98,18 +103,17 @@ export function CreateApiKeyForm({
 				name="scopes"
 				control={control}
 				render={({ field }) => (
-					<fieldset
-						className="flex flex-col gap-3"
-						aria-describedby={
-							errors.scopes ? 'create-api-key-scopes-error' : undefined
-						}
-					>
+					<fieldset className="flex flex-col gap-3">
 						<legend className="mb-3 text-sm leading-none font-medium">
-							Scopes
+							Scopes{' '}
+							<Text as="span" size="sm" variant="secondary">
+								(choose at least one)
+							</Text>
 						</legend>
-						{API_KEY_SCOPES.map((scope) => (
+						{API_KEY_SCOPES.map((scope, index) => (
 							<div key={scope} className="flex items-start gap-3">
 								<Checkbox
+									ref={index === 0 ? field.ref : undefined}
 									id={`create-api-key-scope-${scope}`}
 									className="mt-0.5"
 									checked={field.value.includes(scope)}
@@ -120,7 +124,12 @@ export function CreateApiKeyForm({
 									}
 									onBlur={field.onBlur}
 									aria-invalid={Boolean(errors.scopes)}
-									aria-describedby={`create-api-key-scope-${scope}-description`}
+									// On each box, not the fieldset: a screen reader reads a group's description unreliably.
+									aria-describedby={
+										errors.scopes
+											? `create-api-key-scope-${scope}-description ${SCOPES_ERROR_ID}`
+											: `create-api-key-scope-${scope}-description`
+									}
 								/>
 								<div className="flex flex-col gap-1">
 									<Label htmlFor={`create-api-key-scope-${scope}`}>
@@ -138,7 +147,7 @@ export function CreateApiKeyForm({
 						))}
 						{errors.scopes ? (
 							<Text
-								id="create-api-key-scopes-error"
+								id={SCOPES_ERROR_ID}
 								size="sm"
 								className="text-destructive-text"
 							>
@@ -159,6 +168,7 @@ export function CreateApiKeyForm({
 					type="button"
 					variant="outline"
 					color="secondary"
+					aria-disabled={isLoading}
 					onClick={onCancel}
 				>
 					Cancel

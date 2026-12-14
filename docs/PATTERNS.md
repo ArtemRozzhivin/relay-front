@@ -826,7 +826,10 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   `shouldFocus`, lands before React renders the field's `aria-invalid` and
   message, so a screen reader reads the field as valid. The hook focuses the
   first `aria-invalid` control after that render, for client-side and server
-  errors alike.
+  errors alike; one that already holds focus (Enter in an empty field) is left
+  and focused again, or its message would go unread. Each control in a group
+  (a fieldset of checkboxes) carries the group's error in its own
+  `aria-describedby`, and the first one gets `field.ref`.
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
   `handledCodes`, call `start(error.retryAfterSeconds)` on
   `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
@@ -853,6 +856,12 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   **not** return the raw `UseFormReturn`.
 - The `ui/<feature>-form.tsx` component is thin: it consumes the hook and wires
   `control`/`errors`/`onSubmit` to fields. No mutation or toast logic in the UI.
+  A dialog that must know a submit is under way (to refuse closing, as "New API
+  key" does) calls the hook itself and passes its result to the form.
+- A form that only a click opens, in a dialog (New key), is loaded with
+  `next/dynamic(() => import(…), { ssr: false })` from the component that opens
+  it, so react-hook-form and the form stay out of the route's first load. The
+  opener keeps focus while the chunk loads, so the dialog still gives it back.
 - Fields use react-hook-form's `Controller` with `Label` and `Input` (or
   `Textarea`, `Select`, `Checkbox`) from `@/shared/ui`. Each error is linked to
   its field with `aria-describedby`, and the field gets `aria-invalid`. The
@@ -1182,7 +1191,7 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Design tokens only.** Use Tailwind v4 token classes — never raw hex, `rgb()`, or arbitrary values (`bg-[#0f172a]`, `rounded-[7px]`). The tokens themselves are defined with `@theme` in `src/app/styles/globals.css` (there is no `tailwind.config.js`) — that file is the single source of truth for token _names_; don't enumerate them elsewhere, read them from there.
 - **No inline `style=`** unless there is genuinely no token/utility alternative (e.g. a computed transform, or a runtime percentage such as the fill of `Progress`).
 - **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props. Headings carry the app's sizes (`H1` a page title, `H2` a section, `H3` a sub-section), so a call site doesn't set a heading's size.
-- **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs). Don't copy their class strings.
+- **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs); code in a bordered box (a secret, a command, a header) is `CodeBlock` (`overflow` `wrap`, or `scroll` with the `label` its keyboard-reachable region needs; `copyLabel` adds its Copy). Don't copy their class strings.
 - **An "Any …" filter** over a fixed set of values is `FilterSelect` (`label`, `anyLabel`, `values`, `labels`, `value`, `onChange` with `null` for "Any"); it holds the sentinel Radix Select needs for "no filter".
 - **Clear filters**, in a filter bar or a no-match empty state, is `ClearFiltersButton` (`onClick`, `disabled`): it carries the copy and the focus rescue for when clearing removes it.
 - **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show.").

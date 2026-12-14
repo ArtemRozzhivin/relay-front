@@ -321,4 +321,105 @@ describe('useCreateApiKey', () => {
 		});
 		expect(list.calls()).toBe(1);
 	});
+
+	it('WHEN the create gets no answer for 30 s THEN it gives up as a lost answer, so whoever waits on it is released', async () => {
+		answerList([[]]);
+		server.use(http.post(CREATE_URL, () => new Promise<Response>(() => {})));
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { result } = renderListAndCreate();
+		await waitFor(() => expect(result.current.list.apiKeys).toBeDefined());
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		let outcome: Result<CreatedApiKey> | undefined;
+		let pending!: Promise<Result<CreatedApiKey>>;
+		act(() => {
+			pending = result.current.create.createApiKey({
+				name: 'Shop sync',
+				scopes: ['read'],
+			});
+			void pending.then((settled) => {
+				outcome = settled;
+			});
+		});
+		await act(() => vi.advanceTimersByTimeAsync(29_999));
+		expect(outcome).toBeUndefined();
+		expect(result.current.create.isLoading).toBe(true);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1);
+			await pending;
+		});
+		vi.useRealTimers();
+
+		expect(outcome).toMatchObject({ ok: false, error: { kind: 'network' } });
+		expect(result.current.create.isLoading).toBe(false);
+		expect(toastError).toHaveBeenCalledExactlyOnceWith(NETWORK_ERROR_MESSAGE, {
+			id: expect.any(String),
+		});
+	});
+
+	it.each([
+		[
+			'a 500',
+			() =>
+				fail(
+					HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+					'INTERNAL_ERROR',
+					'Internal server error',
+				),
+		],
+		['no answer', () => HttpResponse.error()],
+	])(
+		'WHEN the create gets %s THEN the list refetches, so a key it may have made shows',
+		async (_what, respond) => {
+			const list = answerList([[REVOKED], [CREATED_AS_LISTED, REVOKED]]);
+			server.use(http.post(CREATE_URL, respond));
+
+			const { result } = renderListAndCreate();
+			await waitFor(() =>
+				expect(result.current.list.apiKeys).toStrictEqual([REVOKED]),
+			);
+			await act(async () => {
+				await result.current.create.createApiKey({
+					name: 'Shop sync',
+					scopes: ['read'],
+				});
+			});
+
+			await waitFor(() =>
+				expect(result.current.list.apiKeys).toStrictEqual([
+					CREATED_AS_LISTED,
+					REVOKED,
+				]),
+			);
+			expect(list.calls()).toBe(2);
+		},
+	);
+
+	it('WHEN the create is refused (400 VALIDATION_FAILED) THEN the list does not refetch: nothing was made', async () => {
+		const list = answerList([[]]);
+		server.use(
+			http.post(CREATE_URL, () =>
+				fail(
+					HTTP_STATUS_CODES.BAD_REQUEST,
+					'VALIDATION_FAILED',
+					'Validation failed',
+				),
+			),
+		);
+
+		const { result } = renderListAndCreate({
+			handledCodes: ['VALIDATION_FAILED'],
+		});
+		await waitFor(() => expect(result.current.list.apiKeys).toBeDefined());
+		await act(async () => {
+			await result.current.create.createApiKey({
+				name: 'Shop sync',
+				scopes: ['read'],
+			});
+		});
+		await settle();
+
+		expect(list.calls()).toBe(1);
+	});
 });
