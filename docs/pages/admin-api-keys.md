@@ -124,11 +124,12 @@ dialog closes and nothing is revoked: a count is only ever used for the email it
 ## What's on the page
 
 The title "Admin · API keys", with "Every account's API keys, newest first. Revoke one account's
-keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter** and
-the hint "The whole address: an exact match, not a search.", **Status**, and **Clear filters**
-while a filter is set. Then **Revoke in bulk**: one line saying what the button revokes, the button,
-and the outcome of the last revoke under it. Last, the list of keys as a table, with **Load more**
-under it.
+keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter**, the
+hint "The whole address: an exact match, not a search." and any error right under them, then
+**Status**, and **Clear filters** while a filter is set (on a narrow screen these two go on a line
+of their own, below the hint). Then **Revoke in bulk**: one line saying what the button revokes,
+the button, and the outcome of the last revoke under it. Last, the list of keys as a table, with
+**Load more** under it.
 
 The page never shows a key's secret: Relay doesn't keep it. The list shows each key's first 12
 characters only.

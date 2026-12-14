@@ -367,6 +367,25 @@ describe('AdminApiKeysPage: the email filter', () => {
 		).toBeInTheDocument();
 	});
 
+	it('WHEN a partial address is refused THEN the hint and the error sit with the email field, apart from the Status filter, so a wrapped row keeps them under the field', async () => {
+		answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const { user } = renderPage();
+		await table();
+
+		await user.type(screen.getByLabelText('Owner email'), 'bob@{Enter}');
+
+		const error = await screen.findByText('Enter a valid email address.');
+		const hint = screen.getByText(
+			'The whole address: an exact match, not a search.',
+		);
+		const emailBlock = hint.parentElement;
+		expect(emailBlock).toContainElement(screen.getByLabelText('Owner email'));
+		expect(emailBlock).toContainElement(error);
+		expect(emailBlock).not.toContainElement(
+			screen.getByRole('combobox', { name: 'Status' }),
+		);
+	});
+
 	it('WHEN the URL holds an address that isn’t valid THEN no list is asked for, the field and a state say why, and no revoke is offered', async () => {
 		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
 		const revoke = answerRevoke();

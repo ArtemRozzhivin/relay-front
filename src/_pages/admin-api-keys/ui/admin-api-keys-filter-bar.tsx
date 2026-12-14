@@ -77,9 +77,10 @@ export function AdminApiKeysFilterBar({
 		<div
 			role="group"
 			aria-label={ADMIN_API_KEYS_COPY.filters}
-			className={cn('flex flex-col gap-2', className)}
+			// Top-aligned: the form and the Status row are equally tall, so their controls line up.
+			className={cn('flex flex-wrap items-start gap-4', className)}
 		>
-			<div className="flex flex-wrap items-end gap-4">
+			<div className="flex w-full flex-col gap-2 sm:w-auto">
 				<form
 					role="search"
 					noValidate
@@ -87,7 +88,7 @@ export function AdminApiKeysFilterBar({
 						event.preventDefault();
 						applyEmail();
 					}}
-					className="flex w-full items-end gap-2 sm:w-auto"
+					className="flex items-end gap-2"
 				>
 					<div className="flex min-w-0 flex-1 flex-col gap-2">
 						<Label htmlFor={emailId}>{ADMIN_API_KEYS_COPY.email}</Label>
@@ -110,6 +111,21 @@ export function AdminApiKeysFilterBar({
 						{ADMIN_API_KEYS_COPY.applyEmail}
 					</Button>
 				</form>
+				<Text id={emailHintId} size="sm" variant="secondary">
+					{ADMIN_API_KEYS_COPY.emailHint}
+				</Text>
+				{error !== null ? (
+					<Text
+						id={emailErrorId}
+						role="alert"
+						size="sm"
+						className="text-destructive-text"
+					>
+						{error}
+					</Text>
+				) : null}
+			</div>
+			<div className="flex flex-wrap items-end gap-4">
 				<FilterSelect
 					label={ADMIN_API_KEYS_COPY.status}
 					anyLabel={ADMIN_API_KEYS_COPY.anyStatus}
@@ -123,19 +139,6 @@ export function AdminApiKeysFilterBar({
 					<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
 				) : null}
 			</div>
-			<Text id={emailHintId} size="sm" variant="secondary">
-				{ADMIN_API_KEYS_COPY.emailHint}
-			</Text>
-			{error !== null ? (
-				<Text
-					id={emailErrorId}
-					role="alert"
-					size="sm"
-					className="text-destructive-text"
-				>
-					{error}
-				</Text>
-			) : null}
 		</div>
 	);
 }
