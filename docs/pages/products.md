@@ -181,7 +181,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went
   final moves the counts, never the status: PIPE-14). The lead's rule; it covers both batch types
-  even though only images show "Processing".
+  even though only images show "Processing". The two types are `PIPELINE_BATCH_TYPES`
+  (`src/entities/job`), which the pipeline stages, the failed-batch scan and retry-job read too.
 - **Expired image links (PROD-09, R17):** each `ProductThumbnail` keeps its signed link until it
   fails to load, then calls `onExpired` once. `model/use-refetch-on-expiry.ts` (over
   `lib/expiry-refetch-throttle.ts`) turns those calls into list refetches at least
