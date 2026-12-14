@@ -2,7 +2,11 @@
 
 import { type JSX, type ReactNode, useId } from 'react';
 
-import { JOB_RESULT_LABELS, JOB_TYPE_LABELS } from '@/entities/job';
+import {
+	formatAiCost,
+	JOB_RESULT_LABELS,
+	JOB_TYPE_LABELS,
+} from '@/entities/job';
 import type {
 	Pipeline,
 	PipelineEnrichSummary,
@@ -11,7 +15,7 @@ import type {
 	PipelineSummary as PipelineSummaryData,
 } from '@/entities/pipeline';
 
-import { formatCount, formatMoney } from '@/shared/lib';
+import { formatCount } from '@/shared/lib';
 import {
 	Card,
 	CardContent,
@@ -26,9 +30,6 @@ import {
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { usePipelineAiCost } from '../model';
-
-// The fake model's nominal costs are fractions of a cent.
-const COST_FRACTION_DIGITS = 4;
 
 // A card is a third of the row, so its facts stay two abreast at every width.
 const CARD_FACTS_CLASS_NAME = 'sm:grid-cols-2 lg:grid-cols-2';
@@ -127,9 +128,7 @@ function enrichFacts(
 		facts.push({
 			key: 'aiCost',
 			label: COPY.aiCost,
-			value: formatMoney(costUsd, 'USD', {
-				maximumFractionDigits: COST_FRACTION_DIGITS,
-			}),
+			value: formatAiCost(costUsd),
 		});
 	}
 
