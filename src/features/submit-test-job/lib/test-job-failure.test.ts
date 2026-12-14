@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RelayError } from '@/shared/types';
 
-import { isAmbiguousFailure, testJobFailureMessage } from './test-job-failure';
+import { testJobFailureMessage } from './test-job-failure';
 
 const MAY_HAVE_STARTED =
 	"Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one.";
@@ -28,26 +28,6 @@ const NETWORK = relayError({
 	code: 'NETWORK_ERROR',
 	message: "Can't reach Relay. Check your connection.",
 	requestId: null,
-});
-
-describe('isAmbiguousFailure', () => {
-	it.each<[string, RelayError, boolean]>([
-		['no answer', NETWORK, true],
-		[
-			'an unreadable answer',
-			relayError({ kind: 'unknown', code: 'UNKNOWN_ERROR', status: 200 }),
-			true,
-		],
-		['a 500', relayError({ status: 500, code: 'INTERNAL_ERROR' }), true],
-		['a 503', relayError({ status: 503, code: 'SERVICE_UNAVAILABLE' }), true],
-		['a 400', relayError({}), false],
-		['a 429', relayError({ status: 429, code: 'TOO_MANY_REQUESTS' }), false],
-	])(
-		'WHEN the failure is %s THEN ambiguous is %s',
-		(_label, error, ambiguous) => {
-			expect(isAmbiguousFailure(error)).toBe(ambiguous);
-		},
-	);
 });
 
 describe('testJobFailureMessage', () => {

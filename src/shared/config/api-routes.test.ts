@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { API_ROUTES } from './api-routes';
+import { findOperation } from '../api/msw/contract-document';
+import { API_MAX_PAGE_LIMIT, API_ROUTES } from './api-routes';
+import { HTTP_METHODS } from './http';
 
 const JOB_ID = '6f1c2a4e-8b3d-4e5f-9a7b-1c2d3e4f5a6b';
 const UNSAFE_ID = 'a/b?c#d e';
@@ -82,4 +84,23 @@ describe('API_ROUTES', () => {
 		expect(API_ROUTES.SOCKET.NAMESPACE).toBe('/events');
 		expect(API_ROUTES.DOCS).toBe('/docs');
 	});
+});
+
+describe('API_MAX_PAGE_LIMIT', () => {
+	it.each([
+		API_ROUTES.JOBS.LIST,
+		API_ROUTES.JOBS.DEAD_LETTERS,
+		API_ROUTES.PRODUCTS.LIST,
+	])(
+		'WHEN %s is listed THEN the largest limit Relay publishes for it is API_MAX_PAGE_LIMIT',
+		(path) => {
+			const found = findOperation(HTTP_METHODS.GET, path);
+			if (!('operation' in found)) throw new Error(found.problem);
+			const limit = found.operation.parameters.find(
+				(parameter) => parameter.name === 'limit',
+			);
+
+			expect(limit?.schema?.maximum).toBe(API_MAX_PAGE_LIMIT);
+		},
+	);
 });

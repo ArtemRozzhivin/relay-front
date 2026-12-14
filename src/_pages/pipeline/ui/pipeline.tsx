@@ -7,6 +7,7 @@ import { PipelineStages } from '@/widgets/pipeline-stages';
 import { useJob } from '@/entities/job';
 import {
 	isPipelineFinal,
+	isSummaryStepFailed,
 	type Pipeline,
 	useGetPipeline,
 } from '@/entities/pipeline';
@@ -21,7 +22,7 @@ import { FailedBatches } from './failed-batches';
 import { PipelineFailedNotice } from './pipeline-failed-notice';
 import { PipelineHeader } from './pipeline-header';
 import { PipelineSkeleton } from './pipeline-skeleton';
-import { PipelineSummary } from './pipeline-summary';
+import { PipelineSummarySection } from './pipeline-summary-section';
 import { SummaryStepRetry } from './summary-step-retry';
 
 const NOT_FOUND_MESSAGE = resolveErrorCopy(API_ERROR_CODES.PIPELINE_NOT_FOUND);
@@ -29,12 +30,11 @@ const NOT_FOUND_MESSAGE = resolveErrorCopy(API_ERROR_CODES.PIPELINE_NOT_FOUND);
 function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 	const {
 		job: importJob,
+		isLoading: importJobLoading,
 		error: importJobError,
 		refetch: refetchImportJob,
 	} = useJob(pipeline.importJobId);
 	const isFinal = isPipelineFinal(pipeline.status);
-	const summaryStepFailed =
-		!isFinal && (pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED ?? 0) > 0;
 
 	return (
 		<>
@@ -45,8 +45,11 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 			<PipelineStages
 				pipeline={pipeline}
 				importJob={importJob}
+				importJobLoading={importJobLoading}
 				summaryAction={
-					summaryStepFailed ? <SummaryStepRetry pipeline={pipeline} /> : null
+					isSummaryStepFailed(pipeline) ? (
+						<SummaryStepRetry pipeline={pipeline} />
+					) : null
 				}
 			/>
 			{importJobError ? (
@@ -59,7 +62,10 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 				/>
 			) : null}
 			{isFinal && pipeline.summary !== null ? (
-				<PipelineSummary pipeline={pipeline} summary={pipeline.summary} />
+				<PipelineSummarySection
+					pipeline={pipeline}
+					summary={pipeline.summary}
+				/>
 			) : null}
 			<FailedBatches pipeline={pipeline} />
 		</>

@@ -6,12 +6,13 @@ import {
 import {
 	api,
 	type baseQuery,
+	getRelayError,
 	LIST_TAG_ID,
 	type RealtimeCounts,
 	realtimeCounts,
 	realtimeMovedSince,
 } from '@/shared/api';
-import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
+import { API_ERROR_CODES, API_ROUTES, HTTP_METHODS } from '@/shared/config';
 
 import { isPipelineUnfinished } from '../lib/is-pipeline-unfinished';
 import type { GetPipelineResponse } from '../model/get-pipeline';
@@ -31,7 +32,10 @@ type CacheAccess = Pick<
 	'dispatch' | 'getState'
 >;
 
-// Bounds the reads a busy account can cause; after them, events refresh the copy as usual.
+const JOB_LIST_TAG = { type: 'Job', id: LIST_TAG_ID } as const;
+
+// A reread can be overtaken too: RTK counts an initiate it skips as a finished request, so a
+// delayed invalidation can run, and its refetch be skipped, while one is out. 3 bounds the reads.
 const MAX_REREADS = 3;
 
 type Landed = {
@@ -82,9 +86,10 @@ export const pipelineApi = api.injectEndpoints({
 			providesTags: (_result, _error, id) => [{ type: 'Pipeline', id }],
 			async onQueryStarted(id, lifecycle) {
 				const { getState, queryFulfilled } = lifecycle;
-				// Once the entry holds a copy, every job event refreshes it while it is unfinished.
-				if (pipelineApi.endpoints.getPipeline.select(id)(getState()).data)
-					return;
+				const cached =
+					pipelineApi.endpoints.getPipeline.select(id)(getState()).data;
+				// Job events refresh an unfinished copy but leave a final one alone.
+				if (cached !== undefined && isPipelineUnfinished(cached)) return;
 
 				const sentAt = realtimeCounts();
 				try {
@@ -107,7 +112,12 @@ export const pipelineApi = api.injectEndpoints({
 				body,
 			}),
 			transformResponse: (response: StartPipelineResponse) => response.data,
-			invalidatesTags: [{ type: 'Job', id: LIST_TAG_ID }],
+			// Start is offered only while this tab's lists show no running pipeline: their refetch finds the one refused for.
+			invalidatesTags: (result, error) =>
+				result !== undefined ||
+				getRelayError(error).code === API_ERROR_CODES.TOO_MANY_RUNNING_PIPELINES
+					? [JOB_LIST_TAG]
+					: [],
 			async onQueryStarted(_args, lifecycle) {
 				const { dispatch, getState, queryFulfilled } = lifecycle;
 				const sentAt = realtimeCounts();

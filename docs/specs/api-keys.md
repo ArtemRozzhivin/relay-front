@@ -109,7 +109,8 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
    next request. You can't undo this.", with "Cancel" and "Revoke key". Nothing is sent until
    "Revoke key".
 3. "Revoke key" sends `POST /api-keys/:id/revoke` through `useRevokeApiKey`; it reads "Revoking…"
-   and is disabled until the answer.
+   until the answer, read out once, and is `aria-disabled` (so it keeps focus) and ignores presses,
+   a double click's second one included.
 4. **200** → the dialog closes, "API key revoked." is toasted, and the answer invalidates that key's
    tag, so the list refetches and shows it revoked. "New key" becomes enabled once the list shows
    no unrevoked key.
@@ -295,10 +296,10 @@ revokes every key in the system, the admin's own included. What the API does is 
    that uses one fails until its owner makes a new key. You can't undo this." plus the field "Type
    “revoke every key” to confirm". A click outside doesn't close the dialog; Cancel and `Escape` do,
    sending nothing.
-5. **The typed phrase** (every account only). "Revoke {n} keys" stays `aria-disabled` until the
-   field, trimmed, equals `revoke every key` (case-sensitive). Submitting anyway (`Enter`) runs the
-   form's Zod check, which fails with "Type “revoke every key” exactly as shown.", and the run's
-   `confirm` checks the phrase again before it sends anything.
+5. **The typed phrase** (every account only). The field, trimmed, must equal `revoke every key`
+   (case-sensitive). "Revoke {n} keys" is never `aria-disabled` for a wrong phrase: a press or
+   `Enter` runs the form's Zod check, which fails with "Type “revoke every key” exactly as shown.",
+   and the run's `confirm` checks the phrase again before it sends anything.
 6. **Freshness.** On "Revoke {n} keys", a count older than 60 s (`COUNT_FRESH_MS`), or one followed
    by a failed revoke, is **checked again first**: a dry run with the snapshot's target, never a
    revoke. Its answer replaces `matched` and the time, the dialog shows "Keys may have changed since
@@ -423,9 +424,9 @@ revokes every key in the system, the admin's own included. What the API does is 
   - `src/entities/api-key` — `getAdminApiKeys` (infinite; `GET /admin/api-keys` with
     `compactParams` of `email`, `status`, `cursor`; provides `{ApiKey,'ADMIN_LIST'}`),
     `revokeAdminApiKeys` (the body as given; invalidates `ADMIN_LIST` and `LIST` after a real
-    revoke that succeeded or whose outcome is unknown, nothing after a dry run or a refusal below
-    500); `isRevokeOutcomeUnknown`; `useGetAdminApiKeys` (skips on `null`), `useRevokeAdminApiKeys`
-    (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
+    revoke that succeeded or whose outcome is unknown, `isOutcomeUnknown` from `@/shared/api`,
+    nothing after a dry run or a refusal below 500); `useGetAdminApiKeys` (skips on `null`),
+    `useRevokeAdminApiKeys` (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
     `model/revoke-admin-api-keys.ts`.
   - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),
     `useAdminRevokeApiKeys` (the run: snapshot, freshness, one request at a time through

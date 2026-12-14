@@ -231,7 +231,8 @@ sequenceDiagram
 
 Entry points: the user menu and the account page, both labelled "Sign out (all devices)" with the
 explanation in [Copy](#copy) (AUTH-12, DC15). One sign-out runs at a time per tab: while it runs,
-every sign-out control reads "Signing out…", is disabled and ignores clicks, and one live region in
+every sign-out control reads "Signing out…" and ignores clicks (the account page's button is
+`aria-disabled`, so it keeps focus; the user menu's entry is disabled), and one live region in
 the app shell reads "Signing out…" out once. _Why: a second one would wait on the lock, then send a
 token-less logout after the first had cleared the cookie, and its `200 { revoked: false }` would
 show a warning that isn't true._

@@ -53,7 +53,9 @@ Covers IMPORT-01..20 and X-IDEM-01..04 ([`docs/requirements.md`](../requirements
 ### 1. Check the file
 
 The user drops or picks one file (IMPORT-01): the drop zone is a labelled native file input, so
-Tab reaches it and Enter or Space opens the picker. Dropping several files at once takes none of
+Tab reaches it and Enter or Space opens the picker. The input is named by the zone's title alone
+and described by its hint, then by "Chosen file: {name}." once a file is chosen: its own value is
+cleared after each choice, so that a file can be chosen again, and would say no file is chosen. Dropping several files at once takes none of
 them ("Drop one file at a time."). `checkCsvFile(file)` runs these checks in order and stops at
 the first that fails. No slip is requested for a refused file (IMPORT-02): each slip spends one of
 the day's 20, used or not. A file chosen while another is still being read replaces it: only the
@@ -94,8 +96,9 @@ as text.
   accepts when the four required names come first. The parser keeps the first 256 cells of a
   record (`MAX_PREVIEW_CELLS`) and only counts the rest (`header.columns`), so a required column
   past the 256th is reported missing. The preview draws at most 24 columns (`PREVIEW_COLUMNS`),
-  then "+ {N} more columns"; long header and body cells are cut with an ellipsis, the whole text
-  in their tooltip.
+  then "+ {N} more columns"; long header and body cells wrap at 240 px and show their whole text.
+  The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
+  landmark, under the "Preview" heading (H2).
 
 ### 2. Choose
 
@@ -103,7 +106,9 @@ The two choices are the two Start buttons: one click both chooses and starts.
 
 - **Import and enrich** → `POST /pipelines { key }`. Disabled, with a link to the running pipeline,
   when the current-pipeline lookup finds one running (IMPORT-14): the page passes its id to
-  `StartImport` as `runningPipelineId`.
+  `StartImport` as `runningPipelineId`. The hint then covers the line that explains the two
+  choices, which stays in place hidden and keeps its height, so its late arrival doesn't move the
+  page.
 - **Import only** → `POST /jobs { type: 'import.csv', payload: { key } }`. Never blocked by a running
   pipeline; the API caps unfinished imports at three.
 
@@ -116,22 +121,31 @@ There is no separate AI or images switch, and no column mapping on the API side 
   of it (IMPORT-05, X-IDEM-01). It is dropped on success and after `IDEMPOTENCY_KEY_REUSED`
   (X-IDEM-03). A click is only possible once the previous run ended, and a run that ended before
   its submit never sent its key, so a new key per click never turns a resend into a second start.
-- Start is disabled from the click until the flow navigates or fails (IMPORT-18). The flow ignores
-  a second start while one is running, so a double click that lands before the button disables
-  still runs once; the buttons also ignore the second click of a double click, which could land
-  after a fast failure had enabled them again.
+- Start is disabled from the click until the flow navigates or fails (IMPORT-18). The Start
+  buttons and **Try again** are `aria-disabled`, not `disabled`, and ignore presses while off: the
+  pressed one keeps keyboard focus through the run and any wait. **Try again** stays on screen
+  through its own resend; if the answer removes it, focus moves to the nearest control. The flow
+  ignores a second start while one is running, so a double click that lands before the button
+  turns off still runs once; the buttons also ignore the second click of a double click, which
+  could land after a fast failure had turned them on again.
 - **After an ambiguous submit failure the Start buttons stay disabled:** the work may have started,
   and a new click would make a new key. The way on is **Try again** (same body, same key).
   Choosing the **same file** again (same name, size and last-modified time) changes nothing: the
-  resend is kept and Try again stays the only action. Choosing a **different file** is allowed:
-  the resend is dropped, Start comes back, and a warning stays on screen until the next run ends:
-  "Your last start may have gone through. Check Jobs before you start again." with a link to
-  `/jobs`. The server has no one-pipeline-per-upload rule, so after a finished first pipeline a
-  second start would run, and bill, again.
+  resend is kept and Try again stays the only action. Dropping **several files** takes none and
+  keeps the resend too, with "Drop one file at a time.". Choosing a **different file** is allowed:
+  the resend is dropped, Start comes back, and a warning stays on screen until a later submit is
+  answered (`202`, or a refusal below `500`): "Your last start may have gone through. Check Jobs
+  before you start again." with a link to `/jobs`. A run that ends before it submits (at the slip
+  or the upload), or whose submit gets no answer either, leaves the warning: the doubt about the
+  earlier submit is still there. The server has no one-pipeline-per-upload rule, so after a
+  finished first pipeline a second start would run, and bill, again.
 - From the click until the flow ends (slip, upload, submit), leaving the page asks for
   confirmation (`beforeunload`, L22). Leaving the screen inside the app (the component unmounts)
   aborts an upload through its `AbortSignal`, and no later step runs: no upload after a slip that
-  answers late, no submit after an upload, no navigation after a submit that answers late.
+  answers late, no submit after an upload, no navigation after a submit that answers late. The run
+  is over, not paused: a screen React hides and keeps (`<Activity>`, which `cacheComponents` turns
+  on) comes back in `checked` with its file, under the may-have-started warning if a submit was
+  out, or in `idle` after `done`, never stuck in a busy state.
 
 ### 4. Ask for the slip
 
@@ -139,6 +153,9 @@ There is no separate AI or images switch, and no column mapping on the API side 
 seconds of signing (IMPORT-06). The slip is never requested early, cached, or reused for a later
 click.
 
+- Before the slip, the file's first byte is read again. A file saved over, moved or deleted since
+  its check can't be read: the run ends in `idle` with the `unreadable` problem and no slip is
+  spent. S3 would otherwise fail its upload as `network`, after spending one, on every click.
 - If the file is larger than `slip.maxBytes` (the API lowered its limit), stop before uploading
   with the too-large copy (the run fails at the upload step, as `too-large`). The slip is spent.
 - Errors: [`TOO_MANY_UPLOADS`, `TOO_MANY_REQUESTS`, no answer](#failure--edge-cases) (IMPORT-13).
@@ -153,10 +170,14 @@ click.
   `Authorization`, no cookies.
 - Progress: `onProgress(percent)`, a whole number 0–100 of the request body sent, rounded down so
   100 means every byte left the browser. Then the bar waits for S3's answer.
-- The result never throws. Only `204` is success. Any other answer is read as untrusted text: only
-  the first `<Code>` element is used, and only when it is a plain word of letters and digits.
+- No timeout: a slow upload that still moves must never be cut. **Cancel upload**, beside the bar
+  while the file uploads, aborts it through its `signal`; the run ends as `aborted`, nothing is
+  submitted, the file and its preview stay, and Start makes a new slip and key.
+- The result never throws. Only `204` is success. Any other answer is read as untrusted text: the
+  first `<Code>` element that holds 1 to 64 letters and digits gives the code; with none, `code`
+  is `null`.
 
-| S3 answers                                                                    | Result                          | What the flow does                                                                                                                                                                                                           |
+| S3 answers                                                                    | The flow reads it as            | What the flow does                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `204`                                                                         | `ok`                            | Submit (step 6)                                                                                                                                                                                                              |
 | `403` `AccessDenied`, the slip asked for 55 s or more before the upload began | `expired`                       | **Once per click, by itself:** a new slip and the upload again, same Idempotency-Key, telling the user it used another upload. A second `expired` ends the flow                                                              |
@@ -164,7 +185,12 @@ click.
 | `400` `EntityTooLarge`                                                        | `too-large`                     | Ends; no retry: choose another file                                                                                                                                                                                          |
 | any other status or code (`SignatureDoesNotMatch`…)                           | `refused` (status, code)        | Ends; the Start buttons stay on: a new click starts over from a new slip and a new key                                                                                                                                       |
 | no answer: offline, or the bucket's CORS refusal                              | `network`                       | Ends; never submits ([below](#rules--invariants)); a new click starts over from a new slip                                                                                                                                   |
-| the signal aborted                                                            | `aborted`                       | Ends silently: only leaving the screen aborts, and nothing runs after it                                                                                                                                                     |
+| **Cancel upload** pressed, or the screen left                                 | `aborted`                       | Cancel: ends with the cancelled copy; the file stays, and Start makes a new slip and key. Leaving the screen: nothing runs after it                                                                                          |
+
+`uploadToPresignedPost` doesn't know the slip's age, so it reports every `AccessDenied` as
+`expired`. `useStartImport` turns it into `refused` (403, `AccessDenied`) when the slip was asked
+for less than `SLIP_EXPIRY_PLAUSIBLE_MS` (55 s) before the upload began: the table's middle column
+is the flow's reading, after that step.
 
 ### 6. Submit
 
@@ -193,19 +219,22 @@ idempotencyKey })`.
 `/pipelines/[id]` for a pipeline, `/jobs/[id]` for an import alone (`ROUTING_PATH.PIPELINE_DETAILS`,
 `ROUTING_PATH.JOB_DETAILS`). The key is dropped.
 
-### Optional: rename the header (column mapping)
+### Not built: the page tells users to rename columns in the file
 
-The API maps no columns (IMPORT-16). A browser-side mapping rewrites only the header row:
-`renameHeader(file, header, names)` uploads `new Blob([newHeader, file.slice(header.bytes)])`.
+The API maps no columns (IMPORT-16), and no screen offers a mapping: the page's rules ask users to
+rename their columns in the file before they upload it. A browser-side mapping step, if one is
+built, would rewrite only the header row and upload
+`new Blob([newHeader, file.slice(header.bytes)])`:
 
-- `header.bytes` is the old header's length **in bytes in the file**: the BOM (3 bytes), any blank
-  lines before it, every byte of its cells and its line ending. It is counted on the bytes, not on
-  decoded text, so it stays exact for a header that isn't valid UTF-8 (an Excel "CSV" in
-  Windows-1252).
-- The new header keeps the old line ending (none for a header-only file) and quotes a name that
-  holds a comma, a quote or a line break. It carries no BOM; the API accepts either.
-- Every byte after the header goes up unchanged. The renamed file is checked again before a slip is
-  requested.
+- `header.bytes` (from `readCsvPreview`) is the old header's length **in bytes in the file**: the
+  BOM (3 bytes), any blank lines before it, every byte of its cells and its line ending. It is
+  counted on the bytes, not on decoded text, so it stays exact for a header that isn't valid UTF-8
+  (an Excel "CSV" in Windows-1252).
+- The new header would keep the old line ending (`header.lineEnding`; none for a header-only
+  file) and quote a name that holds a comma, a quote or a line break. It needs no BOM; the API
+  accepts either.
+- Every byte after the header would go up unchanged, and the renamed file must be checked again
+  before a slip is requested.
 
 ## States & transitions
 
@@ -220,14 +249,16 @@ and `beforeunload` asks before leaving.
 | From                              | Event                                                                              | To                                | Side effects                                                                                                                                                                                                            |
 | --------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | idle, checking, checked, failed   | one file chosen or dropped                                                         | checking                          | any pending resend is dropped; a check still running for an earlier file no longer counts. From an ambiguous `failed (submit)`: the same file changes nothing; a different one also raises the may-have-started warning |
-| idle, checking, checked, failed   | several files dropped                                                              | idle (`several-files`)            | "Drop one file at a time."; no request                                                                                                                                                                                  |
-| checking                          | the check passes                                                                   | checked                           | preview shown; Start buttons on                                                                                                                                                                                         |
+| idle, checking, checked, failed   | several files dropped                                                              | idle (`several-files`)            | "Drop one file at a time."; no request. From an ambiguous `failed (submit)` nothing else changes: the resend, its key and Try again stay, and Start stays off                                                           |
+| checking                          | the check passes                                                                   | checked                           | preview shown; Start buttons on; the status names the file and the next step; the file input is described as "Chosen file: {name}."                                                                                     |
 | checking                          | the check refuses the file                                                         | idle (problem)                    | the problem's copy under the drop zone; no request                                                                                                                                                                      |
 | checked, failed (not ambiguous)   | Start (Import and enrich or Import only)                                           | requesting-slip                   | a new Idempotency-Key; busy                                                                                                                                                                                             |
+| requesting-slip                   | the file can't be read any more                                                    | idle (`unreadable`)               | its copy under the drop zone; no slip                                                                                                                                                                                   |
 | requesting-slip                   | slip `200`, file within `slip.maxBytes`                                            | uploading (`percent` 0)           | the upload starts at once with that slip                                                                                                                                                                                |
 | requesting-slip                   | slip `200`, file over `slip.maxBytes`                                              | failed (upload, `too-large`)      | nothing uploaded; the slip is spent                                                                                                                                                                                     |
 | requesting-slip                   | slip refused or no answer                                                          | failed (slip)                     | copy per code; `TOO_MANY_REQUESTS` starts the countdown; no upload                                                                                                                                                      |
-| uploading                         | progress                                                                           | uploading (`percent`)             | the bar moves                                                                                                                                                                                                           |
+| uploading                         | progress                                                                           | uploading (`percent`)             | the bar moves; an event that repeats the shown percent keeps the state as it is, so nothing renders, and the preview is memoised                                                                                        |
+| uploading                         | **Cancel upload**                                                                  | failed (upload, `aborted`)        | the upload aborted; nothing submitted; the cancelled copy; the file and preview stay, Start is on                                                                                                                       |
 | uploading                         | `204`                                                                              | submitting                        | submit with the slip's key and the click's Idempotency-Key                                                                                                                                                              |
 | uploading                         | `AccessDenied` on a slip asked for 55 s or more before, first time this click      | requesting-slip (`slipRenewed`)   | "…so a new one was used: that's another of today's 20 uploads."; same Idempotency-Key                                                                                                                                   |
 | uploading                         | any other failure, a younger slip's `AccessDenied` (`refused`), or a second expiry | failed (upload)                   | copy per result; nothing submitted                                                                                                                                                                                      |
@@ -236,11 +267,13 @@ and `beforeunload` asks before leaving.
 | submitting                        | `TOO_MANY_*` refusal                                                               | failed (submit, `canRetrySubmit`) | Try again and the Start buttons; `TOO_MANY_REQUESTS` starts the countdown, which blocks both                                                                                                                            |
 | submitting                        | other refusal                                                                      | failed (submit)                   | copy per code; `IDEMPOTENCY_KEY_REUSED` drops the key                                                                                                                                                                   |
 | failed (submit, `canRetrySubmit`) | Try again                                                                          | submitting                        | the same body and key; no slip, no upload                                                                                                                                                                               |
-| requesting-slip … submitting      | the run ends (done or failed)                                                      | —                                 | the may-have-started warning is cleared                                                                                                                                                                                 |
-| any busy state                    | the component unmounts (in-app navigation)                                         | —                                 | the upload is aborted; no later step runs, no navigation                                                                                                                                                                |
+| submitting                        | the submit is answered: `202`, or a refusal below `500`                            | —                                 | the may-have-started warning is cleared                                                                                                                                                                                 |
+| any busy state                    | the component unmounts (in-app navigation)                                         | —                                 | upload aborted; no later step, no navigation. Hidden, not unmounted: back to `checked` (file kept), with the may-have-started warning if a submit was out; from `done`, to `idle`                                       |
 
 A `TOO_MANY_REQUESTS` with `Retry-After` shows the live countdown while it runs, then nothing: the
-buttons are back. Start and Try again are refused while the countdown runs.
+buttons are back. Start and Try again are refused while the countdown runs. The countdown stays on
+screen for as long as it runs, even after another file is chosen. Screen readers hear it once, when
+it appears, not on every tick, and hear "You can try again now." when it ends.
 
 ## Rules & invariants
 
@@ -249,7 +282,7 @@ buttons are back. Start and Try again are refused while the countdown runs.
 - One Idempotency-Key per Start click, made at the click, reused by every resend of that submit,
   replaced only after `IDEMPOTENCY_KEY_REUSED` or for a new click. While an ambiguous submit may
   have started the work, no new click is possible with the same file; a different file is allowed,
-  under a warning to check Jobs first, until the next run ends.
+  under a warning to check Jobs first, until a later submit is answered.
 - A slip is requested only after the check passed, right before its upload, and used for one
   upload attempt.
 - Every slip the flow requests is visible to the user as an upload spent: an automatic second slip
@@ -278,15 +311,19 @@ buttons are back. Start and Try again are refused while the countdown runs.
 ### Copy
 
 Shared API copy comes from C3 (`src/shared/config/{error-copy,messages}.ts`); the check and upload
-copy is the feature's own (`src/features/start-import/config/copy.ts`), and so is the screen's
-(`config/start-import-copy.ts`): "Drop one file at a time.", the status lines ("Checking the
-file…", "Getting an upload link…", "Uploading the file…", "Starting the import…", "Import started.
-Opening it…"), the renewed-slip note ("The upload link expired before the upload started, so a new
-one was used: that's another of today's 20 uploads.") and the running-pipeline hint ("A pipeline
-is already running: Import and enrich waits until it finishes. Import only still works." + "Open
-the running pipeline"), the may-have-started warning ("Your last start may have gone through.
-Check Jobs before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more
-columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
+copy is the feature's own (`src/features/start-import/config/{csv-check-copy,upload-copy}.ts`), and
+so is the screen's (`config/start-import-copy.ts`): "Drop one file at a time.", the status lines
+("Checking the file…", "File checked: {file}. Choose Import and enrich or Import only." (while a
+pipeline runs: "File checked: {file}. Choose Import only: Import and enrich waits until the running
+pipeline finishes."), "Getting an upload link…", "Uploading the file…", "Starting the import…",
+"Import started. Opening it…"), the drop zone's "Chosen file: {file}." (read out only), the
+renewed-slip note ("The upload link expired before the upload started, so a new one was used: that's
+another of today's 20 uploads.") and the running-pipeline hint ("A pipeline is already running:
+Import and enrich waits until it finishes. Import only still works." + "Open the running pipeline"),
+**Cancel upload**, the may-have-started warning ("Your last start may have gone through. Check Jobs
+before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns". While a
+`TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends, screen
+readers hear the shared "You can try again now."
 
 | Step   | When                                                                | Copy                                                                                                                                                                                                                       |
 | ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -305,7 +342,7 @@ columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
 | Upload | `too-large`                                                         | "This file is larger than 50 MB, the most Relay accepts."                                                                                                                                                                  |
 | Upload | `refused`, a young slip's `AccessDenied` included                   | "The file storage refused the upload ({code}). Try again: it uses another of today's 20 uploads." — `{code}` is S3's code, or "status {status}" when it gave none                                                          |
 | Upload | `network`                                                           | "The upload didn't go through, so the import wasn't started. Check your connection and try again: it uses another of today's 20 uploads. If it keeps failing, the file storage may not accept uploads from this site yet." |
-| Upload | `aborted`                                                           | nothing                                                                                                                                                                                                                    |
+| Upload | `aborted`                                                           | "Upload cancelled: the import wasn't started. Start it again when you're ready: it uses another of today's 20 uploads."                                                                                                    |
 | Submit | `422 UPLOAD_NOT_FOUND`                                              | "The upload didn't finish, or has expired. Please choose the file again."                                                                                                                                                  |
 | Submit | `429 TOO_MANY_RUNNING_PIPELINES`                                    | "A pipeline is already running. Wait for it to finish." + a link to it when the lookup knows it                                                                                                                            |
 | Submit | `429 TOO_MANY_UNFINISHED_JOBS`                                      | `error.message` (it names the cap); without one, "Too many jobs of this type are unfinished. Try again when one of them finishes."                                                                                         |
@@ -322,7 +359,7 @@ columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
 | Check  | Semicolon-separated (Excel in many European locales)                                                       | Refused; no request (the API would accept the upload and fail the import)                                                                                                                                                                                                                              | The semicolon copy                                                 |
 | Check  | A required column missing                                                                                  | Refused, naming each missing column; no request                                                                                                                                                                                                                                                        | The missing-columns copy                                           |
 | Check  | Header longer than 64 KiB, or a quote in it never closes                                                   | Refused as `no-header`; no request                                                                                                                                                                                                                                                                     | The no-header copy                                                 |
-| Check  | The file was moved or deleted after it was picked                                                          | The read fails; refused as `unreadable`                                                                                                                                                                                                                                                                | "This file couldn't be read. Choose it again."                     |
+| Check  | The file was moved, deleted or saved over after it was picked                                              | The read fails, at the check or at Start (one byte is read again before the slip); refused as `unreadable`, back to idle; no slip is spent                                                                                                                                                             | "This file couldn't be read. Choose it again."                     |
 | Check  | Blank lines before the header; a BOM; CRLF; `.CSV`                                                         | Accepted, as the API accepts them                                                                                                                                                                                                                                                                      | The preview                                                        |
 | Slip   | `429 TOO_MANY_UPLOADS` (20 in 24 h; no `Retry-After`)                                                      | Stops before any upload; never retried on a timer                                                                                                                                                                                                                                                      | The upload-limit copy                                              |
 | Slip   | `429 TOO_MANY_REQUESTS` (10 a minute per account, every tab)                                               | Stops; Start comes back when the countdown ends (a new click, a new key: the old one was never sent)                                                                                                                                                                                                   | The wait copy, counting down                                       |
@@ -336,8 +373,9 @@ columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
 | Upload | S3 refuses another way (bad signature, a policy change, a non-204 success)                                 | `refused` with S3's code, or none; nothing submitted                                                                                                                                                                                                                                                   | The refused copy                                                   |
 | Upload | The user leaves the tab or reloads                                                                         | `beforeunload` asks first; if they go, the upload stops, nothing is submitted, the slip is spent                                                                                                                                                                                                       | The browser's own "Leave site?" dialog                             |
 | Upload | The user navigates inside the app (the component unmounts)                                                 | The upload is aborted through its signal; nothing submitted. A slip that answers after the unmount isn't used                                                                                                                                                                                          | The new page                                                       |
+| Upload | The upload stalls, or the user stops it                                                                    | No timeout: a slow upload that still moves is never cut. **Cancel upload**, beside the bar, aborts it; nothing is submitted, the file stays chosen, and Start makes a new slip and key                                                                                                                 | The cancelled copy                                                 |
 | Upload | A late S3 answer after the abort                                                                           | Ignored: the upload already settled as `aborted`                                                                                                                                                                                                                                                       | Nothing                                                            |
-| Submit | No answer, timeout, `5xx`                                                                                  | Ambiguous: **Try again** resends the same body and key, no upload; a first attempt that went through comes back as `replayed: true`. The Start buttons stay off; the same file chosen again keeps it so; a different file brings Start back under the may-have-started warning until the next run ends | "Can't reach Relay. Check your connection." / Reference, Try again |
+| Submit | No answer, timeout, `5xx`                                                                                  | Ambiguous: **Try again** resends the same body and key, no upload; a first attempt that went through comes back `replayed: true`. The Start buttons stay off; the same file chosen again keeps it so; a different file brings Start back under the may-have-started warning until a submit is answered | "Can't reach Relay. Check your connection." / Reference, Try again |
 | Submit | `replayed: true`                                                                                           | Success                                                                                                                                                                                                                                                                                                | The pipeline or job page                                           |
 | Submit | `422 UPLOAD_NOT_FOUND` (not stored, or older than 7 days)                                                  | Ends; the file must be chosen again (a new click, a new key)                                                                                                                                                                                                                                           | The upload-not-found copy                                          |
 | Submit | `429 TOO_MANY_RUNNING_PIPELINES` (another tab, or a pipeline the lookup missed)                            | Ends; the file stays uploaded; Try again (same key, no upload) is the user's, never a timer's; Import only is a new click (new key, slip and upload)                                                                                                                                                   | The running-pipeline copy and link                                 |
@@ -358,9 +396,10 @@ columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
   50 MB to that one key until it expires (60 s). It is held only by the flow for its one upload:
   never logged, toasted, put in a URL or stored elsewhere. Upload results carry no field of it.
   `useCreateUploadSlip` dispatches the request untracked (`initiate(undefined, { track: false })`),
-  so the slip never lands in the Redux store's mutation cache either.
-- **S3's answer is untrusted.** Only the first `<Code>` is read, and only a word of letters and
-  digits; anything else is `code: null`. S3's message (which can quote the policy) is never read or
+  so the slip never lands in the Redux store's mutation cache either; the entity exports no
+  tracked mutation hook (`useCreateUploadSlipMutation`) that would bypass it.
+- **S3's answer is untrusted.** Only a `<Code>` element is read: the first that holds 1 to 64
+  letters and digits; with none, `code` is `null`. S3's message (which can quote the policy) is never read or
   shown. The code is looked up in a `Map`, so a code such as `constructor` can't match an object
   member.
 - **No credentials go to S3:** no `Authorization`, no cookies (`withCredentials` stays off), no
@@ -377,17 +416,19 @@ columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
 - **Pages:** `docs/pages/new-import.md` (`/imports/new`, written with the page), and the pipeline
   and job pages it leads to.
 - **Code:** `src/features/start-import`:
-  - `config/` — `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, `SAMPLE_CSV_HEADER`,
-    `MAX_FILE_BYTES`, `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
-    `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy; the screen's copy (`START_IMPORT_COPY`,
-    `previewCaption`, `moreColumnsNote`).
-  - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `renameHeader`,
-    `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
-    `canResendSubmit` (the submit's failure classes); `isSameFile`.
+  - `config/` — `REQUIRED_CSV_COLUMNS`, `SAMPLE_CSV_HEADER`, `MAX_FILE_MB`, `MAX_FILE_BYTES`,
+    `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
+    `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
+    these constants (`REQUIRED_CSV_COLUMNS_TEXT`); the screen's copy (`START_IMPORT_COPY`,
+    `previewCaption`, `moreColumnsNote`). The slice's index also exports `MAX_FILE_MB` and
+    `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
+    buttons' names, which the Imports page's Kind column uses.
+  - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
+    `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
   - `api/` — `uploadToPresignedPost`, `toUploadPercent`.
-  - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `lastStartUnsure`,
-    `isBusy`, `canStart`, `canRetrySubmit`, `chooseFiles`, `start` and `retrySubmit`; the states in
-    `start-import-state.ts`.
+  - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `isWaiting`,
+    `lastStartUnsure`, `isBusy`, `canStart`, `canRetrySubmit`, `isResending`, `chooseFiles`,
+    `start`, `cancelUpload` and `retrySubmit`; the states in `start-import-state.ts`.
   - `ui/` — `StartImport({ runningPipelineId?, className? })`, the slice's public component: the
     drop zone (`CsvDropZone`), the preview (`CsvPreview`), the two Start buttons, status, progress,
     the failure and Try again. The page passes the current-pipeline lookup's running id.
@@ -396,10 +437,11 @@ columns". While a `TOO_MANY_REQUESTS` countdown runs, its line counts down.
 - **API:** `POST /uploads` → S3 presigned POST → `POST /pipelines` or `POST /jobs`, the last two with
   `Idempotency-Key` ([`api.md`](../relay/api.md)).
 - **Tests:** `lib/check-csv-file.test.ts`, `lib/read-csv-preview.test.ts`,
-  `lib/rename-header.test.ts`, `lib/upload-failure-message.test.ts`,
+  `lib/upload-failure-message.test.ts`,
   `api/upload-to-presigned-post.test.ts` (MSW on `https://bucket.test/`, Node's `FormData`, `Blob`
   and `File` per test; jsdom's `Blob` has no `arrayBuffer()`, so a test that reads a `File` calls
   `installNodeFormData()` first), `lib/start-import-failure.test.ts`,
+  `model/use-start-import-progress.test.tsx` (an unchanged percent renders nothing),
   `model/use-start-import.test.tsx` (the flow against MSW: order, keys, resends, `AccessDenied`,
   caps, double clicks, a file chosen mid-flight or after an ambiguous submit, unmounts,
   `beforeunload`; `performance.now()` is stubbed to age a slip), `ui/start-import.test.tsx`

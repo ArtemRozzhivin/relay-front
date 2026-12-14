@@ -309,7 +309,7 @@ describe('ImportHistoryPage', () => {
 		expect(gets).toHaveLength(4);
 	});
 
-	it("WHEN a row's Retry is pressed THEN its status shows as loading while its pipeline is asked again (HIST-01)", async () => {
+	it("WHEN a row's Retry is pressed THEN its status shows as loading while its pipeline is asked again, and focus stays in its cell (HIST-01)", async () => {
 		const run = pipeline({ status: 'COMPLETED' });
 		const subject = pipelineImport(run);
 		answerImports([subject]);
@@ -337,10 +337,9 @@ describe('ImportHistoryPage', () => {
 
 		await user.click(within(row).getByRole('button', { name: 'Retry' }));
 
-		expect(
-			await within(row).findByText('Loading its pipeline…'),
-		).toBeInTheDocument();
+		const loading = await within(row).findByText('Loading its pipeline…');
 		expect(within(row).queryByText(PIPELINE_ERROR)).not.toBeInTheDocument();
+		await waitFor(() => expect(loading.closest('td')).toHaveFocus());
 		release();
 		expect(await within(row).findByText('Completed')).toBeVisible();
 	});
@@ -407,7 +406,7 @@ describe('ImportHistoryPage', () => {
 		expect(asked).toBe(1);
 	});
 
-	it("WHEN a row's pipeline lookup answers 429 with Retry-After THEN the row counts the wait down and its Retry does nothing until it ends (X-429-01)", async () => {
+	it("WHEN a row's pipeline lookup answers 429 with Retry-After THEN the row counts the wait down without reading out each tick, and its Retry does nothing until it ends (X-429-01)", async () => {
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 		const run = pipeline({ status: 'COMPLETED' });
 		const subject = pipelineImport(run);
@@ -432,6 +431,9 @@ describe('ImportHistoryPage', () => {
 		});
 		const retry = within(row).getByRole('button', { name: 'Retry' });
 		expect(row).toHaveTextContent('Too many requests — try again in 20 s.');
+		expect(
+			within(row).getByText('Too many requests — try again in 20 s.'),
+		).toHaveAttribute('aria-live', 'off');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
 

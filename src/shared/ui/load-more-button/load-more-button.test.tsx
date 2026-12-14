@@ -174,7 +174,7 @@ describe('LoadMoreButton', () => {
 		expect(screen.getByRole('status')).toBeEmptyDOMElement();
 	});
 
-	it('WHEN the list is refreshing THEN the button is busy, keeps focus, and a press is sent once, after the refresh', async () => {
+	it('WHEN the list is refreshing THEN the button is busy but takes a press, keeps focus, and the press is sent once, after the refresh', async () => {
 		const user = userEvent.setup();
 		const onLoadMore = vi.fn();
 		const props = {
@@ -186,9 +186,10 @@ describe('LoadMoreButton', () => {
 		const { rerender } = render(<LoadMoreButton {...props} isRefreshing />);
 		const button = screen.getByRole('button', { name: 'Load more' });
 		expect(button).toHaveAttribute('aria-busy', 'true');
-		expect(button).toHaveAttribute('aria-disabled', 'true');
+		expect(button).toHaveAttribute('aria-disabled', 'false');
 
 		await user.click(button);
+		expect(button).toHaveAttribute('aria-disabled', 'true');
 		await user.keyboard('{Enter}');
 
 		expect(button).toHaveFocus();

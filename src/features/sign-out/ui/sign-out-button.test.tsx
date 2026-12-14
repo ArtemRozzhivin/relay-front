@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,23 +93,30 @@ describe('SignOutButton', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the sign-out is under way THEN the button is disabled and reads "Signing out…" until it ends', async () => {
+	it('WHEN the sign-out is under way THEN the button reads "Signing out…", keeps focus and ignores a press or Enter until it ends', async () => {
 		setAccessToken(fakeAccessToken());
 		let answer!: () => void;
-		answerLogout(async () => {
+		const authorizations = answerLogout(async () => {
 			await new Promise<void>((resolve) => {
 				answer = resolve;
 			});
 			return new HttpResponse(null, { status: 204 });
 		});
+		const user = userEvent.setup();
 		renderButton();
 
-		fireEvent.click(signOutButton());
+		await user.click(signOutButton());
 
 		const pending = await screen.findByRole('button', {
 			name: SIGN_OUT_PENDING_LABEL,
 		});
-		expect(pending).toBeDisabled();
+		expect(pending).toHaveAttribute('aria-disabled', 'true');
+		expect(pending).toBeEnabled();
+		expect(pending).toHaveFocus();
+		await user.click(pending);
+		await user.keyboard('{Enter}');
+		expect(pending).toHaveFocus();
+		expect(authorizations).toHaveLength(1);
 		expect(router.replace).not.toHaveBeenCalled();
 
 		await act(async () => answer());
@@ -137,7 +145,7 @@ describe('SignOutButton', () => {
 		expect(authorizations).toHaveLength(1);
 	});
 
-	it("WHEN two sign-out controls are clicked at once THEN both read 'Signing out…' disabled, one logout is sent, and no warning when it answers 204", async () => {
+	it("WHEN two sign-out controls are clicked at once THEN both read 'Signing out…' aria-disabled, one logout is sent, and no warning when it answers 204", async () => {
 		setAccessToken(fakeAccessToken());
 		let answer!: () => void;
 		const authorizations: (string | null)[] = [];
@@ -178,7 +186,9 @@ describe('SignOutButton', () => {
 			name: SIGN_OUT_PENDING_LABEL,
 		});
 		expect(pending).toHaveLength(2);
-		for (const button of pending) expect(button).toBeDisabled();
+		for (const button of pending) {
+			expect(button).toHaveAttribute('aria-disabled', 'true');
+		}
 		fireEvent.click(second!);
 
 		await act(async () => answer());

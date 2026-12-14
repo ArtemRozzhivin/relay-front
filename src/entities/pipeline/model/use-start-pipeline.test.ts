@@ -7,6 +7,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, NETWORK_ERROR_MESSAGE } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { settle } from '@/__tests__/async';
 import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -165,6 +166,50 @@ describe('useStartPipeline', () => {
 
 		await waitFor(() => expect(list.current.data).toBe(Number(before) + 1));
 	});
+
+	async function jobListLoadsAfterAStart(answer: () => Response) {
+		server.use(http.post(`${apiUrl}${API_ROUTES.PIPELINES.CREATE}`, answer));
+		const { result, store } = renderStart();
+		const { result: list } = renderHookWithProviders(
+			() => jobListProbe.useStartPipelineTestJobListQuery(),
+			{ store },
+		);
+		await waitFor(() => expect(list.current.isSuccess).toBe(true));
+		const before = Number(list.current.data);
+
+		await act(() =>
+			result.current.startPipeline({
+				key: uploadSlip().key,
+				idempotencyKey: fakeUuid(),
+			}),
+		);
+		await settle();
+
+		return Number(list.current.data) - before;
+	}
+
+	it('WHEN the API refuses with TOO_MANY_RUNNING_PIPELINES THEN a mounted jobs list refetches, to find the running pipeline', async () => {
+		const loads = await jobListLoadsAfterAStart(() =>
+			fail(429, 'TOO_MANY_RUNNING_PIPELINES', 'A pipeline is running'),
+		);
+
+		expect(loads).toBe(1);
+	});
+
+	it.each([
+		[
+			'UPLOAD_NOT_FOUND',
+			() => fail(422, 'UPLOAD_NOT_FOUND', 'Upload not found'),
+		],
+		['no answer', () => HttpResponse.error()],
+	])(
+		'WHEN the start is refused with %s THEN no jobs list refetches',
+		async (_case, answer) => {
+			const loads = await jobListLoadsAfterAStart(answer);
+
+			expect(loads).toBe(0);
+		},
+	);
 
 	it('WHEN the API refuses with TOO_MANY_RUNNING_PIPELINES THEN it returns the error and toasts the cap copy', async () => {
 		server.use(

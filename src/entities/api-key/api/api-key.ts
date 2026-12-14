@@ -1,6 +1,6 @@
 import {
 	api,
-	getRelayError,
+	isOutcomeUnknown,
 	LIST_TAG_ID,
 	type RelayQueryError,
 } from '@/shared/api';
@@ -25,7 +25,6 @@ import type {
 	RevokeAdminApiKeysResponse,
 	RevokeAdminApiKeysResult,
 } from '../model/revoke-admin-api-keys';
-import { isRevokeOutcomeUnknown } from '../model/revoke-admin-api-keys-outcome';
 import type {
 	RevokeApiKeyArgs,
 	RevokeApiKeyResponse,
@@ -41,8 +40,7 @@ const mayHaveRevoked = (
 	result: RevokeAdminApiKeysResult | undefined,
 	error: RelayQueryError | undefined,
 ): boolean =>
-	result !== undefined ||
-	(error !== undefined && isRevokeOutcomeUnknown(getRelayError(error)));
+	result !== undefined || (error !== undefined && isOutcomeUnknown(error));
 
 export const apiKeyApi = api.injectEndpoints({
 	endpoints: (build) => ({

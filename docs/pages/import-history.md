@@ -50,7 +50,7 @@ this page after signing in.
 - **Goal:** see that import's pipeline status after all.
 - **Steps:** press **Retry** in that row.
 - **Result:** only that row's pipeline is asked for again; when it answers, the row shows its
-  status. The rest of the page doesn't change.
+  status. Focus stays in that cell. The rest of the page doesn't change.
 - **Next:** —
 - **Blocked when:** the pipeline doesn't exist or isn't the account's: the row says so and offers no
   **Retry**. **View pipeline** stays in the row either way.
@@ -156,5 +156,7 @@ names its import for them ("View pipeline for products.csv, started 3 minutes ag
     Don't prefetch the next page or its pipelines.
   - A row shows its lookup error before any cached pipeline: a failed refetch keeps the last
     pipeline in the cache.
-  - Row errors carry no `role="alert"`: a rate limit can fail up to 20 rows at once.
+  - Row errors are `ErrorState size="compact"`, which carries no `role="alert"`: a rate limit can
+    fail up to 20 rows at once. Its countdown is `aria-live="off"`, so a wait isn't read out on
+    each tick.
   - `PIPELINE_NOT_FOUND` hides the row's **Retry**; the link to the pipeline stays.

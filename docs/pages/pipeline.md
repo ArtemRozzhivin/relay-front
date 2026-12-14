@@ -17,8 +17,9 @@ it ends, and sends failed batches back to work.
 
 Signed-in users only, and only for their own pipelines: a pipeline of another account looks exactly
 like one that doesn't exist. A signed-out visitor is sent to Sign in and comes back to this page
-after signing in. The page is opened from a link (a job's **View pipeline**, a failed job's
-**View pipeline**, the overview); there is no list of pipelines.
+after signing in. The page is opened from a link: a job's or a failed job's **View pipeline**, an
+Imports row's **View pipeline**, New import's **Open the running pipeline**, the overview, and
+right after **Import and enrich** starts one. There is no list of pipelines.
 
 ## User flows
 
@@ -105,7 +106,7 @@ The browser tab reads "Pipeline · Relay".
 | Finished            | Field  | Conditional | Date and time it finished; only once it is no longer running                                                                                                                                                                                                                                                   |
 | Import              | Field  | Always      | **View import job**: the import's own page                                                                                                                                                                                                                                                                     |
 | Reference           | Field  | Always      | The pipeline's reference, to quote when asking for help; the copy button copies it                                                                                                                                                                                                                             |
-| Import stage        | Status | Always      | Waiting, Retrying, Running (rows read, then "Finishing import…" when it goes quiet), Done (rows read, imported, invalid rows, sample bad rows and **Download error report** when some rows were bad), Failed (why), Stopping… (a stop was asked and the import hasn't stopped yet), Cancelled                  |
+| Import stage        | Status | Always      | Waiting, Retrying, Running (rows read, then "Finishing import…" when it goes quiet), Done (rows read, imported, invalid rows; when some were bad, a closed **Sample bad rows** disclosure and **Download error report**), Failed (why), Stopping… (a stop was asked, the import hasn't stopped), Cancelled     |
 | AI enrichment stage | Status | Always      | Waiting, Running, Done, Done with errors, Failed, Nothing to do ("No products needed enriching"), Not started (on a failed pipeline). "{done} of {total} batches done", per batch, never per product                                                                                                           |
 | Images stage        | Status | Always      | As AI enrichment; "No products needed images" when there was nothing to do                                                                                                                                                                                                                                     |
 | Summary stage       | Status | Always      | Waiting, Running ("Writing the summary"), **Summary step failed** with **Retry**, then the final status                                                                                                                                                                                                        |
@@ -118,6 +119,7 @@ The browser tab reads "Pipeline · Relay".
 | State                  | When                                                                                          | What the user sees                                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading                | the page opens, or **Retry** reads a pipeline that isn't shown yet                            | placeholder blocks; screen readers hear "Loading pipeline…"                                                                                                                                                                                                                                                                                                                                         |
+| Loading the import     | the pipeline is shown and its import job is still being read                                  | the Import stage shows its status, with placeholder blocks where its rows read or results will be                                                                                                                                                                                                                                                                                                   |
 | Not found              | the address isn't a pipeline id, the pipeline doesn't exist, or it belongs to another account | "Pipeline not found" — "This pipeline doesn't exist, or isn't yours." Nothing is asked of Relay for an address that can't be an id                                                                                                                                                                                                                                                                  |
 | Error                  | the pipeline can't be loaded                                                                  | the error ("Something went wrong. Please try again.", "Can't reach Relay. Check your connection." or "Too many requests — try again in {N} s.", counting down, then "Too many requests — try again shortly."), "Reference: {reference}" with a copy button when Relay answered, and **Retry**, which can't be pressed until that wait ends; a pipeline already shown stays under it                 |
 | Error                  | the import job can't be read                                                                  | "Couldn't load the import job." under the stages, with the error, its reference and **Retry** (after too many requests, the wait counts down and **Retry** can't be pressed until it ends); meanwhile the Import stage shows only its status                                                                                                                                                        |
@@ -178,8 +180,9 @@ focus moves to the nearest control before it instead of being lost.
   (`lib/`), their limits in `config/scan-limits.ts`. Route file
   `app/(dashboard)/pipelines/[id]/page.tsx` awaits `params`.
 - **Data:** `useGetPipeline(id)` → `GET /pipelines/:id` (`{Pipeline,id}`; refetched by the realtime
-  provider's R8 while unfinished; a first read, or the start's answer, that job events or a
-  reconnect overtook is read again while unfinished, up to 3 times, and a failed read never is:
+  provider's R8 while unfinished; a first read, a final copy's refetch, or the start's answer,
+  that job events or a reconnect overtook is read again while unfinished, up to 3 times, and a
+  failed read never is:
   `rereadWhileOvertaken` in `src/entities/pipeline/api/pipeline.ts`); `useJob(importJobId)` →
   `GET /jobs/:id` (patched by job events). Failed batches and the summary step: `useDeadLetters`
   with `type`, `deadLetteredFrom` (the pipeline's `createdAt`) and `limit: 100` →
@@ -198,8 +201,10 @@ focus moves to the nearest control before it instead of being lost.
   - The entity's list hooks can't be skipped, so a scan runs exactly while its component is
     mounted: `FailedBatchGroup` per type with dead letters, `SummaryStepRetry` while the summary
     step is dead-lettered, `EnrichFactsWithCost` once final with AI batches.
-  - The scans count loaded pages from the rows (every page but the last holds `limit` rows) and ask
-    for the next one only while nothing is being fetched; a failed page stops the scan until
-    **Retry**.
+  - The scans count loaded pages from the rows (every page but the last holds `limit` rows). The
+    failed-batch scan asks for the next page only while nothing is being fetched, and a failed page
+    stops it until its **Retry**. The AI-cost scan waits only for a next page already on its way and
+    has no Retry: a failed page leaves the cost out ("The AI cost isn't shown: it couldn't be
+    loaded.").
   - `COMPLETED_WITH_ERRORS` may come with no failed batch to show (a batch retried to success
     before the end, or a cancelled one): the section shows only for `DEAD_LETTERED` counts.

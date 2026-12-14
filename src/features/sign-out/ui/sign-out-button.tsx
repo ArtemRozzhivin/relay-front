@@ -27,7 +27,9 @@ export function SignOutButton({ className }: SignOutButtonProps): JSX.Element {
 				type="button"
 				variant="outline"
 				color="destructive"
-				disabled={isSigningOut}
+				// aria-disabled, not disabled: focus stays on it; the app shell reads out "Signing out…".
+				aria-disabled={isSigningOut}
+				aria-busy={isSigningOut}
 				aria-describedby={explanationId}
 				onClick={() => void signOut()}
 			>

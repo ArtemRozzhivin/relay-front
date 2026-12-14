@@ -125,7 +125,7 @@ describe('startImportFailureMessage', () => {
 		},
 	);
 
-	it('WHEN the upload fails THEN the copy is the uploader’s, and an aborted upload says nothing', () => {
+	it('WHEN the upload fails THEN the copy is the uploader’s, and a cancelled upload says so', () => {
 		const expired: StartImportFailure = {
 			step: 'upload',
 			error: { kind: 'expired' },
@@ -136,7 +136,9 @@ describe('startImportFailureMessage', () => {
 		);
 		expect(
 			startImportFailureMessage({ step: 'upload', error: { kind: 'aborted' } }),
-		).toBeNull();
+		).toBe(
+			"Upload cancelled: the import wasn't started. Start it again when you're ready: it uses another of today's 20 uploads.",
+		);
 	});
 });
 

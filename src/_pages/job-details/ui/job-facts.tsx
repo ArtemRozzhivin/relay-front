@@ -1,9 +1,14 @@
 import type { JSX } from 'react';
 
-import { attemptsLabel, isJobFinal, type Job } from '@/entities/job';
+import {
+	attemptsLabel,
+	formatAiCost,
+	isJobFinal,
+	type Job,
+} from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDuration, formatMoney } from '@/shared/lib';
+import { formatDuration } from '@/shared/lib';
 import {
 	CopyableReference,
 	DateTime,
@@ -14,9 +19,6 @@ import {
 
 import { JOB_DETAILS_COPY, tokensLabel } from '../config';
 import { tookMs } from '../lib';
-
-// The fake model's nominal costs are fractions of a cent.
-const COST_FRACTION_DIGITS = 4;
 
 function jobFacts(job: Job): Fact[] {
 	const facts: Fact[] = [
@@ -63,9 +65,7 @@ function jobFacts(job: Job): Fact[] {
 		facts.push({
 			key: 'aiCost',
 			label: JOB_DETAILS_COPY.aiCost,
-			value: formatMoney(estimatedCostUsd, 'USD', {
-				maximumFractionDigits: COST_FRACTION_DIGITS,
-			}),
+			value: formatAiCost(estimatedCostUsd),
 		});
 	}
 	if (tokensIn > 0 || tokensOut > 0) {

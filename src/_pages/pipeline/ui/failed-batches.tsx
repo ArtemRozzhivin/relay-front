@@ -8,23 +8,22 @@ import {
 	DeadLettersTableSkeleton,
 } from '@/widgets/dead-letters-table';
 
-import type { Pipeline } from '@/entities/pipeline';
+import { JOB_TYPE_LABELS } from '@/entities/job';
+import { deadLetteredCount, type Pipeline } from '@/entities/pipeline';
 
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { ErrorState, H2, H3, Text } from '@/shared/ui';
 
 import {
-	BATCH_GROUP_TITLES,
 	BATCH_TABLE_LABELS,
 	batchesFoundOf,
 	FAILED_BATCH_TYPES,
+	type FailedBatchType,
 	PIPELINE_PAGE_COPY as COPY,
 } from '../config';
 import { usePipelineFailedBatches } from '../model';
 import { LINK_CLASS_NAME } from './link-class-name';
-
-type BatchType = (typeof FAILED_BATCH_TYPES)[number];
 
 function NotAllFound({
 	found,
@@ -46,7 +45,7 @@ function NotAllFound({
 
 type FailedBatchGroupProps = {
 	pipeline: Pipeline;
-	type: BatchType;
+	type: FailedBatchType;
 };
 
 function FailedBatchGroup({
@@ -69,7 +68,7 @@ function FailedBatchGroup({
 
 	return (
 		<section aria-labelledby={headingId} className="flex flex-col gap-3">
-			<H3 id={headingId}>{BATCH_GROUP_TITLES[type]}</H3>
+			<H3 id={headingId}>{JOB_TYPE_LABELS[type]}</H3>
 			{isWaiting ? (
 				<DeadLettersTableSkeleton showPipelineLink={false} />
 			) : errorState !== null && batches.length === 0 ? (
@@ -105,7 +104,7 @@ export function FailedBatches({
 	const headingId = useId();
 	// Only a stage with dead letters is scanned: the scan costs up to 5 requests a type.
 	const types = FAILED_BATCH_TYPES.filter(
-		(type) => (pipeline.jobs[type]?.DEAD_LETTERED ?? 0) > 0,
+		(type) => deadLetteredCount(pipeline.jobs, type) > 0,
 	);
 
 	if (types.length === 0) return null;

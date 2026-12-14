@@ -1011,9 +1011,7 @@ describe('FailedJobsPage: the list', () => {
 		});
 		await waitFor(() => expect(searches).toHaveLength(2));
 		const loadMore = screen.getByRole('button', { name: 'Load more' });
-		await waitFor(() =>
-			expect(loadMore).toHaveAttribute('aria-disabled', 'true'),
-		);
+		await waitFor(() => expect(loadMore).toHaveAttribute('aria-busy', 'true'));
 		await user.click(loadMore);
 		await user.click(loadMore);
 		const cursors = () =>

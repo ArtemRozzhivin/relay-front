@@ -92,9 +92,9 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 - When final: the summary, and the status (**Completed**, **Completed with errors**, **Failed**).
   On **Failed**, offer "Start a new import" rather than retrying its import: a retried import
   saves the products but starts no batches.
-- Live: while it is `RUNNING`, refetch the pipeline (batched) on any `job.updated` event — the
-  event doesn't name its pipeline, and an account runs one at a time; refetch
-  the import job on its own events.
+- Live: while it is `RUNNING`, or its counts hold a `QUEUED` or `RUNNING` job (a batch retried after
+  it finished), refetch the pipeline (batched) on any `job.updated` event — the event doesn't name
+  its pipeline, and an account runs one at a time; refetch the import job on its own events.
 - **Failed batches** (a workaround): `GET /jobs/dead-letters?type=ai.enrich` and
   `?type=image.process`, kept where `pipelineId` matches, with **Retry** on each. Fine for a
   handful; label it "Failed batches".

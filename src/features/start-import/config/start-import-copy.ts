@@ -1,14 +1,16 @@
-import { UPLOADS_PER_DAY } from '@/shared/config';
+import { MAX_FILE_MB } from './csv-file';
+import { IMPORT_CHOICE_LABELS } from './import-choice-labels';
+import { ANOTHER_OF_TODAYS_UPLOADS } from './upload-copy';
 
 export const START_IMPORT_COPY = {
 	dropTitle: 'Drop a CSV file here, or choose one',
-	dropHint: 'One .csv file with a header row, up to 50 MB.',
+	dropHint: `One .csv file with a header row, up to ${MAX_FILE_MB} MB.`,
 	severalFiles: 'Drop one file at a time.',
 	checking: 'Checking the file…',
 	previewTitle: 'Preview',
 	noRows: 'The file has a header row but no products under it.',
-	importAndEnrich: 'Import and enrich',
-	importOnly: 'Import only',
+	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,
+	importOnly: IMPORT_CHOICE_LABELS['import-only'],
 	choices:
 		'Import and enrich imports the products, then categorises and tags them with AI and stores their images. Import only imports them.',
 	pipelineRunning:
@@ -17,14 +19,28 @@ export const START_IMPORT_COPY = {
 	requestingSlip: 'Getting an upload link…',
 	uploading: 'Uploading the file…',
 	uploadProgress: 'Upload progress',
+	cancelUpload: 'Cancel upload',
 	submitting: 'Starting the import…',
 	done: 'Import started. Opening it…',
-	slipRenewed: `The upload link expired before the upload started, so a new one was used: that's another of today's ${UPLOADS_PER_DAY} uploads.`,
+	slipRenewed: `The upload link expired before the upload started, so a new one was used: that's ${ANOTHER_OF_TODAYS_UPLOADS}.`,
 	tryAgain: 'Try again',
 	lastStartUnsure: 'Your last start may have gone through. Check',
 	jobs: 'Jobs',
 	lastStartUnsureEnd: 'before you start again.',
 } as const;
+
+export function checkedStatus(
+	fileName: string,
+	isPipelineHeld: boolean,
+): string {
+	return isPipelineHeld
+		? `File checked: ${fileName}. Choose Import only: Import and enrich waits until the running pipeline finishes.`
+		: `File checked: ${fileName}. Choose Import and enrich or Import only.`;
+}
+
+export function chosenFileDescription(fileName: string): string {
+	return `Chosen file: ${fileName}.`;
+}
 
 export function previewCaption(rows: number): string {
 	if (rows === 0) return 'The header row of the file.';

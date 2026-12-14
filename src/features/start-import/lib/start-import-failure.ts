@@ -1,3 +1,4 @@
+import { isOutcomeUnknown } from '@/shared/api';
 import {
 	API_ERROR_CODES,
 	NETWORK_ERROR_MESSAGE,
@@ -22,9 +23,9 @@ const RESENDABLE_REFUSALS: ReadonlySet<string> = new Set([
 	API_ERROR_CODES.TOO_MANY_REQUESTS,
 ]);
 
-// Anything but an API refusal may have started the work: only the same key may be sent again.
+// The work may have started: only the same key may be sent again.
 export function isAmbiguousSubmitFailure(error: RelayError): boolean {
-	return error.kind !== 'api' || (error.status ?? 0) >= 500;
+	return isOutcomeUnknown(error);
 }
 
 export function canResendSubmit(error: RelayError): boolean {

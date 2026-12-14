@@ -1,5 +1,7 @@
 import type { UploadSlip } from '@/entities/upload';
 
+import { HTTP_METHODS, HTTP_STATUS_CODES } from '@/shared/config';
+
 export type UploadFailure =
 	| { kind: 'expired' }
 	| { kind: 'too-large' }
@@ -68,7 +70,7 @@ export function uploadToPresignedPost(
 		signal?.addEventListener('abort', onAbort, { once: true });
 
 		try {
-			xhr.open('POST', slip.url);
+			xhr.open(HTTP_METHODS.POST, slip.url);
 			// No request headers: the browser writes the multipart boundary, and S3 refuses an Authorization header.
 			xhr.send(buildForm(slip.fields, file));
 		} catch {
@@ -97,7 +99,7 @@ function buildForm(fields: Record<string, string>, file: Blob): FormData {
 
 // S3's body is untrusted text: only its error code is read, and only if it is a plain word.
 function readS3Answer(status: number, body: string): UploadResult {
-	if (status === 204) return { ok: true };
+	if (status === HTTP_STATUS_CODES.NO_CONTENT) return { ok: true };
 	if (status === 0) return failed({ kind: 'network' });
 
 	const code = S3_ERROR_CODE.exec(body)?.[1] ?? null;

@@ -141,6 +141,7 @@ toast, unless the caller handles that error code itself.
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A query (a list, a record)                                                 | `ErrorState` from `@/shared/ui`, in place of the data                        | `error.message` from the query hook (`getRelayError(e).message`), with `requestId` passed to `ErrorState` for "Reference: {requestId}" and a copy button; Retry calls `refetch` |
 | A record that doesn't exist (`isNotFound`), or a URL id that isn't a UUID  | `ErrorState`'s not-found variant, without Retry                              | The copy from the code → copy map; a non-UUID id (`isUuid`) sends no request                                                                                                    |
+| A query per row of a list (a row's own lookup)                             | `ErrorState size="compact"` in the row's cell                                | No icon, small type, and no `role="alert"`: one alert per failed row would drown the page; the rest as for a query                                                              |
 | A mutation                                                                 | A toast from the entity mutation hook                                        | `getErrorMessage`; the hook returns `Result<T>`, it never throws                                                                                                                |
 | A mutation error its caller handles (`handledCodes`)                       | Inline, by the caller: field errors, a countdown, a refetch                  | The entity hook doesn't toast those codes                                                                                                                                       |
 | No answer at all (offline, CORS, DNS): a `RelayError` of `kind: 'network'` | Queries: inline `ErrorState`. Mutations: one toast from the error middleware | "Can't reach Relay. Check your connection."                                                                                                                                     |
@@ -377,6 +378,8 @@ is a plain array and a plain query. Scaffold one with
   `compactParams`, so the first page sends no cursor.
 - The filters (and `limit`) are the query argument, so **each filter set is its
   own cache entry**, and changing a filter starts a new chain without a cursor.
+  A list that wants the largest page sets its `limit` from `API_MAX_PAGE_LIMIT`
+  (`@/shared/config`, 100; Relay answers `400` to more), never a number of its own.
   The API only shape-checks a cursor and would page a foreign one from its
   position, so a cursor never crosses filters.
 - Provide only the list tag the tag contract names, `{ type, id: LIST_TAG_ID }`
@@ -832,6 +835,10 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   and after `IDEMPOTENCY_KEY_REUSED` (the entity hook shows its copy; the next
   submit is a new intent). Never make a key per fetch attempt, and never one
   starting with `pipeline:` ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
+  After a failure, `isOutcomeUnknown(error)` (`@/shared/api`) says whether the work may have
+  started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
+  request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a
+  resend keeps the key.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
@@ -960,7 +967,7 @@ export function useCreateXForm(): UseCreateXFormResult {
 	});
 
 	const onSubmit = (event?: BaseSyntheticEvent): void => {
-		// The button is aria-disabled, not disabled, so a press while busy still lands here.
+		// A second press can land before the button re-renders aria-disabled.
 		if (isLoading) event?.preventDefault();
 		else void submit(event);
 	};
@@ -1137,8 +1144,12 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **A control that stays put while busy** (Load more, ErrorState's Retry, a
   dialog's trigger that reads "Checking…", a form's submit button):
   `aria-disabled` and ignore presses while pending, not `disabled`. A disabled control drops focus to the body,
-  and a dialog it opens then has nothing to give focus back to. `useSingleFlight(isBlocked)`
-  (`@/shared/lib/hooks`) does the ignoring: its `run(key, task)` runs one task at a time and none
+  and a dialog it opens then has nothing to give focus back to. `Button` ignores a press while
+  `aria-disabled` is set: no `onClick`, no form submit, from a click, `Enter` or `Space`. So set it
+  only when a press does nothing; a press that still does something (Load more queued behind a
+  refresh, a confirm that shows why its typed phrase is wrong) leaves it unset. A second press can
+  land before the re-render that sets it, so the action keeps its own guard,
+  `useSingleFlight(isBlocked)` (`@/shared/lib/hooks`): its `run(key, task)` runs one task at a time and none
   while a wait blocks it, and `pending` names the task under way. `isInFlight()` says so before
   `pending` renders, and `isMounted()` turns false once the component unmounts or is hidden, so a
   task still awaiting drops its answer (the bulk flows: Retry all, the admin revoke, the import).
@@ -1171,7 +1182,7 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Clear filters**, in a filter bar or a no-match empty state, is `ClearFiltersButton` (`onClick`, `disabled`): it carries the copy and the focus rescue for when clearing removes it.
 - **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show.").
 - **A relative time** ("3 minutes ago", the date and time in a tooltip) is `RelativeTime`: it moves on by itself each minute. Text that builds on `formatRelativeTime` elsewhere, such as a row's hidden name, needs `useNow(RELATIVE_TIME_REFRESH_MS)` in its component, or it stays as first rendered. `useNow` runs one timer per interval for every reader.
-- **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled` and ignores its own click while it is set. `Button` styles `aria-disabled` like `disabled`, so the caller adds no class for it.
+- **A button that keeps focus while it waits** gets `aria-disabled` instead of `disabled`. `Button` styles `aria-disabled` like `disabled` and ignores a press while it is set (no `onClick`, no submit), so the caller adds no class for it; its handler still guards the second press of a double click, which can land before the re-render.
 - **`cn()` + `cva()` for variants.** New components compose class names with `cn()` (from `@/shared/lib`) and express variants with `cva()`, matching the existing `shared/ui` primitives — don't hand-roll conditional class strings. `cn` is the only class-merging helper (`clsx` + `tailwind-merge`).
 
 ### Adding a shadcn primitive

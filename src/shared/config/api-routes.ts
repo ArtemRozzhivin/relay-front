@@ -42,3 +42,6 @@ export const API_ROUTES = {
 	},
 	DOCS: '/docs',
 } as const;
+
+// The largest `limit` a Relay list takes: it answers 400 to more.
+export const API_MAX_PAGE_LIMIT = 100;

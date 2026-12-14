@@ -46,6 +46,20 @@ const buttonVariants = cva(
 	},
 );
 
+type ButtonProps = React.ComponentProps<'button'> &
+	VariantProps<typeof buttonVariants> & {
+		asChild?: boolean;
+	};
+
+function isAriaDisabled(value: ButtonProps['aria-disabled']): boolean {
+	return value === true || value === 'true';
+}
+
+// Enter and Space reach a button as a click, so this stops a keyboard press and a submit too.
+function ignoreActivation(event: React.MouseEvent<HTMLButtonElement>): void {
+	event.preventDefault();
+}
+
 function Button({
 	className,
 	variant = 'solid',
@@ -53,16 +67,17 @@ function Button({
 	size = 'default',
 	rounded = 'full',
 	asChild = false,
+	onClick,
 	...props
-}: React.ComponentProps<'button'> &
-	VariantProps<typeof buttonVariants> & {
-		asChild?: boolean;
-	}): React.JSX.Element {
+}: ButtonProps): React.JSX.Element {
 	const Comp = asChild ? Slot.Root : 'button';
 
 	return (
 		<Comp
 			{...props}
+			onClick={
+				isAriaDisabled(props['aria-disabled']) ? ignoreActivation : onClick
+			}
 			data-slot="button"
 			data-variant={variant}
 			data-color={color}

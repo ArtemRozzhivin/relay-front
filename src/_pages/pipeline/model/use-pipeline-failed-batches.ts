@@ -3,14 +3,14 @@
 import { useEffect } from 'react';
 
 import { type Job, useDeadLetters } from '@/entities/job';
-import type { Pipeline } from '@/entities/pipeline';
+import { deadLetteredCount, type Pipeline } from '@/entities/pipeline';
 
 import type { RelayError } from '@/shared/types';
 
 import {
 	FAILED_BATCH_MAX_PAGES,
 	FAILED_BATCH_PAGE_LIMIT,
-	type FailedBatchType,
+	type ScannedJobType,
 } from '../config';
 import { scanFailedBatches } from '../lib';
 
@@ -26,10 +26,9 @@ interface UsePipelineFailedBatchesReturn {
 // TODO(M2): ask GET /jobs/dead-letters for the pipelineId once relay-api can filter by it, and drop the scan.
 export function usePipelineFailedBatches(
 	pipeline: Pick<Pipeline, 'id' | 'createdAt' | 'jobs'>,
-	type: FailedBatchType,
+	type: ScannedJobType,
 ): UsePipelineFailedBatchesReturn {
-	// Not countBatchStage's failed: that adds CANCELLED batches, which no dead-letter list holds.
-	const expected = pipeline.jobs[type]?.DEAD_LETTERED ?? 0;
+	const expected = deadLetteredCount(pipeline.jobs, type);
 	const { jobs, hasMore, loadMore, isLoading, isFetching, error, refetch } =
 		useDeadLetters(
 			{ type, deadLetteredFrom: pipeline.createdAt },

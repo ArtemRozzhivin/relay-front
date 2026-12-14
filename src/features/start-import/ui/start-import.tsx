@@ -2,11 +2,16 @@
 
 import { type JSX, type MouseEvent, useId } from 'react';
 
-import { API_ERROR_CODES, ROUTING_PATH } from '@/shared/config';
+import {
+	API_ERROR_CODES,
+	RATE_LIMIT_OVER_MESSAGE,
+	ROUTING_PATH,
+} from '@/shared/config';
 import { cn } from '@/shared/lib';
-import { Button, Progress, Text, TextLink } from '@/shared/ui';
+import { useFocusRescue } from '@/shared/lib/hooks';
+import { Button, Progress, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
-import { START_IMPORT_COPY } from '../config';
+import { checkedStatus, START_IMPORT_COPY } from '../config';
 import {
 	type ImportChoice,
 	type StartImportState,
@@ -20,10 +25,15 @@ type StartImportProps = {
 	className?: string;
 };
 
-function statusLine(state: StartImportState): string | null {
+function statusLine(
+	state: StartImportState,
+	isPipelineHeld: boolean,
+): string | null {
 	switch (state.status) {
 		case 'checking':
 			return START_IMPORT_COPY.checking;
+		case 'checked':
+			return checkedStatus(state.file.name, isPipelineHeld);
 		case 'requesting-slip':
 			return START_IMPORT_COPY.requestingSlip;
 		case 'uploading':
@@ -53,33 +63,41 @@ export function StartImport({
 		state,
 		fileProblem,
 		failure,
+		isWaiting,
 		lastStartUnsure,
 		isBusy,
 		canStart,
 		canRetrySubmit,
+		isResending,
 		chooseFiles,
 		start,
+		cancelUpload,
 		retrySubmit,
 	} = useStartImport();
 	const runningHintId = useId();
+	const rescueFocus = useFocusRescue<HTMLButtonElement>();
+	const isPipelineHeld = runningPipelineId !== null;
 	const checked = 'csv' in state ? state : null;
 	const slipRenewed = 'slipRenewed' in state && state.slipRenewed;
-	const status = statusLine(state);
+	const status = statusLine(state, isPipelineHeld);
 	const refusedForRunningPipeline =
 		state.status === 'failed' &&
 		state.step === 'submit' &&
 		state.error.code === API_ERROR_CODES.TOO_MANY_RUNNING_PIPELINES;
 
-	// The second click of a double click can land after a fast failure has enabled the button again.
 	const startOnce =
-		(choice: ImportChoice) => (event: MouseEvent<HTMLButtonElement>) => {
-			if (event.detail <= 1) void start(choice);
+		(choice: ImportChoice, isOff: boolean) =>
+		(event: MouseEvent<HTMLButtonElement>) => {
+			// The second click of a double click can land after a fast failure has made the button usable again.
+			if (isOff || event.detail > 1) return;
+			void start(choice);
 		};
 
 	return (
 		<div className={cn('flex flex-col gap-6', className)}>
 			<CsvDropZone
 				disabled={isBusy || state.status === 'done'}
+				fileName={'file' in state ? state.file.name : null}
 				problem={fileProblem}
 				onFiles={(files) => void chooseFiles(files)}
 			/>
@@ -101,33 +119,49 @@ export function StartImport({
 						{START_IMPORT_COPY.lastStartUnsureEnd}
 					</Text>
 				) : null}
+				{/* aria-disabled, not disabled: the pressed button keeps focus through the run and any wait. */}
 				<div className="flex flex-wrap gap-3">
 					<Button
 						type="button"
-						disabled={!canStart || runningPipelineId !== null}
-						aria-describedby={runningPipelineId ? runningHintId : undefined}
-						onClick={startOnce('pipeline')}
+						aria-disabled={!canStart || isPipelineHeld}
+						aria-describedby={isPipelineHeld ? runningHintId : undefined}
+						onClick={startOnce('pipeline', !canStart || isPipelineHeld)}
 					>
 						{START_IMPORT_COPY.importAndEnrich}
 					</Button>
 					<Button
 						type="button"
 						variant="outline"
-						disabled={!canStart}
-						onClick={startOnce('import-only')}
+						aria-disabled={!canStart}
+						onClick={startOnce('import-only', !canStart)}
 					>
 						{START_IMPORT_COPY.importOnly}
 					</Button>
 				</div>
-				<Text size="sm" variant="secondary">
-					{START_IMPORT_COPY.choices}
-				</Text>
-				{runningPipelineId ? (
-					<Text id={runningHintId} size="sm">
-						{START_IMPORT_COPY.pipelineRunning}{' '}
-						<RunningPipelineLink id={runningPipelineId} />
+				{/* The hint covers the choices line, which keeps its space: a late lookup mustn't move the rules. */}
+				<div className="grid">
+					<Text
+						size="sm"
+						variant="secondary"
+						aria-hidden={isPipelineHeld || undefined}
+						className={cn(
+							'col-start-1 row-start-1',
+							isPipelineHeld && 'invisible',
+						)}
+					>
+						{START_IMPORT_COPY.choices}
 					</Text>
-				) : null}
+					{runningPipelineId ? (
+						<Text
+							id={runningHintId}
+							size="sm"
+							className="col-start-1 row-start-1"
+						>
+							{START_IMPORT_COPY.pipelineRunning}{' '}
+							<RunningPipelineLink id={runningPipelineId} />
+						</Text>
+					) : null}
+				</div>
 			</div>
 
 			<div role="status" className="flex flex-col gap-2 empty:sr-only">
@@ -146,12 +180,27 @@ export function StartImport({
 					<Text as="span" size="sm" variant="secondary" aria-hidden>
 						{state.percent}%
 					</Text>
+					<Button
+						ref={rescueFocus}
+						type="button"
+						variant="outline"
+						color="secondary"
+						size="sm"
+						onClick={cancelUpload}
+					>
+						{START_IMPORT_COPY.cancelUpload}
+					</Button>
 				</div>
 			) : null}
 
 			{failure ? (
 				<Text role="alert" className="text-destructive-text">
-					{failure}
+					{isWaiting ? (
+						// Announced once when it appears, not on every tick of the countdown.
+						<span aria-live="off">{failure}</span>
+					) : (
+						failure
+					)}
 					{refusedForRunningPipeline && runningPipelineId ? (
 						<>
 							{' '}
@@ -161,19 +210,24 @@ export function StartImport({
 				</Text>
 			) : null}
 
-			{state.status === 'failed' && state.canRetrySubmit ? (
+			{/* Kept through its own resend, so focus stays on it; the rescue covers an answer that removes it. */}
+			{(state.status === 'failed' && state.canRetrySubmit) || isResending ? (
 				<Button
+					ref={rescueFocus}
 					type="button"
 					variant="outline"
 					className="self-start"
-					disabled={!canRetrySubmit}
+					aria-disabled={!canRetrySubmit}
+					aria-busy={isResending}
 					onClick={(event) => {
-						if (event.detail <= 1) void retrySubmit();
+						if (!canRetrySubmit || event.detail > 1) return;
+						void retrySubmit();
 					}}
 				>
 					{START_IMPORT_COPY.tryAgain}
 				</Button>
 			) : null}
+			<StatusAnnouncer message={isWaiting ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</div>
 	);
 }
