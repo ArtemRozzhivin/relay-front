@@ -11,16 +11,15 @@ import {
 import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
+import { answerList, spyOnOutputs, TOAST_METHODS } from '@/__tests__/api-keys';
 import { settle } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
-import type { ApiKey } from './api-key';
 import type { CreatedApiKey } from './create-api-key';
 import { useCreateApiKey } from './use-create-api-key';
 import { useGetApiKeys } from './use-get-api-keys';
 
-const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
 const CREATE_URL = `${apiUrl}${API_ROUTES.API_KEYS.CREATE}`;
 
 const CREATED_AS_LISTED = apiKey({ name: 'Shop sync', scopes: ['read'] });
@@ -28,39 +27,11 @@ const CREATED = createdApiKey(CREATED_AS_LISTED);
 const SECRET = CREATED.key;
 const REVOKED = apiKey({ revokedAt: '2026-11-30T08:00:00.000Z' });
 
-const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
-const TOAST_METHODS = [
-	'success',
-	'error',
-	'info',
-	'warning',
-	'message',
-] as const;
-
-function answerList(answers: ApiKey[][]): { calls: () => number } {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return ok(answer);
-		}),
-	);
-	return { calls: () => calls };
-}
-
 function renderListAndCreate(options?: Parameters<typeof useCreateApiKey>[0]) {
 	return renderHookWithProviders(() => ({
 		list: useGetApiKeys(),
 		create: useCreateApiKey(options),
 	}));
-}
-
-function spyOnOutputs() {
-	return [
-		...CONSOLE_METHODS.map((method) => vi.spyOn(console, method)),
-		...TOAST_METHODS.map((method) => vi.spyOn(toast, method)),
-	];
 }
 
 afterEach(() => {

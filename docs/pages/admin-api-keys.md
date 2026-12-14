@@ -124,11 +124,12 @@ dialog closes and nothing is revoked: a count is only ever used for the email it
 ## What's on the page
 
 The title "Admin · API keys", with "Every account's API keys, newest first. Revoke one account's
-keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter** and
-the hint "The whole address: an exact match, not a search.", **Status**, and **Clear filters**
-while a filter is set. Then **Revoke in bulk**: one line saying what the button revokes, the button,
-and the outcome of the last revoke under it. Last, the list of keys as a table, with **Load more**
-under it.
+keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter**, the
+hint "The whole address: an exact match, not a search." and any error right under them, then
+**Status**, and **Clear filters** while a filter is set (on a narrow screen these two go on a line
+of their own, below the hint). Then **Revoke in bulk**: one line saying what the button revokes,
+the button, and the outcome of the last revoke under it. Last, the list of keys as a table, with
+**Load more** under it.
 
 The page never shows a key's secret: Relay doesn't keep it. The list shows each key's first 12
 characters only.
@@ -147,7 +148,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Key          | Column | —                           | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret.                                                                                                    |
 | Scopes       | Column | —                           | **Read**, **Write** or both.                                                                                                                                                  |
 | Created      | Column | —                           | The day the key was made.                                                                                                                                                     |
-| Last used    | Column | —                           | How long ago a script last used it, or "Never". Updated at most once a minute.                                                                                                |
+| Last used    | Column | —                           | How long ago a script last used it, moving on each minute, or "Never". Relay updates it at most once a minute.                                                                |
 | Status       | Status | —                           | **Active**, or **Revoked** with the day.                                                                                                                                      |
 
 ## States & messages
@@ -207,7 +208,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   whose role is `ADMIN` (the list query isn't even mounted for anyone else);
   `AdminApiKeysContent` reads the URL filters (`useAdminApiKeysFilters`, nuqs), calls
   `useGetAdminApiKeys` once and composes `AdminApiKeysFilterBar`, `AdminRevokeApiKeys`
-  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the `entities/api-key` UI per row).
+  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the owner, then the key's cells
+  from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared with the API keys page).
   Route file: `app/(dashboard)/admin/api-keys/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
 - **Data:** `GET /admin/api-keys` through `useGetAdminApiKeys` (an infinite query, one cache entry
@@ -226,7 +228,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
     the access copy: `AdminApiKeysForbidden` and `AdminApiKeysContent` each render the page title.
   - The URL email is read as raw text (`parseAsString`) and validated in the hook, not dropped by
     a nuqs parser: a bad address must hold the list and block the revoke, never turn into "every
-    account".
+    account". The hook and **Filter** share one rule, `parseEmailFilter` (`lib`): blank is no
+    filter, anything else must pass `emailSchema`.
   - The revoke body is never passed through `compactParams`: it would drop an empty `email` and
     widen the revoke to every account.
   - While revoking or waiting, **Revoke {n} keys** is `aria-disabled`, never `disabled`, so

@@ -229,7 +229,8 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates
     `LIST` on success, never upserts), `revokeApiKey` (invalidates `{ApiKey,id}` on success);
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
-    `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions.
+    `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions;
+    `API_KEY_STATUSES` and their labels, the one source for the status badge and the admin filter.
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
     the countdown, the created key's id, and the dialog mounted only while open);
     `CreateApiKeyDialog` (the secret's state), `CreateApiKeyForm`, `ApiKeySecret`;

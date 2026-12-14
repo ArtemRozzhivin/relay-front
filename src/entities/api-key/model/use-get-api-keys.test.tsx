@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 
+import { answerList } from '@/__tests__/api-keys';
 import { apiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
@@ -23,18 +24,6 @@ const OLDER = apiKey({
 	lastUsedAt: '2026-11-25T08:00:00.000Z',
 	revokedAt: '2026-11-30T08:00:00.000Z',
 });
-
-function answerList(answers: (typeof NEWEST)[][]): { calls: () => number } {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return ok(answer);
-		}),
-	);
-	return { calls: () => calls };
-}
 
 describe('useGetApiKeys', () => {
 	it('WHEN the list is on its way THEN it is loading and the keys are unknown, not empty', () => {

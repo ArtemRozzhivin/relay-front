@@ -100,7 +100,7 @@ The browser tab reads "API keys · Relay".
 | Key              | Column | —        | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret; enough to tell keys apart.                                                                                                                                 |
 | Scopes           | Column | —        | **Read**, **Write** or both, always in that order.                                                                                                                                                                                    |
 | Created          | Column | —        | The day the key was made, e.g. "Dec 5, 2026".                                                                                                                                                                                         |
-| Last used        | Column | —        | How long ago a script last used it ("3 minutes ago"), or "Never". Updated at most once a minute.                                                                                                                                      |
+| Last used        | Column | —        | How long ago a script last used it ("3 minutes ago"), moving on each minute, or "Never". Relay updates it at most once a minute.                                                                                                      |
 | Status           | Status | —        | **Active**: the key works. **Revoked**, with the day: it no longer works, and stays listed.                                                                                                                                           |
 | Name (New key)   | Field  | Always   | Trimmed; 1–100 characters. "Enter a name." / "Use 100 characters or fewer."                                                                                                                                                           |
 | Scopes (New key) | Field  | Always   | At least one: **Read** "Read jobs, pipelines and products (the GET requests)." **Write** "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)." None ticked at first. "Choose at least one scope." |
@@ -131,7 +131,10 @@ The browser tab reads "API keys · Relay".
 | Unexpected failure         | Creating or revoking fails for another reason                         | "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); the dialog stays open to try again                                                                                                             |
 
 The table is announced to screen readers as "API keys", and each **Revoke** names its key
-("Revoke Shop sync"). The header and the example under "Using your key" can be reached with the
+("Revoke Shop sync"). While no key is active, so no **Revoke** is in it, the keyboard can reach the
+table itself, to scroll it sideways on a narrow screen.
+
+The header and the example under "Using your key" can be reached with the
 keyboard, to scroll them on a narrow screen; screen readers call them "Authorization header" and
 "Example request".
 
@@ -148,8 +151,9 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
 ## For developers
 
 - **Code:** `src/_pages/api-keys` — `ApiKeysPage` (a server component) composes `CreateApiKey`
-  (`features/create-api-key`) in the "Your keys" card header, `ApiKeysList` (the table from the
-  `entities/api-key` UI, `RevokeApiKey` from `features/revoke-api-key` in each row, and the
+  (`features/create-api-key`) in the "Your keys" card header, `ApiKeysList` (the table: the key's
+  cells from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, both from `entities/api-key` and
+  shared with the admin list, then `RevokeApiKey` from `features/revoke-api-key`; and the
   loading, empty and error states), and `ApiKeyUsage`. Route file:
   `app/(dashboard)/settings/api-keys/page.tsx`.
 - **Data:** `GET /api-keys` through `useGetApiKeys`, one cache entry shared by the list, "New key"
@@ -165,6 +169,9 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
     `$RELAY_API_KEY`.
   - A query error stays set while its refetch runs, so the list shows the skeleton on Retry only
     while it has no rows (`isLoading`); with rows, the error stays under them until a fetch works.
+  - The table is a tab stop of its own (`scrollRegionLabel`) only while no key is active. With a
+    **Revoke** in it, the keyboard scrolls the table from that button, and a stop on the table would
+    come first and take the focus that closing the secret dialog hands on from a disabled **New key**.
   - While creating or blocked, **Create key** is `aria-disabled`, never `disabled`, so keyboard
     focus stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an
     Enter then. The end of the wait is read from a `StatusAnnouncer` mounted with the form.
