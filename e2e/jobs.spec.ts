@@ -1,17 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, signIn, test } from './support/fixtures';
+import { jobRows, pageHeading } from './support/locators';
 import { controlSocket } from './support/socket';
 
 const LIVE_JOB_TIMEOUT = 60_000;
 
 const connection = (page: Page) => page.getByRole('banner').getByRole('status');
-
-const jobRows = (page: Page, typeLabel: string) =>
-	page
-		.getByRole('table', { name: 'Jobs' })
-		.getByRole('row')
-		.filter({ has: page.getByRole('link', { name: typeLabel }) });
 
 const jobHeader = (page: Page) => page.getByRole('main');
 
@@ -53,9 +48,7 @@ test.describe('Jobs', () => {
 
 		await page.goto(`/jobs/${job.id}`);
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Mock job' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Mock job')).toBeVisible();
 		const details = page.getByRole('region', { name: 'Details' });
 		await expect(details).toContainText(job.correlationId);
 		await expect(page.getByRole('region', { name: 'Input' })).toBeVisible();

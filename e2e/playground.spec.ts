@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import { API_URL, TEST_JOB_TYPES } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
+import { pageHeading } from './support/locators';
 
 const REPLAYED = 'Relay already had this request; here is the same job.';
 
@@ -15,9 +16,7 @@ const shown = (scope: Locator, text: string) =>
 
 async function openPlayground(page: Page): Promise<void> {
 	await page.goto('/playground');
-	await expect(
-		page.getByRole('heading', { level: 1, name: 'Playground' }),
-	).toBeVisible();
+	await expect(pageHeading(page, 'Playground')).toBeVisible();
 }
 
 test.describe('Playground', () => {

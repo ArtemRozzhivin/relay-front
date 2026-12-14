@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expectNoAxeViolations, THEMES } from './support/axe';
 import { API_URL, RUN_IMPORT } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
+import { mainNav, pageHeading } from './support/locators';
 
 const SAMPLE_CSV = path.join(
 	__dirname,
@@ -65,9 +66,7 @@ test.describe('Import', () => {
 			timeout: 60_000,
 		});
 		const pipelineUrl = new URL(page.url()).pathname;
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Pipeline' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Pipeline')).toBeVisible();
 		await expect(stage(page, 'Summary')).toContainText('Completed', {
 			timeout: PIPELINE_TIMEOUT,
 		});
@@ -81,10 +80,7 @@ test.describe('Import', () => {
 			}
 		}
 
-		await page
-			.getByRole('navigation', { name: 'Main' })
-			.getByRole('link', { name: 'Products' })
-			.click();
+		await mainNav(page).getByRole('link', { name: 'Products' }).click();
 		const products = page
 			.getByRole('table', { name: 'Products' })
 			.getByRole('row')
@@ -106,10 +102,7 @@ test.describe('Import', () => {
 				.toBe(true);
 		}
 
-		await page
-			.getByRole('navigation', { name: 'Main' })
-			.getByRole('link', { name: 'Imports' })
-			.click();
+		await mainNav(page).getByRole('link', { name: 'Imports' }).click();
 		const imports = page
 			.getByRole('table', { name: 'Imports' })
 			.getByRole('row');
@@ -120,10 +113,7 @@ test.describe('Import', () => {
 			imported.getByRole('link', { name: 'View pipeline' }),
 		).toHaveAttribute('href', pipelineUrl);
 
-		await page
-			.getByRole('navigation', { name: 'Main' })
-			.getByRole('link', { name: 'Overview' })
-			.click();
+		await mainNav(page).getByRole('link', { name: 'Overview' }).click();
 		const current = page.getByRole('region', { name: 'Current pipeline' });
 		await expect(current).toContainText('Completed');
 		await expect(
@@ -151,9 +141,7 @@ test.describe('Import', () => {
 		await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/, { timeout: 60_000 });
 		const jobId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
 		const main = page.getByRole('main');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Import' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Import')).toBeVisible();
 		await expect(main.getByText('Failed', { exact: true })).toBeVisible({
 			timeout: 60_000,
 		});
