@@ -50,6 +50,11 @@ type Run =
 
 export type AdminRevokeView = DistributiveOmit<Run, 'checkedAt'>;
 
+export type AdminRevokeConfirmingView = Extract<
+	AdminRevokeView,
+	{ phase: 'confirming' }
+>;
+
 const IDLE: Run = { phase: 'idle' };
 
 const isSending = (run: Run): boolean =>

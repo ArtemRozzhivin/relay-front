@@ -14,13 +14,12 @@ import {
 	revokeAccountLabel,
 } from '../config';
 import {
+	type AdminRevokeConfirmingView,
 	type AdminRevokeView,
 	type RevokeTarget,
 	useAdminRevokeApiKeys,
 } from '../model';
 import { AdminRevokeApiKeysForm } from './admin-revoke-api-keys-form';
-
-type ConfirmView = Extract<AdminRevokeView, { phase: 'confirming' }>;
 
 interface AdminRevokeApiKeysProps {
 	target: RevokeTarget;
@@ -53,7 +52,7 @@ export function AdminRevokeApiKeys({
 	});
 	const isOpen = view.phase === 'confirming';
 	// Kept after the dialog closes, so its title and body don't change while it fades out.
-	const [shown, setShown] = useState<ConfirmView | null>(null);
+	const [shown, setShown] = useState<AdminRevokeConfirmingView | null>(null);
 	if (view.phase === 'confirming' && view !== shown) {
 		setShown(view);
 	}
@@ -105,11 +104,7 @@ export function AdminRevokeApiKeys({
 				{shown ? (
 					<AdminRevokeApiKeysForm
 						key={opening.count}
-						target={shown.target}
-						matched={shown.matched}
-						recounted={shown.recounted}
-						sending={shown.sending}
-						message={shown.message}
+						view={shown}
 						waitSeconds={waitSeconds}
 						onConfirm={confirm}
 						onCancel={dismiss}

@@ -7,38 +7,36 @@ import { RATE_LIMIT_OVER_MESSAGE, rateLimitMessage } from '@/shared/config';
 import { Button, Input, Label, StatusAnnouncer, Text } from '@/shared/ui';
 
 import { accountBody, ADMIN_REVOKE_COPY, confirmAction } from '../config';
-import { type RevokeTarget, useAdminRevokeApiKeysForm } from '../model';
+import {
+	type AdminRevokeConfirmingView,
+	useAdminRevokeApiKeysForm,
+} from '../model';
 
 interface AdminRevokeApiKeysFormProps {
-	target: RevokeTarget;
-	matched: number;
-	recounted: boolean;
-	sending: 'recheck' | 'revoke' | null;
-	message: string | null;
+	view: AdminRevokeConfirmingView;
 	waitSeconds: number;
 	onConfirm: (phrase: string) => Promise<void>;
 	onCancel: () => void;
 }
 
-function submitLabel(
-	sending: AdminRevokeApiKeysFormProps['sending'],
-	matched: number,
-): string {
-	if (sending === 'recheck') return ADMIN_REVOKE_COPY.checking;
-	if (sending === 'revoke') return ADMIN_REVOKE_COPY.revoking;
-	return confirmAction(matched);
+function submitLabel({ sending, matched }: AdminRevokeConfirmingView): string {
+	switch (sending) {
+		case 'recheck':
+			return ADMIN_REVOKE_COPY.checking;
+		case 'revoke':
+			return ADMIN_REVOKE_COPY.revoking;
+		case null:
+			return confirmAction(matched);
+	}
 }
 
 export function AdminRevokeApiKeysForm({
-	target,
-	matched,
-	recounted,
-	sending,
-	message,
+	view,
 	waitSeconds,
 	onConfirm,
 	onCancel,
 }: AdminRevokeApiKeysFormProps): JSX.Element {
+	const { target, recounted, sending, message } = view;
 	const requiresPhrase = target.kind === 'every-account';
 	const isWaiting = waitSeconds > 0;
 	const isSending = sending !== null;
@@ -130,7 +128,7 @@ export function AdminRevokeApiKeysForm({
 					aria-disabled={isSending || isWaiting}
 					aria-busy={isSending}
 				>
-					{submitLabel(sending, matched)}
+					{submitLabel(view)}
 				</Button>
 			</div>
 			<StatusAnnouncer message={isWaiting ? '' : RATE_LIMIT_OVER_MESSAGE} />
