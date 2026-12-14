@@ -301,7 +301,6 @@ import type { X } from './x';
 const NO_HANDLED_CODES: readonly string[] = [];
 
 interface UseCreateXOptions {
-	/** Error codes the caller shows itself (field errors, a countdown): not toasted here. */
 	handledCodes?: readonly string[];
 }
 
@@ -678,17 +677,18 @@ Two questions decide where it goes: **whose data is it** (which owns the file) a
 ### Where the mapper file lives
 
 - **Reshaping an entity's data** → `src/entities/<entity>/lib/map-*.ts`.
-  Example: `entities/sales/lib/map-sale-list-item-to-card.ts` →
-  `mapListItemToCard(item): EstateSaleCardData`.
+  Example: `entities/job/lib/job-status-view.ts` →
+  `jobStatusView(job): JobStatusView` (the badge's label, tone and detail).
 - **A transform that only one feature needs** (e.g. form values → request body) →
   that feature's own `src/features/<feature>/lib/map-*.ts`.
-  Example: `features/edit-estate-sale/lib/map-edit-sale-to-update.ts` →
-  `mapEstateSaleToUpdateRequest(...)`.
+  Example: `features/redrive-dead-letters/lib/fix-redrive-window.ts` →
+  `fixRedriveWindow(filter, now): FixedRedriveFilter | null` (the page's filter
+  → the `POST /jobs/retry` body).
 
 > Slice-internal helpers (mappers, formatters, guards) live in the `lib/` segment
 > — never a top-level `utils/` or `constants/` segment (that's desegmentation).
 > Slice-specific constants belong in the `config/` segment. Feature names are
-> flat (`features/edit-estate-sale`, never `features/sales/edit-estate-sale`):
+> flat (`features/redrive-dead-letters`, never `features/jobs/redrive-dead-letters`):
 > see [`docs/STRUCTURE.md`](STRUCTURE.md#slices).
 
 ### Where the mapper is invoked
@@ -702,10 +702,11 @@ Two questions decide where it goes: **whose data is it** (which owns the file) a
 - **Mapping an entity into a presentation/derived shape** used at one place (card
   data, a select option list): keep the mapper in the entity's `lib/` but invoke it
   where the data is consumed.
-  Example: `view-estate-sales.tsx` does `items.map(mapListItemToCard)`.
+  Example: `entities/job/ui/job-status-badge.tsx` calls `jobStatusView(job)`.
 - **Building a request body from feature state** (form → API): invoke the feature
-  mapper inside that feature's form hook.
-  Example: `use-edit-estate-sale-form.ts` calls `mapEstateSaleToUpdateRequest(sale, values)`.
+  mapper inside that feature's form or model hook.
+  Example: `use-redrive-dead-letters.ts` calls `fixRedriveWindow(filter, Date.now())`
+  before the dry run.
 
 ### Rules
 
@@ -1255,18 +1256,18 @@ every test follows:
 
 The harness (C10), all from `@/__tests__/test-utils` unless named:
 
-| Need                          | Use                                                                                                                                                                                                       |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Render with the app's wiring  | `renderWithProviders(ui, { preloadedState, store, searchParams, onUrlUpdate, withModal })`: a real store from `makeStore`, the nuqs testing adapter, `ModalProvider` + `ModalRenderer` on request         |
-| A signed-in store             | `preloadedState: signedInState(viewer?)`                                                                                                                                                                  |
-| An API answer                 | ``server.use(http.get(`${apiUrl}${API_ROUTES.JOBS}`, () => ok(page([job()], null))))``with`ok`, `fail(status, code, message, { details, headers })`, `page`, `apiUrl`, `sessionUrl`from`@/shared/api/msw` |
-| Data                          | factories from `@/__tests__/fixtures`: `job({ type, status })`, `pipeline`, `product`, `apiKey`, `uploadSlip`, `viewer`, …, shaped like the API's real answers, with made-up values                       |
-| Cross-tab lock                | a fake `navigator.locks` is installed before each jsdom test; `removeLocks()` takes it away (the no-locks path)                                                                                           |
-| The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
-| `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
-| An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                       |
-| Answers in turn               | `const next = inSequence(answers)` and `next()` per request (the last answer repeats), with the `Answer` type, from `@/__tests__/sequence`, never a local copy                                            |
-| API key tests                 | `answerList`, `LOST_ANSWERS` (outcome unknown), `spyOnOutputs()` and `TOAST_METHODS` (where a secret could leak) from `@/__tests__/api-keys`, never a local copy                                          |
+| Need                          | Use                                                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Render with the app's wiring  | `renderWithProviders(ui, { preloadedState, store, searchParams, onUrlUpdate, withModal })`: a real store from `makeStore`, the nuqs testing adapter, `ModalProvider` + `ModalRenderer` on request                  |
+| A signed-in store             | `preloadedState: signedInState(viewer?)`                                                                                                                                                                           |
+| An API answer                 | ``server.use(http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () => ok(page([job()], null))))`` with `ok`, `fail(status, code, message, { details, headers })`, `page`, `apiUrl`, `sessionUrl` from `@/shared/api/msw` |
+| Data                          | factories from `@/__tests__/fixtures`: `job({ type, status })`, `pipeline`, `product`, `apiKey`, `uploadSlip`, `viewer`, …, shaped like the API's real answers, with made-up values                                |
+| Cross-tab lock                | a fake `navigator.locks` is installed before each jsdom test; `removeLocks()` takes it away (the no-locks path)                                                                                                    |
+| The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library                    |
+| `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                                      |
+| An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                                |
+| Answers in turn               | `const next = inSequence(answers)` and `next()` per request (the last answer repeats), with the `Answer` type, from `@/__tests__/sequence`, never a local copy                                                     |
+| API key tests                 | `answerList`, `LOST_ANSWERS` (outcome unknown), `spyOnOutputs()` and `TOAST_METHODS` (where a secret could leak) from `@/__tests__/api-keys`, never a local copy                                                   |
 
 After each test the setup resets the handlers, the token holder, the in-flight refresh, the job
 events kept for a job not yet cached, the socket mock and every `vi.stubGlobal`, so stub globals
