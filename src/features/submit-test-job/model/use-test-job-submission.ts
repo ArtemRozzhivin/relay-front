@@ -9,7 +9,8 @@ import {
 } from '@/entities/job';
 
 import { CLIENT_ERROR_CODES } from '@/shared/api';
-import { API_ERROR_CODES, VALIDATION_ERROR_MESSAGE } from '@/shared/config';
+import { API_ERROR_CODES } from '@/shared/config';
+import { applyRateLimitFailure } from '@/shared/lib';
 import {
 	type RetryAfterCountdown,
 	useIdempotencyKey,
@@ -35,7 +36,7 @@ export type TestJobOutcome = {
 
 export interface UseTestJobSubmissionOptions {
 	rateLimit: RetryAfterCountdown;
-	placeFieldErrors: (details: readonly string[]) => string[];
+	applyValidationFailure: (error: RelayError) => string | null;
 }
 
 export interface TestJobSubmission {
@@ -52,7 +53,7 @@ export interface TestJobSubmission {
 
 export function useTestJobSubmission({
 	rateLimit,
-	placeFieldErrors,
+	applyValidationFailure,
 }: UseTestJobSubmissionOptions): TestJobSubmission {
 	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
 	const idempotencyKey = useIdempotencyKey();
@@ -65,15 +66,10 @@ export function useTestJobSubmission({
 
 	const describe = (error: RelayError, canResend: boolean): string | null => {
 		switch (error.code) {
-			case API_ERROR_CODES.VALIDATION_FAILED: {
-				const unplaced = placeFieldErrors(error.details);
-				if (unplaced.length > 0) return unplaced.join(' ');
-				return error.details.length === 0 ? VALIDATION_ERROR_MESSAGE : null;
-			}
+			case API_ERROR_CODES.VALIDATION_FAILED:
+				return applyValidationFailure(error);
 			case API_ERROR_CODES.TOO_MANY_REQUESTS:
-				if (error.retryAfterSeconds === null) break;
-				rateLimit.start(error.retryAfterSeconds);
-				return null;
+				return applyRateLimitFailure(error, rateLimit.start);
 		}
 		return testJobFailureMessage(error, { canResend });
 	};

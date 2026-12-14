@@ -4,7 +4,7 @@ import type { BaseSyntheticEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-import { applyServerFieldErrors } from '@/shared/lib';
+import { applyValidationFailure } from '@/shared/lib';
 import {
 	type RetryAfterCountdown,
 	useFocusFirstInvalid,
@@ -47,8 +47,8 @@ export function useMockJobForm({
 	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const { exclusive, submit, ...submission } = useTestJobSubmission({
 		rateLimit,
-		placeFieldErrors: (details) =>
-			applyServerFieldErrors(setError, details, SERVER_FIELDS),
+		applyValidationFailure: (error) =>
+			applyValidationFailure(setError, error, SERVER_FIELDS),
 	});
 
 	const submitValues = handleSubmit(

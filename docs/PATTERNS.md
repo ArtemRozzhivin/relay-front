@@ -815,11 +815,13 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   reach it.
 - **Server field errors.** What still comes back as `400 VALIDATION_FAILED`
   carries `error.details` as `"<field>: <message>"` strings. The form hook lists
-  `VALIDATION_FAILED` in the entity hook's `handledCodes`, then calls
-  `applyServerFieldErrors(setError, error.details, fieldMap?)` (`@/shared/lib`):
-  it puts each detail under its field (`fieldMap` renames an API path such as
-  `payload.skus` to the form's field) and returns the messages it couldn't place,
-  which the form shows above its submit button. It moves no focus.
+  `VALIDATION_FAILED` in the entity hook's `handledCodes`, then sets its form
+  error to `applyValidationFailure(setError, error, fieldMap?)` (`@/shared/lib`).
+  It puts each detail under its field (`fieldMap` renames an API path such as
+  `payload.skus` to the form's field) and returns what the form shows above its
+  submit button, so no message is lost: the details it couldn't place, joined;
+  the error's own message when there are none; `null` when each found its
+  field. It moves no focus.
 - **Focus on errors.** `useForm({ …, shouldFocusError: false })`, and the
   `<form>`'s `ref` from `useFocusFirstInvalid(formState.submitCount)`
   (`@/shared/lib/hooks`). React Hook Form's own focus, like `setError`'s
@@ -831,8 +833,11 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   (a fieldset of checkboxes) carries the group's error in its own
   `aria-describedby`, and the first one gets `field.ref`.
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
-  `handledCodes`, call `start(error.retryAfterSeconds)` on
-  `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
+  `handledCodes` and set the form error to
+  `applyRateLimitFailure(error, countdown.start)` (`@/shared/lib`): with a wait
+  it starts the `useRetryAfterCountdown()` countdown (`@/shared/lib/hooks`) and
+  returns `null`; without one (no header, or `0`) it returns the error's
+  message, "Too many requests — try again shortly.". Keep the submit button
   `aria-disabled` while `isBlocked` and show `remaining`. Mount a
   `<StatusAnnouncer message={isBlocked ? '' : RATE_LIMIT_OVER_MESSAGE} />` with
   the form, so the end of the wait is read out; one per countdown, not per form.
@@ -915,7 +920,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 
 import { useCreateX } from '@/entities/x';
 import { API_ERROR_CODES } from '@/shared/config';
-import { applyServerFieldErrors } from '@/shared/lib';
+import { applyValidationFailure } from '@/shared/lib';
 import { useFocusFirstInvalid, useIdempotencyKey } from '@/shared/lib/hooks';
 import { toast } from '@/shared/ui';
 
@@ -969,8 +974,7 @@ export function useCreateXForm(): UseCreateXFormResult {
 				idempotencyKey.reset();
 			}
 			if (error.code === API_ERROR_CODES.VALIDATION_FAILED) {
-				const unplaced = applyServerFieldErrors(setError, error.details);
-				setFormError(unplaced.length > 0 ? unplaced.join(' ') : null);
+				setFormError(applyValidationFailure(setError, error));
 			}
 			return;
 		}

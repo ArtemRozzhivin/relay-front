@@ -345,7 +345,7 @@ describe('RegisterForm', () => {
 		]);
 	});
 
-	it('WHEN VALIDATION_FAILED carries a detail without a known field THEN "Some fields aren\'t valid."', async () => {
+	it('WHEN VALIDATION_FAILED carries a detail without a known field THEN it shows above the button', async () => {
 		answerRegister(() =>
 			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
 				details: ['Unrecognized key: "role"'],
@@ -356,7 +356,7 @@ describe('RegisterForm', () => {
 		fillAndSubmit();
 
 		expect(await screen.findByRole('alert')).toHaveTextContent(
-			/^Some fields aren't valid\.$/,
+			/^Unrecognized key: "role"$/,
 		);
 	});
 
