@@ -113,7 +113,8 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
    a double click's second one included.
 4. **200** → the dialog closes, "API key revoked." is toasted, and the answer invalidates that key's
    tag, so the list refetches and shows it revoked. "New key" becomes enabled once the list shows
-   no unrevoked key.
+   no unrevoked key. Focus goes back to the row's "Revoke" and, when the refetch removes it (even
+   one slower than the dialog's close), on to the nearest control left, "New key".
 5. **404 `API_KEY_NOT_FOUND`** → "This key no longer exists." is toasted, the dialog closes, and the
    feature refetches the list itself: a refused revoke invalidates nothing.
 6. Any other failure keeps the dialog open so the user can try again.
@@ -284,9 +285,11 @@ revokes every key in the system, the admin's own included. What the API does is 
    `{ kind: 'account', email }` or `{ kind: 'every-account' }`, or `null` for an invalid email. The
    trigger names it: "Revoke the keys of {email}…" or "Revoke every account's keys…".
 2. **Dry run.** The trigger sends `POST /admin/api-keys/revoke` with `{ email, dryRun: true }` (one
-   account) or `{ dryRun: true }` (every account). It reads "Checking…" and is disabled until the
-   answer. The API answers `{ matched, revoked: 0 }`: `matched` is how many **unrevoked** keys the
-   real revoke would take now.
+   account) or `{ dryRun: true }` (every account). It reads "Checking…" and ignores presses until
+   the answer; it is `aria-disabled`, not disabled, so it keeps focus and every close of the dialog
+   (Cancel, `Escape`, the close button, a finished revoke) gives focus back to it. The API answers
+   `{ matched, revoked: 0 }`: `matched` is how many **unrevoked** keys the real revoke would take
+   now.
 3. **Nothing to revoke.** `matched === 0` → no dialog; "{email} has no active keys." or "No account
    has an active key." under the trigger.
 4. **Confirm.** Otherwise the dialog "Revoke {matched} keys?" opens, holding a **snapshot**: the
@@ -330,10 +333,11 @@ revokes every key in the system, the admin's own included. What the API does is 
 | Checking   | `matched > 0`                                           | Confirming           | Snapshot: target, `matched`, time                                                                   |
 | Checking   | `matched === 0`                                         | Nothing              | "… has no active keys." / "No account has an active key."                                           |
 | Checking   | `403` / `400` / `429` without `Retry-After`             | Refused              | The copy under the trigger                                                                          |
-| Checking   | `429` with `Retry-After`                                | Idle, waiting        | Countdown; trigger disabled until it ends                                                           |
+| Checking   | `429` with `Retry-After`                                | Idle, waiting        | Countdown; trigger ignores presses (`aria-disabled`) until it ends                                  |
 | Checking   | Other error / no answer                                 | Idle                 | Toast (entity hook or error middleware)                                                             |
 | Confirming | Cancel / `Escape` / close                               | Idle                 | Nothing sent                                                                                        |
 | Confirming | Target changes (URL, Back)                              | Idle                 | Dialog closes; nothing sent                                                                         |
+| Revoking   | Target changes (URL, Back)                              | Revoking             | The dialog stays on "Revoking…" until the answer; a `200` names the email it was sent for           |
 | Confirming | Confirm, phrase wrong (every account)                   | Confirming           | Nothing sent; the field's error                                                                     |
 | Confirming | Confirm, count older than 60 s or after a failed revoke | Rechecking           | Dry run with the snapshot's target                                                                  |
 | Rechecking | `matched > 0` / `0`                                     | Confirming / Nothing | New count and the "checked again" note / dialog closes                                              |
@@ -386,8 +390,8 @@ revokes every key in the system, the admin's own included. What the API does is 
 | No answer, an unreadable answer (proxy HTML 502/504) or a 5xx, on the revoke | The revoke may have committed: `ADMIN_LIST` and `LIST` invalidated, so both lists refetch; the dialog stays open; the next press checks again first | "It isn't known whether these keys were revoked: Relay's answer didn't come through. …" and a toast ("Something went wrong. Reference: {requestId}" / "Can't reach Relay. Check your connection.")                |
 | Any other refusal below 500 on the revoke                                    | Toast; nothing invalidated; the dialog stays open; the next press checks again first                                                                | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
 | Double click on the trigger or the confirm                                   | One request                                                                                                                                         | "Checking…" / "Revoking…"                                                                                                                                                                                         |
-| Filter changed while the dialog is open (Back, a bookmark)                   | The dialog closes, nothing sent; the next trigger counts the new target                                                                             | The new trigger label                                                                                                                                                                                             |
-| Filter changed while the dry run is on its way                               | Its answer opens no dialog                                                                                                                          | The new trigger label                                                                                                                                                                                             |
+| Email filter changed while the dialog is open (Back, a bookmark)             | The dialog closes, nothing sent; the next trigger counts the new target. A status change leaves it open: the count never depends on status          | The new trigger label                                                                                                                                                                                             |
+| Email filter changed while the dry run is on its way                         | Its answer opens no dialog                                                                                                                          | The new trigger label                                                                                                                                                                                             |
 | Email filter cleared while one account is being confirmed                    | The dialog closes; it never becomes an every-account revoke                                                                                         | "Revoke every account's keys…"                                                                                                                                                                                    |
 | Invalid email in the URL (a link, a bookmark, an edited address)             | No list request (`useGetAdminApiKeys(null)`); no rows; no revoke offered                                                                            | The field with "Enter a valid email address."; "The email filter needs a whole address" with **Clear filters** in place of the list; "The email filter isn’t a valid address. Fix it or clear it to revoke keys." |
 | Dialog left open over a minute                                               | The press checks again first                                                                                                                        | The new count and "Keys may have changed since the first count, so it was checked again. …"                                                                                                                       |
@@ -406,8 +410,9 @@ revokes every key in the system, the admin's own included. What the API does is 
   effect only when the admin's access token is next refreshed (up to 15 minutes); the dashboard
   can't shorten that.
 - **Blast radius.** Every-account revokes need three steps: a trigger that names "every account",
-  a dialog with the count, and the typed phrase, checked by the button, the form schema and the
-  run's `confirm`. A typo in the email filter never widens the target.
+  a dialog with the count, and the typed phrase, checked twice: by the form's Zod schema and by the
+  run's `confirm`. The button never looks disabled for a wrong phrase: its press runs the check,
+  which says what to type. A typo in the email filter never widens the target.
 - **Rate limit.** 10 a minute per account on `POST /admin/api-keys/revoke`, dry runs included;
   `GET /admin/api-keys` shares the 300-a-minute budget of every `GET`.
 - **Personal data.** The list shows other accounts' emails to the admin, as the API returns them.

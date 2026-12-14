@@ -118,8 +118,11 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Next:** press again to revoke what is left, or **Cancel**.
 - **Blocked when:** —
 
-If the filters change while the dialog is open (for example with the browser's Back button), the
-dialog closes and nothing is revoked: a count is only ever used for the email it was made for.
+If the email filter changes while the dialog is open (for example with the browser's Back button),
+the dialog closes and nothing is revoked: a count is only ever used for the email it was made for.
+A status change leaves the dialog open, since the count doesn't depend on status. A revoke already
+on its way keeps the dialog on **Revoking…** until Relay answers, and its outcome names the email
+it was sent for.
 
 ## What's on the page
 
