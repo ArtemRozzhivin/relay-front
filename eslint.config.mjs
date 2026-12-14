@@ -1,8 +1,6 @@
-import jsonPlugin from '@eslint/json';
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import boundaries from 'eslint-plugin-boundaries';
-import eslintPluginPrettierRecommended from 'eslint-plugin-prettier';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import unusedImports from 'eslint-plugin-unused-imports';
 import tseslint from 'typescript-eslint';
@@ -26,22 +24,14 @@ const eslintConfig = [
 	...nextCoreWebVitals,
 	eslintConfigPrettier,
 	{
-		files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs'],
+		files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
 		plugins: {
 			'@typescript-eslint': tseslint.plugin,
 			'unused-imports': unusedImports,
 			'simple-import-sort': simpleImportSort,
-			json: jsonPlugin,
-			prettier: eslintPluginPrettierRecommended,
 		},
 		rules: {
-			semi: ['error', 'always'],
-			'@typescript-eslint/explicit-function-return-type': 'off',
-			'@typescript-eslint/explicit-module-boundary-types': 'off',
-			'no-console':
-				process.env.NODE_ENV === 'production'
-					? ['warn', { allow: ['warn', 'error'] }]
-					: 'off',
+			'no-console': ['error', { allow: ['warn', 'error'] }],
 			'react/jsx-uses-react': 'off',
 			'react/react-in-jsx-scope': 'off',
 			'simple-import-sort/imports': [
@@ -179,14 +169,16 @@ const eslintConfig = [
 		},
 	},
 	{
-		files: [
-			'*.config.{js,mjs,ts}',
-			'plopfile.mjs',
-			'commitlint.config.mjs',
-			'steiger.config.ts',
-		],
+		files: ['*.config.{js,mjs,ts,mts}', 'plopfile.mjs'],
 		rules: {
 			'import/no-anonymous-default-export': 'off',
+		},
+	},
+	{
+		// Command-line scripts: the console is their output.
+		files: ['scripts/**', 'e2e/stack/**'],
+		rules: {
+			'no-console': 'off',
 		},
 	},
 ];
