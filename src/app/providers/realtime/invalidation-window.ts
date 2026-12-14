@@ -1,6 +1,10 @@
 import type { RootState } from '@/app/store';
 
-import { selectLoadedJobListPages } from '@/entities/job';
+import {
+	DEAD_LETTERS_TAG,
+	selectLoadedDeadLetterPages,
+	selectLoadedJobListPages,
+} from '@/entities/job';
 import { selectLoadedProductPages } from '@/entities/product';
 
 import { type InvalidationWindowFor, LIST_TAG_ID } from '@/shared/api';
@@ -16,9 +20,11 @@ export function invalidationWindowFor(
 	getState: () => RootState,
 ): InvalidationWindowFor {
 	return (tag) => {
-		if (typeof tag === 'string' || tag.id !== LIST_TAG_ID) {
-			return INVALIDATION_BATCH_MS;
+		if (typeof tag === 'string') return INVALIDATION_BATCH_MS;
+		if (tag.type === DEAD_LETTERS_TAG.type && tag.id === DEAD_LETTERS_TAG.id) {
+			return listWindow(selectLoadedDeadLetterPages(getState()));
 		}
+		if (tag.id !== LIST_TAG_ID) return INVALIDATION_BATCH_MS;
 		if (tag.type === 'Job') {
 			return listWindow(selectLoadedJobListPages(getState()));
 		}

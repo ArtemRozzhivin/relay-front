@@ -13,7 +13,11 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { AppStore } from '@/app/store';
 
-import type { DeadLetterErrorCode, Job } from '@/entities/job';
+import {
+	DEAD_LETTERS_TAG,
+	type DeadLetterErrorCode,
+	type Job,
+} from '@/entities/job';
 
 import { api } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
@@ -533,7 +537,10 @@ describe('FailedJobsPage: counts per reason', () => {
 
 		act(() => {
 			store.dispatch(
-				api.util.invalidateTags([{ type: 'Job', id: 'LIST' }, 'Job']),
+				api.util.invalidateTags([
+					{ type: 'Job', id: 'LIST' },
+					DEAD_LETTERS_TAG,
+				]),
 			);
 		});
 
@@ -1005,9 +1012,7 @@ describe('FailedJobsPage: the list', () => {
 		await screen.findByRole('table', { name: 'Failed jobs' });
 
 		act(() => {
-			store.dispatch(
-				api.util.invalidateTags([{ type: 'Job', id: 'LIST' }, 'Job']),
-			);
+			store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
 		});
 		await waitFor(() => expect(searches).toHaveLength(2));
 		const loadMore = screen.getByRole('button', { name: 'Load more' });

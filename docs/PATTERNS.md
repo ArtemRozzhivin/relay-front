@@ -53,7 +53,8 @@ src/entities/<entity>/api/index.ts   ← re-exports
   and `LIST_TAG_ID` sits beside it, in `@/shared/api`: never write `'LIST'`
   yourself, since the realtime batcher sizes a list's window by that id.
   A cursor list provides only its list tag (`LIST`; the admin key list
-  `ADMIN_LIST`), never one per row: invalidating
+  `ADMIN_LIST`; the dead letters `DEAD_LETTERS_TAG` from `@/entities/job`, whose
+  own window the batcher sizes too), never one per row: invalidating
   `{ type: 'Job', id }` would otherwise refetch every loaded page of every list
   holding that job.
 - Use `transformResponse` to unwrap `.data` (extract a mapper into `lib/` when
@@ -384,7 +385,9 @@ is a plain array and a plain query. Scaffold one with
   position, so a cursor never crosses filters.
 - Provide only the list tag the tag contract names, `{ type, id: LIST_TAG_ID }`
   (`{ type: 'ApiKey', id: 'ADMIN_LIST' }` for the admin key list, so creating
-  a key doesn't refetch its pages), never a per-row tag.
+  a key doesn't refetch its pages; `DEAD_LETTERS_TAG` for the dead letters, so
+  a job changing status refetches them only when it joins or leaves them),
+  never a per-row tag.
 - **One invalidation costs one request per loaded page**: a 3-page list
   refetches 3 pages in sequence from the first, keeps the old pages on screen
   until all succeed, and keeps them if one fails. Socket-driven invalidations
@@ -1201,9 +1204,10 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Typography components, not raw tags.** Use `Text` and `H1`–`H6` from `@/shared/ui` instead of raw `<p>` / `<h1>`–`<h6>` with manual font classes. See `src/shared/ui/text/text.tsx` for the `size` / `variant` props. Headings carry the app's sizes (`H1` a page title, `H2` a section, `H3` a sub-section), so a call site doesn't set a heading's size.
 - **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs); code in a bordered box (a secret, a command, a header) is `CodeBlock` (`overflow` `wrap`, or `scroll` with the `label` its keyboard-reachable region needs; `copyLabel` adds its Copy). Don't copy their class strings.
 - **A dashboard page** is `PageShell` from `@/shared/ui`: it renders the `<main>`, the page padding, the `Container` and the title row (`title`, with an optional `description` and `action`), so a page sets neither its padding nor its title's size. A list page (a filter bar under its title) passes `className="gap-6"` for the tighter gap between its blocks. A page whose title waits on its data (job details, a pipeline) or depends on an answer (admin API keys) leaves `title` out and renders `PageHeader`, or its own `H1` row, inside; its loading shell is a `PageShell` too. Sign in and Register are centred cards, not dashboard pages.
+- **A titled section of a page** in a card is `SectionCard` (`headingId`, `title` as an `H2` that names the `section`, optional `description` and `action`; `className` on the section, `headerClassName`, `actionClassName` and `contentClassName` for a layout of its own). Its content is a `flex flex-col gap-4` column.
 - **An "Any …" filter** over a fixed set of values is `FilterSelect` (`label`, `anyLabel`, `values`, `labels`, `value`, `onChange` with `null` for "Any"); it holds the sentinel Radix Select needs for "no filter".
 - **Clear filters**, in a filter bar or a no-match empty state, is `ClearFiltersButton` (`onClick`, `disabled`): it carries the copy and the focus rescue for when clearing removes it.
-- **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show.").
+- **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show."). Any other noun after a count is `nounFor(count, { one, other })`, its two forms kept with the page's copy.
 - **Any other loading placeholder** puts `LoadingAnnouncer` (`label`, "Loading job…") beside its `aria-hidden` shapes, as `TableSkeleton` does. Its status region mounts empty and gets the label after mount, since screen readers skip a region that arrives with its text; nothing around it is `aria-busy`, which holds a live region's changes back.
 - **A status with a detail** (a failure reason, an attempt line) is `StatusBadge` (`label`, `tone`, `detail`, `detailAs`). `detailAs="text"` writes the detail under the badge; `"tooltip"` keeps a table row short: the badge stays text, not a control, screen readers read the detail with the label, and a hover shows it. A tap or click on it goes to the row, so write the detail out wherever the row opens.
 - **A relative time** ("3 minutes ago", the date and time in a tooltip) is `RelativeTime`: it moves on by itself each minute. Text that builds on `formatRelativeTime` elsewhere, such as a row's hidden name, needs `useNow(RELATIVE_TIME_REFRESH_MS)` in its component, or it stays as first rendered. `useNow` runs one timer per interval for every reader.

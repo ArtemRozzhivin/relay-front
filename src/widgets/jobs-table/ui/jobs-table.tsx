@@ -68,7 +68,7 @@ export function JobsTable({
 					? null
 					: error && jobs.length === 0
 						? ''
-						: formatShownCount(jobs.length, hasMore, JOB_NOUN)
+						: formatShownCount(jobs.length, hasMore && showLoadMore, JOB_NOUN)
 			}
 		/>
 	);

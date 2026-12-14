@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
 
-import { jobApi } from '@/entities/job';
+import { DEAD_LETTERS_TAG, jobApi } from '@/entities/job';
 import { productApi } from '@/entities/product';
 
 import { LIST_TAG_ID } from '@/shared/api';
@@ -34,6 +34,16 @@ async function cacheJobPages(store: AppStore, count: number) {
 	);
 }
 
+async function cacheDeadLetterPages(store: AppStore, count: number) {
+	await store.dispatch(
+		jobApi.util.upsertQueryData(
+			'getDeadLetters',
+			{},
+			loadedPages(count, () => job({ status: 'DEAD_LETTERED' })),
+		),
+	);
+}
+
 async function cacheProductPages(store: AppStore, count: number) {
 	const { pages, pageParams } = loadedPages(count, product);
 	await store.dispatch(
@@ -58,6 +68,19 @@ describe('invalidationWindowFor', () => {
 		expect(windowFor({ type: 'Job', id: LIST_TAG_ID })).toBe(
 			4 * LIST_MS_PER_LOADED_PAGE,
 		);
+	});
+
+	it('WHEN job and dead-letter pages are loaded THEN each tag waits LIST_MS_PER_LOADED_PAGE per page of its own lists', async () => {
+		const store = makeStore();
+		await cacheJobPages(store, 2);
+		await cacheDeadLetterPages(store, 3);
+
+		const windowFor = invalidationWindowFor(store.getState);
+
+		expect(windowFor({ type: 'Job', id: LIST_TAG_ID })).toBe(
+			2 * LIST_MS_PER_LOADED_PAGE,
+		);
+		expect(windowFor(DEAD_LETTERS_TAG)).toBe(3 * LIST_MS_PER_LOADED_PAGE);
 	});
 
 	it('WHEN product pages are loaded THEN { Product, LIST_TAG_ID } waits LIST_MS_PER_LOADED_PAGE per page', async () => {

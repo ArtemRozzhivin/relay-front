@@ -18,6 +18,7 @@ export const OVERVIEW_COPY = {
 	failedJobs: 'Failed jobs',
 	viewFailedJobs: 'View failed jobs',
 	loadingFailedJobs: 'Loading failed jobs…',
+	failedJobNoun: { one: 'failed job', other: 'failed jobs' },
 	failedJobsNote: 'Jobs that failed for good. Retry them from Failed jobs.',
 	noFailedJobs: 'No failed jobs',
 	noFailedJobsDescription: 'Jobs that fail for good show up here.',

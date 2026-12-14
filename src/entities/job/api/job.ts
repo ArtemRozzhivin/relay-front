@@ -1,14 +1,11 @@
 import {
 	QueryStatus,
-	type TagDescription,
 	type TypedMutationOnQueryStarted,
 } from '@reduxjs/toolkit/query';
 
 import {
 	api,
-	type ApiTagType,
 	type baseQuery,
-	LIST_TAG_ID,
 	realtimeCounts,
 	reconnectedSince,
 } from '@/shared/api';
@@ -47,13 +44,7 @@ import type {
 	SubmitJobResponse,
 	SubmittedJob,
 } from '../model/submit-job';
-
-type JobTag = TagDescription<ApiTagType>;
-
-const JOB_LIST_TAG = {
-	type: 'Job',
-	id: LIST_TAG_ID,
-} as const satisfies JobTag;
+import { DEAD_LETTERS_TAG, JOB_LIST_TAG, type JobTag } from './job-tags';
 
 const NO_TAGS: readonly JobTag[] = [];
 
@@ -62,6 +53,11 @@ function jobListAndPipelineTags(job: Job | undefined): readonly JobTag[] {
 	return job.pipelineId === null
 		? [JOB_LIST_TAG]
 		: [JOB_LIST_TAG, { type: 'Pipeline', id: job.pipelineId }];
+}
+
+// Relay retries only a dead letter, so a retry that worked always takes one away.
+function retriedJobTags(job: Job | undefined): readonly JobTag[] {
+	return job ? [...jobListAndPipelineTags(job), DEAD_LETTERS_TAG] : NO_TAGS;
 }
 
 function withoutReplayed(answer: Job | SubmittedJob): Job {
@@ -174,7 +170,7 @@ export const jobApi = api.injectEndpoints({
 				params: compactParams({ from }),
 			}),
 			transformResponse: (response: RetryJobResponse) => response.data,
-			invalidatesTags: jobListAndPipelineTags,
+			invalidatesTags: retriedJobTags,
 			onQueryStarted: upsertAnsweredJob,
 		}),
 		getDeadLetters: build.infiniteQuery<
@@ -192,7 +188,7 @@ export const jobApi = api.injectEndpoints({
 				params: compactParams({ ...queryArg, cursor: pageParam }),
 			}),
 			transformResponse: (response: GetDeadLettersResponse) => response.data,
-			providesTags: [JOB_LIST_TAG],
+			providesTags: [DEAD_LETTERS_TAG],
 		}),
 		retryDeadLetters: build.mutation<
 			RetryDeadLettersResult,
@@ -205,7 +201,9 @@ export const jobApi = api.injectEndpoints({
 			}),
 			transformResponse: (response: RetryDeadLettersResponse) => response.data,
 			invalidatesTags: (result, _error, { dryRun }) =>
-				result && !dryRun ? [JOB_LIST_TAG, 'Pipeline'] : NO_TAGS,
+				result && !dryRun
+					? [JOB_LIST_TAG, DEAD_LETTERS_TAG, 'Pipeline']
+					: NO_TAGS,
 		}),
 		// A dry run changes nothing, so it is a query: subscribers to one filter share one POST.
 		countDeadLetters: build.query<number, RetryDeadLettersFilter>({

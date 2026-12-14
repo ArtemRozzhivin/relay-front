@@ -31,6 +31,8 @@ const AT = {
 
 const LIST: InvalidationTag = { type: 'Job', id: 'LIST' };
 
+const DEAD_LETTERS: InvalidationTag = { type: 'Job', id: 'DEAD_LETTERS' };
+
 function newStore(): Store {
 	return renderHookWithProviders(() => null).store;
 }
@@ -367,12 +369,12 @@ describe('applyJobEvent', () => {
 				}),
 			);
 
-			expect(tags).toStrictEqual([LIST]);
+			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
 			expect(all.result.current.jobs).toStrictEqual([running]);
 			expect(filtered.result.current.jobs).toStrictEqual([running]);
 		});
 
-		it('WHEN a dead-lettered job is re-driven THEN its dead-letter row stays as it is and {Job,LIST} is returned (FAIL-12)', async () => {
+		it('WHEN a dead-lettered job is re-driven THEN its dead-letter row stays as it is and {Job,LIST} and the dead letters are returned (FAIL-12)', async () => {
 			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
 			const store = newStore();
 			const deadLetters = await mountDeadLetters(store, [[dead]], {
@@ -388,11 +390,11 @@ describe('applyJobEvent', () => {
 				}),
 			);
 
-			expect(tags).toStrictEqual([LIST]);
+			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
 			expect(deadLetters.result.current.jobs).toStrictEqual([dead]);
 		});
 
-		it('WHEN a dead-letter row gets an event with its own status THEN it is patched in place', async () => {
+		it('WHEN a dead-letter row gets a newer event with its own status THEN it is patched in place, and the dead letters refetch: it failed again', async () => {
 			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
 			const store = newStore();
 			const deadLetters = await mountDeadLetters(store, [[dead]]);
@@ -403,7 +405,7 @@ describe('applyJobEvent', () => {
 
 			const tags = await apply(store, event);
 
-			expect(tags).toStrictEqual([]);
+			expect(tags).toStrictEqual([DEAD_LETTERS]);
 			expect(deadLetters.result.current.jobs).toStrictEqual([
 				merged(dead, event),
 			]);
@@ -425,7 +427,7 @@ describe('applyJobEvent', () => {
 
 			const tags = await apply(store, jobUpdatedEvent(retried));
 
-			expect(tags).toStrictEqual([LIST]);
+			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
 			expect(details.result.current.job).toStrictEqual(retried);
 			expect(list.result.current.jobs).toStrictEqual([dead]);
 		});
@@ -525,7 +527,103 @@ describe('applyJobEvent', () => {
 		});
 	});
 
-	it('WHEN the status is not one the client knows THEN nothing is patched and only {Job,LIST} is returned', async () => {
+	describe('the dead letters refetch only when a job joins or leaves them', () => {
+		it('WHEN a status change neither adds nor removes a dead letter THEN only {Job,LIST} is returned, and invalidating it leaves the dead letters alone', async () => {
+			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+			const store = newStore();
+			const list = await mountJobs(store, [[running]]);
+			const deadLetters = await mountDeadLetters(store, [
+				[job({ status: 'DEAD_LETTERED' })],
+			]);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(running, { status: 'SUCCEEDED', updatedAt: AT.after }),
+			);
+			act(() => {
+				store.dispatch(api.util.invalidateTags(tags));
+			});
+
+			expect(tags).toStrictEqual([LIST]);
+			await waitFor(() => expect(list.reads).toHaveLength(2));
+			await act(settle);
+			expect(deadLetters.reads).toHaveLength(1);
+		});
+
+		it('WHEN a job no cached copy holds dead-letters THEN {Job,LIST} and the dead letters are returned, and the dead letters refetch', async () => {
+			const store = newStore();
+			const deadLetters = await mountDeadLetters(store, [[]]);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(job({ type: 'ai.enrich', status: 'DEAD_LETTERED' })),
+			);
+			act(() => {
+				store.dispatch(api.util.invalidateTags(tags));
+			});
+
+			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
+			await waitFor(() => expect(deadLetters.reads).toHaveLength(2));
+		});
+
+		it('WHEN a job list already shows the job dead-lettered as its event comes THEN the dead letters are still returned', async () => {
+			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountJobs(store, [[dead]]);
+
+			const tags = await apply(store, jobUpdatedEvent(dead));
+
+			expect(tags).toStrictEqual([DEAD_LETTERS]);
+		});
+
+		it('WHEN the event is older than every copy that holds the job THEN a dead-lettered status returns nothing', async () => {
+			const retried = job({ status: 'QUEUED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountJobs(store, [[retried]]);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(retried, {
+					status: 'DEAD_LETTERED',
+					updatedAt: AT.before,
+				}),
+			);
+
+			expect(tags).toStrictEqual([]);
+		});
+
+		it('WHEN only the details hold a dead-lettered job and it is re-driven THEN {Job,LIST} and the dead letters are returned', async () => {
+			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, dead);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(dead, {
+					status: 'QUEUED',
+					attempts: 0,
+					error: undefined,
+					updatedAt: AT.after,
+				}),
+			);
+
+			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
+		});
+
+		it('WHEN a job no cached copy holds is queued, as a dead letter beyond the loaded pages re-driven elsewhere would be THEN only {Job,LIST} is returned', async () => {
+			const store = newStore();
+			await mountDeadLetters(store, [[job({ status: 'DEAD_LETTERED' })]]);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(job({ status: 'QUEUED', attempts: 0 })),
+			);
+
+			expect(tags).toStrictEqual([LIST]);
+		});
+	});
+
+	it('WHEN the status is not one the client knows THEN nothing is patched and only {Job,LIST} and the dead letters are returned', async () => {
 		const running = job({ status: 'RUNNING', updatedAt: AT.cached });
 		const store = newStore();
 		const details = await mountDetails(store, running);
@@ -536,7 +634,7 @@ describe('applyJobEvent', () => {
 			status: 'PAUSED' as JobStatus,
 		});
 
-		expect(tags).toStrictEqual([LIST]);
+		expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
 		expect(details.result.current.job).toStrictEqual(running);
 		expect(list.result.current.jobs).toStrictEqual([running]);
 	});
@@ -570,7 +668,9 @@ describe('applyJobEvent', () => {
 			await settle();
 		});
 
-		expect([...returned]).toStrictEqual([JSON.stringify(LIST)]);
+		expect([...returned]).toStrictEqual(
+			[LIST, DEAD_LETTERS].map((tag) => JSON.stringify(tag)),
+		);
 		expect(details.reads).toHaveLength(1);
 		expect(list.reads).toHaveLength(2);
 		expect(deadLetters.reads).toHaveLength(1);
@@ -667,7 +767,11 @@ describe('applyJobEvent', () => {
 			}),
 		);
 
-		expect(tags).toStrictEqual([LIST, { type: 'Job', id: running.id }]);
+		expect(tags).toStrictEqual([
+			LIST,
+			DEAD_LETTERS,
+			{ type: 'Job', id: running.id },
+		]);
 		expect(details.reads).toHaveLength(1);
 		expect(list.reads).toHaveLength(1);
 		expect(deadLetters.reads).toHaveLength(1);

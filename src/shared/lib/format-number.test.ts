@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCount, formatShownCount } from './format-number';
+import { formatCount, formatShownCount, nounFor } from './format-number';
 
 describe('formatCount', () => {
 	it.each([
@@ -10,6 +10,19 @@ describe('formatCount', () => {
 		[1_000_000, '1,000,000'],
 	])('WHEN the count is %d THEN "%s"', (value, expected) => {
 		expect(formatCount(value)).toBe(expected);
+	});
+});
+
+describe('nounFor', () => {
+	const JOB = { one: 'job', other: 'jobs' };
+
+	it.each([
+		[0, 'jobs'],
+		[1, 'job'],
+		[2, 'jobs'],
+		[100, 'jobs'],
+	])('WHEN the count is %d THEN "%s"', (count, expected) => {
+		expect(nounFor(count, JOB)).toBe(expected);
 	});
 });
 

@@ -1,8 +1,9 @@
 import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
 
-import { type InvalidationTag, LIST_TAG_ID } from '@/shared/api';
+import type { InvalidationTag } from '@/shared/api';
 
 import { jobApi } from '../api/job';
+import { DEAD_LETTERS_TAG, JOB_LIST_TAG } from '../api/job-tags';
 import { jobEventFields } from '../lib/job-event-fields';
 import { isNewerJobCopy } from '../lib/newest-job';
 import { rememberEarlyJobEvent } from './early-job-events';
@@ -21,14 +22,16 @@ export type ApplyJobEventThunk = ThunkAction<
 	UnknownAction
 >;
 
-const JOB_LIST_TAG = { type: 'Job', id: LIST_TAG_ID } as const;
-
 function isKnownStatus(status: string): status is JobStatus {
 	return (JOB_STATUSES as readonly string[]).includes(status);
 }
 
 function appliesTo(copy: Job, event: JobUpdatedEvent): boolean {
 	return isNewerJobCopy(event, copy);
+}
+
+function leavesDeadLetters(copy: Job, event: JobUpdatedEvent): boolean {
+	return copy.status === 'DEAD_LETTERED' && event.status !== 'DEAD_LETTERED';
 }
 
 function patchesRow(row: Job, event: JobUpdatedEvent): boolean {
@@ -40,12 +43,14 @@ function patchesRow(row: Job, event: JobUpdatedEvent): boolean {
 export const applyJobEvent =
 	(event: JobUpdatedEvent): ApplyJobEventThunk =>
 	(dispatch, getState) => {
-		if (!isKnownStatus(event.status)) return [JOB_LIST_TAG];
+		if (!isKnownStatus(event.status)) return [JOB_LIST_TAG, DEAD_LETTERS_TAG];
 
 		const state = getState();
 		const fields = jobEventFields(event);
 		let held = false;
+		let applied = false;
 		let statusChanged = false;
+		let leftDeadLetters = false;
 		let turnedFinal = false;
 
 		const detailsEntry = jobApi.endpoints.getJob.select(event.id)(state);
@@ -58,7 +63,9 @@ export const applyJobEvent =
 		if (details !== undefined) {
 			held = true;
 			if (appliesTo(details, event)) {
+				applied = true;
 				statusChanged = details.status !== event.status;
+				leftDeadLetters = leavesDeadLetters(details, event);
 				turnedFinal = isJobFinal(event.status) && !isJobFinal(details.status);
 				dispatch(
 					jobApi.util.updateQueryData('getJob', event.id, (draft) => {
@@ -79,8 +86,12 @@ export const applyJobEvent =
 
 			held = true;
 			const applying = rows.filter((row) => appliesTo(row, event));
+			if (applying.length > 0) applied = true;
 			if (applying.some((row) => row.status !== event.status)) {
 				statusChanged = true;
+			}
+			if (applying.some((row) => leavesDeadLetters(row, event))) {
+				leftDeadLetters = true;
 			}
 			if (applying.some((row) => row.status === event.status)) {
 				dispatch(
@@ -97,6 +108,10 @@ export const applyJobEvent =
 
 		const tags: InvalidationTag[] = [];
 		if (!held || statusChanged) tags.push(JOB_LIST_TAG);
+		// Not only on a changed status: a job list's refetch can show a new dead letter before its event.
+		const joinedDeadLetters =
+			event.status === 'DEAD_LETTERED' && (!held || applied);
+		if (joinedDeadLetters || leftDeadLetters) tags.push(DEAD_LETTERS_TAG);
 		if (turnedFinal || detailsLoadingFinal) {
 			tags.push({ type: 'Job', id: event.id });
 		}
