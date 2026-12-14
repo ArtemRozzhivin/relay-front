@@ -15,7 +15,7 @@ import {
 import { createHeldImageLinks, imagePath } from '../lib/held-image-links';
 import type { Product } from '../model/product';
 
-export type ProductImageSize = 'thumb' | 'medium' | 'large';
+type ProductImageSize = 'thumb' | 'medium' | 'large';
 
 interface ProductThumbnailProps {
 	image: Product['image'];
