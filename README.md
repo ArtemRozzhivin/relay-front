@@ -43,9 +43,10 @@ import journey) runs in Chromium only. Why Playwright:
 [ADR 0006](docs/adr/0006-playwright-for-e2e.md).
 
 1. **The stack**, as in [Run it beside the API](#run-it-beside-the-api): Postgres and Redis, the
-   API, the worker, and the dashboard on 3001 (`npm run dev`; a server already listening there is
-   reused), started with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local`: with the Playground
-   off, its journeys fail unless you run with `E2E_TEST_JOB_TYPES=0`.
+   API, the worker, and the dashboard with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local`.
+   Restart `npm run dev` after changing a `NEXT_PUBLIC_` value: these are built into the code it
+   serves. Playwright reuses a dashboard already listening on 3001; with none, it starts
+   `npm run dev` itself.
 2. **The API with `RATE_LIMITS=false`** in `../relay-api/.env`, then restart the API. The suite
    registers and signs in an account per test, and the API counts registrations (5 an hour),
    sign-ins (10 a minute) and refreshes (60 a minute) per address: every test comes from yours,
@@ -66,16 +67,17 @@ import journey) runs in Chromium only. Why Playwright:
    npm run e2e:report                           # open the last HTML report
    ```
 
-The optional switches are read from the shell, not from `.env.local` (`.env.example` lists them):
+Playwright reads `.env.local` (and the other `.env*` files) the way Next does, so the suite sets up
+data through the API that `NEXT_PUBLIC_API_URL` names, and runs the Playground journeys and its
+axe audit only when `NEXT_PUBLIC_TEST_JOB_TYPES` is `true`; off, it skips them. The optional
+switches go in `.env.local` or the shell, which wins (`.env.example` lists them):
 
-| Variable                                 | Default                 | What it does                                                                                                                                                                                    |
-| ---------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)                                                                                                 |
-| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names                                                                                                            |
-| `E2E_WEBKIT_BASE_URL`                    | `E2E_BASE_URL`          | Another address for the WebKit project, where Playwright starts a dev server: WebKit drops a production build's `Secure` refresh cookie on `http://localhost` (CI sets `http://localhost:3002`) |
-| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                                                                        |
-| `E2E_TEST_JOB_TYPES`                     | on                      | `0` skips the Playground journeys and its axe audit, for an app built without the Playground (the API still needs `MOCK` jobs for setup)                                                        |
-| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                                                                                |
+| Variable                                 | Default                 | What it does                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. A server already listening there is reused; otherwise Playwright starts `npm run dev` (on 3001). With `CI` set it always starts its own: `npm run start`, which serves the last `npm run build`                                                                                                           |
+| `E2E_WEBKIT_BASE_URL`                    | `E2E_BASE_URL`          | Another address for the WebKit project, where Playwright starts a dev server: WebKit drops a production build's `Secure` refresh cookie on `http://localhost`. CI sets `http://localhost:3002`; leave it unset locally, where the dashboard is a dev server already and a second `next dev` can't run in the same folder |
+| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                                                                                                                                                                                                 |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                                                                                                                                                                                                         |
 
 **Reading the result.** The terminal lists each test per project. A failed test keeps its trace and
 screenshot under `test-results/`; `npm run e2e:report` opens the HTML report, where each test shows
@@ -105,8 +107,9 @@ it with `npx playwright show-report <unzipped folder>/playwright-report`, or a t
 worker's and the setup steps' logs. A test that passes on its retry is marked flaky in the report.
 
 The same stack boots on a Linux machine (or Docker Desktop with host networking turned on) with
-`e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`; the script's header lists the ports it can
-move to beside a running dev stack.
+`e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`. To run it beside a dev stack that holds the
+same ports, move them with the variables the header of `e2e/stack/stack.sh` lists; a moved API
+also needs the dashboard's `NEXT_PUBLIC_API_URL` pointed at it, and the suite follows that value.
 
 ## Stack
 

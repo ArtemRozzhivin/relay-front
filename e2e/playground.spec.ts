@@ -23,7 +23,7 @@ async function openPlayground(page: Page): Promise<void> {
 test.describe('Playground', () => {
 	test.skip(
 		!TEST_JOB_TYPES,
-		'E2E_TEST_JOB_TYPES=0: the app is built without the Playground (NEXT_PUBLIC_TEST_JOB_TYPES off).',
+		'NEXT_PUBLIC_TEST_JOB_TYPES is off, so the dashboard has no Playground: set it to true in .env.local and restart the dashboard.',
 	);
 
 	test('WHEN a mock job that fails on purpose is submitted THEN its result follows it through a retry to Failed', async ({

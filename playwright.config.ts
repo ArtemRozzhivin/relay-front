@@ -1,8 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { BASE_URL, WEBKIT_BASE_URL } from './e2e/support/env';
-
-const CI = Boolean(process.env.CI);
+import { BASE_URL, CI, WEBKIT_BASE_URL } from './e2e/support/env';
 
 const A11Y_SPEC = /a11y\.spec\.ts$/;
 
@@ -55,7 +53,8 @@ export default defineConfig({
 	],
 	webServer: [
 		{
-			command: 'npm run start',
+			// Locally a dev server, never a production build left in .next by an older `npm run build`.
+			command: CI ? 'npm run start' : 'npm run dev',
 			url: BASE_URL,
 			reuseExistingServer: !CI,
 			timeout: SERVER_TIMEOUT_MS,

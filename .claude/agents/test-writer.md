@@ -101,7 +101,7 @@ A toast shows its text at opacity 0 and turns visible one render later (Sonner's
 
 ## E2E tests (Playwright)
 
-Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E runs against the **real** API (`E2E_API_URL`, default `http://localhost:3000`) and the real app (`E2E_BASE_URL`, default `http://localhost:3001`), never a stubbed backend, in the `chromium`, `firefox` and `webkit` projects of `playwright.config.ts`. The API must run with `RATE_LIMITS=false` (README → End-to-end tests).
+Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E runs against the **real** API (the one the app's `NEXT_PUBLIC_API_URL` names: `e2e/support/env.ts` reads `.env.local` as Next does and exports it as `API_URL`) and the real app (`E2E_BASE_URL`, default `http://localhost:3001`), never a stubbed backend, in the `chromium`, `firefox` and `webkit` projects of `playwright.config.ts`. The API must run with `RATE_LIMITS=false` (README → End-to-end tests).
 
 - Import `test`, `expect` and `signIn` from `./support/fixtures`. The `account` fixture registers a **fresh account per test** (`e2e-<uuid>@example.com`), so tests never share data; `relay` is a `RelayClient` signed in to the API as that account, for setup (`submitJob` with an `Idempotency-Key`, `failedMockJobs`, `createApiKey`, `waitForJob`). Job payload numbers are whole.
 - Sign the browser in with `signIn(page, account)`: it posts to `/api/session/login` through `page.request` (the context's cookie jar) with `Origin` set to the base URL, which the session route requires. Refresh tokens work once: never reuse a `storageState` or cookie jar across tests or contexts. Two pages of one context are two tabs sharing the session; `browser.newContext()` is another device.
@@ -109,7 +109,7 @@ Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E ru
 - Name tests WHEN → THEN. Query by role, label and text with the page doc's exact copy; never by class or CSS structure. Wait on UI state (`expect(locator)…` with a longer `timeout` for live job changes), never `waitForTimeout`.
 - Every test must pass in all three engines. A failure in one engine only is a finding: report it with its trace before any `test.fixme` (with a one-line reason).
 - Accessibility: add a new page to `e2e/a11y.spec.ts` (axe, WCAG 2.2 AA tags, light and dark, Chromium only); a page only a journey can reach calls `expectNoAxeViolations` from `e2e/support/axe.ts` there. Don't allowlist or disable rules.
-- Journeys that spend scarce resources are opt-in: `E2E_RUN_IMPORT=1` (upload slips, S3), `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (an admin made by SQL). Playground journeys and audits skip with `E2E_TEST_JOB_TYPES=0`, for an app built without the Playground.
+- Journeys that spend scarce resources are opt-in: `E2E_RUN_IMPORT=1` (upload slips, S3), `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (an admin made by SQL). The Playground's journeys and axe audit run only when the dashboard offers it, with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local` (restart `npm run dev` after changing it): gate a new one on `TEST_JOB_TYPES` from `e2e/support/env.ts`.
 
 ## Output requirements
 
