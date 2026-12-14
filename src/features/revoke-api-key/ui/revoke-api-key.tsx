@@ -2,11 +2,7 @@
 
 import type { JSX } from 'react';
 
-import {
-	type ApiKey,
-	formatKeyPrefix,
-	isApiKeyActive,
-} from '@/entities/api-key';
+import { type ApiKey, ApiKeyPrefix, isApiKeyActive } from '@/entities/api-key';
 
 import { Button, Modal, StatusAnnouncer, Text } from '@/shared/ui';
 
@@ -52,11 +48,8 @@ export function RevokeApiKey({
 						<Text as="span" size="md" className="font-medium">
 							{apiKey.name}
 						</Text>{' '}
-						(
-						<Text as="span" size="md" className="font-mono">
-							{formatKeyPrefix(apiKey.prefix)}
-						</Text>
-						) stops working on its very next request. You can&apos;t undo this.
+						(<ApiKeyPrefix prefix={apiKey.prefix} className="text-body-md" />)
+						stops working on its very next request. You can&apos;t undo this.
 					</>
 				}
 				align="left"
