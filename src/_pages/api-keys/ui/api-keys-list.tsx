@@ -19,6 +19,7 @@ import { formatDate } from '@/shared/lib';
 import {
 	EmptyState,
 	ErrorState,
+	LoadingAnnouncer,
 	Skeleton,
 	Table,
 	TableBody,
@@ -57,10 +58,8 @@ function ApiKeysTableHeader(): JSX.Element {
 
 function ApiKeysListSkeleton(): JSX.Element {
 	return (
-		<div aria-busy="true">
-			<Text as="span" role="status" className="sr-only">
-				Loading API keys…
-			</Text>
+		<div>
+			<LoadingAnnouncer label="Loading API keys…" />
 			<Table aria-hidden="true">
 				<ApiKeysTableHeader />
 				<TableBody>

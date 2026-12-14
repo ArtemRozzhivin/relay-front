@@ -11,30 +11,28 @@ export type ProductImageView = {
 	state: ProductImageState | 'unknown';
 	label: string;
 	tone: BadgeTone;
-	src: string | null;
 	reason: string | null;
 };
 
 export type ProductImageViewContext = {
-	pipelineRunning: boolean;
+	processing: boolean;
 };
 
 function view(
 	state: ProductImageState,
-	extra: Partial<Pick<ProductImageView, 'src' | 'reason'>> = {},
+	reason: string | null = null,
 ): ProductImageView {
 	return {
 		state,
 		label: PRODUCT_IMAGE_STATE_LABELS[state],
 		tone: PRODUCT_IMAGE_STATE_TONES[state],
-		src: extra.src ?? null,
-		reason: extra.reason ?? null,
+		reason,
 	};
 }
 
 export function productImageView(
 	product: Pick<Product, 'image'>,
-	{ pipelineRunning }: ProductImageViewContext,
+	{ processing }: ProductImageViewContext,
 ): ProductImageView {
 	const { image } = product;
 
@@ -42,11 +40,11 @@ export function productImageView(
 
 	switch (image.status) {
 		case 'PENDING':
-			return view(pipelineRunning ? 'processing' : 'not-processed');
+			return view(processing ? 'processing' : 'not-processed');
 		case 'READY':
-			return view('ready', { src: image.thumb });
+			return view('ready');
 		case 'FAILED':
-			return view('failed', { reason: image.error });
+			return view('failed', image.error);
 	}
 
 	// Reachable when the API adds a status after this build.
@@ -54,7 +52,6 @@ export function productImageView(
 		state: 'unknown',
 		label: String((image as { status: unknown }).status),
 		tone: 'neutral',
-		src: null,
 		reason: null,
 	};
 }

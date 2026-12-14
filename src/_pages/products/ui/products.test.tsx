@@ -265,11 +265,62 @@ describe('ProductsPage', () => {
 				name: 'Open the large image (opens in a new tab)',
 			}),
 		).toHaveAttribute('href', image?.large);
+		expect(
+			within(dialog)
+				.getAllByRole('term')
+				.map((term) => term.textContent),
+		).toStrictEqual([
+			'SKU',
+			'Price',
+			'Category and tags',
+			'Image',
+			'Description',
+		]);
 		expect(within(dialog).getByText('Holds 350 ml.')).toBeInTheDocument();
 		expect(
 			within(dialog).getByText('The reply left this product out'),
 		).toBeInTheDocument();
 		expect(dialog.innerHTML).not.toContain(opened.imageUrl);
+	});
+
+	it('WHEN a refetch pushes the open product onto the next page THEN its dialog stays open, and once closed Load more does not open it again', async () => {
+		const first = product({ sku: 'A-002', name: 'Stoneware mug' });
+		const opened = product({ sku: 'B-001', name: 'Desk lamp' });
+		const imported = product({ sku: 'A-001', name: 'Glass cup' });
+		let isImported = false;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
+				if (!isImported) return ok(page([first, opened], 'cursor-2'));
+				return new URL(request.url).searchParams.has('cursor')
+					? ok(page([opened]))
+					: ok(page([imported, first], 'cursor-2'));
+			}),
+		);
+		const { user, store } = renderPage();
+		await table();
+		await user.click(screen.getByRole('button', { name: 'Desk lamp' }));
+		await screen.findByRole('dialog', { name: 'Desk lamp' });
+
+		isImported = true;
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
+
+		expect(await screen.findByText('Glass cup')).toBeInTheDocument();
+		expect(
+			screen.getByRole('dialog', { name: 'Desk lamp' }),
+		).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(3));
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it('WHEN a row is clicked outside its buttons THEN its dialog opens too', async () => {
@@ -278,6 +329,59 @@ describe('ProductsPage', () => {
 		const [row] = rowsOf(await table());
 
 		await user.click(within(row).getByText('SKU-001'));
+
+		expect(
+			await screen.findByRole('dialog', { name: 'Desk lamp' }),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN a row is Ctrl-clicked outside its buttons THEN its dialog opens here, as the product has no page', async () => {
+		const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+		serveProducts(() => ({ items: [product({ name: 'Desk lamp' })] }));
+		renderPage();
+		const [row] = rowsOf(await table());
+
+		fireEvent.click(within(row).getByText('SKU-001'), { ctrlKey: true });
+
+		expect(
+			await screen.findByRole('dialog', { name: 'Desk lamp' }),
+		).toBeInTheDocument();
+		expect(opened).not.toHaveBeenCalled();
+		opened.mockRestore();
+	});
+
+	it('WHEN the click ends a text selection in the row THEN the product is not opened', async () => {
+		serveProducts(() => ({ items: [product({ name: 'Desk lamp' })] }));
+		renderPage();
+		const [row] = rowsOf(await table());
+		const selection = vi
+			.spyOn(window, 'getSelection')
+			.mockReturnValue({ isCollapsed: false } as Selection);
+
+		fireEvent.click(within(row).getByText('SKU-001'));
+
+		selection.mockRestore();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('WHEN a status with a reason is tapped THEN the dialog opens, and the name is the row’s only control', async () => {
+		serveProducts(() => ({
+			items: [
+				product({
+					name: 'Desk lamp',
+					image: { status: 'FAILED', error: 'The server answered 404' },
+					enrichment: productEnrichment('FAILED'),
+				}),
+			],
+		}));
+		const { user } = renderPage();
+		const [row] = rowsOf(await table());
+
+		expect(
+			Array.from(row.querySelectorAll('a, button, [tabindex]')),
+		).toStrictEqual([within(row).getByRole('button', { name: 'Desk lamp' })]);
+
+		await user.click(within(row).getByText('Image failed'));
 
 		expect(
 			await screen.findByRole('dialog', { name: 'Desk lamp' }),
@@ -344,6 +448,29 @@ describe('ProductsPage', () => {
 			screen.getByText(/tried again only by the next import/),
 		).toBeInTheDocument();
 		expect(screen.getByText(/can also mean out of date/)).toBeInTheDocument();
+	});
+
+	it('WHEN live data shows or hides the explainer THEN it sits under the list and Load more, so no row moves', async () => {
+		serveProducts(() => ({
+			items: [
+				product({
+					image: { status: 'FAILED', error: 'The server answered 404' },
+				}),
+			],
+			next: 'cursor-2',
+		}));
+
+		renderPage();
+
+		const found = await table();
+		const explainer = screen.getByText(/tried again only by the next import/);
+		const loadMore = screen.getByRole('button', { name: 'Load more' });
+		expect(found.compareDocumentPosition(explainer)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		expect(loadMore.compareDocumentPosition(explainer)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
 	});
 
 	it('WHEN every loaded product is ready THEN no explainer shows', async () => {

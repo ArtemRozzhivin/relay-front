@@ -7,7 +7,13 @@ import { useDeadLetters } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
-import { EmptyState, ErrorState, Skeleton, Text } from '@/shared/ui';
+import {
+	EmptyState,
+	ErrorState,
+	LoadingAnnouncer,
+	Skeleton,
+	Text,
+} from '@/shared/ui';
 
 import { FAILED_COUNT_LIMIT, OVERVIEW_COPY as COPY } from '../config';
 import { failedCountView } from '../lib';
@@ -17,10 +23,8 @@ const HEADING_ID = 'overview-failed-jobs';
 
 function FailedCountSkeleton(): JSX.Element {
 	return (
-		<div aria-busy="true">
-			<Text as="span" role="status" className="sr-only">
-				{COPY.loadingFailedJobs}
-			</Text>
+		<div>
+			<LoadingAnnouncer label={COPY.loadingFailedJobs} />
 			<Skeleton aria-hidden="true" className="h-10 w-32" />
 		</div>
 	);

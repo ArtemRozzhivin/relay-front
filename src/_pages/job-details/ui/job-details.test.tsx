@@ -30,6 +30,7 @@ import {
 	pipeline,
 	submittedJob,
 } from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { JobDetailsPage } from './job-details';
@@ -195,10 +196,11 @@ describe('JobDetailsPage: finding the job', () => {
 			await held.promise;
 			return ok(subject);
 		});
+		const regions = watchLiveRegions();
 
 		renderPage(subject.id);
 
-		expect(await screen.findByRole('status')).toHaveTextContent('Loading job…');
+		regions.expectReadOut(await screen.findByRole('status'), 'Loading job…');
 		held.resolve();
 		expect(await title('Mock job')).toBeInTheDocument();
 		expect(screen.queryByText('Loading job…')).toBeNull();

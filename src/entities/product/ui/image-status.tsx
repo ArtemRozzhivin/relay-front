@@ -1,33 +1,31 @@
 import type { JSX } from 'react';
 
+import { StatusBadge, type StatusDetailDisplay } from '@/shared/ui';
+
 import { productImageView } from '../lib/product-image-view';
 import type { Product } from '../model/product';
-import { type ReasonDisplay, StatusWithReason } from './status-with-reason';
 
 interface ImageStatusProps {
 	image: Product['image'];
-	pipelineRunning: boolean;
-	reasonAs?: ReasonDisplay;
+	processing: boolean;
+	reasonAs?: StatusDetailDisplay;
 	className?: string;
 }
 
 export function ImageStatus({
 	image,
-	pipelineRunning,
+	processing,
 	reasonAs = 'tooltip',
 	className,
 }: ImageStatusProps): JSX.Element {
-	const { label, tone, reason } = productImageView(
-		{ image },
-		{ pipelineRunning },
-	);
+	const { label, tone, reason } = productImageView({ image }, { processing });
 
 	return (
-		<StatusWithReason
+		<StatusBadge
 			label={label}
 			tone={tone}
-			reason={reason}
-			reasonAs={reasonAs}
+			detail={reason}
+			detailAs={reasonAs}
 			className={className}
 		/>
 	);

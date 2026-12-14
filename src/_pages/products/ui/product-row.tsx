@@ -8,7 +8,7 @@ import {
 	ProductThumbnail,
 } from '@/entities/product';
 
-import { TableCell, TableRow, Text } from '@/shared/ui';
+import { rowActivation, TableCell, TableRow, Text } from '@/shared/ui';
 
 type ProductRowProps = {
 	product: Product;
@@ -23,14 +23,9 @@ export const ProductRow = memo(function ProductRow({
 	onOpen,
 	onExpired,
 }: ProductRowProps): JSX.Element {
+	// A dialog has no new tab to open, so a modified click opens it here too.
 	const openFromRow = (event: MouseEvent<HTMLTableRowElement>): void => {
-		// The name button opens it already; a status badge's button shows its reason instead.
-		if (event.target instanceof Element && event.target.closest('a, button')) {
-			return;
-		}
-		// Dragging to select text in a row ends in a click too.
-		if (window.getSelection()?.isCollapsed === false) return;
-		onOpen(product.id);
+		if (rowActivation(event) !== 'none') onOpen(product.id);
 	};
 
 	return (
@@ -67,7 +62,7 @@ export const ProductRow = memo(function ProductRow({
 				/>
 			</TableCell>
 			<TableCell>
-				<ImageStatus image={product.image} pipelineRunning={processing} />
+				<ImageStatus image={product.image} processing={processing} />
 			</TableCell>
 		</TableRow>
 	);

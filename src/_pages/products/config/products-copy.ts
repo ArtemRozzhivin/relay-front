@@ -4,7 +4,7 @@ import { formatCount } from '@/shared/lib';
 // The largest page: a refetch costs one request per loaded page against the route's 300 a minute.
 export const PRODUCTS_PAGE_SIZE = API_MAX_PAGE_LIMIT;
 
-// Links last an hour, so one that fails again within a minute of a refetch is broken, not expired.
+// Links last an hour, so one that fails again within a minute is broken; the gap caps the refetch loop it causes.
 export const IMAGE_EXPIRY_REFETCH_GAP_MS = 60_000;
 
 const loadedProducts = (count: number): string =>

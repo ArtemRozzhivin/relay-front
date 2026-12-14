@@ -1,10 +1,10 @@
-import type { Job } from '@/entities/job';
+import { type Job, PIPELINE_BATCH_TYPES } from '@/entities/job';
 
 export function isPipelineBatch(
 	job: Pick<Job, 'type' | 'pipelineId'>,
 ): boolean {
 	return (
 		job.pipelineId !== null &&
-		(job.type === 'ai.enrich' || job.type === 'image.process')
+		PIPELINE_BATCH_TYPES.some((type) => type === job.type)
 	);
 }

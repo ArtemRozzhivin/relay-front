@@ -21,14 +21,14 @@ describe('ImageStatus', () => {
 	it.each<[string, ProductImage | null, boolean, string, string]>([
 		['no image', null, true, 'No image', 'neutral'],
 		[
-			'PENDING while a pipeline runs',
+			'PENDING while the products are being processed',
 			{ status: 'PENDING' },
 			true,
 			'Processing',
 			'running',
 		],
 		[
-			'PENDING with no pipeline running',
+			'PENDING while nothing is being processed',
 			{ status: 'PENDING' },
 			false,
 			'Not processed',
@@ -37,9 +37,9 @@ describe('ImageStatus', () => {
 		['READY', READY, false, 'Ready', 'done'],
 	])(
 		'WHEN the image is %s THEN the badge reads its label in its tone, with nothing to hover',
-		(_, image, pipelineRunning, label, tone) => {
+		(_, image, processing, label, tone) => {
 			renderWithProviders(
-				<ImageStatus image={image} pipelineRunning={pipelineRunning} />,
+				<ImageStatus image={image} processing={processing} />,
 			);
 
 			expect(screen.getByText(label)).toHaveAttribute('data-tone', tone);
@@ -47,24 +47,27 @@ describe('ImageStatus', () => {
 		},
 	);
 
-	it('WHEN the image FAILED THEN "Image failed", and focusing it shows the API’s error as a tooltip', async () => {
+	it('WHEN the image FAILED THEN "Image failed" carries the API’s error for screen readers, shows it as a tooltip on hover, and takes no focus', async () => {
 		const user = userEvent.setup();
-		renderWithProviders(
+		const { container } = renderWithProviders(
 			<ImageStatus
 				image={{
 					status: 'FAILED',
 					error: 'Gave up after 5 attempts: Timed out',
 				}}
-				pipelineRunning={false}
+				processing={false}
 			/>,
 		);
 
-		const badge = screen.getByRole('button', { name: 'Image failed' });
+		const badge = screen.getByText('Image failed');
 		expect(badge).toHaveAttribute('data-tone', 'failed');
+		expect(badge).toHaveTextContent(
+			'Image failed: Gave up after 5 attempts: Timed out',
+		);
+		expect(container.querySelector('button, a, [tabindex]')).toBeNull();
 
-		await user.tab();
+		await user.hover(badge);
 
-		expect(badge).toHaveFocus();
 		expect(
 			await screen.findByRole('tooltip', {
 				name: 'Gave up after 5 attempts: Timed out',
@@ -76,7 +79,7 @@ describe('ImageStatus', () => {
 		renderWithProviders(
 			<ImageStatus
 				image={{ status: 'FAILED', error: 'The server answered 404' }}
-				pipelineRunning={false}
+				processing={false}
 				reasonAs="text"
 			/>,
 		);
@@ -91,7 +94,7 @@ describe('ImageStatus', () => {
 
 	it('WHEN the image FAILED without an error THEN only the badge, with nothing to hover', () => {
 		renderWithProviders(
-			<ImageStatus image={{ status: 'FAILED', error: null }} pipelineRunning />,
+			<ImageStatus image={{ status: 'FAILED', error: null }} processing />,
 		);
 
 		expect(screen.getByText('Image failed')).toHaveAttribute(
@@ -105,7 +108,7 @@ describe('ImageStatus', () => {
 		renderWithProviders(
 			<ImageStatus
 				image={{ status: 'QUARANTINED' } as unknown as ProductImage}
-				pipelineRunning={false}
+				processing={false}
 			/>,
 		);
 

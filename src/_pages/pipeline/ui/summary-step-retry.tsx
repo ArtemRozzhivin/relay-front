@@ -9,7 +9,7 @@ import type { Pipeline } from '@/entities/pipeline';
 
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
-import { ErrorState, Skeleton, Text } from '@/shared/ui';
+import { ErrorState, LoadingAnnouncer, Skeleton, Text } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { usePipelineFailedBatches } from '../model';
@@ -30,10 +30,8 @@ export function SummaryStepRetry({
 
 	if (isLoading || isScanning) {
 		return (
-			<div aria-busy="true">
-				<Text as="span" role="status" className="sr-only">
-					{COPY.summaryStepLoading}
-				</Text>
+			<div>
+				<LoadingAnnouncer label={COPY.summaryStepLoading} />
 				<Skeleton aria-hidden="true" className="h-9 w-20 rounded-full" />
 			</div>
 		);

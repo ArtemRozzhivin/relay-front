@@ -12,10 +12,10 @@ import {
 	TooltipTrigger,
 } from '@/shared/ui';
 
-import { productImageView } from '../lib/product-image-view';
+import { createHeldImageLinks, imagePath } from '../lib/held-image-links';
 import type { Product } from '../model/product';
 
-export type ProductImageSize = 'thumb' | 'medium' | 'large';
+type ProductImageSize = 'thumb' | 'medium' | 'large';
 
 interface ProductThumbnailProps {
 	image: Product['image'];
@@ -35,24 +35,34 @@ const thumbnailBox = cva(
 	},
 );
 
-type HeldLink = { src: string; failed: boolean };
+type Attempt = {
+	src: string;
+	incoming: string;
+	status: 'loading' | 'loaded' | 'failed';
+};
 
-const withoutQuery = (url: string): string => url.split('?', 1)[0];
+// Every thumbnail of the largest catalogue (5 000 products) fits; links carry signatures, so no more.
+const heldLinks = createHeldImageLinks(5_000);
 
-// The API re-signs the same object on every GET, so a new query alone is not a new image.
-function nextHeldLink(
-	held: HeldLink | null,
+const attemptFor = (incoming: string): Attempt => ({
+	src: heldLinks.get(incoming) ?? incoming,
+	incoming,
+	status: 'loading',
+});
+
+function nextAttempt(
+	attempt: Attempt | null,
 	incoming: string | null,
-): HeldLink | null {
+): Attempt | null {
 	if (incoming === null) return null;
-	if (
-		held === null ||
-		withoutQuery(incoming) !== withoutQuery(held.src) ||
-		(held.failed && incoming !== held.src)
-	) {
-		return { src: incoming, failed: false };
+	if (attempt === null || imagePath(incoming) !== imagePath(attempt.src)) {
+		return attemptFor(incoming);
 	}
-	return held;
+	if (attempt.incoming === incoming) return attempt;
+	// The API re-signs the same picture on every GET; a link that never loaded may expire first.
+	return attempt.status === 'loaded'
+		? { ...attempt, incoming }
+		: { src: incoming, incoming, status: 'loading' };
 }
 
 export function ProductThumbnail({
@@ -62,23 +72,35 @@ export function ProductThumbnail({
 	onExpired,
 	className,
 }: ProductThumbnailProps): JSX.Element {
-	const { state, reason } = productImageView(
-		{ image },
-		{ pipelineRunning: false },
-	);
-	const src = image?.status === 'READY' ? image[size] : null;
-	const [held, setHeld] = useState(() => nextHeldLink(null, src));
+	const incoming = image?.status === 'READY' ? image[size] : null;
+	const [attempt, setAttempt] = useState(() => nextAttempt(null, incoming));
 	const reportedSrc = useRef<string | null>(null);
 
-	const next = nextHeldLink(held, src);
-	if (next !== held) setHeld(next);
-	const shown = next !== null && !next.failed ? next : null;
+	const next = nextAttempt(attempt, incoming);
+	if (next !== attempt) setAttempt(next);
+	const shown = next !== null && next.status !== 'failed' ? next : null;
+
+	const handleLoad = () => {
+		if (shown === null) return;
+		heldLinks.hold(shown.src);
+		if (shown.status === 'loading') setAttempt({ ...shown, status: 'loaded' });
+	};
 
 	const handleError = () => {
 		// A ref, not state: error events batched into one render must still report once.
 		if (shown === null || reportedSrc.current === shown.src) return;
 		reportedSrc.current = shown.src;
-		setHeld({ ...shown, failed: true });
+		heldLinks.drop(shown.src);
+		if (shown.src !== shown.incoming) {
+			// A held link can outlive its signature; the link in props is newer, so it goes first.
+			setAttempt({
+				src: shown.incoming,
+				incoming: shown.incoming,
+				status: 'loading',
+			});
+			return;
+		}
+		setAttempt({ ...shown, status: 'failed' });
 		onExpired?.();
 	};
 
@@ -91,11 +113,12 @@ export function ProductThumbnail({
 					alt={alt}
 					loading="lazy"
 					decoding="async"
+					onLoad={handleLoad}
 					onError={handleError}
 					className="size-full object-contain"
 				/>
-			) : state === 'failed' ? (
-				<FailedPlaceholder reason={reason} />
+			) : image?.status === 'FAILED' ? (
+				<FailedPlaceholder reason={image.error} />
 			) : (
 				<ImagePlaceholder />
 			)}

@@ -30,8 +30,7 @@ this page after signing in.
 - **Result:** the next products are added under the ones already shown. **Load more** disappears
   once the last product is shown. Screen readers hear how many came ("Loaded 100 more.", or "Loaded
   {n} more. Nothing more to load." once the last came); when it disappears, focus moves to the last
-  row shown (its name, or its status when that has a reason), or to **Clear filter** when nothing
-  matches the filter.
+  row shown (its name), or to **Clear filter** when nothing matches the filter.
 - **Next:** filter the loaded products, or open one.
 - **Blocked when:** —
 
@@ -62,8 +61,9 @@ this page after signing in.
 
 - **Starts from:** a row of the list.
 - **Goal:** see one product in full.
-- **Steps:** click the product's name, or anywhere else on its row. Clicking a status that has a
-  reason doesn't open the product: the reason shows when the status is hovered or focused.
+- **Steps:** click the product's name, or anywhere else on its row, a status included. The name is
+  the row's only stop for the keyboard. A Ctrl-, Cmd- or Shift-click opens the dialog too: a
+  product has no page to open in a new tab.
 - **Result:** a dialog opens with the product's name, a larger image, **Open the large image**
   (the full-size picture, in a new tab), its SKU, price, category and tags, image status,
   description, and the reason for anything that failed, written out. When the product failed or is
@@ -83,15 +83,18 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, when a loaded product's image or category failed, or is waiting, a
-short note explains when Relay tries it again (below). Then the filter, and the list of products:
-each row shows the thumbnail, the SKU, the name, the price, the category with its tags, and the
-image's status. **Load more** sits under the list while more products remain. The list never says
-how many products there are in total.
+The title "Products". Under it, the filter, and the list of products: each row shows the thumbnail,
+the SKU, the name, the price, the category with its tags, and the image's status. **Load more** sits
+under the list while more products remain. Under all of them, when a loaded product's image or
+category failed, or is waiting, a short note explains when Relay tries it again (below): it comes
+and goes as the products change, so it sits where it can't move the rows. The list never says how
+many products there are in total.
 
-While the page is open, the list reloads by itself within a few seconds whenever an import, an image
-batch or an AI batch finishes successfully; the more pages are loaded, the longer it waits between
-reloads. Thumbnails already on screen don't reload when the list does.
+While the page is open, the list reloads by itself after an import, an image batch or an AI batch
+finishes successfully. It waits a second for each 100 products loaded first: a second with the
+first 100, up to 50 seconds with all 5 000. Batches that finish during that wait share its reload,
+so it never reloads more often than that.
+Thumbnails already on screen don't reload when the list does.
 
 The browser tab reads "Products · Relay".
 
@@ -119,7 +122,8 @@ The notes, word for word:
 | Processing        | Status | Conditional | A waiting image while the account's newest import is running, or while a batch of its images or categories, retried after it finished, still waits or runs                                                                            |
 | Not processed     | Status | Conditional | A waiting image at any other time                                                                                                                                                                                                     |
 
-A reason shows when the status is hovered or focused in the list, and written out in the dialog.
+In the list, a reason shows when the status is hovered, and screen readers read it with the status
+("Image failed: {reason}"); a tap on the status opens the dialog, which writes the reason out.
 
 ## States & messages
 
@@ -136,6 +140,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
 | Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
 | Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                             |
 | Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                   |
+| Link expiring | the dialog is open as its links near the hour   | **Open the large image** hides, and the list reloads; the link comes back with the reloaded list                                                                                                                                                                    |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
 
@@ -153,7 +158,8 @@ A reason shows when the status is hovered or focused in the list, and written ou
   finished, a waiting image may read "Not processed" until the page is reloaded.
 - Image links last an hour. A link that runs out reloads the whole list, each loaded page counting
   as one request, at most once a minute: an image that runs out within a minute of the last reload
-  stays a placeholder until that minute is up.
+  stays a placeholder until that minute is up. **Open the large image** hides 55 minutes after its
+  product's page of the list loaded, until the list has reloaded.
 - Relay sends the account's products at most 300 times a minute, every open tab together, and each
   page of the list counts once; past that, the "Too many requests" message counts the wait down, and
   **Retry** works again once it ends.
@@ -162,31 +168,58 @@ A reason shows when the status is hovered or focused in the list, and written ou
 
 - **Code:** `src/_pages/products` — `ui/products.tsx` composes the page's own table
   (`products-table.tsx`, `product-row.tsx`), filter, empty states, `StatusExplainer` and
-  `ProductDetailsModal` (the shared `Modal`) from the product entity's pieces: `ProductThumbnail`
-  (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
-  and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog, the default
-  tooltip in the list. The row thumbnail's `alt` is empty (the name is in the same row); the
-  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
+  `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
+  entity's pieces: `ProductThumbnail` (`size="medium"` in the dialog), `ImageStatus`,
+  `EnrichmentStatus` (READY renders the category and tags, so they share one column), `PriceLabel`.
+  The statuses render through `StatusBadge` (`@/shared/ui`), as the job status does:
+  `reasonAs="text"` in the dialog; the list's default `"tooltip"` is a badge that isn't a control,
+  with the reason in visually hidden text and a hover tooltip, so a status never holds focus that a
+  refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the dialog's
+  is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the jobs table's
+  rule: clicks on the name button or that end a text selection are left alone. Route file
+  `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
-  filter is `lib/filter-products.ts`, over the loaded rows (M4).
+  filter is `lib/filter-products.ts`, over the loaded rows (M4), run on `useDeferredValue(query)`
+  so the input answers each keystroke before the list. `ProductRow` is memoised: a keystroke, the
+  dialog or a refetch renders again only the rows whose product changed (RTK keeps an unchanged
+  product's object).
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went
   final moves the counts, never the status: PIPE-14). The lead's rule; it covers both batch types
-  even though only images show "Processing".
-- **Expired image links (PROD-09, R17):** each `ProductThumbnail` keeps its signed link until it
-  fails to load, then calls `onExpired` once. `model/use-refetch-on-expiry.ts` (over
+  even though only images show "Processing". The two types are `PIPELINE_BATCH_TYPES`
+  (`src/entities/job`), which the pipeline stages, the failed-batch scan and retry-job read too.
+- **Held image links:** the list re-signs every link on each fetch, so `ProductThumbnail` keeps a
+  link once it has loaded and shows it until it fails, even after a refetch. It holds loaded links
+  across remounts too, in a module-level map by image path
+  (`src/entities/product/lib/held-image-links.ts`, at most 5 000 paths, the least recently loaded
+  dropped first), so a row the filter brings back or a
+  reopened dialog uses the browser's copy instead of downloading a re-signed link. A link that
+  hasn't loaded yet gives way to a newer one, which may outlast it. A new picture always has a new
+  path, so the same path is always the same picture.
+- **Expired image links (PROD-09, R17):** when the shown link fails and the list holds a newer one
+  for it (a held link after a remount), the thumbnail tries that first; otherwise it calls
+  `onExpired` once. `model/use-refetch-on-expiry.ts` (over
   `lib/expiry-refetch-throttle.ts`) turns those calls into list refetches at least
   `IMAGE_EXPIRY_REFETCH_GAP_MS` (60 s, `config/products-copy.ts`) apart, counted from each
   refetch's start: a call while a refetch is in flight or inside the gap is folded into one
   trailing refetch when the gap ends, and none runs if no call came. It awaits
   `useProducts().refetch`, whose promise settles once every loaded page is back or the refetch
-  failed, and never rejects. Unmounting cancels a pending trailing refetch.
+  failed, and never rejects. RTK skips a refetch while **Load more** is in flight, and **Load
+  more** signs only the page it adds, so `refetch` then waits for it and refetches every page
+  after it. Unmounting cancels a pending trailing refetch.
+- **The large image link:** nothing would notice it expire, since the dialog's medium image may
+  come from the browser's cache and never fail. Each page of the list carries `receivedAt`, when
+  it arrived (`getProducts`' `transformResponse`); `useProductLinksFresh(productId)` (product
+  entity, over `selectProductLinksReceivedAt`) is true while the product's page is under 55
+  minutes old, checked once a minute. `ui/open-large-image-link.tsx` renders the link only then;
+  otherwise it renders nothing and calls `onExpired`, and the link comes back with the refetched
+  page. A product in no loaded page gets no link.
 - **Live refresh (PROD-11).** This page has no socket code: the realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
-  may write products (any type but Mock job and Charge, or a type the cache doesn't know). That
+  may write products (any type but Mock job, Charge or Summary, or one the cache doesn't know). That
   tag's window is one second per loaded page of every cached product list (each `getProducts`
   entry, added up), and at least one second (`src/app/providers/realtime/invalidation-window.ts`,
   `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
@@ -196,5 +229,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
   - An image that never loads (its stored file gone) fails again after each refetch, so each
     refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.
   - The dialog looks its product up by id in the loaded rows on every render, so it follows live
-    refetches and stays open while the filter hides its row.
+    refetches and stays open while the filter hides its row. When a refetch pushes it off the
+    loaded pages (an import adds SKUs that sort before it), it stays open with its last copy
+    (`model/use-open-product.ts`); closing it forgets the id, so **Load more** never reopens it.
   - Never render `imageUrl`: the seller's raw link (PROD-07). Every `<img>` uses `image.*`.
