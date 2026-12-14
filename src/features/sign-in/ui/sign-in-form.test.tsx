@@ -300,10 +300,25 @@ describe('SignInForm', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
-	it('WHEN VALIDATION_FAILED carries a detail without a known field THEN "Some fields aren\'t valid."', async () => {
+	it('WHEN VALIDATION_FAILED carries details without a known field THEN they show above the button', async () => {
 		answerLogin(() =>
 			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
 				details: ['Unrecognized key: "extra"', 'role: Not allowed'],
+			}),
+		);
+		renderForm();
+
+		fillAndSubmit('seller@example.com');
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			/^Unrecognized key: "extra" role: Not allowed$/,
+		);
+	});
+
+	it('WHEN VALIDATION_FAILED carries no details THEN "Some fields aren\'t valid."', async () => {
+		answerLogin(() =>
+			fail(400, 'VALIDATION_FAILED', 'Request validation failed', {
+				details: [],
 			}),
 		);
 		renderForm();

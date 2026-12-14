@@ -236,10 +236,10 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
   `@/features/retry-job` and passed to the table as `retryWarning`. Route file `app/(dashboard)/failed/page.tsx`.
 - **Data:** `useDeadLetters` → the `getDeadLetters` infinite query, `GET /jobs/dead-letters` with
   `errorCode`, `type`, `deadLetteredFrom`, `deadLetteredTo`, `cursor` (the API's default `limit`,
-  20); it provides `{Job,'LIST'}`. Three `useCountDeadLetters({ errorCode })` → `countDeadLetters`,
+  20); it provides `{Job,'DEAD_LETTERS'}`, not the job lists' `{Job,'LIST'}`. Three `useCountDeadLetters({ errorCode })` → `countDeadLetters`,
   a query that POSTs `/jobs/retry { errorCode, dryRun: true }`, provides no tag and is kept 60 s
   (`keepUnusedDataFor`). Writes: `RedriveButton` → `retryDeadLetters`; `RetryJobButton` →
-  `retryJob`. Both invalidate `{Job,'LIST'}` on success only.
+  `retryJob`. Both invalidate `{Job,'LIST'}` and `{Job,'DEAD_LETTERS'}` on success only.
 - **Spec:** [`docs/specs/dead-letter-redrive.md`](../specs/dead-letter-redrive.md) (counts, Retry
   all, the loop, Resume) and [`docs/specs/job-actions.md`](../specs/job-actions.md) (Retry, Start
   over, the warning dialog).
@@ -281,5 +281,6 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
     never fulfilled). One that loaded and then failed a refresh isn't: it keeps its number, and its
     error shows again on return.
   - This page has no socket code: a job that leaves the dead letters reaches the list through the
-    realtime provider's batched `{Job,'LIST'}` invalidation (`src/app/providers`). The counts provide
-    no tag, so events never refetch them.
+    realtime provider's batched `{Job,'DEAD_LETTERS'}` invalidation (`src/app/providers`), which
+    only an event for a job joining or leaving the dead letters schedules. The counts provide no
+    tag, so events never refetch them.

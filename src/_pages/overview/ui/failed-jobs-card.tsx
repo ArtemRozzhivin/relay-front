@@ -5,27 +5,31 @@ import { CircleCheck } from 'lucide-react';
 
 import { useDeadLetters } from '@/entities/job';
 
-import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import {
 	EmptyState,
-	ErrorState,
 	LoadingAnnouncer,
+	SectionCard,
 	Skeleton,
 	Text,
 } from '@/shared/ui';
 
 import { FAILED_COUNT_LIMIT, OVERVIEW_COPY as COPY } from '../config';
 import { failedCountView } from '../lib';
-import { OverviewSection, SectionLink } from './overview-section';
+import { CardState } from './card-state';
+import { SectionLink } from './section-link';
 
 const HEADING_ID = 'overview-failed-jobs';
 
 function FailedCountSkeleton(): JSX.Element {
 	return (
-		<div>
+		<div className="flex flex-col gap-1">
 			<LoadingAnnouncer label={COPY.loadingFailedJobs} />
 			<Skeleton aria-hidden="true" className="h-10 w-32" />
+			{/* The note's own lines at this width, so the count that usually comes moves nothing. */}
+			<Text size="sm" aria-hidden="true" className="invisible">
+				{COPY.failedJobsNote}
+			</Text>
 		</div>
 	);
 }
@@ -56,55 +60,38 @@ function FailedCount({
 	);
 }
 
-type FailedJobsCardProps = {
-	className?: string;
-};
-
-export function FailedJobsCard({
-	className,
-}: FailedJobsCardProps): JSX.Element {
+export function FailedJobsCard(): JSX.Element {
 	const { jobs, hasMore, isLoading, error, refetch } = useDeadLetters(
 		{},
 		{ limit: FAILED_COUNT_LIMIT },
 	);
-	const hasCount = jobs.length > 0;
-
-	const errorState = error ? (
-		<ErrorState
-			message={error.message}
-			requestId={error.requestId}
-			retryAfterSeconds={rateLimitWait(error)}
-			onRetry={refetch}
-		/>
-	) : null;
 
 	return (
-		<OverviewSection
+		<SectionCard
 			headingId={HEADING_ID}
 			title={COPY.failedJobs}
-			className={className}
 			action={
 				<SectionLink href={ROUTING_PATH.FAILED_JOBS}>
 					{COPY.viewFailedJobs}
 				</SectionLink>
 			}
 		>
-			{hasCount ? (
-				<>
-					<FailedCount count={jobs.length} hasMore={hasMore} />
-					{errorState}
-				</>
-			) : isLoading ? (
-				<FailedCountSkeleton />
-			) : (
-				(errorState ?? (
+			<CardState
+				data={jobs.length > 0 ? jobs : null}
+				isLoading={isLoading}
+				error={error}
+				onRetry={refetch}
+				loading={<FailedCountSkeleton />}
+				empty={
 					<EmptyState
 						icon={CircleCheck}
 						title={COPY.noFailedJobs}
 						description={COPY.noFailedJobsDescription}
 					/>
-				))
-			)}
-		</OverviewSection>
+				}
+			>
+				{(loaded) => <FailedCount count={loaded.length} hasMore={hasMore} />}
+			</CardState>
+		</SectionCard>
 	);
 }

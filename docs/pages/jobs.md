@@ -149,7 +149,8 @@ shown, more to load.", "No jobs to show.").
   (`src/app/providers/realtime/realtime-connection.ts`) runs `applyJobEvent`, which patches a row
   in place when its status is unchanged and otherwise (a new status, or a job no loaded list holds)
   schedules `{Job,'LIST'}` through the invalidation batcher. That tag's window is one second per
-  loaded page of every cached job list (each `getJobs` and `getDeadLetters` entry, added up), and
+  loaded page of every cached job list (each `getJobs` entry, added up; the dead letters have a
+  tag and a window of their own), and
   at least one second (`src/app/providers/realtime/invalidation-window.ts`,
   `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
   Rules: [`docs/specs/realtime.md`](../specs/realtime.md).

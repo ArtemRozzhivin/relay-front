@@ -13,7 +13,7 @@ import {
 	ROUTING_PATH,
 } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
-import { Container, ErrorState, Text } from '@/shared/ui';
+import { ErrorState, PageShell, Text } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY } from '../config';
 import { JobDetailsSkeleton } from './job-details-skeleton';
@@ -69,19 +69,17 @@ function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 
 export function JobDetailsPage({ id }: JobDetailsPageProps): JSX.Element {
 	return (
-		<main className="py-16">
-			<Container className="flex flex-col gap-8">
-				<Link
-					href={ROUTING_PATH.JOBS}
-					className="inline-flex items-center gap-1 self-start text-primary-text underline-offset-4 hover:underline"
-				>
-					<ArrowLeft aria-hidden="true" className="size-4" />
-					<Text as="span" className="font-medium text-primary-text">
-						{JOB_DETAILS_COPY.allJobs}
-					</Text>
-				</Link>
-				<JobDetailsContent id={id} />
-			</Container>
-		</main>
+		<PageShell>
+			<Link
+				href={ROUTING_PATH.JOBS}
+				className="inline-flex items-center gap-1 self-start text-primary-text underline-offset-4 hover:underline"
+			>
+				<ArrowLeft aria-hidden="true" className="size-4" />
+				<Text as="span" className="font-medium text-primary-text">
+					{JOB_DETAILS_COPY.allJobs}
+				</Text>
+			</Link>
+			<JobDetailsContent id={id} />
+		</PageShell>
 	);
 }

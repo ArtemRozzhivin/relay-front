@@ -16,14 +16,17 @@ export type LoadedJobList = {
 	) => ReturnType<typeof jobApi.util.updateQueryData>;
 };
 
-export function selectLoadedJobLists(state: JobCacheState): LoadedJobList[] {
-	const jobs = jobApi.util
+function selectJobLists(state: JobCacheState): LoadedJobList[] {
+	return jobApi.util
 		.selectCachedArgsForQuery(state, 'getJobs')
 		.map((args): LoadedJobList => ({
 			pages: jobApi.endpoints.getJobs.select(args)(state).data?.pages ?? [],
 			patch: (recipe) => jobApi.util.updateQueryData('getJobs', args, recipe),
 		}));
-	const deadLetters = jobApi.util
+}
+
+function selectDeadLetterLists(state: JobCacheState): LoadedJobList[] {
+	return jobApi.util
 		.selectCachedArgsForQuery(state, 'getDeadLetters')
 		.map((args): LoadedJobList => ({
 			pages:
@@ -31,13 +34,19 @@ export function selectLoadedJobLists(state: JobCacheState): LoadedJobList[] {
 			patch: (recipe) =>
 				jobApi.util.updateQueryData('getDeadLetters', args, recipe),
 		}));
-
-	return [...jobs, ...deadLetters];
 }
 
+export function selectLoadedJobLists(state: JobCacheState): LoadedJobList[] {
+	return [...selectJobLists(state), ...selectDeadLetterLists(state)];
+}
+
+const loadedPages = (lists: LoadedJobList[]): number =>
+	lists.reduce((pages, list) => pages + list.pages.length, 0);
+
 export function selectLoadedJobListPages(state: JobCacheState): number {
-	return selectLoadedJobLists(state).reduce(
-		(pages, list) => pages + list.pages.length,
-		0,
-	);
+	return loadedPages(selectJobLists(state));
+}
+
+export function selectLoadedDeadLetterPages(state: JobCacheState): number {
+	return loadedPages(selectDeadLetterLists(state));
 }

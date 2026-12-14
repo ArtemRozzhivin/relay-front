@@ -142,6 +142,8 @@ Every dashboard page sits in the same frame:
   server was reachable again): "We couldn't finish signing you out on this device. Reconnect and
   sign out again.", or the warning about the other devices. It shows once: if Sign in already
   showed it, it doesn't show here, and the next visit doesn't show it again.
+- **Page area** — every page leaves the same space above its title and below its end, and its
+  title is the same size.
 
 ## Fields, filters & statuses
 
@@ -167,8 +169,8 @@ Each card has its own states; one card's error or loading never hides another ca
 
 | State                        | When                                                                                                                                                       | What the user sees                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading (pipeline)           | the overview opens, until the current pipeline is known                                                                                                    | placeholder lines in "Current pipeline"; screen readers hear "Loading the current pipeline…"                                                                                                                                                                                                                                                                                                                              |
-| Loading (failed jobs)        | the overview opens, until the count is known                                                                                                               | a placeholder in "Failed jobs"; screen readers hear "Loading failed jobs…"                                                                                                                                                                                                                                                                                                                                                |
+| Loading (pipeline)           | the overview opens, until the current pipeline is known                                                                                                    | placeholders shaped like a finished pipeline's four stages and its "Created" line in "Current pipeline"; screen readers hear "Loading the current pipeline…"                                                                                                                                                                                                                                                              |
+| Loading (failed jobs)        | the overview opens, until the count is known                                                                                                               | a placeholder for the count in "Failed jobs", with the space its note takes; screen readers hear "Loading failed jobs…"                                                                                                                                                                                                                                                                                                   |
 | Loading (activity)           | the overview opens, until the jobs arrive                                                                                                                  | placeholder rows in "Recent activity"; screen readers hear "Loading jobs…"                                                                                                                                                                                                                                                                                                                                                |
 | Empty (pipeline)             | none of the five newest imports has a pipeline                                                                                                             | "No pipeline yet" — "Start an import with “Import and enrich” and follow its stages here." and **Start an import**                                                                                                                                                                                                                                                                                                        |
 | Empty (failed jobs)          | no job has failed for good                                                                                                                                 | "No failed jobs" — "Jobs that fail for good show up here." No "0" is shown                                                                                                                                                                                                                                                                                                                                                |
@@ -217,7 +219,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   `src/features/find-current-pipeline`, `PipelineStages variant="compact"` from
   `src/widgets/pipeline-stages`), `FailedJobsCard` (`useDeadLetters({}, { limit: 100 })`,
   `failedCountView` in `lib`), `RecentActivity` (`JobsTable` from `src/widgets/jobs-table`,
-  `limit: 20`, `showLoadMore={false}`) and `QuickActions`, each in an `OverviewSection` card.
+  `limit: 20`, `showLoadMore={false}`) and `QuickActions`, each in a `SectionCard` from
+  `@/shared/ui`, its link to the full page a `SectionLink`.
   Copy and the two limits are in `config`. Route file `app/(dashboard)/page.tsx`;
   `app/(dashboard)/layout.tsx` wraps every dashboard route in `RequireSession`
   (`src/app/providers`) and `AppShell` (`src/widgets/app-shell`).
@@ -226,8 +229,9 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   import has a pipeline), `GET /jobs?limit=20` and `GET /jobs/dead-letters?limit=100`. The import
   job for the compact import stage is the one the lookup followed (`useCurrentPipeline`'s
   `importJob`), so it costs no request of its own. No polling: the realtime provider
-  invalidates tags. Every `{Job,'LIST'}` invalidation refetches the three lists once each, R8
-  refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
+  invalidates tags. Every `{Job,'LIST'}` invalidation refetches the two job lists once each, and
+  `{Job,'DEAD_LETTERS'}` the failed count, only when a job joins or leaves the dead letters (R5);
+  R8 refetches the pipeline while it runs, and every socket `connect` (the first one after a reload
   too) refetches all four once ([`docs/specs/realtime.md`](../specs/realtime.md) §1). A first read
   of the pipeline that job events overtook, and that is still unfinished, is read again, up to 3
   times ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).
@@ -264,7 +268,11 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   Copy.
 - **Gotchas:**
   - A card shows its data and its error together after a failed refresh; it shows the error alone
-    only when it has nothing to show.
+    only when it has nothing to show. The pipeline and failed-jobs cards pick their state in
+    `CardState`, passing their placeholder, empty state and data view.
+  - The placeholders are as tall as a finished pipeline and a failed count, so the usual load moves
+    nothing below them. Two cases still move it: "No failed jobs" is taller than the count, and on
+    a phone under about 400px wide the "Created" line wraps beside **View pipeline**.
   - The navigation entry list is frozen: a new screen adds its entry through a one-line change
     request (`roles: ['ADMIN']` for an admin screen, `testJobTypesOnly: true` for one that needs
     test jobs).

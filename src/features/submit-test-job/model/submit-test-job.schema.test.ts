@@ -46,15 +46,26 @@ describe('mockJobSchema', () => {
 		['failureRate', '0', true],
 		['failureRate', '0.25', true],
 		['failureRate', '1', true],
+		['failureRate', '0,25', true],
+		['failureRate', '0,2,5', false],
+		['failureRate', '0.2,5', false],
 		['failureRate', '-0.1', false],
 		['failureRate', '1.01', false],
 		['failureRate', ' ', false],
 		['maxAttempts', '1', true],
 		['maxAttempts', '20', true],
+		['maxAttempts', '1,0', false],
 		['maxAttempts', '0', false],
 		['maxAttempts', '21', false],
 	])('WHEN %s is %j THEN valid is %s', (field, value, valid) => {
 		expect(mockWith(field, value).success).toBe(valid);
+	});
+
+	it('WHEN the failure rate is typed with a decimal comma THEN it is read as the decimal point', () => {
+		expect(
+			mockJobSchema.parse({ ...mockJobDefaultValues, failureRate: ' 0,3 ' })
+				.failureRate,
+		).toBe(0.3);
 	});
 });
 

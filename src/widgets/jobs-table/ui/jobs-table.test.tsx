@@ -25,6 +25,7 @@ import { formatDateTime } from '@/shared/lib';
 import { EmptyState } from '@/shared/ui';
 
 import { fakeUuid, job, jobError } from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { JobsTable, type JobsTableProps } from './jobs-table';
@@ -431,6 +432,29 @@ describe('JobsTable', () => {
 		await screen.findByText('Mock job');
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
+
+	it.each([
+		[true, '2 jobs shown, more to load.'],
+		[false, '2 jobs shown.'],
+	])(
+		'WHEN a filter change brings a list with a next page and showLoadMore is %s THEN screen readers hear "%s"',
+		async (showLoadMore, announced) => {
+			answerJobs({ first: { items: [job(), job()], next: 'c1' } });
+			const regions = watchLiveRegions();
+			const { rerender } = renderTable({ showLoadMore });
+			await screen.findAllByText('Mock job');
+
+			rerender(
+				<JobsTable
+					emptyState={<EmptyState title={EMPTY} />}
+					showLoadMore={showLoadMore}
+					filters={{ type: 'MOCK' }}
+				/>,
+			);
+
+			regions.expectReadOut(await screen.findByText(announced), announced);
+		},
+	);
 
 	it('WHEN the list is empty THEN the emptyState shows instead of the table (X-STATE-01)', async () => {
 		answerJobs({ first: { items: [], next: null } });

@@ -282,8 +282,9 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
   your limits: at most 10 AI batches and 50 image batches can be unfinished at once. Over the
   limit, Retry shows the reason; try again when some finish." (the row's toast is the server's
   `error.message`, [`job-actions.md`](job-actions.md)).
-- **Live:** the list provides `{Job,'LIST'}`, so a retry, or any status change the socket reports,
-  refetches its loaded pages inside the batcher's window ([`realtime.md`](realtime.md)). A count
+- **Live:** the list provides `{Job,'DEAD_LETTERS'}`, so a retry, or a job the socket reports
+  joining or leaving the dead letters, refetches its loaded pages inside the batcher's window
+  ([`realtime.md`](realtime.md), R5). A count
   that grows resumes the scan from the last loaded page; a count that falls to 0 unmounts it. A
   retried row loses its buttons at once (the answer) and leaves the table at the next refetch.
 
@@ -330,8 +331,9 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
   cost out. It is the API's own estimate; a retried batch keeps its usage.
 - Each page is one GET on that route's 300-a-minute counter. Opening a pipeline costs at most 5
   per batch type with dead letters, 5 for a failed summary step and 3 for the cost; while it is on
-  screen, each `{Job,'LIST'}` invalidation refetches every loaded page, in a window that grows
-  with the pages loaded ([`realtime.md` → `windowFor`](realtime.md)).
+  screen, each `{Job,'DEAD_LETTERS'}` invalidation refetches the scans' loaded pages and each
+  `{Job,'LIST'}` one the cost's, each in a window that grows with its own pages loaded
+  ([`realtime.md` → `windowFor`](realtime.md)).
 
 ## Implementation
 

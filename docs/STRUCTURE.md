@@ -164,7 +164,9 @@ src/shared/
             #   refreshed each minute),
             #   FactList and FactListSkeleton (labelled facts on a grid), DateTime (an instant as <time>),
             #   StatusBadge (a status badge with its detail as text under it, or read out with the
-            #   label and shown on hover)
+            #   label and shown on hover), PageShell and PageHeader (a dashboard page's <main>,
+            #   padding, Container and H1 title row), SectionCard (a page section in a card, named
+            #   by its H2)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound),
@@ -178,7 +180,8 @@ src/shared/
             #   of every mocked answer against relay-openapi.json (tests only)
   lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
             #   guards (isRecord, isText, trimmedText: for reading unknown answers),
-            #   form (applyServerFieldErrors, parseValidationDetails),
+            #   form (applyServerFieldErrors, parseValidationDetails, and applyValidationFailure /
+            #   applyRateLimitFailure: the form-level line after a 400 or a 429),
             #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
             #   money (formatMoney), format-number (formatCount, formatShownCount), date (format-date,

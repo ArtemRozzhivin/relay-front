@@ -6,6 +6,7 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 
 import { adminApiKey } from '@/__tests__/fixtures';
+import { inSequence } from '@/__tests__/sequence';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import { apiKeyApi, type GetAdminApiKeysArgs } from '../api/api-key';
@@ -31,10 +32,11 @@ function answerAdminList(answers: Answer[]): {
 	queries: () => URLSearchParams[];
 } {
 	const queries: URLSearchParams[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.get(ADMIN_LIST_URL, ({ request }) => {
 			const query = new URL(request.url).searchParams;
-			const answer = answers[Math.min(queries.length, answers.length - 1)];
+			const answer = next();
 			queries.push(query);
 			return ok(page(answer.items, answer.nextCursor));
 		}),

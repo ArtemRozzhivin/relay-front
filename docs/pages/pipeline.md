@@ -188,8 +188,9 @@ focus moves to the nearest control before it instead of being lost.
   with `type`, `deadLetteredFrom` (the pipeline's `createdAt`) and `limit: 100` →
   `GET /jobs/dead-letters`, up to 5 pages per type, only for a type whose `DEAD_LETTERED` count is
   above 0. AI cost: `useJobs` with `type: 'ai.enrich'` and `limit: 100` → `GET /jobs`, up to 3
-  pages, only once final and when the counts hold `ai.enrich`. Both lists provide `{Job,'LIST'}`;
-  `retryJob` invalidates it and `{Pipeline,id}`.
+  pages, only once final and when the counts hold `ai.enrich`. The dead-letter scans provide
+  `{Job,'DEAD_LETTERS'}`, the AI cost list `{Job,'LIST'}`; `retryJob` invalidates both and
+  `{Pipeline,id}`.
 - **Spec:** [`docs/specs/pipeline.md`](../specs/pipeline.md) (stages, live behaviour, the page
   workarounds and their limits) and [`docs/specs/job-actions.md`](../specs/job-actions.md) (Retry).
 - **Gotchas:**

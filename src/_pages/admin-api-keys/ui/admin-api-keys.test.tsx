@@ -25,6 +25,7 @@ import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
 import { adminApiKey, adminViewer, viewer } from '@/__tests__/fixtures';
+import { inSequence } from '@/__tests__/sequence';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { AdminApiKeysPage } from './admin-api-keys';
@@ -56,9 +57,10 @@ type ListAnswer = { items: AdminApiKey[]; nextCursor: string | null };
 
 function answerList(answers: ListAnswer[] = [{ items: [], nextCursor: null }]) {
 	const queries: string[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.get(LIST_URL, ({ request }) => {
-			const answer = answers[Math.min(queries.length, answers.length - 1)];
+			const answer = next();
 			queries.push(new URL(request.url).searchParams.toString());
 			return ok(page(answer.items, answer.nextCursor));
 		}),

@@ -19,18 +19,18 @@ import { API_ROUTES } from '@/shared/config';
 
 import { deferred } from '@/__tests__/async';
 import { job, pipeline } from '@/__tests__/fixtures';
+import { type Answer, inSequence } from '@/__tests__/sequence';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { useCurrentPipeline } from './use-current-pipeline';
 
-type Answer = () => Response | Promise<Response>;
-
 function serve(path: string, ...answers: Answer[]): string[] {
 	const searches: string[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.get(`${apiUrl}${path}`, ({ request }) => {
 			searches.push(new URL(request.url).search);
-			return answers[Math.min(searches.length, answers.length) - 1]();
+			return next()();
 		}),
 	);
 	return searches;

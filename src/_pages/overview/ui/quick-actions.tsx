@@ -3,24 +3,15 @@ import Link from 'next/link';
 import { Package, Upload } from 'lucide-react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button } from '@/shared/ui';
+import { Button, SectionCard } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { OverviewSection } from './overview-section';
 
 const HEADING_ID = 'overview-quick-actions';
 
-type QuickActionsProps = {
-	className?: string;
-};
-
-export function QuickActions({ className }: QuickActionsProps): JSX.Element {
+export function QuickActions(): JSX.Element {
 	return (
-		<OverviewSection
-			headingId={HEADING_ID}
-			title={COPY.quickActions}
-			className={className}
-		>
+		<SectionCard headingId={HEADING_ID} title={COPY.quickActions}>
 			<div className="flex flex-wrap gap-3">
 				<Button asChild>
 					<Link href={ROUTING_PATH.IMPORTS.NEW}>
@@ -35,6 +26,6 @@ export function QuickActions({ className }: QuickActionsProps): JSX.Element {
 					</Link>
 				</Button>
 			</div>
-		</OverviewSection>
+		</SectionCard>
 	);
 }
