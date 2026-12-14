@@ -15,15 +15,20 @@ import {
 import { ROUTING_PATH } from '@/shared/config';
 import { formatRelativeTime, RELATIVE_TIME_REFRESH_MS } from '@/shared/lib';
 import { useNow } from '@/shared/lib/hooks';
-import { RelativeTime, TableCell, TableRow, Text, TextLink } from '@/shared/ui';
+import {
+	RelativeTime,
+	rowActivation,
+	TableCell,
+	TableRow,
+	Text,
+	TextLink,
+} from '@/shared/ui';
 
 const VIEW_PIPELINE = 'View pipeline';
 
 type JobRowProps = {
 	job: Job;
 };
-
-const MIDDLE_BUTTON = 1;
 
 export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 	const jobLinkRef = useRef<HTMLAnchorElement>(null);
@@ -32,19 +37,10 @@ export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 	useNow(RELATIVE_TIME_REFRESH_MS);
 
 	const openJob = (event: MouseEvent<HTMLTableRowElement>): void => {
-		// A link in the row navigates on its own, a modified click included.
-		if (event.target instanceof Element && event.target.closest('a, button')) {
-			return;
-		}
-		// Dragging to select text in a row ends in a click too.
-		if (window.getSelection()?.isCollapsed === false) return;
+		const activation = rowActivation(event);
+		if (activation === 'none') return;
 		// The link's click() carries no modifier, so it would replace the list in this tab.
-		if (
-			event.button === MIDDLE_BUTTON ||
-			event.ctrlKey ||
-			event.metaKey ||
-			event.shiftKey
-		) {
+		if (activation === 'new-tab') {
 			window.open(href, '_blank', 'noopener');
 			return;
 		}
@@ -52,13 +48,7 @@ export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 	};
 
 	return (
-		<TableRow
-			className="cursor-pointer"
-			onClick={openJob}
-			onAuxClick={(event) => {
-				if (event.button === MIDDLE_BUTTON) openJob(event);
-			}}
-		>
+		<TableRow className="cursor-pointer" onClick={openJob} onAuxClick={openJob}>
 			<TableCell>
 				<TextLink ref={jobLinkRef} href={href} underline="hover">
 					<JobTypeLabel type={job.type} className="text-primary-text" />

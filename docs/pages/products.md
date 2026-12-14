@@ -62,7 +62,8 @@ this page after signing in.
 - **Starts from:** a row of the list.
 - **Goal:** see one product in full.
 - **Steps:** click the product's name, or anywhere else on its row, a status included. The name is
-  the row's only stop for the keyboard.
+  the row's only stop for the keyboard. A Ctrl-, Cmd- or Shift-click opens the dialog too: a
+  product has no page to open in a new tab.
 - **Result:** a dialog opens with the product's name, a larger image, **Open the large image**
   (the full-size picture, in a new tab), its SKU, price, category and tags, image status,
   description, and the reason for anything that failed, written out. When the product failed or is
@@ -170,7 +171,9 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog; the list's
   default `"tooltip"` is a badge that isn't a control, with the reason in visually hidden text and
   a hover tooltip, so a status never holds focus that a refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the
-  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
+  dialog's is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the
+  jobs table's rule: clicks on the name button or that end a text selection are left alone. Route
+  file `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
   filter is `lib/filter-products.ts`, over the loaded rows (M4), run on `useDeferredValue(query)`

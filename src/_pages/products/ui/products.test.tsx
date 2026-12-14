@@ -324,6 +324,35 @@ describe('ProductsPage', () => {
 		).toBeInTheDocument();
 	});
 
+	it('WHEN a row is Ctrl-clicked outside its buttons THEN its dialog opens here, as the product has no page', async () => {
+		const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+		serveProducts(() => ({ items: [product({ name: 'Desk lamp' })] }));
+		renderPage();
+		const [row] = rowsOf(await table());
+
+		fireEvent.click(within(row).getByText('SKU-001'), { ctrlKey: true });
+
+		expect(
+			await screen.findByRole('dialog', { name: 'Desk lamp' }),
+		).toBeInTheDocument();
+		expect(opened).not.toHaveBeenCalled();
+		opened.mockRestore();
+	});
+
+	it('WHEN the click ends a text selection in the row THEN the product is not opened', async () => {
+		serveProducts(() => ({ items: [product({ name: 'Desk lamp' })] }));
+		renderPage();
+		const [row] = rowsOf(await table());
+		const selection = vi
+			.spyOn(window, 'getSelection')
+			.mockReturnValue({ isCollapsed: false } as Selection);
+
+		fireEvent.click(within(row).getByText('SKU-001'));
+
+		selection.mockRestore();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
 	it('WHEN a status with a reason is tapped THEN the dialog opens, and the name is the row’s only control', async () => {
 		serveProducts(() => ({
 			items: [
