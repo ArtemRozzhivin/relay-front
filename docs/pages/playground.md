@@ -67,7 +67,8 @@ found." instead. Relay itself must have test jobs on as well, or it refuses both
 
 - **Starts from:** a submit that got no answer (connection lost, or a server failure).
 - **Goal:** start the job without starting it twice.
-- **Steps:** read the message → press the submit button again without changing the values.
+- **Steps:** read the message → press the submit button again without changing the values. This
+  works after a reload too, in the same tab: type the same values again.
 - **Result:** the job, or, if Relay had received the first try, that same job with "Relay already
   had this request; here is the same job."
 - **Next:** —
@@ -130,7 +131,9 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
   differs from run to run.
 - The exactly-once highlight on a charge shows only when a worker really died halfway through it;
   the playground can't make that happen.
-- Leaving or reloading the page clears the results; the jobs themselves stay, in Jobs.
+- Leaving or reloading the page clears the results; the jobs themselves stay, in Jobs. A submit
+  that got no answer is remembered in the tab until one with the same values gets an answer, so
+  the same values after a reload still bring back that job instead of starting a second one.
 - Test jobs show in Jobs and Failed jobs beside real work, and nothing marks them as tests apart
   from their type (Mock job, Charge). Where test jobs are off, those made earlier still show there,
   but the Type filters no longer offer Mock job or Charge.
@@ -167,8 +170,12 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
   - One `Idempotency-Key` per submit (`useIdempotencyKey`). After a failure the key is kept with
     the request it was sent with: a submit with the same values reuses it, different values get a
     new one, so the key never goes out with another body (`422 IDEMPOTENCY_KEY_REUSED`). It is
-    dropped after success and after `IDEMPOTENCY_KEY_REUSED`. "Send the same request again" resends
-    the answered request with its own key on purpose, to show `replayed: true`.
+    dropped after success and after `IDEMPOTENCY_KEY_REUSED`. Until then, the card's
+    `{ request, key }` is also kept in `sessionStorage` (`relay.test-job-intent.<type>`,
+    `lib/kept-intent.ts`), written before the `POST`, so a reload, or a reload during the request,
+    followed by the same values still sends that key; without storage (private mode, a full quota)
+    it is kept in memory only. "Send the same request again" resends the answered request with its
+    own key on purpose, to show `replayed: true`.
   - Double submits: the submit buttons are `aria-disabled`, never `disabled`, so keyboard focus
     stays on them after a failed attempt and through a wait. A ref guard ignores a press or an
     Enter while a request runs or the wait blocks, including the render before the busy state, and

@@ -18,7 +18,14 @@ import {
 } from '@/shared/lib/hooks';
 import type { RelayError } from '@/shared/types';
 
-import { isSameRequest, testJobFailureMessage } from '../lib';
+import {
+	forgetIntent,
+	isSameRequest,
+	keepIntent,
+	type KeptIntent,
+	readKeptIntent,
+	testJobFailureMessage,
+} from '../lib';
 
 // Every failure shows in the form, so the entity hook toasts none.
 const HANDLED_CODES: readonly string[] = [
@@ -66,8 +73,8 @@ export function useTestJobSubmission({
 	applyValidationFailure,
 }: UseTestJobSubmissionOptions): TestJobSubmission {
 	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
-	const idempotencyKey = useIdempotencyKey();
-	const intent = useRef<SubmitJobRequest | null>(null);
+	const keys = useIdempotencyKey();
+	const intent = useRef<KeptIntent | null>(null);
 	const { pending, run: exclusive } = useSingleFlight<TestJobAction>(
 		rateLimit.isBlocked,
 	);
@@ -122,17 +129,27 @@ export function useTestJobSubmission({
 		return answer.error;
 	};
 
-	const submit = async (request: SubmitJobRequest): Promise<void> => {
-		if (!isSameRequest(intent.current, request)) idempotencyKey.reset();
-		intent.current = request;
+	const newKey = (): string => {
+		keys.reset();
+		return keys.get();
+	};
 
-		const error = await post('submit', request, idempotencyKey.get());
+	const submit = async (request: SubmitJobRequest): Promise<void> => {
+		const kept = intent.current ?? readKeptIntent(request.type);
+		const key =
+			kept !== null && isSameRequest(kept.request, request)
+				? kept.key
+				: newKey();
+		intent.current = { request, key };
+		keepIntent(intent.current);
+
+		const error = await post('submit', request, key);
 		if (
 			error === null ||
 			error.code === API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED
 		) {
-			idempotencyKey.reset();
 			intent.current = null;
+			forgetIntent(request.type);
 		}
 	};
 

@@ -40,6 +40,8 @@ const DEDUPLICATED =
 
 afterEach(() => {
 	vi.useRealTimers();
+	vi.restoreAllMocks();
+	sessionStorage.clear();
 });
 
 function answerSubmits(...answers: Answer[]): Sent[] {
@@ -146,6 +148,69 @@ describe('SubmitTestJob: the Idempotency-Key', () => {
 		expect(sent).toHaveLength(2);
 		expect(sent[1].key).toBe(sent[0].key);
 		expect(within(mockCard()).queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN a submit got no answer and the page is reloaded THEN the same values reuse its key and get that job back', async () => {
+		const answer = submittedJob({ type: 'CHARGE' });
+		const sent = answerSubmits(
+			() => HttpResponse.error(),
+			accepted({ ...answer, replayed: true }),
+		);
+		const before = renderPlayground();
+		await replaceValue(before.user, chargeCard(), 'Reference', 'order-1');
+		await before.user.click(submitCharge());
+		await within(chargeCard()).findByRole('alert');
+		before.unmount();
+
+		const { user } = renderPlayground();
+		await replaceValue(user, chargeCard(), 'Reference', 'order-1');
+		await user.click(submitCharge());
+
+		expect(await findShown(chargeCard(), REPLAYED)).toBeInTheDocument();
+		expect(sent).toHaveLength(2);
+		expect(sent[1]).toStrictEqual(sent[0]);
+	});
+
+	it('WHEN the reloaded page gets its answer THEN the key is let go, and the same values after another reload start a new job', async () => {
+		const sent = answerSubmits(
+			() => HttpResponse.error(),
+			accepted(submittedJob({ type: 'MOCK' })),
+			accepted(submittedJob({ type: 'MOCK' })),
+		);
+		const first = renderPlayground();
+		await first.user.click(submitMock());
+		await within(mockCard()).findByRole('alert');
+		first.unmount();
+		const second = renderPlayground();
+		await second.user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+		second.unmount();
+
+		const { user } = renderPlayground();
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+
+		expect(sent[1].key).toBe(sent[0].key);
+		expect(sent[2].key).not.toBe(sent[0].key);
+		expect(sent[2].body).toStrictEqual(sent[0].body);
+	});
+
+	it('WHEN the tab cannot keep anything THEN a submit with no answer still reuses its key on this page', async () => {
+		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new DOMException('Quota exceeded', 'QuotaExceededError');
+		});
+		const sent = answerSubmits(
+			() => HttpResponse.error(),
+			accepted(submittedJob({ type: 'MOCK' })),
+		);
+		const { user } = renderPlayground();
+
+		await user.click(submitMock());
+		await within(mockCard()).findByRole('alert');
+		await user.click(submitMock());
+		await findShown(mockCard(), 'Job submitted.');
+
+		expect(sent[1].key).toBe(sent[0].key);
 	});
 
 	it('WHEN the values change after a submit got no answer THEN the next submit gets a new key', async () => {
