@@ -77,14 +77,18 @@ Update these in the same change as the code:
 
 ## Task Completion
 
-**A task is not done until these pass — run them before declaring it complete:**
+**A task is not done until `npm run verify` passes — run it before declaring it complete.** It runs, in order, stopping at the first failure:
 
 ```bash
-npm run type-check   # tsc --noEmit
-npm run lint         # eslint . (incl. FSD import boundaries)
-npm run lint:fsd     # steiger ./src (FSD architecture)
-npm run test         # vitest run
+npm run format:check   # prettier --check .
+npm run lint           # eslint . (incl. FSD import boundaries)
+npm run lint:fsd       # steiger ./src (FSD architecture)
+npm run type-check     # tsc --noEmit
+npm run test           # vitest run
+npm run build          # next build: catches the prerender and client-boundary errors the rest miss
 ```
+
+The build needs `NEXT_PUBLIC_API_URL` (`src/shared/config/env.ts` validates it). Next reads it from `.env.local` (copied from `.env.example`); where there is none, as in a fresh worktree, set it inline: `NEXT_PUBLIC_API_URL=http://localhost:3000 npm run verify`. The pre-push hook and CI run the same script.
 
 ## Commits & Pull Requests
 

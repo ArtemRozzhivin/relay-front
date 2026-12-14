@@ -44,20 +44,16 @@ npm run format && npm run lint:fix
 
 ---
 
-## Before Push (Manual Pre-checks)
-
-Run these before pushing to catch issues early:
+## The Gate: `npm run verify`
 
 ```bash
-npm run type-check   # TypeScript type checking (recommended)
-npm run test         # Run unit tests (optional but recommended)
+npm run verify       # format:check → lint → lint:fsd → type-check → test → build
 ```
 
-**Full pre-push check:**
-
-```bash
-npm run type-check && npm run test
-```
+One script runs every check, in that order, and stops at the first failure. It is what CLAUDE.md
+calls done, what the pre-push hook runs and what CI runs. The build validates
+`NEXT_PUBLIC_API_URL` and reads it from `.env.local`; with none (a fresh worktree), set it inline:
+`NEXT_PUBLIC_API_URL=http://localhost:3000 npm run verify`.
 
 ---
 
@@ -67,7 +63,7 @@ npm run type-check && npm run test
 
 ```bash
 npm run format              # Format every file Prettier can parse, configs and .mjs/.mts included
-npm run format:check        # The same files, checked without changes (pre-push hook, CI)
+npm run format:check        # The same files, checked without changes (part of verify)
 npm run format:staged       # lint-staged on the staged files (the pre-commit hook runs it)
 ```
 
@@ -169,7 +165,7 @@ git commit -m "updated stuff"               # ❌ rejected
 
 ### Pre-push Hook
 
-**Runs automatically on push** — the full quality gate:
+**Runs automatically on push** — the full gate, `npm run verify`:
 
 ```
 format:check → lint → lint:fsd (Steiger) → type-check → test → build
@@ -195,6 +191,7 @@ git push --no-verify
 | `npm run type-check` | Before push                | ~10-20s  |
 | `npm run test`       | Before push, after changes | ~5-15s   |
 | `npm run build`      | Before push (hook), CI     | ~30-60s  |
+| `npm run verify`     | Before push (hook), CI     | ~3-6min  |
 | `npm run e2e`        | Against the running API    | ~2min    |
 
 ---
@@ -216,8 +213,8 @@ npm run format
 git add .
 git commit -m "feat: new feature"
 
-# 5. Before push (optional, but recommended)
-npm run type-check
+# 5. Before push (optional: the hook runs it anyway)
+npm run verify
 
 # 6. Push (the pre-push hook runs the full gate, build included)
 git push
@@ -234,17 +231,12 @@ npm run type-check       # Ensure types are valid
 
 ```bash
 npm ci                   # Clean install
-npm run type-check       # Check types
-npm run lint             # ESLint + FSD boundaries
-npm run lint:fsd         # Steiger (FSD architecture)
-npm run test             # Run unit tests
-npm run format:check     # Check formatting
-npm run build            # Build project
+npm run verify           # format:check, lint, lint:fsd, type-check, test, build
 ```
 
-The same steps run in `.github/workflows/ci.yml` (Node 24) on every pull request and push to
-`main`. `.github/workflows/e2e.yml` runs the e2e suite on the same events and on demand, against a
-Relay stack it starts (README → End-to-end tests → In CI).
+That is `.github/workflows/ci.yml` (Node 24) on every pull request and push to `main`.
+`.github/workflows/e2e.yml` runs the e2e suite on the same events and on demand, against a Relay
+stack it starts (README → End-to-end tests → In CI).
 
 ```bash
 npm run e2e              # E2E, by hand against the running API (RATE_LIMITS=false)

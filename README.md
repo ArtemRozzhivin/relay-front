@@ -178,6 +178,7 @@ Generated slices pass the boundary linters out of the box. The full argument lis
 | `npm run lint` / `lint:fix`             | ESLint (incl. FSD import boundaries)                                  |
 | `npm run lint:fsd`                      | Steiger (FSD architecture linter)                                     |
 | `npm run type-check`                    | `tsc --noEmit`                                                        |
+| `npm run verify`                        | The gate: format check, lint, lint:fsd, type-check, test, build       |
 | `npm run format` / `format:check`       | Prettier                                                              |
 | `npm run test` / `test:watch`           | Vitest                                                                |
 | `npm run contract:update`               | Refresh the OpenAPI snapshot the unit tests check MSW answers against |
@@ -189,8 +190,8 @@ Every script is explained in `docs/SCRIPTS.md`.
 
 - **ESLint `boundaries`** — downward-only imports + public-API-only entry points (covers every layer incl. `_pages`).
 - **Steiger** — FSD-specific structural checks (`app`, `widgets`, `features`, `entities`, `shared`).
-- **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (format + lint + steiger + type-check + test + build).
-- **CI** — `.github/workflows/ci.yml` runs type-check, lint, lint:fsd, test, format:check and build on Node 24, for every pull request and every push to `main`. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
+- **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (`npm run verify`: format + lint + steiger + type-check + test + build).
+- **CI** — `.github/workflows/ci.yml` runs `npm run verify` on Node 24, for every pull request and every push to `main`. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
 - **Editor** — in VS Code / Cursor, accept the recommended extensions (Prettier, ESLint, Tailwind CSS IntelliSense) for format-on-save; `.editorconfig` covers other editors.
 
 ## Docker: don't rely on it yet
