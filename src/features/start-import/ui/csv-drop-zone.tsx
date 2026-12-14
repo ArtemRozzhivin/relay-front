@@ -6,7 +6,7 @@ import { FileUp } from 'lucide-react';
 
 import { Text } from '@/shared/ui';
 
-import { START_IMPORT_COPY } from '../config';
+import { chosenFileDescription, START_IMPORT_COPY } from '../config';
 
 const dropZoneVariants = cva(
 	'flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
@@ -24,17 +24,21 @@ const dropZoneVariants = cva(
 
 type CsvDropZoneProps = {
 	disabled: boolean;
+	fileName: string | null;
 	problem: string | null;
 	onFiles: (files: File[]) => void;
 };
 
 export function CsvDropZone({
 	disabled,
+	fileName,
 	problem,
 	onFiles,
 }: CsvDropZoneProps): JSX.Element {
 	const inputId = useId();
+	const titleId = useId();
 	const hintId = useId();
+	const fileId = useId();
 	const problemId = useId();
 	const [isDragging, setIsDragging] = useState(false);
 
@@ -55,6 +59,13 @@ export function CsvDropZone({
 	};
 
 	const look = disabled ? 'disabled' : isDragging ? 'dragging' : 'idle';
+	const describedBy = [
+		hintId,
+		fileName === null ? null : fileId,
+		problem ? problemId : null,
+	]
+		.filter((id) => id !== null)
+		.join(' ');
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -66,7 +77,7 @@ export function CsvDropZone({
 				onDrop={onDrop}
 			>
 				<FileUp aria-hidden className="size-8 text-muted-foreground" />
-				<Text as="span" className="font-medium">
+				<Text as="span" id={titleId} className="font-medium">
 					{START_IMPORT_COPY.dropTitle}
 				</Text>
 				<Text as="span" id={hintId} size="sm" variant="secondary">
@@ -78,8 +89,10 @@ export function CsvDropZone({
 					accept=".csv,text/csv"
 					className="sr-only"
 					disabled={disabled}
+					// Named by the title alone: the label also wraps the hint, which is the description.
+					aria-labelledby={titleId}
 					aria-invalid={problem ? true : undefined}
-					aria-describedby={problem ? `${hintId} ${problemId}` : hintId}
+					aria-describedby={describedBy}
 					onChange={(event) => {
 						const files = Array.from(event.target.files ?? []);
 						// Cleared, so choosing the same file again after a failure still fires a change.
@@ -88,6 +101,12 @@ export function CsvDropZone({
 					}}
 				/>
 			</label>
+			{/* The input's value is cleared after each choice, so it would say no file is chosen. */}
+			{fileName === null ? null : (
+				<span id={fileId} className="sr-only">
+					{chosenFileDescription(fileName)}
+				</span>
+			)}
 			{problem ? (
 				<Text
 					id={problemId}

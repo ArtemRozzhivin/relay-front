@@ -277,7 +277,8 @@ for (const [name, value] of Object.entries(slip.fields))
 form.append('file', file); // last: S3 ignores anything after it
 const res = await fetch(slip.url, { method: 'POST', body: form }); // no headers at all
 if (res.status !== 204) {
-	// S3 answers in XML: <Error><Code>EntityTooLarge</Code>… or AccessDenied (slip expired: get a new one)
+	// S3 answers in XML: <Error><Code>EntityTooLarge</Code>… or AccessDenied: an expired slip or any other
+	// policy refusal. This app asks for a new slip only when the slip is 55 s or older (csv-import.md §5).
 }
 ```
 

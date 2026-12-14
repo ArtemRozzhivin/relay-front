@@ -28,6 +28,7 @@ import {
 	checkCsvFile,
 	csvProblemMessage,
 	isAmbiguousSubmitFailure,
+	isFileReadable,
 	isSameFile,
 	startImportFailureMessage,
 } from '../lib';
@@ -93,13 +94,15 @@ function failureMessage(
 	state: StartImportState,
 	waitSeconds: number,
 ): string | null {
+	// Shown for as long as it blocks Start, even after another file was chosen.
+	if (waitSeconds > 0) return rateLimitMessage(waitSeconds);
 	if (state.status !== 'failed') return null;
 	if (
 		state.step !== 'upload' &&
 		state.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS &&
 		(state.error.retryAfterSeconds ?? 0) > 0
 	) {
-		return waitSeconds > 0 ? rateLimitMessage(waitSeconds) : null;
+		return null;
 	}
 	return startImportFailureMessage(state);
 }
@@ -108,12 +111,15 @@ export interface UseStartImportReturn {
 	state: StartImportState;
 	fileProblem: string | null;
 	failure: string | null;
+	isWaiting: boolean;
 	lastStartUnsure: boolean;
 	isBusy: boolean;
 	canStart: boolean;
 	canRetrySubmit: boolean;
+	isResending: boolean;
 	chooseFiles: (files: readonly File[]) => Promise<void>;
 	start: (choice: ImportChoice) => Promise<void>;
+	cancelUpload: () => void;
 	retrySubmit: () => Promise<void>;
 }
 
@@ -121,6 +127,7 @@ export function useStartImport(): UseStartImportReturn {
 	const router = useRouter();
 	const [state, setState] = useState<StartImportState>(IDLE);
 	const [lastStartUnsure, setLastStartUnsure] = useState(false);
+	const [isSeveralFilesRefused, setIsSeveralFilesRefused] = useState(false);
 	const { createUploadSlip } = useCreateUploadSlip({
 		handledCodes: HANDLED_CODES,
 	});
@@ -133,6 +140,7 @@ export function useStartImport(): UseStartImportReturn {
 		start: waitOut,
 	} = useRetryAfterCountdown();
 	const {
+		pending: runningTask,
 		run: runOnce,
 		isInFlight,
 		isMounted,
@@ -145,7 +153,25 @@ export function useStartImport(): UseStartImportReturn {
 
 	const isBusy = BUSY.has(state.status);
 
-	useEffect(() => () => upload.current?.abort(), []);
+	useEffect(
+		() => () => {
+			upload.current?.abort();
+			// A screen React hides instead of unmounting keeps its state: a run it left mustn't stay busy.
+			if (!isInFlight()) {
+				setState((current) => (current.status === 'done' ? IDLE : current));
+				return;
+			}
+			run.current += 1;
+			if (pending.current !== null) setLastStartUnsure(true);
+			pending.current = null;
+			setState((current) =>
+				'csv' in current
+					? { status: 'checked', file: current.file, csv: current.csv }
+					: IDLE,
+			);
+		},
+		[isInFlight],
+	);
 
 	useEffect(() => {
 		if (!isBusy) return;
@@ -162,10 +188,14 @@ export function useStartImport(): UseStartImportReturn {
 		async (files: readonly File[]): Promise<void> => {
 			if (isInFlight() || files.length === 0) return;
 			const unsure = mayHaveStarted(state) && pending.current !== null;
-			// The same file again would let a new click start what Try again may only resend.
-			if (unsure && files.length === 1 && isSameFile(files[0], state.file)) {
+			// Refused over the doubtful submit, which keeps its resend and key.
+			if (unsure && files.length > 1) {
+				setIsSeveralFilesRefused(true);
 				return;
 			}
+			setIsSeveralFilesRefused(false);
+			// The same file again would let a new click start what Try again may only resend.
+			if (unsure && isSameFile(files[0], state.file)) return;
 			const id = ++check.current;
 			pending.current = null;
 			if (unsure) setLastStartUnsure(true);
@@ -208,6 +238,10 @@ export function useStartImport(): UseStartImportReturn {
 							idempotencyKey: key,
 						});
 			if (!isCurrent()) return;
+			// An answered submit ends the doubt about an earlier one; a run that never submits leaves it.
+			if (result.ok || !isAmbiguousSubmitFailure(result.error)) {
+				setLastStartUnsure(false);
+			}
 
 			if (result.ok) {
 				pending.current = null;
@@ -257,8 +291,16 @@ export function useStartImport(): UseStartImportReturn {
 				let base: AttemptBase = { file, csv, choice, slipRenewed: false };
 
 				try {
+					setState({ status: 'requesting-slip', ...base });
+					// Saved over, moved or deleted since its check, it would fail at S3 as a network error after spending a slip.
+					const isReadable = await isFileReadable(file);
+					if (!isCurrent()) return;
+					if (!isReadable) {
+						setState({ status: 'idle', problem: { kind: 'unreadable' } });
+						return;
+					}
+
 					for (;;) {
-						setState({ status: 'requesting-slip', ...base });
 						const askedAt = performance.now();
 						const slip = await createUploadSlip();
 						if (!isCurrent()) return;
@@ -293,8 +335,9 @@ export function useStartImport(): UseStartImportReturn {
 							signal: controller.signal,
 							onProgress: (percent) => {
 								if (!isCurrent()) return;
+								// Most progress events repeat the whole percent: the same state skips the render.
 								setState((current) =>
-									current.status === 'uploading'
+									current.status === 'uploading' && current.percent !== percent
 										? { ...current, percent }
 										: current,
 								);
@@ -314,6 +357,7 @@ export function useStartImport(): UseStartImportReturn {
 								: sent.failure;
 						if (failure.kind === 'expired' && !base.slipRenewed) {
 							base = { ...base, slipRenewed: true };
+							setState({ status: 'requesting-slip', ...base });
 							continue;
 						}
 						setState({
@@ -327,7 +371,6 @@ export function useStartImport(): UseStartImportReturn {
 					}
 				} finally {
 					if (upload.current === controller) upload.current = null;
-					if (isCurrent()) setLastStartUnsure(false);
 				}
 			});
 		},
@@ -342,6 +385,11 @@ export function useStartImport(): UseStartImportReturn {
 		],
 	);
 
+	// No timeout: a slow upload that still moves must not be cut, so a stalled one is the user's to stop.
+	const cancelUpload = useCallback((): void => {
+		if (state.status === 'uploading') upload.current?.abort();
+	}, [state.status]);
+
 	const retrySubmit = useCallback(async (): Promise<void> => {
 		const resend = pending.current;
 		if (resend === null || state.status !== 'failed' || !state.canRetrySubmit) {
@@ -349,6 +397,7 @@ export function useStartImport(): UseStartImportReturn {
 		}
 
 		await runOnce('retry-submit', async () => {
+			setIsSeveralFilesRefused(false);
 			const id = ++run.current;
 			const isCurrent = () => isMounted() && run.current === id;
 			await submit(resend.base, resend.uploadKey, isCurrent);
@@ -357,15 +406,23 @@ export function useStartImport(): UseStartImportReturn {
 
 	return {
 		state,
-		fileProblem: state.status === 'idle' ? problemMessage(state.problem) : null,
+		fileProblem:
+			isSeveralFilesRefused && mayHaveStarted(state)
+				? START_IMPORT_COPY.severalFiles
+				: state.status === 'idle'
+					? problemMessage(state.problem)
+					: null,
 		failure: failureMessage(state, waitSeconds),
+		isWaiting: isBlocked,
 		lastStartUnsure,
 		isBusy,
 		canStart: !isBlocked && canStartFrom(state),
 		canRetrySubmit:
 			!isBlocked && state.status === 'failed' && state.canRetrySubmit,
+		isResending: runningTask === 'retry-submit',
 		chooseFiles,
 		start,
+		cancelUpload,
 		retrySubmit,
 	};
 }

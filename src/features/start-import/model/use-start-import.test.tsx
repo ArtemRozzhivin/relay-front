@@ -290,6 +290,31 @@ describe('useStartImport', () => {
 			expect(flow.steps()).toStrictEqual(['slip', 'bucket', 'pipelines']);
 		});
 
+		it('WHEN the file was saved over, moved or deleted after its check THEN no slip is asked for and it asks for the file again', async () => {
+			const flow = answerFlow();
+			const { result } = renderFlow();
+			const file = csvFile();
+			await pick(result, file);
+			Object.defineProperty(file, 'slice', {
+				value: () => ({
+					arrayBuffer: () =>
+						Promise.reject(new DOMException('Changed', 'NotReadableError')),
+				}),
+			});
+
+			await act(() => result.current.start('pipeline'));
+
+			expect(flow.steps()).toStrictEqual([]);
+			expect(result.current.state).toStrictEqual({
+				status: 'idle',
+				problem: { kind: 'unreadable' },
+			});
+			expect(result.current.fileProblem).toBe(
+				"This file couldn't be read. Choose it again.",
+			);
+			expect(result.current.isBusy).toBe(false);
+		});
+
 		it('WHEN the flow is busy THEN Start is off, a second start sends nothing, and leaving the page asks first', async () => {
 			const upload = hold(noContent);
 			const flow = answerFlow({ bucket: [upload.answer] });
@@ -396,6 +421,28 @@ describe('useStartImport', () => {
 			expect(result.current.canStart).toBe(false);
 		});
 
+		it('WHEN another file is chosen during the wait THEN the wait still shows while Start stays off', async () => {
+			answerFlow({
+				slip: [
+					() =>
+						fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+							headers: { 'Retry-After': '30' },
+						}),
+				],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+
+			await pick(result, csvFile(CSV, 'other.csv'));
+
+			expect(result.current.failure).toBe(
+				'Too many requests — try again in 30 s.',
+			);
+			expect(result.current.isWaiting).toBe(true);
+			expect(result.current.canStart).toBe(false);
+		});
+
 		it('WHEN the file is larger than the slip’s maxBytes THEN nothing is uploaded and it says the file is too large', async () => {
 			const flow = answerFlow({
 				slip: [() => ok(uploadSlip({ url: BUCKET_URL, maxBytes: 10 }))],
@@ -488,6 +535,73 @@ describe('useStartImport', () => {
 			);
 		});
 
+		it('WHEN the upload is cancelled THEN it stops, nothing is submitted, the file is kept, and Start runs again with a new slip and key', async () => {
+			const abort = vi.spyOn(XMLHttpRequest.prototype, 'abort');
+			const upload = hold(noContent);
+			const flow = answerFlow({ bucket: [upload.answer] });
+			const { result } = renderFlow();
+			const file = csvFile();
+			await pick(result, file);
+
+			let running!: Promise<void>;
+			act(() => {
+				running = result.current.start('import-only');
+			});
+			await waitFor(() =>
+				expect(result.current.state.status).toBe('uploading'),
+			);
+			act(() => result.current.cancelUpload());
+			await act(() => running);
+			upload.release();
+
+			expect(abort).toHaveBeenCalled();
+			expect(flow.steps()).toStrictEqual(['slip', 'bucket']);
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'upload',
+				error: { kind: 'aborted' },
+				file,
+			});
+			expect(result.current.failure).toBe(
+				"Upload cancelled: the import wasn't started. Start it again when you're ready: it uses another of today's 20 uploads.",
+			);
+			expect(result.current.isBusy).toBe(false);
+			expect(result.current.canStart).toBe(true);
+			await act(() => result.current.start('import-only'));
+
+			expect(flow.steps()).toStrictEqual([
+				'slip',
+				'bucket',
+				'slip',
+				'bucket',
+				'jobs',
+			]);
+			expect(flow.calls[4].body).toStrictEqual({
+				type: 'import.csv',
+				payload: { key: flow.slips[1].key },
+			});
+			expect(result.current.state.status).toBe('done');
+		});
+
+		it('WHEN Cancel is called outside an upload THEN nothing changes', async () => {
+			const slip = hold(() => ok(uploadSlip({ url: BUCKET_URL })));
+			const flow = answerFlow({ slip: [slip.answer] });
+			const { result } = renderFlow();
+			await pick(result);
+
+			let running!: Promise<void>;
+			act(() => {
+				running = result.current.start('pipeline');
+			});
+			await waitFor(() => expect(flow.steps()).toStrictEqual(['slip']));
+			act(() => result.current.cancelUpload());
+			slip.release();
+			await act(() => running);
+
+			expect(flow.steps()).toStrictEqual(['slip', 'bucket', 'pipelines']);
+			expect(result.current.state.status).toBe('done');
+		});
+
 		it('WHEN the upload gets no answer THEN nothing is submitted', async () => {
 			const flow = answerFlow({ bucket: [() => HttpResponse.error()] });
 			const { result } = renderFlow();
@@ -569,7 +683,33 @@ describe('useStartImport', () => {
 			expect(resent.idempotencyKey).toBe(first.idempotencyKey);
 		});
 
-		it('WHEN another file is chosen after the submit got no answer THEN Start comes back under a warning that stays until the next run ends', async () => {
+		it('WHEN several files are dropped after the submit got no answer THEN none is taken, and Try again still resends the same key while Start stays off', async () => {
+			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+
+			await act(() =>
+				result.current.chooseFiles([csvFile(), csvFile(CSV, 'other.csv')]),
+			);
+			expect(result.current.fileProblem).toBe('Drop one file at a time.');
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'submit',
+				canRetrySubmit: true,
+			});
+			expect(result.current.canStart).toBe(false);
+			expect(result.current.canRetrySubmit).toBe(true);
+			expect(result.current.lastStartUnsure).toBe(false);
+			await act(() => result.current.retrySubmit());
+
+			const [first, resent] = flow.submits();
+			expect(flow.submits()).toHaveLength(2);
+			expect(resent.idempotencyKey).toBe(first.idempotencyKey);
+			expect(result.current.fileProblem).toBeNull();
+		});
+
+		it('WHEN another file is chosen after the submit got no answer THEN Start comes back under a warning that stays until a later submit is answered', async () => {
 			const flow = answerFlow({ pipelines: [() => HttpResponse.error()] });
 			const { result } = renderFlow();
 			await pick(result, csvFile(CSV, 'products.csv', 1_700_000_000_000));
@@ -593,6 +733,69 @@ describe('useStartImport', () => {
 			]);
 			expect(result.current.state.status).toBe('done');
 			expect(result.current.lastStartUnsure).toBe(false);
+		});
+
+		it('WHEN the run after a doubtful submit ends before it submits THEN the may-have-started warning stays', async () => {
+			const flow = answerFlow({
+				pipelines: [() => HttpResponse.error()],
+				bucket: [noContent, s3Error(403, 'SignatureDoesNotMatch')],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+			await pick(result, csvFile(CSV, 'other.csv'));
+
+			await act(() => result.current.start('import-only'));
+
+			expect(flow.steps()).toStrictEqual([
+				'slip',
+				'bucket',
+				'pipelines',
+				'slip',
+				'bucket',
+			]);
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'upload',
+			});
+			expect(result.current.lastStartUnsure).toBe(true);
+		});
+
+		it('WHEN a later submit is refused for good THEN the may-have-started warning clears', async () => {
+			answerFlow({
+				pipelines: [() => HttpResponse.error()],
+				jobs: [() => fail(422, 'UPLOAD_NOT_FOUND', 'Upload not found')],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+			await pick(result, csvFile(CSV, 'other.csv'));
+			expect(result.current.lastStartUnsure).toBe(true);
+
+			await act(() => result.current.start('import-only'));
+
+			expect(result.current.state).toMatchObject({
+				status: 'failed',
+				step: 'submit',
+				error: { code: 'UPLOAD_NOT_FOUND' },
+			});
+			expect(result.current.lastStartUnsure).toBe(false);
+		});
+
+		it('WHEN a later submit gets no answer either THEN the may-have-started warning stays beside its Try again', async () => {
+			answerFlow({
+				pipelines: [() => HttpResponse.error()],
+				jobs: [() => HttpResponse.error()],
+			});
+			const { result } = renderFlow();
+			await pick(result);
+			await act(() => result.current.start('pipeline'));
+			await pick(result, csvFile(CSV, 'other.csv'));
+
+			await act(() => result.current.start('import-only'));
+
+			expect(result.current.canRetrySubmit).toBe(true);
+			expect(result.current.lastStartUnsure).toBe(true);
 		});
 
 		it('WHEN Try again is clicked twice at once THEN one resend goes out', async () => {

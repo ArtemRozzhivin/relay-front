@@ -22,7 +22,8 @@ export function NewImportPage(): JSX.Element {
 					<H1>{NEW_IMPORT_COPY.title}</H1>
 					<Text variant="secondary">{NEW_IMPORT_COPY.intro}</Text>
 				</div>
-				<div className="grid gap-10 lg:grid-cols-3">
+				{/* grid-cols-1, not the implicit auto track: that one grows to the preview table's width. */}
+				<div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
 					<StartImport
 						runningPipelineId={runningPipelineId}
 						className="lg:col-span-2"

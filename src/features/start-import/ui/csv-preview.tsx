@@ -1,6 +1,7 @@
-import { type JSX, useId } from 'react';
+import { type JSX, memo } from 'react';
 
 import {
+	H2,
 	Table,
 	TableBody,
 	TableCaption,
@@ -19,23 +20,28 @@ import {
 } from '../config';
 import type { CheckedCsv } from '../lib';
 
+// Wrapped, not cut: a tooltip is out of reach of the keyboard and touch, and the table scrolls anyway.
+const WRAPPED_CELL = 'max-w-60 whitespace-normal wrap-break-word';
+
 type CsvPreviewProps = {
 	fileName: string;
 	csv: CheckedCsv;
 };
 
-export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
-	const titleId = useId();
+// Memoised: the upload's progress re-renders the flow, never the file or its preview.
+export const CsvPreview = memo(function CsvPreview({
+	fileName,
+	csv,
+}: CsvPreviewProps): JSX.Element {
 	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
 	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
 
 	return (
-		<section aria-labelledby={titleId} className="flex flex-col gap-2">
+		// Not a landmark itself: the table's scroll region is the one named Preview.
+		<div className="flex flex-col gap-2">
 			<div className="flex flex-wrap items-baseline gap-x-2">
-				<Text as="h2" id={titleId} size="lg" className="font-semibold">
-					{START_IMPORT_COPY.previewTitle}
-				</Text>
+				<H2>{START_IMPORT_COPY.previewTitle}</H2>
 				<Text as="span" size="sm" variant="secondary" className="break-all">
 					{fileName}
 				</Text>
@@ -47,11 +53,7 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 				<TableHeader>
 					<TableRow>
 						{columns.map((cell, column) => (
-							<TableHead
-								key={column}
-								className="max-w-60 truncate"
-								title={cell}
-							>
+							<TableHead key={column} className={WRAPPED_CELL}>
 								{cell}
 							</TableHead>
 						))}
@@ -62,11 +64,7 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 						<TableRow key={index}>
 							{/* The API ignores cells past the header's last column, so the preview does too. */}
 							{columns.map((_, column) => (
-								<TableCell
-									key={column}
-									className="max-w-60 truncate"
-									title={row[column]}
-								>
+								<TableCell key={column} className={WRAPPED_CELL}>
 									{row[column] ?? ''}
 								</TableCell>
 							))}
@@ -84,6 +82,6 @@ export function CsvPreview({ fileName, csv }: CsvPreviewProps): JSX.Element {
 					{START_IMPORT_COPY.noRows}
 				</Text>
 			) : null}
-		</section>
+		</div>
 	);
-}
+});

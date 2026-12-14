@@ -113,11 +113,11 @@ describe('NewImportPage', () => {
 
 		await chooseSample(user);
 
-		expect(enrichButton()).toBeDisabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(enrichButton()).toHaveAccessibleDescription(
 			/A pipeline is already running/,
 		);
-		expect(importOnlyButton()).toBeEnabled();
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the newest pipeline has finished THEN no hint shows and both choices turn on for a file', async () => {
@@ -129,8 +129,9 @@ describe('NewImportPage', () => {
 
 		expect(runningHint()).toBeNull();
 		expect(runningPipelineLink()).toBeNull();
-		expect(enrichButton()).toBeEnabled();
-		expect(importOnlyButton()).toBeEnabled();
+		expect(screen.getByText(/Import only imports them\./)).toBeVisible();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the running-pipeline lookup has not answered yet THEN nothing is held', async () => {
@@ -145,8 +146,8 @@ describe('NewImportPage', () => {
 		await chooseSample(user);
 
 		expect(runningHint()).toBeNull();
-		expect(enrichButton()).toBeEnabled();
-		expect(importOnlyButton()).toBeEnabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the running-pipeline lookup fails THEN nothing is held', async () => {
@@ -161,8 +162,8 @@ describe('NewImportPage', () => {
 		await chooseSample(user);
 
 		expect(runningHint()).toBeNull();
-		expect(enrichButton()).toBeEnabled();
-		expect(importOnlyButton()).toBeEnabled();
+		expect(enrichButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the page opens THEN it links to the sample CSV, as a download, beside the CSV rules', () => {

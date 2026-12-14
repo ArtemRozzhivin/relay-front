@@ -17,5 +17,5 @@ export const uploadApi = api.injectEndpoints({
 	}),
 });
 
-export const { useCreateUploadSlipMutation } = uploadApi;
+// No hook export: a tracked mutation would keep the slip's signed policy in the store.
 // plop:hook

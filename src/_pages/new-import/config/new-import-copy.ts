@@ -1,3 +1,8 @@
+import {
+	MAX_FILE_MB,
+	REQUIRED_CSV_COLUMNS_TEXT,
+} from '@/features/start-import';
+
 export const SAMPLE_CSV_FILE_NAME = 'relay-sample-products.csv';
 
 export const SAMPLE_CSV_HREF = `/samples/${SAMPLE_CSV_FILE_NAME}`;
@@ -11,14 +16,14 @@ export const NEW_IMPORT_COPY = {
 		'Not sure where to start? The sample holds ten products with every column filled in, ready to import as it is.',
 	downloadSample: 'Download the sample CSV',
 	rules: [
-		'The first row names the columns: sku, name, price and currency are required, description and imageUrl are optional. Any order and any upper or lower case work; other columns are ignored.',
+		`The first row names the columns: ${REQUIRED_CSV_COLUMNS_TEXT} are required, description and imageUrl are optional. Any order and any upper or lower case work; other columns are ignored.`,
 		'Relay finds the columns by these names only: rename yours in the file before you upload it.',
 		'Commas separate the columns, not semicolons. Put a cell that holds a comma in double quotes.',
 		'price is written like 19.99: up to 7 digits before the point and 2 after, with no thousands separators and no decimal comma.',
 		'currency is a three-letter code, such as EUR or USD.',
 		'imageUrl is a public http or https link, on port 80 or 443 and with no user name or password in it, to a JPEG, PNG, WebP, GIF or AVIF image of up to 10 MB. Links to your own computer or a private network fail.',
 		'A sku holds up to 100 characters, a name up to 500, a description up to 5 000 and an imageUrl up to 2 000. An empty description or imageUrl is fine.',
-		'The file can be up to 50 MB.',
+		`The file can be up to ${MAX_FILE_MB} MB.`,
 		'A row with a missing or wrong value is skipped and counted as invalid, and the other rows are still imported. The import then shows some skipped rows with their reason, and offers the full list as a report to download.',
 		'A whole file is refused when more than half of its first 100 rows (of all its rows, in a shorter file) are invalid, or when a row is over 64 KB or has more than 1 000 cells.',
 		'Your store holds up to 5 000 products: rows past that count as invalid.',

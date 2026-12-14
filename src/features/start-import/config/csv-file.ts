@@ -7,12 +7,12 @@ export const REQUIRED_CSV_COLUMNS = [
 
 export type RequiredCsvColumn = (typeof REQUIRED_CSV_COLUMNS)[number];
 
-export const OPTIONAL_CSV_COLUMNS = ['description', 'imageUrl'] as const;
-
 export const SAMPLE_CSV_HEADER = 'sku,name,price,currency,description,imageUrl';
 
+export const MAX_FILE_MB = 50;
+
 // The slip's maxBytes, which the check needs before any slip is requested.
-export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 
 // The API refuses a row over 64 KiB, so a header it accepts always ends inside this read.
 export const PREVIEW_BYTES = 64 * 1024;
