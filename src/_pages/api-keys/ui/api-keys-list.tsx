@@ -20,14 +20,13 @@ import { formatDate } from '@/shared/lib';
 import {
 	EmptyState,
 	ErrorState,
-	LoadingAnnouncer,
-	Skeleton,
 	Table,
 	TableBody,
 	TableCell,
 	TableHead,
 	TableHeader,
 	TableRow,
+	TableSkeleton,
 	Text,
 } from '@/shared/ui';
 
@@ -54,28 +53,6 @@ function ApiKeysTableHeader(): JSX.Element {
 				</TableHead>
 			</TableRow>
 		</TableHeader>
-	);
-}
-
-function ApiKeysListSkeleton(): JSX.Element {
-	return (
-		<div>
-			<LoadingAnnouncer label="Loading API keys…" />
-			<Table aria-hidden="true">
-				<ApiKeysTableHeader />
-				<TableBody>
-					{Array.from({ length: SKELETON_ROWS }, (_, row) => (
-						<TableRow key={row}>
-							{[...COLUMNS, 'Actions'].map((column) => (
-								<TableCell key={column}>
-									<Skeleton className="h-4 w-full min-w-16" />
-								</TableCell>
-							))}
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
-		</div>
 	);
 }
 
@@ -124,7 +101,15 @@ export function ApiKeysList(): JSX.Element {
 	) : null;
 
 	if (apiKeys === undefined) {
-		return isLoading || !errorState ? <ApiKeysListSkeleton /> : errorState;
+		return isLoading || !errorState ? (
+			<TableSkeleton
+				columns={COLUMNS}
+				loadingLabel="Loading API keys…"
+				rows={SKELETON_ROWS}
+			/>
+		) : (
+			errorState
+		);
 	}
 
 	return (
