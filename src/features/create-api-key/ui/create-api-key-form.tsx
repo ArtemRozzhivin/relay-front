@@ -22,6 +22,8 @@ import {
 
 import type { UseCreateApiKeyFormResult } from '../model';
 
+const SCOPES_ERROR_ID = 'create-api-key-scopes-error';
+
 interface CreateApiKeyFormProps {
 	form: UseCreateApiKeyFormResult;
 	onCancel: () => void;
@@ -94,18 +96,14 @@ export function CreateApiKeyForm({
 				name="scopes"
 				control={control}
 				render={({ field }) => (
-					<fieldset
-						className="flex flex-col gap-3"
-						aria-describedby={
-							errors.scopes ? 'create-api-key-scopes-error' : undefined
-						}
-					>
+					<fieldset className="flex flex-col gap-3">
 						<legend className="mb-3 text-sm leading-none font-medium">
 							Scopes
 						</legend>
-						{API_KEY_SCOPES.map((scope) => (
+						{API_KEY_SCOPES.map((scope, index) => (
 							<div key={scope} className="flex items-start gap-3">
 								<Checkbox
+									ref={index === 0 ? field.ref : undefined}
 									id={`create-api-key-scope-${scope}`}
 									className="mt-0.5"
 									checked={field.value.includes(scope)}
@@ -116,7 +114,12 @@ export function CreateApiKeyForm({
 									}
 									onBlur={field.onBlur}
 									aria-invalid={Boolean(errors.scopes)}
-									aria-describedby={`create-api-key-scope-${scope}-description`}
+									// On each box, not the fieldset: a screen reader reads a group's description unreliably.
+									aria-describedby={
+										errors.scopes
+											? `create-api-key-scope-${scope}-description ${SCOPES_ERROR_ID}`
+											: `create-api-key-scope-${scope}-description`
+									}
 								/>
 								<div className="flex flex-col gap-1">
 									<Label htmlFor={`create-api-key-scope-${scope}`}>
@@ -134,7 +137,7 @@ export function CreateApiKeyForm({
 						))}
 						{errors.scopes ? (
 							<Text
-								id="create-api-key-scopes-error"
+								id={SCOPES_ERROR_ID}
 								size="sm"
 								className="text-destructive-text"
 							>

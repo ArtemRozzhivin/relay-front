@@ -800,4 +800,53 @@ describe('CreateApiKey', () => {
 		expect(newKeyButton()).toHaveFocus();
 		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
 	});
+
+	it('WHEN only the scopes are missing THEN the first scope gets focus and every scope is described by "Choose at least one scope."', async () => {
+		answerList([[]]);
+		const create = answerCreate(() =>
+			ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: [] });
+
+		const read = within(form).getByRole('checkbox', { name: 'Read' });
+		await waitFor(() => expect(read).toHaveFocus());
+		for (const scope of [
+			read,
+			within(form).getByRole('checkbox', { name: 'Write' }),
+		]) {
+			expect(scope).toHaveAccessibleDescription(
+				expect.stringContaining('Choose at least one scope.'),
+			);
+		}
+		expect(create.bodies).toStrictEqual([]);
+	});
+
+	it('WHEN Enter is pressed in the empty Name field THEN Name is focused again once it is marked invalid and described by "Enter a name."', async () => {
+		answerList([[]]);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		const name = within(form).getByRole('textbox', { name: 'Name' });
+		await user.click(name);
+		const describedOnFocus: string[] = [];
+		name.addEventListener('focus', () => {
+			describedOnFocus.push(
+				`${name.getAttribute('aria-invalid')}: ${name.getAttribute('aria-describedby')}`,
+			);
+		});
+		await user.keyboard('{Enter}');
+
+		await waitFor(() =>
+			expect(describedOnFocus).toStrictEqual([
+				'true: create-api-key-name-hint create-api-key-name-error',
+			]),
+		);
+		expect(name).toHaveFocus();
+		expect(name).toHaveAccessibleDescription(
+			expect.stringContaining('Enter a name.'),
+		);
+	});
 });

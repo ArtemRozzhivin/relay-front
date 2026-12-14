@@ -59,7 +59,9 @@ wait ("Too many requests — try again in 60 min."). The hint is linked to the b
 "New key" opens the "New API key" dialog: a **name** (trimmed, 1–100 characters, the API's own
 limit) and **scopes**, `Read` and/or `Write`, each with what it allows. No scope is pre-ticked: the
 user chooses what the key may do. The form checks both before sending: "Enter a name.", "Use 100
-characters or fewer.", "Choose at least one scope.".
+characters or fewer.", "Choose at least one scope.". A failed check moves focus to the first field
+with an error (Name, or else the first scope), which carries the message as its description, so a
+screen reader reads it; every scope box carries the scopes message.
 
 ### 3. Create
 

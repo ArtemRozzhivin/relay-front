@@ -821,7 +821,10 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   `shouldFocus`, lands before React renders the field's `aria-invalid` and
   message, so a screen reader reads the field as valid. The hook focuses the
   first `aria-invalid` control after that render, for client-side and server
-  errors alike.
+  errors alike; one that already holds focus (Enter in an empty field) is left
+  and focused again, or its message would go unread. Each control in a group
+  (a fieldset of checkboxes) carries the group's error in its own
+  `aria-describedby`, and the first one gets `field.ref`.
 - **A `429` with `Retry-After`** (`TOO_MANY_REQUESTS`): list it in
   `handledCodes`, call `start(error.retryAfterSeconds)` on
   `useRetryAfterCountdown()` (`@/shared/lib/hooks`), keep the submit button
