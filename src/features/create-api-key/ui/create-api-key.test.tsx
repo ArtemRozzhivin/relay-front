@@ -907,4 +907,63 @@ describe('CreateApiKey', () => {
 		expect(secret).toHaveAttribute('translate', 'no');
 		expect(secret).toHaveClass('notranslate');
 	});
+
+	it('WHEN the page is hidden while the secret shows THEN the dialog unmounts before the hide event ends, so a back/forward cache never stores the secret', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		await createKey(user);
+
+		act(() => {
+			window.dispatchEvent(
+				new PageTransitionEvent('pagehide', { persisted: true }),
+			);
+			expect(document.documentElement.outerHTML).not.toContain(SECRET);
+		});
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('WHEN a page stored with the secret dialog comes back from the back/forward cache THEN the dialog is gone', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		await createKey(user);
+		act(() => {
+			window.dispatchEvent(
+				new PageTransitionEvent('pageshow', { persisted: false }),
+			);
+		});
+		expect(
+			screen.getByRole('dialog', { name: 'Your new API key' }),
+		).toBeInTheDocument();
+
+		act(() => {
+			window.dispatchEvent(
+				new PageTransitionEvent('pageshow', { persisted: true }),
+			);
+		});
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		expect(document.documentElement.outerHTML).not.toContain(SECRET);
+	});
+
+	it('WHEN the page is hidden while the form is open THEN the form stays, with what was typed', async () => {
+		answerList([[]]);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await user.type(within(form).getByLabelText('Name'), 'Shop sync');
+		act(() => {
+			window.dispatchEvent(
+				new PageTransitionEvent('pagehide', { persisted: true }),
+			);
+		});
+
+		expect(screen.getByRole('dialog', { name: 'New API key' })).toBe(form);
+		expect(within(form).getByLabelText('Name')).toHaveValue('Shop sync');
+	});
 });

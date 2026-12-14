@@ -1,6 +1,7 @@
 'use client';
 
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useEffectEvent, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { RetryAfterCountdown } from '@/shared/lib/hooks';
 import { Button, Modal } from '@/shared/ui';
@@ -29,6 +30,23 @@ export function CreateApiKeyDialog({
 		},
 		rateLimit,
 	});
+	const close = useEffectEvent(onClose);
+
+	useEffect(() => {
+		if (secret === null) return;
+		// Synchronous, so the page enters the back/forward cache with the secret already unmounted.
+		const closeBeforeHiding = (): void => flushSync(() => close());
+		// A page some browser stored anyway comes back without it.
+		const closeIfRestored = (event: PageTransitionEvent): void => {
+			if (event.persisted) close();
+		};
+		window.addEventListener('pagehide', closeBeforeHiding);
+		window.addEventListener('pageshow', closeIfRestored);
+		return () => {
+			window.removeEventListener('pagehide', closeBeforeHiding);
+			window.removeEventListener('pageshow', closeIfRestored);
+		};
+	}, [secret]);
 
 	if (secret === null) {
 		// Closed mid-create, the dialog would be gone when the answer brings the secret.

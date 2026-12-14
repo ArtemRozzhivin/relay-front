@@ -100,7 +100,10 @@ can't lose the secret (the form step still closes on one, except while its creat
 Closing **unmounts**
 it: the secret leaves the DOM and the React tree, and no copy of it remains anywhere in the
 dashboard. Reopening "New key" (only possible once that key is revoked) shows an empty form, never
-the old secret. Reloading or leaving the page while the secret shows has the same effect.
+the old secret. Reloading or leaving the page while the secret shows has the same effect: on
+`pagehide` the dialog closes synchronously (`flushSync`), so the back/forward cache stores the page
+without it, and a page that comes back from that cache anyway (`pageshow` with `persisted`) closes
+it. The form step stays open across both.
 
 ### 6. Rate limit
 
@@ -205,6 +208,7 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Dialog closed before the list refetch lands                                      | "New key" stays disabled: the parent waits for the new key's id in the list                                                                                          | The hint about revoking                                                                      |
 | The list refetch after a create fails                                            | The list keeps its last data; "New key" stays disabled (the safe side) until a later fetch shows the key                                                             | The page's list error state                                                                  |
 | Secret dialog closed by mistake (`Escape`, the close button), reload, navigation | The secret is gone for good; the key stays active                                                                                                                    | Revoke it and create a new one                                                               |
+| Back to the page from the back/forward cache after leaving with the secret shown | The dialog closed on `pagehide`, before the page was stored; a `persisted` `pageshow` closes it too                                                                  | The page without the dialog                                                                  |
 | Clipboard refused or missing                                                     | The secret is selected for copying by hand                                                                                                                           | "Couldn't copy. The text is selected: copy it by hand."                                      |
 | Revoke a key already revoked in another tab                                      | The API answers 200 with the first revoke's time (revoking twice is safe); the list refetches                                                                        | "API key revoked."                                                                           |
 | Revoke a key that doesn't exist or isn't this account's                          | `404 API_KEY_NOT_FOUND`; toast; dialog closes; the feature refetches the list                                                                                        | "This key no longer exists."                                                                 |
@@ -221,6 +225,9 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   `Result` (handed straight to the dialog and not kept), in `CreateApiKeyDialog`'s state and in the
   rendered secret block. The tests check, after the dialog closes, that the DOM, every store state
   seen during the flow, the URL, `console` and every toast hold no trace of it.
+- **Back/forward cache.** Leaving the page with the secret shown and pressing Back must not show it
+  to the next person at that browser: the dialog unmounts on `pagehide`, before the page is stored,
+  and again on a `persisted` `pageshow`.
 - **Page translation.** A browser that translates the page (Chrome's and Edge's are server-based)
   would send the secret block's text to its translation service. The block's `<code>` carries
   `translate="no"` and the `notranslate` class (for older translators), so they leave it alone; so

@@ -45,8 +45,8 @@ afterwards.
   in the last hour; the server has API keys turned off (the form says so).
 
 The secret is shown in that one dialog only: closing it (with **Done**, the close button or
-`Escape`), reloading or leaving the page loses it for good. A click outside the dialog doesn't
-close it while the secret shows.
+`Escape`), reloading or leaving the page loses it for good, and going back to the page doesn't bring
+it back. A click outside the dialog doesn't close it while the secret shows.
 
 ### Revoke a key
 
