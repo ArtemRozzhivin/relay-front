@@ -22,7 +22,7 @@ import { FailedBatches } from './failed-batches';
 import { PipelineFailedNotice } from './pipeline-failed-notice';
 import { PipelineHeader } from './pipeline-header';
 import { PipelineSkeleton } from './pipeline-skeleton';
-import { PipelineSummary } from './pipeline-summary';
+import { PipelineSummarySection } from './pipeline-summary-section';
 import { SummaryStepRetry } from './summary-step-retry';
 
 const NOT_FOUND_MESSAGE = resolveErrorCopy(API_ERROR_CODES.PIPELINE_NOT_FOUND);
@@ -62,7 +62,10 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 				/>
 			) : null}
 			{isFinal && pipeline.summary !== null ? (
-				<PipelineSummary pipeline={pipeline} summary={pipeline.summary} />
+				<PipelineSummarySection
+					pipeline={pipeline}
+					summary={pipeline.summary}
+				/>
 			) : null}
 			<FailedBatches pipeline={pipeline} />
 		</>

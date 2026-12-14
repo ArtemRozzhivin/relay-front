@@ -12,7 +12,7 @@ import type {
 	PipelineEnrichSummary,
 	PipelineImagesSummary,
 	PipelineImportSummary,
-	PipelineSummary as PipelineSummaryData,
+	PipelineSummary,
 } from '@/entities/pipeline';
 
 import { formatCount } from '@/shared/lib';
@@ -174,15 +174,15 @@ function EnrichFactsWithCost({
 	return <EnrichFacts enrich={enrich} cost={cost} />;
 }
 
-type PipelineSummaryProps = {
+type PipelineSummarySectionProps = {
 	pipeline: Pipeline;
-	summary: PipelineSummaryData;
+	summary: PipelineSummary;
 };
 
-export function PipelineSummary({
+export function PipelineSummarySection({
 	pipeline,
 	summary,
-}: PipelineSummaryProps): JSX.Element {
+}: PipelineSummarySectionProps): JSX.Element {
 	const headingId = useId();
 	// Without AI batches there is no cost to add up, so the scan isn't sent.
 	const hadAiBatches = pipeline.jobs['ai.enrich'] !== undefined;
