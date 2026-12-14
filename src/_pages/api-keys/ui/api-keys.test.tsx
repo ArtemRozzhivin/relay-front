@@ -83,7 +83,7 @@ describe('ApiKeysPage', () => {
 			),
 		).toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeEnabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
 	});
 
@@ -105,7 +105,7 @@ describe('ApiKeysPage', () => {
 			within(keysSection()).getByRole('status'),
 			'Loading API keys…',
 		);
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 
 		release();
 		expect(await screen.findByText('No API keys yet')).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe('ApiKeysPage', () => {
 		expect(
 			within(rowOf('Old sync')).queryByRole('button', { name: /Revoke/ }),
 		).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(within(keysSection()).getByText(ACTIVE_KEY_HINT)).toBeVisible();
 	});
 
@@ -220,7 +220,7 @@ describe('ApiKeysPage', () => {
 		);
 		expect(revokes).toBe(1);
 		expect(list.calls()).toBe(2);
-		expect(newKeyButton()).toBeEnabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
 	});
 
@@ -249,7 +249,7 @@ describe('ApiKeysPage', () => {
 		await waitFor(() => expect(newKeyButton()).toHaveFocus());
 	});
 
-	it('WHEN Done closes the new key\'s secret THEN focus lands on the new key\'s Revoke, since "New key" is disabled now, not on the page', async () => {
+	it('WHEN Done closes the new key\'s secret THEN focus goes back to "New key", which now refuses presses and says why, not to the page', async () => {
 		const created = apiKey({ name: 'Shop sync', scopes: ['read'] });
 		answerList([[REVOKED], [created, REVOKED]]);
 		server.use(
@@ -259,9 +259,11 @@ describe('ApiKeysPage', () => {
 		);
 		const { user } = renderPage();
 
-		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		await user.click(newKeyButton());
-		const form = screen.getByRole('dialog', { name: 'New API key' });
+		const form = await screen.findByRole('dialog', { name: 'New API key' });
 		await user.type(within(form).getByLabelText('Name'), 'Shop sync');
 		await user.click(within(form).getByRole('checkbox', { name: 'Read' }));
 		await user.click(within(form).getByRole('button', { name: 'Create key' }));
@@ -272,12 +274,9 @@ describe('ApiKeysPage', () => {
 		await screen.findByRole('cell', { name: 'Shop sync', hidden: true });
 		await user.click(within(secret).getByRole('button', { name: 'Done' }));
 
-		expect(newKeyButton()).toBeDisabled();
-		await waitFor(() =>
-			expect(
-				screen.getByRole('button', { name: 'Revoke Shop sync' }),
-			).toHaveFocus(),
-		);
+		await waitFor(() => expect(newKeyButton()).toHaveFocus());
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
 	});
 
 	it('WHEN the list fails THEN its error shows with the reference, and Retry loads the keys', async () => {
@@ -303,7 +302,7 @@ describe('ApiKeysPage', () => {
 		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
 		expect(alert).toHaveTextContent(`Reference: ${TEST_REQUEST_ID}`);
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 
 		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
 
@@ -341,7 +340,7 @@ describe('ApiKeysPage', () => {
 		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
 		expect(alert).toHaveTextContent(`Reference: ${TEST_REQUEST_ID}`);
 		expect(rowOf('Shop sync')).toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN the list answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
