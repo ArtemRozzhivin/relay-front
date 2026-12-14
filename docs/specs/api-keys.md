@@ -259,7 +259,8 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
     `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions.
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
-    the countdown, the created key's id, and the dialog mounted only while open);
+    the countdown, the created key's id, and the dialog mounted only while open and loaded with
+    `next/dynamic` on first open, so react-hook-form isn't in the page's first load);
     `CreateApiKeyDialog` (the secret's state, and the form's model, so it knows to refuse closing
     while the create runs), `CreateApiKeyForm`, `ApiKeySecret`;
     `createApiKeySchema` and `useCreateApiKeyForm` (handles `VALIDATION_FAILED`,

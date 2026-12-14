@@ -851,6 +851,12 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   **not** return the raw `UseFormReturn`.
 - The `ui/<feature>-form.tsx` component is thin: it consumes the hook and wires
   `control`/`errors`/`onSubmit` to fields. No mutation or toast logic in the UI.
+  A dialog that must know a submit is under way (to refuse closing, as "New API
+  key" does) calls the hook itself and passes its result to the form.
+- A form that only a click opens, in a dialog (New key), is loaded with
+  `next/dynamic(() => import(…), { ssr: false })` from the component that opens
+  it, so react-hook-form and the form stay out of the route's first load. The
+  opener keeps focus while the chunk loads, so the dialog still gives it back.
 - Fields use react-hook-form's `Controller` with `Label` and `Input` (or
   `Textarea`, `Select`, `Checkbox`) from `@/shared/ui`. Each error is linked to
   its field with `aria-describedby`, and the field gets `aria-invalid`. The

@@ -99,7 +99,7 @@ async function openForm(user: UserEvent): Promise<HTMLElement> {
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
 	);
 	await user.click(newKeyButton());
-	return screen.getByRole('dialog', { name: 'New API key' });
+	return screen.findByRole('dialog', { name: 'New API key' });
 }
 
 async function fillAndSubmit(

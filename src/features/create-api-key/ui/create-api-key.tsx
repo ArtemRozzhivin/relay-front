@@ -1,6 +1,7 @@
 'use client';
 
 import { type JSX, useId, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Plus } from 'lucide-react';
 
 import { hasActiveKey, useGetApiKeys } from '@/entities/api-key';
@@ -14,7 +15,14 @@ import { cn } from '@/shared/lib';
 import { useRetryAfterCountdown } from '@/shared/lib/hooks';
 import { Button, Text } from '@/shared/ui';
 
-import { CreateApiKeyDialog } from './create-api-key-dialog';
+// Loaded on first open, so react-hook-form and the form stay out of the page's first load.
+const CreateApiKeyDialog = dynamic(
+	() =>
+		import('./create-api-key-dialog').then(
+			(loaded) => loaded.CreateApiKeyDialog,
+		),
+	{ ssr: false },
+);
 
 const ACTIVE_KEY_HINT = resolveErrorCopy(API_ERROR_CODES.TOO_MANY_API_KEYS);
 
