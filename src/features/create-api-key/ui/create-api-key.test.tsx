@@ -864,4 +864,35 @@ describe('CreateApiKey', () => {
 			}),
 		).toBeVisible();
 	});
+
+	it("WHEN the hourly limit's wait counts down in the form THEN it is announced once as the alert appears, and its ticks change only a part that is not live", async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		answerList([[]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_REQUESTS',
+				'Too Many Requests',
+				{ headers: { 'Retry-After': '150' } },
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+		const alert = await within(form).findByRole('alert');
+		const countdown = within(alert).getByText(/^Too many requests/);
+		expect(countdown).toHaveTextContent(
+			'Too many requests — try again in 3 min.',
+		);
+		expect(countdown).toHaveAttribute('aria-live', 'off');
+
+		act(() => vi.advanceTimersByTime(40_000));
+
+		expect(within(form).getByRole('alert')).toBe(alert);
+		expect(countdown).toHaveTextContent(
+			'Too many requests — try again in 110 s.',
+		);
+		expect(within(form).getByRole('status')).toBeEmptyDOMElement();
+	});
 });
