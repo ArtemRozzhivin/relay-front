@@ -265,6 +265,17 @@ describe('ProductsPage', () => {
 				name: 'Open the large image (opens in a new tab)',
 			}),
 		).toHaveAttribute('href', image?.large);
+		expect(
+			within(dialog)
+				.getAllByRole('term')
+				.map((term) => term.textContent),
+		).toStrictEqual([
+			'SKU',
+			'Price',
+			'Category and tags',
+			'Image',
+			'Description',
+		]);
 		expect(within(dialog).getByText('Holds 350 ml.')).toBeInTheDocument();
 		expect(
 			within(dialog).getByText('The reply left this product out'),

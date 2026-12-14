@@ -166,15 +166,16 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 - **Code:** `src/_pages/products` — `ui/products.tsx` composes the page's own table
   (`products-table.tsx`, `product-row.tsx`), filter, empty states, `StatusExplainer` and
-  `ProductDetailsModal` (the shared `Modal`) from the product entity's pieces: `ProductThumbnail`
-  (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
-  and tags, so they share one column), `PriceLabel`. The statuses render through `StatusBadge`
-  (`@/shared/ui`), as the job status does: `reasonAs="text"` in the dialog; the list's default
-  `"tooltip"` is a badge that isn't a control, with the reason in visually hidden text and a hover
-  tooltip, so a status never holds focus that a refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the
-  dialog's is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the
-  jobs table's rule: clicks on the name button or that end a text selection are left alone. Route
-  file `app/(dashboard)/products/page.tsx`.
+  `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
+  entity's pieces: `ProductThumbnail` (`size="medium"` in the dialog), `ImageStatus`,
+  `EnrichmentStatus` (READY renders the category and tags, so they share one column), `PriceLabel`.
+  The statuses render through `StatusBadge` (`@/shared/ui`), as the job status does:
+  `reasonAs="text"` in the dialog; the list's default `"tooltip"` is a badge that isn't a control,
+  with the reason in visually hidden text and a hover tooltip, so a status never holds focus that a
+  refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the dialog's
+  is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the jobs table's
+  rule: clicks on the name button or that end a text selection are left alone. Route file
+  `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
   filter is `lib/filter-products.ts`, over the loaded rows (M4), run on `useDeferredValue(query)`
