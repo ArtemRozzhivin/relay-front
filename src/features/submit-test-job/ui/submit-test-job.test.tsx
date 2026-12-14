@@ -476,6 +476,20 @@ describe('SubmitTestJob: the ranges', () => {
 		]);
 	});
 
+	it('WHEN the failure rate is typed with a decimal comma THEN it is sent as that decimal', async () => {
+		const sent = answerSubmits(accepted(submittedJob({ type: 'MOCK' })));
+		const { user } = renderPlayground();
+
+		await replaceValue(user, mockCard(), 'Failure rate', '0,3');
+		await user.click(submitMock());
+		await within(mockCard()).findByText('Job submitted.');
+
+		expect(sent[0].body).toStrictEqual({
+			...DEFAULT_MOCK_BODY,
+			payload: { ...DEFAULT_MOCK_BODY.payload, failureRate: 0.3 },
+		});
+	});
+
 	it("WHEN the API refuses the values (400) THEN each detail sits under its field, one it can't place above the button, and focus lands on the first field once it is marked invalid", async () => {
 		answerSubmits(() =>
 			fail(

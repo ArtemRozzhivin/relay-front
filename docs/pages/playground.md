@@ -88,16 +88,16 @@ The browser tab reads "Playground · Relay".
 
 ## Fields, filters & statuses
 
-| Name            | Type   | Required | Rules / meaning                                                                                                                                                          |
-| --------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Duration (ms)   | Field  | Always   | Mock job. A whole number from 0 to 60,000; starts at 5000. "Enter a whole number of milliseconds from 0 to 60,000."                                                      |
-| Steps           | Field  | Always   | Mock job. A whole number from 1 to 100; starts at 10. The sleep is split into this many steps, each reported as progress. "Enter a whole number of steps from 1 to 100." |
-| Failure rate    | Field  | Always   | Mock job. A number from 0 (never) to 1 (always), decimals allowed; starts at 0. The chance each attempt fails on purpose. "Enter a number from 0 to 1, such as 0.3."     |
-| Amount (cents)  | Field  | Always   | Charge. A whole number of cents above 0; starts at 1999. "Enter a whole number of cents above 0."                                                                        |
-| Reference       | Field  | Always   | Charge. Spaces around it are dropped; 1–200 characters; empty at first. "Enter a reference." / "Use 200 characters or fewer."                                            |
-| Delay (ms)      | Field  | Always   | Charge. How long it keeps running after the payment is recorded: a whole number from 0 to 60,000; starts at 0. "Enter a whole number of milliseconds from 0 to 60,000."  |
-| Max attempts    | Field  | Always   | Both cards. How many times Relay tries before the job counts as failed: a whole number from 1 to 20; starts at 5. "Enter a whole number of attempts from 1 to 20."       |
-| Status (result) | Status | —        | The submitted job's status, live: **Waiting**, **Retrying**, **Running**, **Stopping…**, **Done**, **Failed** or **Cancelled**, as on the job's own page.                |
+| Name            | Type   | Required | Rules / meaning                                                                                                                                                                                                      |
+| --------------- | ------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duration (ms)   | Field  | Always   | Mock job. A whole number from 0 to 60,000; starts at 5000. "Enter a whole number of milliseconds from 0 to 60,000."                                                                                                  |
+| Steps           | Field  | Always   | Mock job. A whole number from 1 to 100; starts at 10. The sleep is split into this many steps, each reported as progress. "Enter a whole number of steps from 1 to 100."                                             |
+| Failure rate    | Field  | Always   | Mock job. A number from 0 (never) to 1 (always), decimals allowed ("0,3" reads as 0.3, for comma-decimal keypads); starts at 0. The chance each attempt fails on purpose. "Enter a number from 0 to 1, such as 0.3." |
+| Amount (cents)  | Field  | Always   | Charge. A whole number of cents above 0; starts at 1999. "Enter a whole number of cents above 0."                                                                                                                    |
+| Reference       | Field  | Always   | Charge. Spaces around it are dropped; 1–200 characters; empty at first. "Enter a reference." / "Use 200 characters or fewer."                                                                                        |
+| Delay (ms)      | Field  | Always   | Charge. How long it keeps running after the payment is recorded: a whole number from 0 to 60,000; starts at 0. "Enter a whole number of milliseconds from 0 to 60,000."                                              |
+| Max attempts    | Field  | Always   | Both cards. How many times Relay tries before the job counts as failed: a whole number from 1 to 20; starts at 5. "Enter a whole number of attempts from 1 to 20."                                                   |
+| Status (result) | Status | —        | The submitted job's status, live: **Waiting**, **Retrying**, **Running**, **Stopping…**, **Done**, **Failed** or **Cancelled**, as on the job's own page.                                                            |
 
 ## States & messages
 
