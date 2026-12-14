@@ -182,7 +182,9 @@ A reason shows when the status is hovered or focused in the list, and written ou
   refetch's start: a call while a refetch is in flight or inside the gap is folded into one
   trailing refetch when the gap ends, and none runs if no call came. It awaits
   `useProducts().refetch`, whose promise settles once every loaded page is back or the refetch
-  failed, and never rejects. Unmounting cancels a pending trailing refetch.
+  failed, and never rejects. RTK skips a refetch while **Load more** is in flight, and **Load
+  more** signs only the page it adds, so `refetch` then waits for it and refetches every page
+  after it. Unmounting cancels a pending trailing refetch.
 - **Live refresh (PROD-11).** This page has no socket code: the realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that

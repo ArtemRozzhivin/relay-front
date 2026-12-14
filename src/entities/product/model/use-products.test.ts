@@ -15,7 +15,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import { product } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -299,6 +299,33 @@ describe('useProducts', () => {
 		expect(result.current.products).toStrictEqual([
 			...FIRST_PAGE,
 			...SECOND_PAGE,
+		]);
+	});
+
+	it('WHEN refetch is called while Load more is in flight THEN every loaded page is fetched again once Load more settles, before the promise resolves', async () => {
+		const later = deferred();
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE], {
+			holdLaterPages: later.promise,
+		});
+		const { result } = renderProducts();
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+		act(() => result.current.loadMore());
+		await waitFor(() => expect(result.current.isLoadingMore).toBe(true));
+
+		let refetched = false;
+		act(() => {
+			void result.current.refetch().then(() => {
+				refetched = true;
+			});
+		});
+		later.resolve();
+
+		await waitFor(() => expect(refetched).toBe(true));
+		expect(searches).toStrictEqual([
+			'',
+			SECOND_PAGE_SEARCH,
+			'',
+			SECOND_PAGE_SEARCH,
 		]);
 	});
 

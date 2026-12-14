@@ -46,7 +46,9 @@ export function useProducts(args: GetProductsArgs = {}): UseProductsReturn {
 	// Settles once every loaded page is back, or the refetch failed; it never rejects.
 	const refetchAll = useCallback(async (): Promise<void> => {
 		try {
-			await refetch();
+			const settled = await refetch();
+			// RTK skips a refetch while a Load more is in flight, and a Load more re-signs only its page.
+			if (settled.direction === 'forward') await refetch();
 		} catch {
 			// RTK throws only when the query never started: there is nothing to wait for.
 		}
