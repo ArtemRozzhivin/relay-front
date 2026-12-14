@@ -104,7 +104,7 @@ The browser tab reads "Playground · Relay".
 
 | State                      | When                                                             | What the user sees                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Submitting                 | A submit is on its way                                           | The button reads "Submitting…", looks disabled and ignores presses; a second click starts nothing. The card's previous result stays, dimmed, until the new job replaces it; if this submit fails, it goes                       |
+| Submitting                 | A submit is on its way                                           | The button reads "Submitting…", looks disabled and ignores presses; a second click, or Enter held down, starts nothing. The card's previous result stays, dimmed, until the new job replaces it; if this submit fails, it goes  |
 | Field errors               | A value is out of range                                          | The message under each field; nothing is sent                                                                                                                                                                                   |
 | Field errors from Relay    | Relay refuses a value the form let through                       | Relay's message under the field; one it can't place shows above the button; "Some fields aren't valid." when Relay names no field                                                                                               |
 | Success                    | A job was started                                                | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows every attempt, and lets you cancel it."), **Send the same request again**                                                      |
@@ -180,7 +180,8 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
     stays on them after a failed attempt and through a wait. A ref guard ignores a press or an
     Enter while a request runs or the wait blocks, including the render before the busy state, and
     the button ignores a double click's second click (`event.detail > 1`), which a fast local
-    answer would otherwise let through as a new submit.
+    answer would otherwise let through as a new submit. For the same reason the form cancels a
+    held Enter's repeats (`keydown` with `event.repeat`), in a field or on the button.
   - The `429` wait (`useRetryAfterCountdown`) is held by `SubmitTestJob` and shared by both cards:
     they post to the same route, whose counter the wait is about. Its end is read from one
     `StatusAnnouncer` there, not one per card. `MOCK` and `CHARGE` have no per-account cap.

@@ -69,6 +69,10 @@ export function TestJobCard({
 						ref={formRef}
 						onSubmit={onSubmit}
 						noValidate
+						onKeyDown={(event) => {
+							// A held Enter repeats the submit, and a fast answer would let each repeat start a job.
+							if (event.key === 'Enter' && event.repeat) event.preventDefault();
+						}}
 						className="flex flex-col gap-4"
 					>
 						{children}

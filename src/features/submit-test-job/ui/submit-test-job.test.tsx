@@ -1,5 +1,6 @@
 import {
 	act,
+	createEvent,
 	fireEvent,
 	screen,
 	waitFor,
@@ -424,6 +425,33 @@ describe('SubmitTestJob: double submit', () => {
 			await within(card()).findByRole('alert');
 			expect(button).toBeEnabled();
 			expect(button).toHaveFocus();
+		},
+	);
+
+	it.each([
+		['in a field', () => within(mockCard()).getByLabelText('Duration (ms)')],
+		['on the submit button', submitMock],
+	])(
+		'WHEN Enter is held %s THEN the first press submits and its repeats are cancelled before they can',
+		async (_where, target) => {
+			const sent = answerSubmits(
+				accepted(submittedJob({ type: 'MOCK' })),
+				accepted(submittedJob({ type: 'MOCK' })),
+			);
+			const { user } = renderPlayground();
+			target().focus();
+
+			await user.keyboard('{Enter}');
+			await findShown(mockCard(), 'Job submitted.');
+			const repeat = createEvent.keyDown(target(), {
+				key: 'Enter',
+				code: 'Enter',
+				repeat: true,
+			});
+			fireEvent(target(), repeat);
+
+			expect(repeat.defaultPrevented).toBe(true);
+			expect(sent).toHaveLength(1);
 		},
 	);
 
