@@ -10,5 +10,3 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
 	write:
 		'Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests).',
 };
-
-export const API_KEY_NAME_MAX_LENGTH = 100;
