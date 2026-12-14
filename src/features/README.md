@@ -1,15 +1,16 @@
 # Features layer
 
-Reusable **user interactions** with clear business value (auth, add-to-cart,
-like-post). A feature is a complete, self-contained action reused in more than
-one place.
+One user action each, with its form or confirmation, its model hook and its
+copy: `sign-in`, `cancel-job`, `create-api-key`, `start-import`, … Names are
+flat (`features/cancel-job`, never `features/jobs/cancel`).
 
 - **May import from:** `entities`, `shared`.
-- **Must not import from:** `app`, `pages`, `widgets`, or other `features` slices.
-- **Segments:** `ui/` + `model/` (form schema, hooks, state), plus `api/`, `lib/`, `config/` as needed.
-- **Public API:** each slice exposes an `index.ts`; import features only via `@/features/<slice>`.
+- **Must not import from:** `app`, `_pages`, `widgets`, or another feature.
+- **Segments:** `ui/` and `model/`, plus `api/`, `lib/` and `config/` as needed.
+- **Public API:** import a feature only through `@/features/<slice>`.
 
-> Pages First (FSD v2.1): keep an interaction in its page/widget until a second
-> place needs it — then extract it here. Avoid premature features.
+`session-server` is the exception: the session route handlers, the only code
+that runs on the Next server, with an ESLint guard that keeps client code out
+(`docs/STRUCTURE.md` → Server code).
 
 Scaffold one with `npm run g` → `feature`.

@@ -1,14 +1,16 @@
 # Widgets layer
 
-Large, self-contained UI blocks composed of features, entities, and shared UI —
-reused across **multiple pages** (header, sidebar, footer, complex cards).
+Blocks built from features, entities and shared UI and used by more than one
+page: `app-shell` (the signed-in layout), `jobs-table`, `dead-letters-table`,
+`pipeline-stages`.
 
 - **May import from:** `features`, `entities`, `shared`.
-- **Must not import from:** `app`, `pages`, or other `widgets` slices.
-- **Segments:** `ui/` (required), plus `model/`, `api/`, `lib/`, `config/` as needed.
-- **Public API:** each slice exposes an `index.ts`; import widgets only via `@/widgets/<slice>`.
+- **Must not import from:** `app`, `_pages`, or another widget.
+- **Segments:** `ui/`, plus `model/`, `api/`, `lib/` and `config/` as needed.
+- **Public API:** import a widget only through `@/widgets/<slice>`.
 
-> Pages First (FSD v2.1): keep a block in its page until it's reused on a second
-> page — then extract it here. Don't create a widget preemptively.
+Keep a block in its page until a second page needs it, then move it here.
+`app-shell` is the exception: the dashboard layout (`app/(dashboard)/layout.tsx`)
+uses it rather than a page.
 
 Scaffold one with `npm run g` → `widget`.

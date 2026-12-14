@@ -141,12 +141,14 @@ src/app/
                #   the start-up refresh and the route guards.
                # realtime-provider (+ realtime/): the one socket per tab and the
                #   invalidation batcher.
+               # close-modals-on-session-change: closes every modal on sign-out or a
+               #   change of account.
   store/       # makeStore(preloadedState?), root-reducer (api, session,
                #   socketStatus), typed useAppDispatch/useAppSelector for app only
   styles/      # globals.css (Tailwind v4 @theme tokens, status tones)
 ```
 
-`app-provider.tsx` and the store are frozen once G1 closes; the four provider slots (`session-gate.tsx`, `require-session.tsx`, `redirect-if-signed-in.tsx`, `realtime-provider.tsx`) are filled in place. Redux slices are written by hand, and code below `app` reads them with `useSelector` and each slice's own selectors ([`docs/PATTERNS.md`](PATTERNS.md#redux-slices)).
+`app-provider.tsx` and the store were frozen at G1 while the dashboard was built, and the four provider slots (`session-gate.tsx`, `require-session.tsx`, `redirect-if-signed-in.tsx`, `realtime-provider.tsx`) were filled in place; the freeze ended with the build. Redux slices are written by hand, and code below `app` reads them with `useSelector` and each slice's own selectors ([`docs/PATTERNS.md`](PATTERNS.md#redux-slices)).
 
 ## The `shared` layer
 
@@ -178,11 +180,13 @@ src/shared/
             #   invalidation batcher;
             # msw/: MSW server, default handlers, envelope helpers, and the check
             #   of every mocked answer against relay-openapi.json (tests only)
-  lib/      # server-safe barrel: cn (utils), query (compactParams), auth-role (isAuthRole),
+  lib/      # server-safe barrel: cn (utils), query (compactParams), auth (isAuthRole,
+            #   readSignedIn: the session routes' `{ accessToken, user }` answer),
             #   guards (isRecord, isText, trimmedText: for reading unknown answers),
             #   form (applyServerFieldErrors, parseValidationDetails, and applyValidationFailure /
             #   applyRateLimitFailure: the form-level line after a 400 or a 429),
-            #   validation/{email,password,uuid}, jwt (decodeJwtPayload),
+            #   validation/{email,password,uuid}, jwt (decodeJwtPayload, authUserFromToken,
+            #   readNumericClaim),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
             #   money (formatMoney), format-number (formatCount, formatShownCount), date (format-date,
             #   format-date-time, format-relative-time, format-duration); all
@@ -191,7 +195,9 @@ src/shared/
             #   use-focus-first-invalid (a form's first invalid field, once its
             #   error renders), use-focus-rescue, use-return-focus (focus that
             #   would fall to the body), use-idempotency-key, use-retry-after-countdown,
-            #   use-retry-after-wait, use-now (the time, moved on by one shared timer per interval)
+            #   use-retry-after-wait, use-now (the time, moved on by one shared timer per interval),
+            #   use-single-flight (one task at a time for a control left pressable while busy),
+            #   use-debounced-callback
   config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH), page-titles (PAGE_TITLES),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status,

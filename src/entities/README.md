@@ -1,14 +1,16 @@
 # Entities layer
 
-Core **business domain models** used across the app (user, product, order).
-An entity owns its data contract (`api`), its model/state (`model`), and any
-entity-specific UI (`ui`).
+Relay's business objects: `job`, `pipeline`, `product`, `api-key`, `session`,
+`upload`. An entity owns its slice of the API (`api`: RTK Query
+`injectEndpoints`), its types and hooks (`model`; for `job`, `pipeline` and
+`product`, its reaction to socket events too) and its own UI (`ui`), such as the
+job status badge.
 
-- **May import from:** `shared` only (and other entities via the `@x` cross-import API).
-- **Must not import from:** `app`, `pages`, `widgets`, `features`, or other entities' internals.
-- **Segments:** `api/` (RTK Query `injectEndpoints`), `model/` (types, hooks, store), `ui/`.
-- **Cross-imports:** when two entities relate, expose a narrow `@x/<consumer>.ts`
-  public API and import it via `@/entities/<producer>/@x/<consumer>`. Never re-export `@x` from the root barrel.
-- **Public API:** each slice exposes an `index.ts`; import entities only via `@/entities/<slice>`.
+- **May import from:** `shared`, and another entity only through its `@x` API.
+- **Must not import from:** `app`, `_pages`, `widgets`, `features`.
+- **Segments:** `api/`, `model/`, `ui/`, plus `lib/` and `config/` as needed.
+- **Cross-imports:** a producer exposes a narrow `@x/<consumer>.ts`, imported as
+  `@/entities/<producer>/@x/<consumer>`; its root barrel never re-exports `@x`.
+- **Public API:** import an entity only through `@/entities/<slice>`.
 
-Scaffold one with `npm run g` → `entity`.
+Scaffold one with `npm run g` → `entity`. Rules: `docs/STRUCTURE.md`.
