@@ -2,15 +2,20 @@
 
 import { type JSX, type ReactNode, useId } from 'react';
 
+import {
+	formatAiCost,
+	JOB_RESULT_LABELS,
+	JOB_TYPE_LABELS,
+} from '@/entities/job';
 import type {
 	Pipeline,
 	PipelineEnrichSummary,
 	PipelineImagesSummary,
 	PipelineImportSummary,
-	PipelineSummary as PipelineSummaryData,
+	PipelineSummary,
 } from '@/entities/pipeline';
 
-import { formatCount, formatMoney } from '@/shared/lib';
+import { formatCount } from '@/shared/lib';
 import {
 	Card,
 	CardContent,
@@ -23,11 +28,8 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import { BATCH_GROUP_TITLES, PIPELINE_PAGE_COPY as COPY } from '../config';
+import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { usePipelineAiCost } from '../model';
-
-// The fake model's nominal costs are fractions of a cent.
-const COST_FRACTION_DIGITS = 4;
 
 // A card is a third of the row, so its facts stay two abreast at every width.
 const CARD_FACTS_CLASS_NAME = 'sm:grid-cols-2 lg:grid-cols-2';
@@ -52,15 +54,19 @@ function SummaryCard({ title, children }: SummaryCardProps): JSX.Element {
 
 function importFacts(summary: PipelineImportSummary): Fact[] {
 	return [
-		{ key: 'rows', label: COPY.rows, value: formatCount(summary.rows) },
+		{
+			key: 'rows',
+			label: JOB_RESULT_LABELS.rows,
+			value: formatCount(summary.rows),
+		},
 		{
 			key: 'imported',
-			label: COPY.imported,
+			label: JOB_RESULT_LABELS.imported,
 			value: formatCount(summary.imported),
 		},
 		{
 			key: 'invalid',
-			label: COPY.invalid,
+			label: JOB_RESULT_LABELS.invalid,
 			value: formatCount(summary.invalid),
 		},
 	];
@@ -122,9 +128,7 @@ function enrichFacts(
 		facts.push({
 			key: 'aiCost',
 			label: COPY.aiCost,
-			value: formatMoney(costUsd, 'USD', {
-				maximumFractionDigits: COST_FRACTION_DIGITS,
-			}),
+			value: formatAiCost(costUsd),
 		});
 	}
 
@@ -170,15 +174,15 @@ function EnrichFactsWithCost({
 	return <EnrichFacts enrich={enrich} cost={cost} />;
 }
 
-type PipelineSummaryProps = {
+type PipelineSummarySectionProps = {
 	pipeline: Pipeline;
-	summary: PipelineSummaryData;
+	summary: PipelineSummary;
 };
 
-export function PipelineSummary({
+export function PipelineSummarySection({
 	pipeline,
 	summary,
-}: PipelineSummaryProps): JSX.Element {
+}: PipelineSummarySectionProps): JSX.Element {
 	const headingId = useId();
 	// Without AI batches there is no cost to add up, so the scan isn't sent.
 	const hadAiBatches = pipeline.jobs['ai.enrich'] !== undefined;
@@ -190,7 +194,7 @@ export function PipelineSummary({
 				<Text variant="secondary">{COPY.summaryNote}</Text>
 			</div>
 			<div className="grid gap-4 md:grid-cols-3">
-				<SummaryCard title={COPY.importJob}>
+				<SummaryCard title={JOB_TYPE_LABELS['import.csv']}>
 					{summary.import === null ? (
 						<Text>{COPY.summaryImportMissing}</Text>
 					) : (
@@ -200,14 +204,14 @@ export function PipelineSummary({
 						/>
 					)}
 				</SummaryCard>
-				<SummaryCard title={BATCH_GROUP_TITLES['ai.enrich']}>
+				<SummaryCard title={JOB_TYPE_LABELS['ai.enrich']}>
 					{hadAiBatches ? (
 						<EnrichFactsWithCost pipeline={pipeline} enrich={summary.enrich} />
 					) : (
 						<EnrichFacts enrich={summary.enrich} />
 					)}
 				</SummaryCard>
-				<SummaryCard title={BATCH_GROUP_TITLES['image.process']}>
+				<SummaryCard title={JOB_TYPE_LABELS['image.process']}>
 					<FactList
 						facts={imagesFacts(summary.images)}
 						className={CARD_FACTS_CLASS_NAME}

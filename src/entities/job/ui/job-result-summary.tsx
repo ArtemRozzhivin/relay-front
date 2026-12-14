@@ -21,17 +21,17 @@ import { SkuList } from './sku-list';
 
 type JobResultSummaryProps = {
 	job: Job;
+	collapseSamples?: boolean;
 	className?: string;
 };
 
-function InvalidSamples({
+function InvalidSamplesTable({
 	samples,
 }: {
 	samples: readonly InvalidRowSample[];
 }): JSX.Element {
 	return (
-		<div className="flex flex-col gap-2">
-			<Text className="font-medium">{JOB_RESULT_COPY.invalidSamples}</Text>
+		<>
 			<Text size="xs" variant="secondary">
 				{JOB_RESULT_COPY.invalidSamplesHint}
 			</Text>
@@ -66,12 +66,43 @@ function InvalidSamples({
 					))}
 				</TableBody>
 			</Table>
+		</>
+	);
+}
+
+function InvalidSamples({
+	samples,
+	collapsed,
+}: {
+	samples: readonly InvalidRowSample[];
+	collapsed: boolean;
+}): JSX.Element {
+	if (collapsed) {
+		return (
+			<details>
+				<summary className="w-fit cursor-pointer">
+					<Text as="span" className="font-medium">
+						{JOB_RESULT_COPY.invalidSamples}
+					</Text>
+				</summary>
+				<div className="mt-2 flex flex-col gap-2">
+					<InvalidSamplesTable samples={samples} />
+				</div>
+			</details>
+		);
+	}
+
+	return (
+		<div className="flex flex-col gap-2">
+			<Text className="font-medium">{JOB_RESULT_COPY.invalidSamples}</Text>
+			<InvalidSamplesTable samples={samples} />
 		</div>
 	);
 }
 
 export function JobResultSummary({
 	job,
+	collapseSamples = false,
 	className,
 }: JobResultSummaryProps): JSX.Element | null {
 	const summary = resultSummary(job);
@@ -86,7 +117,7 @@ export function JobResultSummary({
 				<Text className="font-medium">{JOB_RESULT_COPY.deduplicated}</Text>
 			) : null}
 			{invalidSamples.length > 0 ? (
-				<InvalidSamples samples={invalidSamples} />
+				<InvalidSamples samples={invalidSamples} collapsed={collapseSamples} />
 			) : null}
 			{notFound.length > 0 ? (
 				<div className="flex flex-col gap-2">

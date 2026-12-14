@@ -3,6 +3,7 @@
 import type { JSX } from 'react';
 import Link from 'next/link';
 
+import { JOB_TYPE_LABELS } from '@/entities/job';
 import {
 	isPipelineFinal,
 	type Pipeline,
@@ -42,7 +43,7 @@ function headerFacts(pipeline: Pipeline): Fact[] {
 	facts.push(
 		{
 			key: 'importJob',
-			label: COPY.importJob,
+			label: JOB_TYPE_LABELS['import.csv'],
 			value: (
 				<Link
 					href={ROUTING_PATH.JOB_DETAILS(pipeline.importJobId)}

@@ -1,6 +1,8 @@
 import {
 	deadLetterReason,
 	type Job,
+	JOB_DISPLAY_STATE_LABELS,
+	JOB_DISPLAY_STATE_TONES,
 	JOB_STATUSES,
 	JOB_TYPE_LABELS,
 	type JobStatus,
@@ -12,6 +14,7 @@ import {
 	countBatchStage,
 	type FinalPipelineStatus,
 	isPipelineFinal,
+	isSummaryStepFailed,
 	type Pipeline,
 	type PipelineJobCounts,
 	pipelineStatusView,
@@ -86,20 +89,27 @@ const FINAL_STATES: Record<FinalPipelineStatus, PipelineStageState> = {
 	FAILED: 'failed',
 };
 
+type StageBadge = { label: string; tone: BadgeTone };
+
+const jobStateBadge = (
+	state: 'waiting' | 'running' | 'done' | 'failed',
+): StageBadge => ({
+	label: JOB_DISPLAY_STATE_LABELS[state],
+	tone: JOB_DISPLAY_STATE_TONES[state],
+});
+
 const BATCH_VIEWS = {
-	waiting: { label: COPY.waiting, tone: 'waiting' },
-	running: { label: COPY.running, tone: 'running' },
-	done: { label: COPY.done, tone: 'done' },
+	waiting: jobStateBadge('waiting'),
+	running: jobStateBadge('running'),
+	done: jobStateBadge('done'),
 	'done-with-errors': {
 		label: COPY.doneWithErrors,
 		tone: 'completed-with-errors',
 	},
-	failed: { label: COPY.failed, tone: 'failed' },
+	failed: jobStateBadge('failed'),
 	'nothing-to-do': { label: COPY.nothingToDo, tone: 'neutral' },
 	'not-started': { label: COPY.notStarted, tone: 'neutral' },
-} as const satisfies Partial<
-	Record<PipelineStageState, { label: string; tone: BadgeTone }>
->;
+} as const satisfies Partial<Record<PipelineStageState, StageBadge>>;
 
 function soleStatus(
 	byStatus: PipelineJobCounts[keyof PipelineJobCounts],
@@ -172,7 +182,7 @@ function deriveImportStage(
 	};
 }
 
-// One transaction writes every batch (relay-api job-transition.service.ts:532-603): once any shows, an absent key had nothing to do.
+// Relay creates all of a pipeline's batches at once: once any shows, an absent key had nothing to do.
 function absentBatchState(
 	pipeline: Pipeline,
 ): 'waiting' | 'nothing-to-do' | 'not-started' {
@@ -260,7 +270,7 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 
 	const finalize = countBatchStage(jobs, 'pipeline.finalize');
 
-	if ((jobs['pipeline.finalize']?.DEAD_LETTERED ?? 0) > 0) {
+	if (isSummaryStepFailed(pipeline)) {
 		return {
 			key: 'summary',
 			title,

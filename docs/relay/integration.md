@@ -230,9 +230,9 @@ type JobUpdated = {
   - When the status turns final, refetch that job: the event has no `finishedAt` or `modelUsage`.
   - A job the cache doesn't hold yet (new, or a pipeline's batch): invalidate the jobs lists,
     batched. Don't `GET` each unknown job: a pipeline's batches would spend the rate limit.
-  - **Pipelines:** the event doesn't say which pipeline a job belongs to. An account runs one
-    pipeline at a time, so while a pipeline on screen is `RUNNING`, refetch it on **any** event,
-    **at most once a second**: a pipeline of 5 000 products fires hundreds of events.
+  - **Pipelines:** events don't name their pipeline; an account runs one at a time. While a pipeline
+    on screen is `RUNNING`, or its counts hold a `QUEUED` or `RUNNING` job (a batch retried after it
+    finished), refetch it on **any** event, **at most once a second**: 5 000 products fire hundreds.
   - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
     batched. (The event doesn't say the job's type; when the cache holds the job, use its
     `type` to skip `MOCK` and `CHARGE`.)

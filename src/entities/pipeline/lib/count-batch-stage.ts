@@ -32,3 +32,11 @@ export function countBatchStage(
 		waiting,
 	};
 }
+
+// Not countBatchStage's failed: that adds CANCELLED jobs, which no dead-letter list holds.
+export function deadLetteredCount(
+	jobs: PipelineJobCounts,
+	type: JobType,
+): number {
+	return jobs[type]?.DEAD_LETTERED ?? 0;
+}

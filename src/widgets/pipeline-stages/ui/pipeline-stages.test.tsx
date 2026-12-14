@@ -7,7 +7,13 @@ import type { Pipeline, PipelineJobCounts } from '@/entities/pipeline';
 import { IMPORT_QUIET_MS } from '@/shared/config';
 import { Button } from '@/shared/ui';
 
-import { job, jobError, type JobFixture, pipeline } from '@/__tests__/fixtures';
+import {
+	job,
+	jobError,
+	type JobFixture,
+	pipeline,
+	pipelineSummary,
+} from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { PipelineStages } from './pipeline-stages';
@@ -97,8 +103,10 @@ describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
 		const stage = stageItem('Import');
 		expect(within(stage).getByText('Imported')).toBeInTheDocument();
 		expect(within(stage).getByText('118')).toBeInTheDocument();
+		const samples = within(stage).getByRole('group');
+		expect(samples).not.toHaveAttribute('open');
 		expect(
-			within(stage).getByRole('table', { name: 'Sample bad rows' }),
+			within(samples).getByRole('table', { name: 'Sample bad rows' }),
 		).toBeInTheDocument();
 		expect(
 			within(stage)
@@ -138,6 +146,75 @@ describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
 		expect(
 			within(stageItem('Images')).getByText('Not started'),
 		).toBeInTheDocument();
+	});
+});
+
+describe('PipelineStages: the import stage while its job loads', () => {
+	const placeholders = (stage: HTMLElement) =>
+		stage.querySelectorAll('[aria-hidden="true"] [data-slot="skeleton"]');
+
+	it('WHEN the import succeeded and its job is loading THEN placeholders stand in for the facts, the samples and the download, and nothing else shows', () => {
+		const subject = running({
+			'import.csv': { SUCCEEDED: 1 },
+			'ai.enrich': { QUEUED: 6 },
+		});
+		renderWithProviders(<PipelineStages pipeline={subject} importJobLoading />);
+
+		const stage = stageItem('Import');
+		expect(within(stage).getByText('Done')).toBeInTheDocument();
+		expect(placeholders(stage)).toHaveLength(5);
+		expect(within(stage).queryByRole('term')).not.toBeInTheDocument();
+		expect(within(stage).queryByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the finished pipeline’s summary counts no invalid rows THEN the placeholders stand in for the facts only', () => {
+		const subject = pipeline({
+			status: 'COMPLETED',
+			summary: {
+				...pipelineSummary('COMPLETED'),
+				import: { rows: 3, imported: 3, invalid: 0 },
+			},
+		});
+		renderWithProviders(<PipelineStages pipeline={subject} importJobLoading />);
+
+		expect(placeholders(stageItem('Import'))).toHaveLength(3);
+	});
+
+	it('WHEN the import runs and its job is loading THEN a placeholder stands in for the bar and rows read', () => {
+		renderWithProviders(
+			<PipelineStages pipeline={running()} importJobLoading />,
+		);
+
+		const stage = stageItem('Import');
+		expect(placeholders(stage)).toHaveLength(2);
+		expect(within(stage).queryByRole('progressbar')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the import waits and its job is loading THEN no placeholder shows, as the loaded stage holds nothing either', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({ 'import.csv': { QUEUED: 1 } })}
+				importJobLoading
+			/>,
+		);
+
+		expect(placeholders(stageItem('Import'))).toHaveLength(0);
+	});
+
+	it('WHEN the import job isn’t loading and isn’t there (it failed to load) THEN the stage shows its status only', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'ai.enrich': { QUEUED: 6 },
+				})}
+				importJob={null}
+			/>,
+		);
+
+		const stage = stageItem('Import');
+		expect(within(stage).getByText('Done')).toBeInTheDocument();
+		expect(placeholders(stage)).toHaveLength(0);
 	});
 });
 

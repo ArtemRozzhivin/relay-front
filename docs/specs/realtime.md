@@ -342,19 +342,26 @@ The provider counts every `job.updated` and every `connect` in a module counter
 compare the counts when a request was sent with the counts when it landed; nothing resets them, so
 a comparison can't be fooled by a reset in between.
 
-- **A pipeline.** When a `startPipeline` answer, or a `getPipeline` read sent while the entry had no
-  copy, lands; the counts moved while it was out; and the pipeline is unfinished (as R8 decides) →
-  one more `GET /pipelines/:id`, unsubscribed, the copy shown meanwhile. Repeated while the counts
-  keep moving during each read and the pipeline stays unfinished, at most 3 times; then R8 refreshes
-  the copy on events as usual. Never after a failed read: events never retry one, which would poll a
-  failing route once a window from every tab. Never for a final pipeline, so the finished rows of
-  the import history cost nothing. Never while a read of it started after the copy landed: that
-  read began after the counted events (R6 on why no `initiate` on a pending entry). A read already
-  out as a `startPipeline` answer lands (a replayed start whose pipeline is open) may predate the
-  answer and would replace it, as for a job's answer
+- **A pipeline.** When a `startPipeline` answer, or a `getPipeline` read sent while the entry held
+  no copy or a final one (a page's first read, or a refetch of a finished pipeline after a retry or
+  a reconnect), lands; the counts moved while it was out; and the pipeline is unfinished (as R8
+  decides) → one more `GET /pipelines/:id`, unsubscribed, the copy shown meanwhile. Repeated while
+  the counts keep moving during each read and the pipeline stays unfinished, at most 3 times; then
+  R8 refreshes the copy on events as usual. More than one, though R8 refreshes the unfinished copy
+  now cached: RTK counts an `initiate` it skips (a page subscribing to the read already out) as a
+  finished request, so R8's delayed invalidation can run while the read is out, and its refetch is
+  skipped. Never after a failed read: events never retry one, which would poll a failing route once
+  a window from every tab. Never for a final pipeline, so the finished rows of the import history
+  cost nothing. Never while a read of it started after the copy landed: that read began after the
+  counted events (R6 on why no `initiate` on a pending entry). A read already out as a
+  `startPipeline` answer lands (a replayed start whose pipeline is open) may predate the answer and
+  would replace it, as for a job's answer
   ([An event before the answer](#an-event-before-the-answer)), so one forced read follows the
   answer whatever the counts and the status, and RTK drops the older read's answer; it counts as
-  one of the 3. A copy that has data when its refetch is sent is R8's alone. _Why: an all-bad
+  one of the 3. A refetch of an unfinished copy is R8's alone. R8 skips a final copy, so without the
+  check the events during its refetch would be lost: a batch retried after its pipeline finished,
+  which claims and finishes while the retry's refetch is out, would leave the copy `QUEUED` and its
+  stage Running for good. _Why: an all-bad
   import fails its pipeline within milliseconds on an idle worker (the import's dead letter enqueues
   the summary step, which writes `FAILED` before its own `SUCCEEDED` event:
   `relay-api/src/jobs/engine/job-transition.service.ts:120-139`,
@@ -379,8 +386,8 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `retryDeadLetters`                                        | —                                           | nothing on a dry run; otherwise `{Job,'LIST'}` and `'Pipeline'`                                |
 | `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                              |
 | `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                              |
-| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read the counts moved during reads again, at most 3 times                              |
-| `startPipeline`                                           | —                                           | `{Job,'LIST'}`; upserts `getPipeline`, then reads it while the counts moved, at most 3 times   |
+| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, at most 3 times  |
+| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts, rereads as getPipeline does     |
 | `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                              |
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`. The secret lives only in the mutation result                |
@@ -394,8 +401,12 @@ list holding that job, and `GET /jobs` has one 300-a-minute counter shared by ev
 (`relay-api/src/common/rate-limit/rate-limit.ts:22, 36-38`;
 [`api.md`, "Rate limits and 429"](../relay/api.md#rate-limits-and-429))._
 
-Mutation invalidations apply only on success: a refused submit, cancel or retry invalidates nothing,
-since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list page.
+Mutation invalidations apply only on success: a refused submit, cancel, retry or start invalidates
+nothing, since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list
+page. One refusal is the exception: a start refused with `TOO_MANY_RUNNING_PIPELINES` invalidates
+`{Job,'LIST'}`. New import offers Import and enrich only while its lookup finds no running pipeline,
+so that refusal names one the lookup's list missed (another tab or a script started it, and its
+events haven't refreshed the list yet); the refetch finds it, and the refusal shows its link.
 
 ### The batcher and its windows
 

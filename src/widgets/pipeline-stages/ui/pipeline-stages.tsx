@@ -17,6 +17,7 @@ import { StageCard } from './stage-card';
 export type PipelineStagesProps = {
 	pipeline: Pipeline;
 	importJob?: Job | null;
+	importJobLoading?: boolean;
 	variant?: 'full' | 'compact';
 	summaryAction?: ReactNode;
 	className?: string;
@@ -25,6 +26,7 @@ export type PipelineStagesProps = {
 export function PipelineStages({
 	pipeline,
 	importJob,
+	importJobLoading = false,
 	variant = 'full',
 	summaryAction,
 	className,
@@ -52,7 +54,12 @@ export function PipelineStages({
 		>
 			<li className="min-w-0 md:col-span-2">
 				<StageCard stage={stages.import}>
-					<ImportStageBody stage={stages.import} finishing={finishing} />
+					<ImportStageBody
+						stage={stages.import}
+						finishing={finishing}
+						loading={importJobLoading}
+						summaryInvalidRows={pipeline.summary?.import?.invalid ?? null}
+					/>
 				</StageCard>
 			</li>
 			<li className="min-w-0">

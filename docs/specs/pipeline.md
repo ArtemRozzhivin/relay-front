@@ -34,8 +34,9 @@ workarounds are F4.8.
 - The pipeline page reads `GET /pipelines/:id` (`useGetPipeline`) and the import job
   `GET /jobs/{importJobId}` (`useJob`). The overview's card reads the pipeline found by
   `find-current-pipeline` and the import job from its `GET /jobs?type=import.csv` list.
-- `PipelineStages` takes that `pipeline` and, optionally, that `importJob`; without the import job
-  the import stage reads its status from the pipeline's counts and shows no rows or report.
+- `PipelineStages` takes that `pipeline` and, optionally, that `importJob` and `importJobLoading`;
+  without the import job the import stage reads its status from the pipeline's counts and shows no
+  rows or report, and while it loads, placeholders shaped like what that status will bring.
 
 ## Flow
 
@@ -58,6 +59,13 @@ isn't `pipeline.importJobId` is ignored. Without one, the status comes from
 | `DEAD_LETTERED`                   | Failed    | The reason in plain words, its meaning, the `IMPORT_MOSTLY_INVALID` hint, and `error.message`                        | The hint, else the reason                |
 | `CANCELLED`                       | Cancelled | "Stopped at {n} rows read"                                                                                           | The same                                 |
 | A cancel requested, not yet final | Stopping… | As `RUNNING`                                                                                                         | As `RUNNING`                             |
+
+The sample bad rows sit in a disclosure, closed until the user opens it: up to 10 rows appearing
+when the import job lands would push the batch stages, the summary and the failed batches' Retry
+buttons down. While the import job loads, the card holds placeholders for the body its status (from
+the counts) brings: a bar and a line while it runs; the three facts while it is Done, plus the
+disclosure and the download unless the final pipeline's summary counts no invalid row; a few lines
+when it failed; one when cancelled; nothing while it waits.
 
 **AI enrichment / Images** — from `pipeline.jobs['ai.enrich']` / `['image.process']` through
 `countBatchStage` (`@/entities/pipeline`): total = the sum of the counts; done = `SUCCEEDED +
@@ -137,9 +145,10 @@ counts; it never derives or "corrects" one from another.
   alone. The import job follows its own events (R1–R7: its status and `progress` are patched into
   `getJob(id)`). A reconnect refetches both.
 - **Before the first copy** ([`realtime.md`](realtime.md#what-an-answer-or-a-first-read-can-miss)):
-  events that land while the start's answer or the page's first read is out refresh nothing, so
-  when either lands unfinished after a job event or a reconnect, the pipeline is read again, up to
-  3 times while events keep overtaking the reads. A failed read is never read again by events.
+  events that land while the start's answer, the page's first read, or the refetch of a final copy
+  (a batch retried after the pipeline finished) is out refresh nothing, so when any of them lands
+  unfinished after a job event or a reconnect, the pipeline is read again, up to 3 times while
+  events keep overtaking the reads. A failed read is never read again by events.
 - **A quiet import (R14).** The import reports progress after every 500 rows. After its last
   batch it writes the error report, reads the file again to plan the batches and fans out, with
   no event for a while (`import-csv.handler.ts:164, 255-275`). When a `RUNNING` import's progress
@@ -214,7 +223,8 @@ counts; it never derives or "corrects" one from another.
 
 | Case                                                                                                       | Expected behavior                                                                                                       | User sees                                                      |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| The import job isn't loaded (yet), or failed to load                                                       | The import stage's status comes from the pipeline's counts                                                              | The badge only: no rows, no samples, no download               |
+| The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The badge, and placeholders where the body will be             |
+| The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | The badge only: no rows, no samples, no download               |
 | The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                  |
 | A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary **Failed** |
 | The import fails before the start's answer is handled (an all-bad file, an idle worker)                    | The answer shows, then a read brings `FAILED` ([`realtime.md`](realtime.md) R8)                                         | Running, then "This pipeline failed"                           |
@@ -227,7 +237,7 @@ counts; it never derives or "corrects" one from another.
 | AI batches handed back while the provider is busy (R15)                                                    | Counts move between `RUNNING` and `QUEUED`                                                                              | AI enrichment stays Running; done doesn't move                 |
 | A worker is killed mid-run (R16)                                                                           | Its jobs stay `RUNNING` ~30 s, then resume                                                                              | Stages keep reading Running; no stuck state                    |
 | A batch retried from another tab or a script while this tab holds a final pipeline with nothing unfinished | R8 doesn't fire; the counts catch up at the next reconnect or reload ([`realtime.md`](realtime.md#failure--edge-cases)) | Stale counts until then (a known limit)                        |
-| A job status or pipeline status the build doesn't know                                                     | Shown as the API names it, neutral                                                                                      | The raw status                                                 |
+| A job status or pipeline status the build doesn't know                                                     | Shown as the API names it, neutral; not counted as running, since the API refuses a start only on `RUNNING`             | The raw status                                                 |
 | The error report has expired                                                                               | [`job-actions.md`](job-actions.md)                                                                                      | "The error report has expired (they're kept 7 days)."          |
 
 ## Security & privacy
@@ -250,10 +260,10 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
 
 `usePipelineFailedBatches(pipeline, type)` (`src/_pages/pipeline/model`).
 
-- **When:** only for a batch type whose `pipeline.jobs[type].DEAD_LETTERED` is above 0, read
-  directly: `countBatchStage().failed` also counts `CANCELLED` batches, which no dead-letter list
-  holds. A type without dead letters mounts no scan and sends nothing. Any pipeline status: a
-  `RUNNING` pipeline can hold dead letters too.
+- **When:** only for a batch type whose `pipeline.jobs[type].DEAD_LETTERED` is above 0
+  (`deadLetteredCount`): `countBatchStage().failed` also counts `CANCELLED` batches, which no
+  dead-letter list holds. A type without dead letters mounts no scan and sends nothing. Any
+  pipeline status: a `RUNNING` pipeline can hold dead letters too.
 - **What:** `GET /jobs/dead-letters?type=<type>&deadLetteredFrom=<pipeline.createdAt>&limit=100`,
   then the same with each `cursor`. Dead letters come oldest dead first and a batch can't die before
   its pipeline started, so the window starts at the pipeline's `createdAt` (the API's own instant,
@@ -333,7 +343,8 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
     `app/(dashboard)/pipelines/[id]/page.tsx`.
   - `src/widgets/pipeline-stages` — `PipelineStages` (`variant: 'full' | 'compact'`,
     `summaryAction`); `derivePipelineStages` (lib); `useImportQuiet` (model).
-  - From `@/entities/pipeline`: `countBatchStage`, `isPipelineFinal`, `pipelineStatusView`;
+  - From `@/entities/pipeline`: `countBatchStage`, `deadLetteredCount`, `isSummaryStepFailed`
+    (the stage's badge and the page's Retry share it), `isPipelineFinal`, `pipelineStatusView`;
     `refreshUnfinishedPipelines` (R8).
   - From `@/entities/job`: `jobStatusView`, `progressView`, `deadLetterReason`,
     `JobProgressBar`, `JobErrorMessage`, `JobResultSummary`.

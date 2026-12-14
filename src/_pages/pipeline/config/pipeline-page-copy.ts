@@ -2,8 +2,6 @@ import { formatCount } from '@/shared/lib';
 
 import type { FailedBatchType } from './scan-limits';
 
-type BatchType = Exclude<FailedBatchType, 'pipeline.finalize'>;
-
 export const PIPELINE_PAGE_COPY = {
 	title: 'Pipeline',
 	loading: 'Loading pipeline…',
@@ -11,7 +9,6 @@ export const PIPELINE_PAGE_COPY = {
 	created: 'Created',
 	finished: 'Finished',
 	reference: 'Reference',
-	importJob: 'Import',
 	viewImportJob: 'View import job',
 	stages: 'Stages',
 	importJobError: "Couldn't load the import job.",
@@ -22,9 +19,6 @@ export const PIPELINE_PAGE_COPY = {
 	summary: 'Summary',
 	summaryNote: 'Products are counted only from batches that succeeded.',
 	summaryImportMissing: "The import didn't succeed, so nothing was imported.",
-	rows: 'Rows read',
-	imported: 'Imported',
-	invalid: 'Invalid rows',
 	batches: 'Batches',
 	failedBatchCount: 'Failed batches',
 	enriched: 'Products enriched',
@@ -48,12 +42,7 @@ export const PIPELINE_PAGE_COPY = {
 	failedJobsLink: 'Failed jobs',
 } as const;
 
-export const BATCH_GROUP_TITLES: Record<BatchType, string> = {
-	'ai.enrich': 'AI enrichment',
-	'image.process': 'Images',
-};
-
-export const BATCH_TABLE_LABELS: Record<BatchType, string> = {
+export const BATCH_TABLE_LABELS: Record<FailedBatchType, string> = {
 	'ai.enrich': 'Failed AI enrichment batches',
 	'image.process': 'Failed image batches',
 };

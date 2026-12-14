@@ -53,6 +53,31 @@ describe('JobResultSummary', () => {
 		expect(screen.queryByText('price: bad 12')).not.toBeInTheDocument();
 	});
 
+	it('WHEN the samples are collapsed THEN they sit in a closed disclosure titled Sample bad rows, with the hint and the table inside', () => {
+		renderWithProviders(
+			<JobResultSummary
+				job={job({ type: 'import.csv', status: 'SUCCEEDED' })}
+				collapseSamples
+			/>,
+		);
+
+		const disclosure = screen.getByRole('group');
+		expect(disclosure.tagName).toBe('DETAILS');
+		expect(disclosure).not.toHaveAttribute('open');
+		expect(disclosure.querySelector('summary')).toHaveTextContent(
+			'Sample bad rows',
+		);
+		expect(
+			within(disclosure).getByText(
+				'Line numbers count the header as line 1, as a spreadsheet does.',
+			),
+		).toBeInTheDocument();
+		expect(
+			within(disclosure).getByRole('table', { name: 'Sample bad rows' }),
+		).toBeInTheDocument();
+		expect(factValue('Invalid rows')).toBe('2');
+	});
+
 	it('WHEN an import had no bad rows THEN no sample table is shown', () => {
 		renderWithProviders(
 			<JobResultSummary
