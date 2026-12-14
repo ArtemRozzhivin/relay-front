@@ -235,7 +235,7 @@ type JobUpdated = {
     finished), refetch it on **any** event, **at most once a second**: 5 000 products fire hundreds.
   - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
     batched. (The event doesn't say the job's type; when the cache holds the job, use its
-    `type` to skip `MOCK` and `CHARGE`.)
+    `type` to skip `MOCK`, `CHARGE` and `pipeline.finalize`, which write no product.)
 - **Reactions return tags** (plan, Lead decision L19): the jobs merge above, the pipeline refetch
   and the products refetch each patch what they may and **return** the tags to invalidate; none
   calls `invalidateTags` itself. The realtime provider owns the one batcher: it unions every
