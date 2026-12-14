@@ -1,5 +1,22 @@
 # Relay dashboard — Implementation Plan
 
+**Status (2026-12-14, `main` at `7eb6dec`): the build is finished.** This is now the historical
+build plan: it records how the dashboard was built and why. Its freeze and change requests, lanes,
+waves, agent limits, PR map, task briefs and gates no longer apply. New work follows `CLAUDE.md`,
+`docs/specs/` and `docs/pages/`, and reaches `main` through reviewed pull requests like any other
+change. Still current:
+
+- the decision tables: [API discrepancies](#api-discrepancies-found) (AD),
+  [doc contradictions](#doc-contradictions-resolved) (DC), [the user's decisions](#decisions-needed-from-the-user)
+  (U) and [lead decisions](#lead-decisions-recorded-not-asked) (L);
+- [Missing from the API](#missing-from-the-api) (M1–M11), which the code's `TODO(M1)` and `TODO(M2)`
+  point to;
+- [Risks](#risks);
+- the [requirement coverage index](#requirement-coverage-index).
+
+Left open: F4.9 (the demo kit) and F10.4 (deploy readiness) are parked, each with its reason; the
+by-hand part of the G2–G9 demos was never recorded (their e2e part runs in CI).
+
 Companion to the Relay guide in [`docs/relay/`](relay/README.md), which says what the API does and
 what the dashboard must do about it. This file sets the order of work and how a lead agent splits
 it among sub-agents. It is the **PG · Dashboard** track that
@@ -20,7 +37,8 @@ Conventions used below:
 - Requirement IDs (`T0-01`, `SESSION-08`, …) come from the requirement catalogue this plan was
   built from, [`docs/requirements.md`](requirements.md); every ID is mapped in the
   [coverage index](#requirement-coverage-index).
-- PR01–PR40 are the pull requests of the [PR map](#pr-map); work reaches `main` only through them.
+- PR01–PR40 are the pull requests of the [PR map](#pr-map), a historical record; GitHub numbered
+  them #6–#58.
 - Citations name a doc by its path from the repo root and a section (`docs/relay/api.md` § Lists),
   or a source file by its path alone (from `relay-api/` when prefixed so): line numbers drift.
 - Tables at the end: AD = API discrepancy, DC = doc contradiction, U = decision for the user,
@@ -30,17 +48,22 @@ Conventions used below:
 
 ## Progress
 
-- [ ] **F0** · Bootstrap, spikes and Task 0 — serial · G0
-- [x] **F1** · Contract freeze — G1, after which the shared files are frozen
-- [ ] **F2** · Session and app shell (build step 1) — G2, the first demo against the API
-- [ ] **F3** · Realtime, jobs list, job details (step 2) — G3
-- [ ] **F4** · New import → pipeline page (step 3) — G4
-- [ ] **F5** · Failed jobs: retry one, retry all (step 4) — G5
-- [ ] **F6** · Products (step 5) — G6
-- [ ] **F7** · API keys and account (step 6) — G7
-- [ ] **F8** · Overview (step 7) — G8
-- [ ] **F9** · Playground, import history and admin API keys (step 8) — G9
-- [ ] **F10** · Hardening and handover — G10
+- [x] **F0** · Bootstrap, spikes and Task 0 — serial · G0 · #6–#9
+- [x] **F1** · Contract freeze — G1, after which the shared files are frozen · #10–#20, landed by #21
+- [x] **F2** · Session and app shell (build step 1) — G2, the first demo against the API · #23, #28,
+      #29, #30; G2's by-hand demo not recorded
+- [x] **F3** · Realtime, jobs list, job details (step 2) — G3 · #25, #26, #33, #37, #40; G3's
+      by-hand demo not recorded
+- [x] **F4** · New import → pipeline page (step 3) — G4 · #22, #36, #39, #42, #45; F4.9 parked;
+      G4's by-hand demo not recorded
+- [x] **F5** · Failed jobs: retry one, retry all (step 4) — G5 · #32; G5's by-hand demo not recorded
+- [x] **F6** · Products (step 5) — G6 · #24, #41; G6's by-hand demo not recorded
+- [x] **F7** · API keys and account (step 6) — G7 · #27, #31; G7's by-hand demo not recorded
+- [x] **F8** · Overview (step 7) — G8 · #47; G8's by-hand demo not recorded
+- [x] **F9** · Playground, import history and admin API keys (step 8) — G9 · #44, #46, #48; G9's
+      by-hand demo not recorded
+- [ ] **F10** · Hardening and handover — G10 · parked: F10.1–F10.3 shipped (#50, #52–#54, #58);
+      F10.4 waits on the hosting decisions U3 and U4, and G10's coverage item is still unticked
 
 ```
 F0 ─▶ F1 ═G1═▶ F2 ─▶ F3 ─▶ F4 ─▶ F5 ─▶ F6 ─▶ F7 ─▶ F8 ─▶ F9 ─▶ F10
@@ -53,7 +76,8 @@ signs in.
 
 A milestone is complete when every task **and** every _Done when_ item under it is checked. A task
 is checked only after it passes the [review gate](#review-gate-per-task), and its commit on its
-PR's branch carries the tick.
+PR's branch carries the tick. F2–F9 are ticked at the close with one exception to that rule: their
+code shipped and passed its gate checks, but nobody recorded the by-hand part of their demos.
 
 ### What each gate lets you show
 
@@ -332,11 +356,11 @@ npm run lint:fsd   2>&1 | grep -F -e '<slice path>'              # must print no
 offered and at every milestone gate:
 
 ```bash
-npm run type-check && npm run lint && npm run lint:fsd && npm run test && npm run format:check
-npm run build   # with .env.local
+npm run verify   # with .env.local: format check, lint, lint:fsd, type-check, test and build
 ```
 
-then the PR's proof from the [PR map](#pr-map), and at a milestone gate its _Done when_ demo,
+(During the build these were six commands run by hand; `npm run verify` is the same set in one
+script, and the gate every change still passes.) Then the PR's proof from the [PR map](#pr-map), and at a milestone gate its _Done when_ demo,
 against the running API. _Why the build: `npm run dev` doesn't
 prerender and CI runs only after a push, so route, prerender and client-boundary errors would
 otherwise first show at G10._
@@ -456,6 +480,14 @@ are more PRs than milestones. `CLAUDE.md` → Commits & Pull Requests holds the 
 sees; this section is how the lead applies them.
 
 #### PR map
+
+**Historical (2026-12-14):** the map is the plan the build started from, not a record of what
+shipped, and it was not rebuilt. It doesn't match GitHub: the pull requests are numbered #6–#58
+there, with no column here to tie the two; F4.2 (#36) and F3.9 (#37) left their rows for PRs of
+their own; several merged PRs have no row (#21, which landed the stack #8–#20, and #35, #38, #43,
+#49, #51, #55–#57); and from W2 on, PRs targeted `main` once their dependencies had merged instead
+of stacking in one chain (L28). [Progress](#progress) names each milestone's GitHub PRs;
+`gh pr list --state merged` has the rest.
 
 Every task belongs to exactly one PR; the three F0 tasks that commit nothing have none. The user
 merges each with a merge commit (U20), which keeps its task commits. PRs are listed in review order
@@ -1418,6 +1450,11 @@ a signed-in layout with navigation and a user menu. Every later demo starts here
       signed out → `/login?next=%2Fjobs` and back after sign-in · API stopped → "Can't reach Relay";
       started + Retry → signed in · `relay_rt` is `HttpOnly`, `localStorage` empty
 
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
+
 ---
 
 # F3 · Realtime, jobs list and job details
@@ -1576,6 +1613,11 @@ X-LIST-01..03, X-URL-01 · SPEC-02 · PDOC-04, 05
       list refetches once · `/jobs?status=DEAD_LETTERED` survives reload; `/jobs/not-a-uuid` → not
       found
 
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
+
 ---
 
 # F4 · New import → pipeline page
@@ -1707,7 +1749,13 @@ Gate **G4**.
   - **Docs:** `docs/pages/pipeline.md` (PDOC-07, `partial`; specs pipeline, job-actions), with the
     AI cost left out when the scan can't reach the pipeline's start under Known limitations.
 
-- [ ] **F4.9 · Demo kit** (U16: yes, 2026-12-04) · lane P · deps F4.8 · W5 · ⚠ `docs/demo/**`
+- [ ] **F4.9 · Demo kit** (U16: yes, 2026-12-04) · lane P · deps F4.8 · W5 · ⚠ `docs/demo/**` ·
+      **parked (2026-12-14)**
+  - **Why parked:** its one run needs the user's local worker restarted with the two variables
+    below and an OK for a rehearsal account, and neither came before the build closed. Nothing of it
+    is on `main`: `docs/demo.md` doesn't exist, and the CSV drafts sit uncommitted in the
+    `docs/demo-kit` worktree. G4 closed without it, as the task allows. To pick it up, start from
+    this brief.
   - **Files:** `docs/demo.md`, `docs/demo/{catalog,fix}.csv`.
   - **Needs the user:** the **local** worker started with `LLM_PROVIDER=fake FAKE_LLM_DIRECTIVES=true`
     (the directive works only on the fake model, which also keeps the run off the real key)
@@ -1739,6 +1787,12 @@ Gate **G4**.
       stopped for 40 s mid-pipeline → the page stays calm and finishes (R16) · bucket CORS refusal,
       if any, recorded and told (IMPORT-20) · the demo kit (F4.9): the failed-batch story end to end,
       on the user's local worker with `FAKE_LLM_DIRECTIVES=true`
+
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part. The demo kit (F4.9) is parked, so its story was never
+shown.
 
 ---
 
@@ -1799,6 +1853,11 @@ the caps and the 10-a-minute bulk limit.
       minute later, which is expected · a date window survives reload · no repeated dry runs on
       filter changes
 
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
+
 ---
 
 # F6 · Products
@@ -1854,6 +1913,11 @@ paging through everything.
 - [ ] **Demo:** after G4, `/products` lists products in sku order with thumbnails, categories, tags ·
       another import → "Processing", then rows refresh live · thumbnails don't flash on refetch ·
       Load more appends · no `<img src>` points at a seller's `imageUrl`
+
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
 
 ---
 
@@ -1912,6 +1976,11 @@ with "Sign out (all devices)".
       `curl -H "Authorization: Bearer <secret>" :3000/jobs?limit=1` → 200 · revoke → the same `curl`
       → 401 · `/settings` shows email and role; sign-out works
 
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
+
 ---
 
 # F8 · Overview
@@ -1938,6 +2007,11 @@ quick actions.
 - [x] Gate checks pass; overview doc updated in the index
 - [ ] **Demo:** during an import `/` shows the running pipeline live and activity fills · the failed
       count matches `/failed` · a brand-new account shows every empty state and no zero-filled cards
+
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
 
 ---
 
@@ -1995,6 +2069,11 @@ below it ([Branch model](#branch-model)).
 - [ ] **Demo:** a MOCK with `failureRate: 0.5` shows retries · the same CHARGE twice is deduplicated ·
       import history lists the G4 imports · admin (promoted account): dry run, then revoke by
       email
+
+**Result (2026-12-14):** not recorded as a gate run. The gate checks passed on each of the
+milestone's PRs, and the demo's e2e part
+([Demos](#demos-what-e2e-covers-and-what-is-checked-by-hand)) runs in CI on every pull request
+since #54; nobody recorded its by-hand part.
 
 ---
 
@@ -2233,38 +2312,38 @@ answered on 2026-12-04; U15, U18 and U20 are asked at F0.1; the rest at the gate
 
 ## Lead decisions (recorded, not asked)
 
-| #   | Decision                                                                                                                 | Why                                                                                                                                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| L1  | Session handlers live in `features/session-server`; no `server-only` package; an ESLint import guard instead (F1.11)     | Thin route files (SESSION-07), no new dependency (ADR 0002)                                                                                                                             |
-| L2  | Mutation hooks return `Result<T>` and take `handledCodes`                                                                | Forms need typed failures; settles DC18                                                                                                                                                 |
-| L3  | Cursor lists use `build.infiniteQuery`, no `maxPages` at first (subject to S1)                                           | Filters key the cache (AD4); ADR 0004                                                                                                                                                   |
-| L4  | `NEXT_PUBLIC_API_URL` is required                                                                                        | A relative URL can't reach another origin                                                                                                                                               |
-| L5  | Build `proxy.ts`, a cookie-absent redirect only                                                                          | No flash of the dashboard; never refreshes (SESSION-15)                                                                                                                                 |
-| L6  | Handlers answer success bare `{ accessToken, user }`; errors as Relay envelopes                                          | Matches `integration.md` § Session; one error parser everywhere (DC11)                                                                                                                  |
-| L7  | Logout runs inside the `relay-refresh` lock                                                                              | A refresh mid-logout would mint a token after revocation                                                                                                                                |
-| L8  | Only `signed-out` is broadcast (SESSION-09's optional token broadcast is not built)                                      | Smaller surface; each tab refreshes under the lock anyway                                                                                                                               |
-| L9  | Without `navigator.locks`: a per-tab promise and queue (sign-out and refresh wait for each other) and a console warning  | Dev over a LAN IP must still work (SESSION-19)                                                                                                                                          |
-| L10 | The shell is documented in `overview.md`                                                                                 | `docs/pages/README.md` § Writing a page doc puts route-less screens in a host doc                                                                                                       |
-| L11 | Redux slices by hand; `useSelector` with each slice's selectors below `app`; no `redux-slice` generator                  | The generator writes into `features/` and needs `app` types                                                                                                                             |
-| L12 | `SESSION_ROUTES` beside `API_ROUTES`                                                                                     | Same-origin paths don't mix with API paths                                                                                                                                              |
-| L13 | Refetch on final through `{Job,id}`                                                                                      | Only a mounted details query refetches (DC9)                                                                                                                                            |
-| L14 | No client-sent `X-Request-Id` (X-ERR-05 not built)                                                                       | The server's id serves "Reference"                                                                                                                                                      |
-| L15 | Native `datetime-local` for date filters                                                                                 | No date-picker dependency                                                                                                                                                               |
-| L16 | No dead-letter badge in the nav                                                                                          | It would poll a 300-a-minute counter                                                                                                                                                    |
-| L17 | CI runs the four checks and the build, no e2e                                                                            | e2e needs the API stack                                                                                                                                                                 |
-| L18 | Drop `NEXT_PUBLIC_MEDIA_HOST` and `remotePatterns`; plain `<img>`                                                        | Signed S3 links change on every fetch (PROD-08)                                                                                                                                         |
-| L19 | Realtime code in `shared/api/realtime`; reactions return tags; the provider owns the batcher                             | One batcher, pure testable reactions                                                                                                                                                    |
-| L20 | No `dead-letter` or `user` entity                                                                                        | A dead letter is a `Job`; the viewer is the only user                                                                                                                                   |
-| L21 | Widgets only for blocks with two users: app-shell, jobs-table, pipeline-stages, dead-letters-table                       | Pages First (`docs/STRUCTURE.md` § Slices)                                                                                                                                              |
-| L22 | A `beforeunload` warning while uploading or submitting                                                                   | IMPORT-18 asks the plan to decide                                                                                                                                                       |
-| L23 | `realtime.md` (SPEC-07) is written, as a contract                                                                        | Four lanes code against it                                                                                                                                                              |
-| L24 | The admin bulk revoke is a section of `api-keys.md` (SPEC-08)                                                            | Same domain, one file                                                                                                                                                                   |
-| L25 | 429 copy in seconds below 120 s, whole minutes from 120 s                                                                | AD1: blocks of up to an hour                                                                                                                                                            |
-| L26 | Each infinite list's LIST invalidation window (`{Job,'LIST'}`, `{Product,'LIST'}`) is `max(1 s, its loaded pages × 1 s)` | Each invalidation refetches every loaded page; this caps a list at ~60 GETs a minute against its route's own 300-a-minute counter per account, shared by all tabs                       |
-| L27 | Upgrade the plop templates (F1.12) rather than hand-fix every generated file                                             | Sub-agents start from generated code                                                                                                                                                    |
-| L28 | PRs stack in one chain in gate order (the PR map), not a tree of sibling branches                                        | Gates close in order and each demo stands on the one before, so the branch passing a gate must hold every earlier one; parallel work comes from early-cut branches, rebased while local |
-| L29 | Worktrees are sibling folders made by `/worktree-new` (`../relay-front.worktrees/<slug>`), not `.claude/worktrees/`      | The repo's own command puts them outside the tree, so ESLint, Steiger, `tsc` and Vitest never scan another branch's files                                                               |
-| L30 | A task's plan tick and Task 0 tick ride in the task's own commit                                                         | The reviewer sees which tasks a PR completes, and a stacked branch sees its dependencies checked once it takes in its base                                                              |
+| #   | Decision                                                                                                                                                              | Why                                                                                                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L1  | Session handlers live in `features/session-server`; no `server-only` package; an ESLint import guard instead (F1.11)                                                  | Thin route files (SESSION-07), no new dependency (ADR 0002)                                                                                                                             |
+| L2  | Mutation hooks return `Result<T>` and take `handledCodes`                                                                                                             | Forms need typed failures; settles DC18                                                                                                                                                 |
+| L3  | Cursor lists use `build.infiniteQuery`, no `maxPages` at first (subject to S1)                                                                                        | Filters key the cache (AD4); ADR 0004                                                                                                                                                   |
+| L4  | `NEXT_PUBLIC_API_URL` is required                                                                                                                                     | A relative URL can't reach another origin                                                                                                                                               |
+| L5  | Build `proxy.ts`, a cookie-absent redirect only                                                                                                                       | No flash of the dashboard; never refreshes (SESSION-15)                                                                                                                                 |
+| L6  | Handlers answer success bare `{ accessToken, user }`; errors as Relay envelopes                                                                                       | Matches `integration.md` § Session; one error parser everywhere (DC11)                                                                                                                  |
+| L7  | Logout runs inside the `relay-refresh` lock                                                                                                                           | A refresh mid-logout would mint a token after revocation                                                                                                                                |
+| L8  | Only `signed-out` is broadcast (SESSION-09's optional token broadcast is not built)                                                                                   | Smaller surface; each tab refreshes under the lock anyway                                                                                                                               |
+| L9  | Without `navigator.locks`: a per-tab promise and queue (sign-out and refresh wait for each other) and a console warning                                               | Dev over a LAN IP must still work (SESSION-19)                                                                                                                                          |
+| L10 | The shell is documented in `overview.md`                                                                                                                              | `docs/pages/README.md` § Writing a page doc puts route-less screens in a host doc                                                                                                       |
+| L11 | Redux slices by hand; `useSelector` with each slice's selectors below `app`; no `redux-slice` generator                                                               | The generator writes into `features/` and needs `app` types                                                                                                                             |
+| L12 | `SESSION_ROUTES` beside `API_ROUTES`                                                                                                                                  | Same-origin paths don't mix with API paths                                                                                                                                              |
+| L13 | Refetch on final through `{Job,id}`                                                                                                                                   | Only a mounted details query refetches (DC9)                                                                                                                                            |
+| L14 | No client-sent `X-Request-Id` (X-ERR-05 not built)                                                                                                                    | The server's id serves "Reference"                                                                                                                                                      |
+| L15 | Native `datetime-local` for date filters                                                                                                                              | No date-picker dependency                                                                                                                                                               |
+| L16 | No dead-letter badge in the nav                                                                                                                                       | It would poll a 300-a-minute counter                                                                                                                                                    |
+| L17 | CI runs the four checks and the build, no e2e                                                                                                                         | e2e needs the API stack                                                                                                                                                                 |
+| L18 | Drop `NEXT_PUBLIC_MEDIA_HOST` and `remotePatterns`; plain `<img>`                                                                                                     | Signed S3 links change on every fetch (PROD-08)                                                                                                                                         |
+| L19 | Realtime code in `shared/api/realtime`; reactions return tags; the provider owns the batcher                                                                          | One batcher, pure testable reactions                                                                                                                                                    |
+| L20 | No `dead-letter` or `user` entity                                                                                                                                     | A dead letter is a `Job`; the viewer is the only user                                                                                                                                   |
+| L21 | Widgets only for blocks with two users: app-shell, jobs-table, pipeline-stages, dead-letters-table                                                                    | Pages First (`docs/STRUCTURE.md` § Slices)                                                                                                                                              |
+| L22 | A `beforeunload` warning while uploading or submitting                                                                                                                | IMPORT-18 asks the plan to decide                                                                                                                                                       |
+| L23 | `realtime.md` (SPEC-07) is written, as a contract                                                                                                                     | Four lanes code against it                                                                                                                                                              |
+| L24 | The admin bulk revoke is a section of `api-keys.md` (SPEC-08)                                                                                                         | Same domain, one file                                                                                                                                                                   |
+| L25 | 429 copy in seconds below 120 s, whole minutes from 120 s                                                                                                             | AD1: blocks of up to an hour                                                                                                                                                            |
+| L26 | Each infinite list's LIST invalidation window (`{Job,'LIST'}`, `{Product,'LIST'}`) is `max(1 s, its loaded pages × 1 s)`                                              | Each invalidation refetches every loaded page; this caps a list at ~60 GETs a minute against its route's own 300-a-minute counter per account, shared by all tabs                       |
+| L27 | Upgrade the plop templates (F1.12) rather than hand-fix every generated file                                                                                          | Sub-agents start from generated code                                                                                                                                                    |
+| L28 | PRs stack in one chain in gate order (the PR map), not a tree of sibling branches. **Superseded:** from W2 on, PRs targeted `main` once their dependencies had merged | Gates close in order and each demo stands on the one before, so the branch passing a gate must hold every earlier one; parallel work comes from early-cut branches, rebased while local |
+| L29 | Worktrees are sibling folders made by `/worktree-new` (`../relay-front.worktrees/<slug>`), not `.claude/worktrees/`                                                   | The repo's own command puts them outside the tree, so ESLint, Steiger, `tsc` and Vitest never scan another branch's files                                                               |
+| L30 | A task's plan tick and Task 0 tick ride in the task's own commit                                                                                                      | The reviewer sees which tasks a PR completes, and a stacked branch sees its dependencies checked once it takes in its base                                                              |
 
 ---
 

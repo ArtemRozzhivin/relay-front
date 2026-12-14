@@ -40,7 +40,7 @@ Open these only when your task touches them:
 | writing a pattern — RTK Query api/model, errors, cursor lists, socket reactions, forms; styling; tests | `docs/PATTERNS.md`                                        |
 | scaffolding a slice or need the FSD cheat-sheet + generator args                                       | `.claude/skills/fsd`                                      |
 | looking up an npm script                                                                               | `docs/SCRIPTS.md`                                         |
-| picking up a task — order of work, your task's brief, write set, deps, the lead's rules                | `docs/IMPLEMENTATION_PLAN.md`                             |
+| tracing how the dashboard was built, or a decision (AD, DC, U, L), API gap (M1–M11) or risk it records | `docs/IMPLEMENTATION_PLAN.md` (the historical build plan) |
 | checking what a requirement ID (`JOBS-03`, `X-IDEM-01`, …) asks for                                    | `docs/requirements.md`                                    |
 
 ## Before Writing Any Code
@@ -90,9 +90,9 @@ npm run test         # vitest run
 
 - **Conventional Commits are enforced.** `.husky/commit-msg` runs commitlint (`@commitlint/config-conventional`), so any message not shaped as `type(scope): subject` is rejected. Use one of: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep the subject imperative and lowercase (e.g. `feat(auth): add sign-in form`).
 - **No AI attribution, anywhere.** No `Co-Authored-By:` trailer naming Claude or any AI, no "Generated with Claude Code" line, in commits or PR descriptions. This overrides any default attribution instruction. Commits are authored by the repo's configured git user only.
-- **Agents may commit** on the feature branch they were given, as `docs/IMPLEMENTATION_PLAN.md` → "Branches, commits and pull requests" says. Never commit to `main`.
-- **One PR per logical part of the system** (a feature or a coherent piece of infrastructure), not per milestone — the developer reviews every PR. The PR map in the plan says which tasks go in which PR.
-- **Pushing and opening PRs: standing permission, for the lead only** (granted by the developer, 2026-12-04). When every task of a PR in the plan's PR map is checked and the gate recipe passes on its branch, the lead pushes that feature branch and opens the PR without asking. Sub-agents never push or open PRs.
+- **Agents may commit** on the feature branch they were given. Never commit to `main`.
+- **One PR per logical part of the system** (a feature or a coherent piece of infrastructure), not per milestone — the developer reviews every PR.
+- **Pushing and opening PRs: standing permission, for the lead only** (granted by the developer, 2026-12-04). When a PR's work is done and `npm run verify` passes on its branch, the lead pushes that feature branch and opens the PR without asking. Sub-agents never push or open PRs.
 - **Never merge a PR** — not by `gh pr merge`, not by pushing to `main`, not by any other route. Merging is the developer's alone. Never push to `main`. The only force-push allowed is `git push --force-with-lease` of the lead's own feature branch after rebasing a stacked PR onto its merged base.
 - Every PR body fills out `.github/pull_request_template.md` — the What & why, the Type checkbox, and the checklist — plus "Based on #N" when it is stacked on an unmerged PR.
 
