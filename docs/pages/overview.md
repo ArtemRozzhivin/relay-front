@@ -273,9 +273,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   - The placeholders are as tall as a finished pipeline and a failed count, so the usual load moves
     nothing below them. Two cases still move it: "No failed jobs" is taller than the count, and on
     a phone under about 400px wide the "Created" line wraps beside **View pipeline**.
-  - The navigation entry list is frozen: a new screen adds its entry through a one-line change
-    request (`roles: ['ADMIN']` for an admin screen, `testJobTypesOnly: true` for one that needs
-    test jobs).
+  - A new screen adds its entry with one line in `config/nav-items.ts` (`roles: ['ADMIN']` for an
+    admin screen, `testJobTypesOnly: true` for one that needs test jobs).
   - On sign-out `RequireSession` sees the status change and sends the user to `/login?next=…`
     while the sign-out control sends them to `/login`; either way they land on Sign in.
   - The loader and "Can't reach Relay" come from `SessionGate` in `src/app/providers`, which never

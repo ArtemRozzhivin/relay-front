@@ -17,8 +17,7 @@ here.
 
 The templates below use `X` or a made-up entity (`order`, `project`) on purpose:
 they show a shape, not Relay's names. Relay's real names (routes, error codes,
-copy, types) are frozen in `src/shared/**` and the entity slices; read them
-there.
+copy, types) live in `src/shared/**` and the entity slices; read them there.
 
 ---
 
@@ -508,8 +507,7 @@ Server data lives in the RTK Query cache; a Redux slice holds only client state
   `shared/api/realtime/socket-status.slice.ts`. Don't use
   `npx plop redux-slice`: it writes the slice into `features/` and edits
   `src/app/store/root-reducer.ts`, which is frozen.
-- Register the reducer in `src/app/store/root-reducer.ts` (frozen after G1: a
-  CCR, applied by the lead).
+- Register the reducer in `src/app/store/root-reducer.ts` by hand.
 - Export selectors beside the slice, typed on the slice's own key —
   `(state: { session: SessionState }) => state.session.viewer` — so they need
   no `RootState`, which lives in `app`.
@@ -1217,8 +1215,7 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 
 ### Adding a shadcn primitive
 
-`src/shared/ui/**` is frozen after G1, so a new primitive is a CCR the lead
-applies. The steps, one primitive at a time:
+One primitive at a time:
 
 1. `npx plop shared-ui <name>` — the folder, its barrel and the `@/shared/ui`
    export.
@@ -1250,7 +1247,7 @@ every test follows:
 - Mock the network with MSW at the network boundary, per test, with
   `server.use(...)` and the envelope helpers in `src/shared/api/msw`. Never mock
   `fetch` or the RTK Query client. `src/shared/api/msw/handlers.ts` holds only
-  shared defaults and is frozen.
+  shared defaults.
 - Use a real store (`renderWithProviders`, `renderHookWithProviders` from
   `@/__tests__/test-utils`), never a mocked one.
 
