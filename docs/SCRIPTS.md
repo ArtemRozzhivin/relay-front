@@ -181,25 +181,27 @@ format:check → lint → lint:fsd (Steiger) → type-check → test → build
 ### Skip Hooks (Use Carefully!)
 
 ```bash
-git commit --no-verify -m "WIP: work in progress"
+git commit --no-verify -m "chore: work in progress"
 git push --no-verify
 ```
 
-**⚠️ Warning:** Only skip hooks when necessary (e.g., WIP commits, hotfixes)
+**⚠️ Warning:** Only skip hooks when necessary (e.g., WIP commits, hotfixes). Skipping them only
+moves the failure to the pull request: CI runs `npm run verify` and commitlint over every commit
+the PR adds, so even a skipped commit needs a Conventional Commits message.
 
 ---
 
 ## Quick Reference Table
 
-| Command              | When to Use                | Duration |
-| -------------------- | -------------------------- | -------- |
-| `npm run format`     | Before commit, anytime     | ~2-5s    |
-| `npm run lint:fix`   | Before commit              | ~3-5s    |
-| `npm run type-check` | Before push                | ~10-20s  |
-| `npm run test`       | Before push, after changes | ~5-15s   |
-| `npm run build`      | Before push (hook), CI     | ~30-60s  |
-| `npm run verify`     | Before push (hook), CI     | ~3-6min  |
-| `npm run e2e`        | Against the running API    | ~2min    |
+| Command              | When to Use                                                 | Duration |
+| -------------------- | ----------------------------------------------------------- | -------- |
+| `npm run format`     | Before commit, anytime                                      | ~2-5s    |
+| `npm run lint:fix`   | Before commit                                               | ~3-5s    |
+| `npm run type-check` | Before push                                                 | ~10-20s  |
+| `npm run test`       | Before push, after changes                                  | ~5-15s   |
+| `npm run build`      | Before push (hook), CI                                      | ~30-60s  |
+| `npm run verify`     | Before push (hook), CI                                      | ~3-6min  |
+| `npm run e2e`        | Against the running API; CI runs it on every PR (`e2e.yml`) | ~2min    |
 
 ---
 
