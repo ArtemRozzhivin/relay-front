@@ -15,7 +15,8 @@ export function PlaygroundPage(): JSX.Element {
 					<Text variant="secondary">
 						Start test jobs to see how Relay runs work: retries, progress,
 						cancelling, and requests that take effect exactly once. Relay
-						accepts up to 60 new jobs a minute from your account.
+						accepts up to 60 job requests a minute from your account, resends
+						and refused ones included.
 					</Text>
 				</div>
 				<section

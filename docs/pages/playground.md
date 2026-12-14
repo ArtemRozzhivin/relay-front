@@ -34,9 +34,11 @@ found." instead. Relay itself must have test jobs on as well, or it refuses both
   ms, 10 steps, 0 and 5) → **Submit mock job**.
 - **Result:** "Job submitted." under the form, with the job's status (Waiting, Running, Retrying,
   Done, Failed…) and its progress, both following the job live, and **Open the job**.
-- **Next:** **Open the job** to see every attempt and to cancel it; or submit another.
-- **Blocked when:** a value is out of range (the field says so and nothing is sent); too many jobs
-  were started in the last minute (the wait shows and counts down).
+- **Next:** **Open the job** to see how many attempts it has had and its latest error, and to
+  cancel it; or submit another.
+- **Blocked when:** a value is out of range (the field says so and nothing is sent); more than 60
+  job requests in a minute from this account (the wait shows and counts down). Every `POST /jobs`
+  counts: submits and resends here, refused ones, and imports started elsewhere, in any tab.
 
 ### Start a charge
 
@@ -61,7 +63,8 @@ found." instead. Relay itself must have test jobs on as well, or it refuses both
 - **Result:** Relay answers with the same job instead of a new one: "Relay already had this
   request; here is the same job." is highlighted, and **Open the job** still leads to that job.
 - **Next:** —
-- **Blocked when:** another request from this card is on its way; the wait after too many jobs.
+- **Blocked when:** another request from this card is on its way; the wait after too many job
+  requests.
 
 ### Try again after no answer
 
@@ -78,12 +81,13 @@ found." instead. Relay itself must have test jobs on as well, or it refuses both
 ## What's on the page
 
 The title "Playground", with "Start test jobs to see how Relay runs work: retries, progress,
-cancelling, and requests that take effect exactly once. Relay accepts up to 60 new jobs a minute
-from your account." Below it, a note: **Test jobs share the queue with real work** — "Mock jobs
-and charges wait in the same queue, for the same workers, as imports, image batches and pipeline
-summaries. While a long test job runs it holds a worker, so real work may start later." Then two
-cards side by side (stacked on narrow screens): **Mock job** and **Charge**, each with its form,
-its submit button and, once something was submitted, the result under the form.
+cancelling, and requests that take effect exactly once. Relay accepts up to 60 job requests a
+minute from your account, resends and refused ones included." Below it, a note: **Test jobs share
+the queue with real work** — "Mock jobs and charges wait in the same queue, for the same workers,
+as imports, image batches and pipeline summaries. While a long test job runs it holds a worker, so
+real work may start later." Then two cards side by side (stacked on narrow screens): **Mock job**
+and **Charge**, each with its form, its submit button and, once something was submitted, the
+result under the form.
 
 The browser tab reads "Playground · Relay".
 
@@ -102,21 +106,21 @@ The browser tab reads "Playground · Relay".
 
 ## States & messages
 
-| State                      | When                                                             | What the user sees                                                                                                                                                                                                              |
-| -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Submitting                 | A submit is on its way                                           | The button reads "Submitting…", looks disabled and ignores presses; a second click, or Enter held down, starts nothing. The card's previous result stays, dimmed, until the new job replaces it; if this submit fails, it goes  |
-| Field errors               | A value is out of range                                          | The message under each field; nothing is sent                                                                                                                                                                                   |
-| Field errors from Relay    | Relay refuses a value the form let through                       | Relay's message under the field; one it can't place shows above the button; "Some fields aren't valid." when Relay names no field                                                                                               |
-| Success                    | A job was started                                                | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows every attempt, and lets you cancel it."), **Send the same request again**                                                      |
-| Same job                   | Relay had already received this request                          | "Relay already had this request; here is the same job." highlighted, with that job                                                                                                                                              |
-| Charged exactly once       | A charge ended Done after a retry found the payment already made | "Charged exactly once: a retry found this payment already made, so Relay didn't charge it again." highlighted                                                                                                                   |
-| Too many requests, waiting | Too many jobs were started in the last minute                    | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons and **Send the same request again** look disabled and ignore presses until it ends                                                  |
-| Wait over                  | The countdown ends                                               | The message goes; a screen reader hears "You can try again now." once, for both cards                                                                                                                                           |
-| Too many requests, no wait | Relay refuses without saying how long to wait                    | "Too many requests — try again shortly."; the button stays usable                                                                                                                                                               |
-| No answer                  | The connection failed, or Relay failed on its side               | "Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}"), then "Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one." |
-| Resend failed              | **Send the same request again** got no answer, or was refused    | The plain error above the submit button, without "Relay may have received it anyway…": resending the same request is always safe. The job's result stays                                                                        |
-| Request mix-up             | Relay saw the same request id with other values                  | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
-| Unexpected failure         | Anything else                                                    | "Something went wrong. Reference: {reference}"                                                                                                                                                                                  |
+| State                      | When                                                                                         | What the user sees                                                                                                                                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Submitting                 | A submit is on its way                                                                       | The button reads "Submitting…", looks disabled and ignores presses; a second click, or Enter held down, starts nothing. The card's previous result stays, dimmed, until the new job replaces it; if this submit fails, it goes  |
+| Field errors               | A value is out of range                                                                      | The message under each field; nothing is sent                                                                                                                                                                                   |
+| Field errors from Relay    | Relay refuses a value the form let through                                                   | Relay's message under the field; one it can't place shows above the button; "Some fields aren't valid." when Relay names no field                                                                                               |
+| Success                    | A job was started                                                                            | "Job submitted.", the job's type and live status and progress, **Open the job** ("Its page shows how many attempts it has had and its latest error, and lets you cancel it."), **Send the same request again**                  |
+| Same job                   | Relay had already received this request                                                      | "Relay already had this request; here is the same job." highlighted, with that job                                                                                                                                              |
+| Charged exactly once       | A charge ended Done after a retry found the payment already made                             | "Charged exactly once: a retry found this payment already made, so Relay didn't charge it again." highlighted                                                                                                                   |
+| Too many requests, waiting | More than 60 job requests in a minute, from any tab; resends, refused ones and imports count | "Too many requests — try again in {n} s." in both cards, counting down; both submit buttons and **Send the same request again** look disabled and ignore presses until it ends                                                  |
+| Wait over                  | The countdown ends                                                                           | The message goes; a screen reader hears "You can try again now." once, for both cards                                                                                                                                           |
+| Too many requests, no wait | Relay refuses without saying how long to wait                                                | "Too many requests — try again shortly."; the button stays usable                                                                                                                                                               |
+| No answer                  | The connection failed, or Relay failed on its side                                           | "Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}"), then "Relay may have received it anyway. Submit the same values again: if it did, you'll get that job back, not a second one." |
+| Resend failed              | **Send the same request again** got no answer, or was refused                                | The plain error above the submit button, without "Relay may have received it anyway…": resending the same request is always safe. The job's result stays                                                                        |
+| Request mix-up             | Relay saw the same request id with other values                                              | "Something went wrong. Please try again."; the next submit is a fresh request                                                                                                                                                   |
+| Unexpected failure         | Anything else                                                                                | "Something went wrong. Reference: {reference}"                                                                                                                                                                                  |
 
 Screen readers hear each answer once, politely, from a region the card keeps: "Job submitted." or
 "Relay already had this request; here is the same job.", even when it repeats the last one, and

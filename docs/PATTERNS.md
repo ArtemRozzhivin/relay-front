@@ -846,8 +846,12 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   `useIdempotencyKey()` (`@/shared/lib/hooks`): `get()` returns the same key
   until `reset()`, so a retried submit reuses it. Call `reset()` after success,
   and after `IDEMPOTENCY_KEY_REUSED` (the entity hook shows its copy; the next
-  submit is a new intent). Never make a key per fetch attempt, and never one
-  starting with `pipeline:` ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
+  submit is a new intent). Keep a key only for the request it was sent with:
+  when the values change before a resubmit, `reset()` first (the playground
+  compares the bodies with `isSameRequest`), or one key goes out with two bodies
+  and Relay answers `422 IDEMPOTENCY_KEY_REUSED`. Never make a key per fetch
+  attempt, and never one starting with `pipeline:`
+  ([`docs/relay/api.md` §1](relay/api.md#idempotency-key)).
   After a failure, `isOutcomeUnknown(error)` (`@/shared/api`) says whether the work may have
   started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
   request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a

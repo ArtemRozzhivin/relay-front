@@ -70,7 +70,8 @@ export const SUBMIT_TEST_JOB_COPY = {
 	deduplicated:
 		"Charged exactly once: a retry found this payment already made, so Relay didn't charge it again.",
 	openJob: 'Open the job',
-	openJobHint: 'Its page shows every attempt, and lets you cancel it.',
+	openJobHint:
+		'Its page shows how many attempts it has had and its latest error, and lets you cancel it.',
 	sendAgain: 'Send the same request again',
 	sendingAgain: 'Sending…',
 	sendAgainHint:
