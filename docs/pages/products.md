@@ -169,7 +169,10 @@ A reason shows when the status is hovered or focused in the list, and written ou
   dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
-  filter is `lib/filter-products.ts`, over the loaded rows (M4).
+  filter is `lib/filter-products.ts`, over the loaded rows (M4), run on `useDeferredValue(query)`
+  so the input answers each keystroke before the list. `ProductRow` is memoised: a keystroke, the
+  dialog or a refetch renders again only the rows whose product changed (RTK keeps an unchanged
+  product's object).
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went

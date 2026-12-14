@@ -10,7 +10,7 @@ import { filterLabel, filterMatches, PRODUCTS_COPY } from '../config';
 type ProductsFilterProps = {
 	query: string;
 	loaded: number;
-	shown: number;
+	matches: number | null;
 	onQueryChange: (query: string) => void;
 	className?: string;
 };
@@ -18,13 +18,12 @@ type ProductsFilterProps = {
 export function ProductsFilter({
 	query,
 	loaded,
-	shown,
+	matches,
 	onQueryChange,
 	className,
 }: ProductsFilterProps): JSX.Element {
 	const inputId = useId();
 	const noteId = useId();
-	const isFiltering = query.trim() !== '';
 
 	return (
 		<div className={cn('flex flex-col gap-2', className)}>
@@ -43,7 +42,7 @@ export function ProductsFilter({
 				{PRODUCTS_COPY.filterNote}
 			</Text>
 			<Text role="status" size="sm" variant="secondary">
-				{isFiltering ? filterMatches(shown, loaded) : null}
+				{matches === null ? null : filterMatches(matches, loaded)}
 			</Text>
 		</div>
 	);

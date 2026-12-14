@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useMemo, useState } from 'react';
+import { type JSX, useDeferredValue, useMemo, useState } from 'react';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
@@ -54,12 +54,14 @@ export function ProductsPage(): JSX.Element {
 	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const [query, setQuery] = useState('');
+	const appliedQuery = useDeferredValue(query);
 	const [openId, setOpenId] = useState<string | null>(null);
 
 	const shown = useMemo(
-		() => filterProducts(products, query),
-		[products, query],
+		() => filterProducts(products, appliedQuery),
+		[products, appliedQuery],
 	);
+	const isFiltering = appliedQuery.trim() !== '';
 	const opened = products.find((product) => product.id === openId) ?? null;
 
 	const renderList = (): JSX.Element => {
@@ -90,12 +92,12 @@ export function ProductsPage(): JSX.Element {
 				<ProductsFilter
 					query={query}
 					loaded={products.length}
-					shown={shown.length}
+					matches={isFiltering ? shown.length : null}
 					onQueryChange={setQuery}
 				/>
 				{shown.length === 0 ? (
 					<NoMatchingProducts
-						query={query}
+						query={appliedQuery}
 						onClearFilter={() => setQuery('')}
 					/>
 				) : (
