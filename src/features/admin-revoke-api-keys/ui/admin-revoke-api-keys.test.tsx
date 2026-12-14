@@ -921,3 +921,48 @@ describe('AdminRevokeApiKeys: the phrase', () => {
 		expect(revoke.revokes()).toHaveLength(0);
 	});
 });
+
+// Radix keeps a closing dialog mounted until its exit animation ends, which jsdom never plays.
+function holdDialogExit(): void {
+	const computed = window.getComputedStyle.bind(window);
+	vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+		const styles = computed(element, pseudo);
+		if (element.getAttribute('role') !== 'dialog') return styles;
+		return new Proxy(styles, {
+			get: (target, property) =>
+				property === 'animationName'
+					? `dialog-${element.getAttribute('data-state')}`
+					: Reflect.get(target, property, target),
+		});
+	});
+}
+
+describe('AdminRevokeApiKeys: the phrase on a reopen', () => {
+	it('WHEN the dialog is reopened while the last one still fades out THEN the phrase typed in it is gone', async () => {
+		holdDialogExit();
+		const revoke = answerRevoke(() => ok({ matched: 57, revoked: 0 }));
+		const { user } = renderRevoke(EVERYONE);
+		const first = await openConfirm(user);
+		await user.type(
+			within(first).getByLabelText(`Type “${PHRASE}” to confirm`),
+			PHRASE,
+		);
+		await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+		expect(first).toBeInTheDocument();
+		expect(first).toHaveAttribute('data-state', 'closed');
+
+		await user.click(
+			screen.getByRole('button', {
+				name: "Revoke every account's keys…",
+				hidden: true,
+			}),
+		);
+		await waitFor(() => expect(revoke.dryRuns()).toHaveLength(2));
+		const second = await screen.findByRole('dialog');
+
+		expect(second).toBe(first);
+		expect(
+			within(second).getByLabelText(`Type “${PHRASE}” to confirm`),
+		).toHaveValue('');
+	});
+});

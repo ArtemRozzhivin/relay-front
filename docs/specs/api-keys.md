@@ -363,7 +363,8 @@ revokes every key in the system, the admin's own included. What the API does is 
   the revoke.
 - **Never:** revoke on a count older than 60 s, or on a count followed by a failed revoke, without
   checking again first.
-- **Never:** keep a typed phrase across dialogs: the form unmounts on close.
+- **Never:** keep a typed phrase across dialogs: each opening mounts a new form, so a reopen
+  starts empty even while the last dialog still fades out.
 - **Never:** render the list, the filters or the revoke for a viewer who isn't `ADMIN`, or after the
   API's `403` on the list; never treat the client's role check as the protection.
 - **Never:** request or show the list while the URL email isn't a whole, valid address: it would

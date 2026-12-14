@@ -51,13 +51,17 @@ export function AdminRevokeApiKeys({
 	const { view, waitSeconds, start, confirm, dismiss } = useAdminRevokeApiKeys({
 		target,
 	});
+	const isOpen = view.phase === 'confirming';
 	// Kept after the dialog closes, so its title and body don't change while it fades out.
 	const [shown, setShown] = useState<ConfirmView | null>(null);
 	if (view.phase === 'confirming' && view !== shown) {
 		setShown(view);
 	}
-
-	const isOpen = view.phase === 'confirming';
+	// A reopen during that fade-out reuses the mounted form: a new key per opening empties its phrase.
+	const [opening, setOpening] = useState({ count: 0, isOpen: false });
+	if (opening.isOpen !== isOpen) {
+		setOpening({ count: opening.count + (isOpen ? 1 : 0), isOpen });
+	}
 	const isChecking = view.phase === 'checking';
 	const isWaiting = waitSeconds > 0;
 	const isUnavailable = isChecking || isWaiting;
@@ -100,7 +104,7 @@ export function AdminRevokeApiKeys({
 			>
 				{shown ? (
 					<AdminRevokeApiKeysForm
-						key={shown.key}
+						key={opening.count}
 						target={shown.target}
 						matched={shown.matched}
 						recounted={shown.recounted}
