@@ -261,7 +261,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **JOB-03** · Must · `domain.md` § Why it failed. The error with its meaning: `TERMINAL_FAILURE` "Retrying can't fix it" (`reason==='IMPORT_MOSTLY_INVALID'` → probably the wrong file), `ATTEMPTS_EXHAUSTED` "every attempt failed on something temporary, retry later", `DELIVERY_ABANDONED` "workers kept dying; part may be done". `error.message` is shown as is. A `QUEUED` + `ATTEMPT_FAILED` job shows "Attempt {n} failed: {message}" (`error.attempt` is absent on `DELIVERY_ABANDONED`).
 - **JOB-04** · Must · `domain.md` § Statuses. Timestamps: created, latest start (`startedAt` is the **latest** start), finished. "Took" = `finishedAt − startedAt` of the last attempt only.
 - **JOB-05** · Must · `screens.md` § Job details, `domain.md` § Job types, § Retrying a failed job, `relay/README.md` § Run both locally. AI cost and tokens shown only when not zero, labelled an estimate, with no model name. `modelUsage` survives a retry.
-- **JOB-06** · Must · `domain.md` § Cancelling, `api.md` § `POST /jobs/:id/cancel`. **Cancel**: shown when `status ∈ {QUEUED, RUNNING}`, `!cancelRequested`, `!effectCommitted` (a CHARGE past its effect can't be cancelled, DC12) and `type !== 'pipeline.finalize'`. While `cancelRequested` and not final, show **Stopping…** instead.
+- **JOB-06** · Must · `domain.md` § Cancelling, `api.md` § `POST /jobs/:id/cancel`. **Cancel**: shown when `status ∈ {QUEUED, RUNNING}`, `!cancelRequested`, `!effectCommitted` (a CHARGE past its effect can't be cancelled, DC12) and `type !== 'pipeline.finalize'`. A pipeline's import (`import.csv` with a `pipelineId`) has no Cancel on job details (U13, `docs/specs/job-actions.md`). While `cancelRequested` and not final, show **Stopping…** instead.
   - **API:** `POST /jobs/:id/cancel` → 202 with the job: `CANCELLED` (not started yet, or already cancelled: idempotent), `RUNNING`+`cancelRequested` (stops at the next safe point), or `QUEUED`+`cancelRequested` (a `CHARGE` whose effect is committed: it ends `SUCCEEDED`). Use the returned job.
   - **Edge:** types without a safe point (a running `ai.enrich`, `CHARGE`, a one-step `MOCK`) show Stopping…, then Done.
 - **JOB-07** · Must · `api.md` § `POST /jobs/:id/cancel`, `domain.md` § What to tell the user. Cancel errors: `409 JOB_ALREADY_FINISHED` → "This job has already finished." + refetch; `409 JOB_NOT_CANCELLABLE` → "This step can't be cancelled."; `404 JOB_NOT_FOUND` → the not-found state.
@@ -330,7 +330,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **FAIL-05** · Must · `screens.md` § Failed jobs, `api.md` § `POST /jobs/:id/retry`. **Retry** per row (`POST /jobs/:id/retry`), with the JOB-10 error handling.
 - **FAIL-06** · Optional · `api.md` § `POST /jobs/retry`, `domain.md` § Retrying a failed job. **Start over** per row for `import.csv` (there's no bulk start over).
 - **FAIL-07** · Must · `screens.md` § Failed jobs, `domain.md` § Retrying a failed job, `api.md` § `POST /jobs/retry`. **Retry all**, with the current filters:
-  1. On the Retry all click, before the dry run, fix `deadLetteredTo` at the earlier of the filter's own end and 10 s before now (`docs/specs/dead-letter-redrive.md` → Decisions).
+  1. On the Retry all click, before the dry run, fix `deadLetteredTo` at the earlier of the filter's own end and 10 s before now (`docs/specs/dead-letter-redrive.md` § Decisions).
   2. Dry run with that filter, and show "Retry {remaining} failed jobs?".
   3. Loop `POST /jobs/retry` with the same filters, the same fixed `deadLetteredTo` included, while `remaining > 0` **and** the last call's `redriven > 0`.
 - **FAIL-08** · Must · `domain.md` § Retrying a failed job, `api.md` § `POST /jobs/retry`. `redriven: 0` with `remaining > 0` means the caps are full: stop and say "{remaining} more can be retried once running jobs finish." (no 429 here).
@@ -341,7 +341,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **FAIL-13** · Must (derived) · `domain.md` § Why it failed. Row content: type, the reason in plain words + `error.message`, attempts, when it failed (relative `finishedAt`), a pipeline link if any, and a link to job details.
 - **FAIL-14** · Must (derived). Empty state when there are no failed jobs, per tab and overall.
 - **FAIL-15** · Must (derived) · `domain.md` § Retrying a failed job. While the bulk loop runs: progress ("Retried {n} so far"), controls disabled, and a final result message.
-- **FAIL-16** · Must (derived) · `api.md` § `POST /jobs/retry`, `docs/specs/dead-letter-redrive.md` → Decisions. If the user's filter already has a `deadLetteredTo`, the fixed one is the earlier of that and 10 s before the Retry all click.
+- **FAIL-16** · Must (derived) · `api.md` § `POST /jobs/retry`, `docs/specs/dead-letter-redrive.md` § Decisions. If the user's filter already has a `deadLetteredTo`, the fixed one is the earlier of that and 10 s before the Retry all click.
 - **FAIL-17** · Must · `api.md` § `POST /jobs/retry`, `domain.md` § Per-account limits. A bulk re-drive always **resumes**. Retried pipeline batches count against their caps.
 
 ## PROD: products `/products` (build step 5)
