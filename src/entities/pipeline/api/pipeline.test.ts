@@ -25,6 +25,7 @@ import {
 	startedPipeline,
 	uploadSlip,
 } from '@/__tests__/fixtures';
+import { inSequence } from '@/__tests__/sequence';
 
 import type { Pipeline } from '../model/pipeline';
 import { pipelineApi } from './pipeline';
@@ -82,9 +83,10 @@ function answerReads(
 	whileOut: () => void = () => {},
 ): string[] {
 	const reads: string[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(id)}`, () => {
-			const answer = answers[Math.min(reads.length, answers.length - 1)];
+			const answer = next();
 			reads.push(id);
 			whileOut();
 			return answer === MISSING

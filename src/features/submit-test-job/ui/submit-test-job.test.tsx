@@ -17,13 +17,12 @@ import { isUuid } from '@/shared/lib';
 
 import { deferred } from '@/__tests__/async';
 import { jobUpdatedEvent, submittedJob } from '@/__tests__/fixtures';
+import { type Answer, inSequence } from '@/__tests__/sequence';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { SubmitTestJob } from './submit-test-job';
 
 type Sent = { key: string | null; body: unknown };
-
-type Answer = () => Response | Promise<Response>;
 
 const DEFAULT_MOCK_BODY = {
 	type: 'MOCK',
@@ -43,13 +42,14 @@ afterEach(() => {
 
 function answerSubmits(...answers: Answer[]): Sent[] {
 	const sent: Sent[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async ({ request }) => {
 			sent.push({
 				key: request.headers.get('Idempotency-Key'),
 				body: await request.json(),
 			});
-			return answers[Math.min(sent.length, answers.length) - 1]();
+			return next()();
 		}),
 	);
 	return sent;

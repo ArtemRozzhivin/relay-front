@@ -142,6 +142,8 @@ Every dashboard page sits in the same frame:
   server was reachable again): "We couldn't finish signing you out on this device. Reconnect and
   sign out again.", or the warning about the other devices. It shows once: if Sign in already
   showed it, it doesn't show here, and the next visit doesn't show it again.
+- **Page area** — every page leaves the same space above its title and below its end, and its
+  title is the same size.
 
 ## Fields, filters & statuses
 

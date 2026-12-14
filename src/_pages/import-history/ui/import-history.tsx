@@ -6,15 +6,13 @@ import { type GetJobsFilters, useJobs } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
 import {
-	Container,
 	ErrorState,
-	H1,
 	LoadMoreButton,
+	PageShell,
 	Table,
 	TableBody,
 	TableColumnsHeader,
 	TableSkeleton,
-	Text,
 } from '@/shared/ui';
 
 import {
@@ -95,14 +93,12 @@ function ImportList(): JSX.Element {
 
 export function ImportHistoryPage(): JSX.Element {
 	return (
-		<main className="py-16">
-			<Container className="flex flex-col gap-6">
-				<div className="flex flex-col gap-2">
-					<H1>{IMPORT_HISTORY_COPY.title}</H1>
-					<Text variant="secondary">{IMPORT_HISTORY_COPY.intro}</Text>
-				</div>
-				<ImportList />
-			</Container>
-		</main>
+		<PageShell
+			title={IMPORT_HISTORY_COPY.title}
+			description={IMPORT_HISTORY_COPY.intro}
+			className="gap-6"
+		>
+			<ImportList />
+		</PageShell>
 	);
 }

@@ -31,6 +31,7 @@ import {
 	type FakeTokenClaims,
 	viewer,
 } from '@/__tests__/fixtures';
+import { type Answer, inSequence } from '@/__tests__/sequence';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { resetStartupRefreshForTests } from './session/startup-refresh';
@@ -40,8 +41,6 @@ const REFRESH_URL = `${sessionUrl}${SESSION_ROUTES.REFRESH}`;
 const LIFETIME_MS = 900_000;
 const PROACTIVE_DELAY_MS = LIFETIME_MS - PROACTIVE_REFRESH_LEAD_MS;
 const TWENTY_MINUTES_MS = 20 * 60_000;
-
-type Answer = () => Response | Promise<Response>;
 
 const probeApi = api.injectEndpoints({
 	endpoints: (build) => ({
@@ -53,10 +52,11 @@ const probeApi = api.injectEndpoints({
 
 function answerRefreshes(...answers: Answer[]): number[] {
 	const requestedAt: number[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.post(REFRESH_URL, () => {
 			requestedAt.push(Date.now());
-			return answers[Math.min(requestedAt.length, answers.length) - 1]();
+			return next()();
 		}),
 	);
 	return requestedAt;
