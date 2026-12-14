@@ -2,6 +2,8 @@ import type { JSX, ReactNode } from 'react';
 
 import {
 	EnrichmentStatus,
+	hasFailedImageOrCategory,
+	hasPendingImageOrCategory,
 	ImageStatus,
 	PriceLabel,
 	type Product,
@@ -112,10 +114,8 @@ export function ProductDetailsModal({
 					</dl>
 				</div>
 				<StatusExplainer
-					failed={image?.status === 'FAILED' || enrichment.status === 'FAILED'}
-					pending={
-						image?.status === 'PENDING' || enrichment.status === 'PENDING'
-					}
+					failed={hasFailedImageOrCategory(product)}
+					pending={hasPendingImageOrCategory(product)}
 				/>
 			</div>
 		</Modal>

@@ -6,7 +6,8 @@ import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
 import {
 	type GetProductsArgs,
-	type Product,
+	hasFailedImageOrCategory,
+	hasPendingImageOrCategory,
 	useProducts,
 } from '@/entities/product';
 
@@ -33,12 +34,6 @@ import { ProductsTable } from './products-table';
 import { StatusExplainer } from './status-explainer';
 
 const PRODUCTS_QUERY: GetProductsArgs = { limit: PRODUCTS_PAGE_SIZE };
-
-const isFailed = ({ image, enrichment }: Product): boolean =>
-	image?.status === 'FAILED' || enrichment.status === 'FAILED';
-
-const isPending = ({ image, enrichment }: Product): boolean =>
-	image?.status === 'PENDING' || enrichment.status === 'PENDING';
 
 export function ProductsPage(): JSX.Element {
 	const {
@@ -136,8 +131,8 @@ export function ProductsPage(): JSX.Element {
 				{renderList()}
 				{/* Live data shows and hides it: above the list, it would move the rows under the pointer. */}
 				<StatusExplainer
-					failed={products.some(isFailed)}
-					pending={products.some(isPending)}
+					failed={products.some(hasFailedImageOrCategory)}
+					pending={products.some(hasPendingImageOrCategory)}
 				/>
 			</Container>
 			{opened === null ? null : (
