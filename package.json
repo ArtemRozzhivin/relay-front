@@ -8,20 +8,23 @@
 		"./src/shared/config/env.ts",
 		"./src/__tests__/setup.ts"
 	],
+	"engines": {
+		"node": ">=24"
+	},
 	"scripts": {
-		"dev": "next dev -p 3001",
-		"dev:https": "next dev --experimental-https -p 3001",
+		"dev": "next dev -H 127.0.0.1 -p 3001",
+		"dev:https": "next dev --experimental-https -H 127.0.0.1 -p 3001",
 		"build": "next build",
 		"analyze": "next experimental-analyze",
-		"start": "next start -p 3001",
+		"start": "next start -H 127.0.0.1 -p 3001",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"lint:fsd": "steiger ./src",
-		"format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,scss,md,yml,yaml}\"",
-		"format:all": "prettier --write .",
-		"format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,css,scss,md,yml,yaml}\"",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
 		"format:staged": "lint-staged",
 		"type-check": "tsc --noEmit",
+		"verify": "npm run format:check && npm run lint && npm run lint:fsd && npm run type-check && npm run test && npm run build",
 		"test": "vitest run",
 		"test:watch": "vitest watch",
 		"test:ui": "vitest --ui",
@@ -35,8 +38,7 @@
 		"reinstall": "npm run clean:all && npm install",
 		"plop": "plop",
 		"g": "plop",
-		"prepare": "husky",
-		"prepare-hooks": "bash setup-hooks.sh"
+		"prepare": "husky"
 	},
 	"dependencies": {
 		"@hookform/resolvers": "^5.2.2",
@@ -64,8 +66,8 @@
 		"@axe-core/playwright": "^4.14.1",
 		"@commitlint/cli": "^21.2.1",
 		"@commitlint/config-conventional": "^21.2.0",
-		"@eslint/json": "^0.13.1",
 		"@feature-sliced/steiger-plugin": "^0.7.0",
+		"@next/env": "16.3.0",
 		"@next/eslint-plugin-next": "16.3.0",
 		"@playwright/test": "^1.65.2",
 		"@svgr/webpack": "^8.1.0",
@@ -73,7 +75,7 @@
 		"@testing-library/jest-dom": "^6.6.3",
 		"@testing-library/react": "^16.1.0",
 		"@testing-library/user-event": "^14.6.1",
-		"@types/node": "^20.17.12",
+		"@types/node": "^24.19.5",
 		"@types/react": "^19",
 		"@types/react-dom": "^19",
 		"@vitejs/plugin-react": "^4.3.4",
@@ -85,7 +87,6 @@
 		"eslint-config-next": "16.3.0",
 		"eslint-config-prettier": "^9.1.0",
 		"eslint-plugin-boundaries": "^7.2.0",
-		"eslint-plugin-prettier": "^5.2.1",
 		"eslint-plugin-simple-import-sort": "^12.1.1",
 		"eslint-plugin-unused-imports": "^4.1.4",
 		"husky": "^9.1.7",
@@ -98,20 +99,16 @@
 		"shadcn": "^4.2.0",
 		"steiger": "^0.6.0",
 		"tailwindcss": "^4.1.11",
-		"ts-node": "^10.9.2",
 		"typescript": "^5",
 		"typescript-eslint": "^8.46.0",
 		"vite-tsconfig-paths": "^5.1.4",
 		"vitest": "^3.1.4"
 	},
 	"lint-staged": {
-		"*.{js,jsx,ts,tsx}": [
-			"eslint --fix",
+		"*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
+			"eslint --fix --no-warn-ignored",
 			"prettier --write"
 		],
-		"*.{json,md,yml,yaml}": [
-			"prettier --write",
-			"eslint --fix"
-		]
+		"*.{json,md,yml,yaml,css,scss}": "prettier --write"
 	}
 }

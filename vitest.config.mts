@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
-import { configDefaults, defineConfig } from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
+import { defineConfig } from 'vitest/config';
 
 // Not jsdom's default 3000, the API's origin: a relative /api/session/* call must reach the app.
 const TEST_APP_URL = 'http://localhost:3001';
@@ -17,7 +17,7 @@ export default defineConfig({
 		},
 		environmentOptions: { jsdom: { url: TEST_APP_URL } },
 		setupFiles: './src/__tests__/setup.ts',
-		exclude: [...configDefaults.exclude, '.claude/worktrees/**', 'e2e/**'],
+		include: ['{src,app}/**/*.{test,spec}.{ts,tsx}'],
 		coverage: {
 			provider: 'v8',
 			reporter: ['text', 'html'],

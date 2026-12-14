@@ -1,6 +1,10 @@
 import type { JSX } from 'react';
+import type { Metadata } from 'next';
 
 import { {{pascalCase name}}Page } from '@/_pages/{{kebabCase name}}';
+
+// TODO(generated): add the route to ROUTING_PATH and its name to PAGE_TITLES (@/shared/config), and take the title from PAGE_TITLES: app/page-titles.test.ts fails until then.
+export const metadata: Metadata = { title: '{{sentenceCase name}}' };
 {{#if param}}
 
 // TODO(generated): move this file to its route, e.g. app/(dashboard)/…/[{{param}}]/page.tsx.

@@ -26,11 +26,11 @@ The dashboard has no mock backend: it needs the API and its worker running. Firs
    npm run dev                 # http://localhost:3001
    ```
 
-- **Port 3001.** The API holds 3000, so `dev`, `dev:https` and `start` all pass `-p 3001`.
+- **Port 3001.** The API holds 3000, so `dev`, `dev:https` and `start` all pass `-p 3001`, and `-H 127.0.0.1` so only this machine reaches them (`docs/SCRIPTS.md` → Development).
 - **`.env.local`** must set `NEXT_PUBLIC_API_URL` to the API's absolute URL. `src/shared/config/env.ts` validates it when Next loads its config, so `npm run dev` and `npm run build` stop without it. It must be an origin, with no path, query or fragment (a trailing slash is fine), since socket.io would read a path as its namespace. A production build also stops on an `http://` URL unless its host is `localhost` or `127.0.0.1`. `NEXT_PUBLIC_` values are built into the bundle: set it before `npm run build`.
 - **Test job types** (`NEXT_PUBLIC_TEST_JOB_TYPES`, off by default). `true` shows the Playground and offers Mock job and Charge in the Jobs and Failed jobs filters; it needs `TEST_JOB_TYPES=true` in `../relay-api/.env` too, or the API refuses those types. Turn it on for local runs and demos, never in production. Like `NEXT_PUBLIC_API_URL`, it is built into the bundle.
 - **CORS.** The API must allow this origin: `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`, then restart the API. Without it every request fails as a network error. CSV uploads also need the S3 bucket's CORS rule ([`docs/relay/README.md`](docs/relay/README.md#run-both-locally)).
-- **Node 24**, the version the API and CI use.
+- **Node 24**, the version the API and CI use: `.nvmrc` names it (`nvm use`), and `engines` in `package.json`.
 
 ## End-to-end tests
 
@@ -43,9 +43,10 @@ import journey) runs in Chromium only. Why Playwright:
 [ADR 0006](docs/adr/0006-playwright-for-e2e.md).
 
 1. **The stack**, as in [Run it beside the API](#run-it-beside-the-api): Postgres and Redis, the
-   API, the worker, and the dashboard on 3001 (`npm run dev`; a server already listening there is
-   reused), started with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local`: with the Playground
-   off, its journeys fail unless you run with `E2E_TEST_JOB_TYPES=0`.
+   API, the worker, and the dashboard with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local`.
+   Restart `npm run dev` after changing a `NEXT_PUBLIC_` value: these are built into the code it
+   serves. Playwright reuses a dashboard already listening on 3001; with none, it starts
+   `npm run dev` itself.
 2. **The API with `RATE_LIMITS=false`** in `../relay-api/.env`, then restart the API. The suite
    registers and signs in an account per test, and the API counts registrations (5 an hour),
    sign-ins (10 a minute) and refreshes (60 a minute) per address: every test comes from yours,
@@ -66,16 +67,18 @@ import journey) runs in Chromium only. Why Playwright:
    npm run e2e:report                           # open the last HTML report
    ```
 
-The optional switches are read from the shell, not from `.env.local` (`.env.example` lists them):
+Playwright reads `.env.local` (and the other `.env*` files) the way Next does, so the suite sets up
+data through the API that `NEXT_PUBLIC_API_URL` names, and runs the Playground journeys and its
+axe audit only when `NEXT_PUBLIC_TEST_JOB_TYPES` is `true`; off, it skips them. The optional
+switches go in `.env.local` or the shell, which wins (`.env.example` lists them):
 
-| Variable                                 | Default                 | What it does                                                                                                                                                                                    |
-| ---------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. With `CI` set, Playwright starts it with `npm run start` (after `npm run build`)                                                                                                 |
-| `E2E_API_URL`                            | `http://localhost:3000` | The API the tests set up data through: the one the app's `NEXT_PUBLIC_API_URL` names                                                                                                            |
-| `E2E_WEBKIT_BASE_URL`                    | `E2E_BASE_URL`          | Another address for the WebKit project, where Playwright starts a dev server: WebKit drops a production build's `Secure` refresh cookie on `http://localhost` (CI sets `http://localhost:3002`) |
-| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                                                                        |
-| `E2E_TEST_JOB_TYPES`                     | on                      | `0` skips the Playground journeys and its axe audit, for an app built without the Playground (the API still needs `MOCK` jobs for setup)                                                        |
-| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                                                                                |
+| Variable                                 | Default                 | What it does                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `E2E_BASE_URL`                           | `http://localhost:3001` | The dashboard. A server already listening there is reused; otherwise Playwright starts `npm run dev` (on 3001). With `CI` set it always starts its own: `npm run start`, which serves the last `npm run build`                                                                                                           |
+| `E2E_WEBKIT_BASE_URL`                    | `E2E_BASE_URL`          | Another address for the WebKit project, where Playwright starts a dev server: WebKit drops a production build's `Secure` refresh cookie on `http://localhost`. CI sets `http://localhost:3002`; leave it unset locally, where the dashboard is a dev server already and a second `next dev` can't run in the same folder |
+| `E2E_RUN_IMPORT`                         | off                     | `1` runs `e2e/import.spec.ts`: it uploads to the API's S3 bucket and spends upload slips                                                                                                                                                                                                                                 |
+| `E2E_ALLOW_REMOTE_API`                   | off                     | `1` lets the suite run against an API that isn't on localhost; off, a remote `NEXT_PUBLIC_API_URL` stops the run before it registers accounts or starts jobs there                                                                                                                                                       |
+| `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | unset                   | An ADMIN account (promoted by SQL, `../relay-api/README.md`); without both, the admin part skips                                                                                                                                                                                                                         |
 
 **Reading the result.** The terminal lists each test per project. A failed test keeps its trace and
 screenshot under `test-results/`; `npm run e2e:report` opens the HTML report, where each test shows
@@ -105,8 +108,14 @@ it with `npx playwright show-report <unzipped folder>/playwright-report`, or a t
 worker's and the setup steps' logs. A test that passes on its retry is marked flaky in the report.
 
 The same stack boots on a Linux machine (or Docker Desktop with host networking turned on) with
-`e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`; the script's header lists the ports it can
-move to beside a running dev stack.
+`e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`. To run it beside a dev stack that holds the
+same ports, move them with the variables the header of `e2e/stack/stack.sh` lists; a moved API
+also needs the dashboard's `NEXT_PUBLIC_API_URL` pointed at it, and the suite follows that value.
+Postgres, Redis and the S3 store listen on `E2E_BIND_HOST` (127.0.0.1), but the API listens on every
+interface (relay-api has no host setting) with the stack's public JWT secrets: don't run it on an
+untrusted network. On Docker Desktop, if the stack doesn't answer from the Mac, set
+`E2E_BIND_HOST=0.0.0.0`, on a trusted network only: Docker Desktop may forward those ports to your
+network, and Redis has no password. On a Linux host keep the default.
 
 ## Stack
 
@@ -115,7 +124,7 @@ move to beside a running dev stack.
 - **Redux Toolkit + RTK Query**: one shared `api` instance that entities extend; **socket.io-client** for live job updates
 - **react-hook-form + zod** forms, **Tailwind v4** (CSS-first tokens) + **shadcn/Radix** UI kit in `src/shared/ui`, **Geist** font via `next/font`
 - **Typed env** (`@t3-oss/env-nextjs`), **conventional commits** (commitlint), **Husky** hooks, **Vitest** + Testing Library + **MSW**, **Playwright** e2e (Chromium, Firefox, WebKit) with **axe**
-- **Generators** (`npm run g`) for FSD slices, RTK Query endpoints, Redux slices, hooks and tests, with public-API barrels wired up
+- **Generators** (`npm run g`) for FSD slices, RTK Query endpoints, shared hooks, `@x` APIs and tests, with public-API barrels wired up
 
 ## Project structure
 
@@ -154,17 +163,16 @@ Segments inside a slice are `ui` / `api` / `model` / `lib` / `config`. See `docs
 
 ```bash
 npm run g                                  # interactive picker
-npx plop endpoint user get-users query      # or pass args to skip the prompts
+npx plop endpoint <entity> <new-endpoint> query # or pass args to skip the prompts
 ```
 
-| Generator                                              | What it does                                                         |
-| ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `entity` / `feature` / `widget` / `page` / `shared-ui` | New slice with canonical segments and a public-API `index.ts`        |
-| `hook`                                                 | A shared client hook in `shared/lib/hooks`                           |
-| `x`                                                    | An entity `@x` cross-import API                                      |
-| `endpoint`                                             | An RTK Query endpoint **and** its consumer hook in an entity         |
-| `redux-slice`                                          | Not used here: Redux slices are written by hand (`docs/PATTERNS.md`) |
-| `test`                                                 | A colocated component test using `renderWithProviders`               |
+| Generator                                              | What it does                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `entity` / `feature` / `widget` / `page` / `shared-ui` | New slice with canonical segments and a public-API `index.ts`                                |
+| `hook`                                                 | A shared client hook in `shared/lib/hooks`                                                   |
+| `x`                                                    | An entity `@x` cross-import API                                                              |
+| `endpoint`                                             | An RTK Query endpoint **and** its consumer hook in an entity                                 |
+| `test`                                                 | A colocated test: a component under jsdom (`renderWithProviders`), or server code under node |
 
 Generated slices pass the boundary linters out of the box. The full argument list for each generator is in `.claude/skills/fsd/SKILL.md`.
 
@@ -178,6 +186,7 @@ Generated slices pass the boundary linters out of the box. The full argument lis
 | `npm run lint` / `lint:fix`             | ESLint (incl. FSD import boundaries)                                  |
 | `npm run lint:fsd`                      | Steiger (FSD architecture linter)                                     |
 | `npm run type-check`                    | `tsc --noEmit`                                                        |
+| `npm run verify`                        | The gate: format check, lint, lint:fsd, type-check, test, build       |
 | `npm run format` / `format:check`       | Prettier                                                              |
 | `npm run test` / `test:watch`           | Vitest                                                                |
 | `npm run contract:update`               | Refresh the OpenAPI snapshot the unit tests check MSW answers against |
@@ -189,13 +198,13 @@ Every script is explained in `docs/SCRIPTS.md`.
 
 - **ESLint `boundaries`** — downward-only imports + public-API-only entry points (covers every layer incl. `_pages`).
 - **Steiger** — FSD-specific structural checks (`app`, `widgets`, `features`, `entities`, `shared`).
-- **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (format + lint + steiger + type-check + test + build).
-- **CI** — `.github/workflows/ci.yml` runs type-check, lint, lint:fsd, test, format:check and build on Node 24, for every pull request and every push to `main`. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
+- **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (`npm run verify`: format + lint + steiger + type-check + test + build).
+- **CI** — `.github/workflows/ci.yml` runs `npm run verify` on Node 24, for every pull request and every push to `main`, and commitlint over each pull request's commits. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
 - **Editor** — in VS Code / Cursor, accept the recommended extensions (Prettier, ESLint, Tailwind CSS IntelliSense) for format-on-save; `.editorconfig` covers other editors.
 
 ## Docker: don't rely on it yet
 
-Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template: the image copies `.env` into itself, and nothing here is tested against them. Run the dashboard with `npm run dev` as above until hosting is decided.
+Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template, and nothing here builds or tests them. The image installs with `npm ci` on Node 24 (pinned by digest) and runs as the `node` user; `.env*` stays out of it, so compose passes the `NEXT_PUBLIC_*` values from `.env` as build arguments, and publishes port 3001 on 127.0.0.1 only. Run the dashboard with `npm run dev` as above until hosting is decided.
 
 ## Documentation
 
@@ -215,6 +224,6 @@ The repo ships Claude Code configuration so the AI follows the same rules you do
 - **Agents** (`.claude/agents/`) — `test-writer` writes Vitest/RTL unit tests and Playwright e2e journeys.
 - **Skills** (`.claude/skills/`) — `fsd` (this repo's layers/segments/generators + two-layer RTK Query pattern).
 - **Commands** (`.claude/commands/`) — `/worktree-new` and `/worktree-remove` create/remove a git worktree as a sibling folder.
-- **Settings** (`.claude/settings.json`) — shared permissions plus a `PostToolUse` hook that runs Prettier on every file Claude writes, so formatting never blocks a commit. Per-developer overrides live in the gitignored `.claude/settings.local.json`.
+- **Settings** (`.claude/settings.json`) — shared permissions (Claude writes Markdown under `docs/` without asking, nothing else) plus a `PostToolUse` hook, `.claude/hooks/format-file.mjs`, that runs the project's Prettier with the root `.prettierrc` on every file Claude writes inside the project, without a shell, so formatting never blocks a commit. Per-developer overrides live in the gitignored `.claude/settings.local.json`.
 
 `CLAUDE.md` at the repo root is the always-loaded rule summary: it points into `docs/` and the `fsd` skill, and has Claude keep `docs/pages` and `docs/specs` current as it changes code.

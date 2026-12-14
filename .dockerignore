@@ -1,4 +1,14 @@
 node_modules
 .next
 .git
-.env.local
+**/.env*
+!.env.example
+certificates
+*.pem
+coverage
+playwright-report
+test-results
+blob-report
+.claude/settings.local.json
+.claude/worktrees
+*.worktrees

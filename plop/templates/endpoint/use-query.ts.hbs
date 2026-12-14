@@ -18,7 +18,7 @@ export function use{{pascalCase name}}(): Use{{pascalCase name}}Return {
 
 	return {
 		// currentData, not data: when the argument changes, the previous result must not show as this one's.
-		data: currentData, // transformResponse already unwrapped `.data`
+		data: currentData,
 		isLoading: currentData === undefined && isFetching,
 		error: error ? getRelayError(error) : null,
 		refetch: () => {

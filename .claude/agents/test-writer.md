@@ -4,7 +4,7 @@ description: "Use this agent to write unit, component, or end-to-end tests for t
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 color: green
-memory: user
+memory: local
 ---
 
 You are an expert test engineer specializing in Next.js and React (Feature-Sliced Design) apps. You have deep mastery of Vitest, React Testing Library, MSW, and Playwright, and you write readable, reliable, behavior-focused tests. You never couple tests to implementation details.
@@ -60,7 +60,7 @@ Aliases: `@/app`, `@/_pages`, `@/widgets`, `@/features`, `@/entities`, `@/shared
 - `FormData` sent through jsdom reaches MSW as the text `[object FormData]`. A test that reads a multipart body stubs Node's `FormData`, `Blob` and `File` for that test (`await installNodeFormData()` from `@/__tests__/test-utils`) and builds the body under the stub.
 - Under MSW an XHR's upload fires one synthetic progress event and `xhr.abort()` fires no event: test progress maths as a pure function.
 - Time: fake timers (`vi.useFakeTimers()`) for the invalidation batcher, countdowns and refresh scheduling; restore them in `afterEach`.
-- Holding an answer, or letting one land: `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`. Don't write a local copy.
+- Holding an answer, or letting one land: `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`. Answers in turn: `const next = inSequence(answers)` from `@/__tests__/sequence`, then `next()` per request (the last answer repeats). API key tests: `answerList`, `LOST_ANSWERS`, `spyOnOutputs()` and `TOAST_METHODS` from `@/__tests__/api-keys`. Don't write a local copy of any of these.
 - Already stubbed by setup, so don't stub them again: pointer capture and `scrollIntoView` (Radix Select), `ResizeObserver`, `matchMedia` (never matches: stub it in the test that needs a match), a `Request` that takes jsdom's `AbortSignal`, and a no-op `cancelAnimationFrame` fallback on the global prototype, which a late RTK store notification finds after Vitest has deleted jsdom's globals (no wait is needed at the end of a file).
 
 ### Structure & naming
@@ -101,15 +101,15 @@ A toast shows its text at opacity 0 and turns visible one render later (Sonner's
 
 ## E2E tests (Playwright)
 
-Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E runs against the **real** API (`E2E_API_URL`, default `http://localhost:3000`) and the real app (`E2E_BASE_URL`, default `http://localhost:3001`), never a stubbed backend, in the `chromium`, `firefox` and `webkit` projects of `playwright.config.ts`. The API must run with `RATE_LIMITS=false` (README → End-to-end tests).
+Location `e2e/<journey>.spec.ts`; helpers and fixtures in `e2e/support/`. E2E runs against the **real** API (the one the app's `NEXT_PUBLIC_API_URL` names: `e2e/support/env.ts` reads `.env.local` as Next does and exports it as `API_URL`) and the real app (`E2E_BASE_URL`, default `http://localhost:3001`), never a stubbed backend, in the `chromium`, `firefox` and `webkit` projects of `playwright.config.ts`. The API must run with `RATE_LIMITS=false` (README → End-to-end tests).
 
 - Import `test`, `expect` and `signIn` from `./support/fixtures`. The `account` fixture registers a **fresh account per test** (`e2e-<uuid>@example.com`), so tests never share data; `relay` is a `RelayClient` signed in to the API as that account, for setup (`submitJob` with an `Idempotency-Key`, `failedMockJobs`, `createApiKey`, `waitForJob`). Job payload numbers are whole.
 - Sign the browser in with `signIn(page, account)`: it posts to `/api/session/login` through `page.request` (the context's cookie jar) with `Origin` set to the base URL, which the session route requires. Refresh tokens work once: never reuse a `storageState` or cookie jar across tests or contexts. Two pages of one context are two tabs sharing the session; `browser.newContext()` is another device.
 - `page.route()` / `page.routeWebSocket()` **only to force a failure** the real API can't be made to produce on demand (a `503`, a lost answer, the socket blocked: `e2e/support/socket.ts`). Never fulfil a happy path or an answer the API gives for real.
-- Name tests WHEN → THEN. Query by role, label and text with the page doc's exact copy; never by class or CSS structure. Wait on UI state (`expect(locator)…` with a longer `timeout` for live job changes), never `waitForTimeout`.
+- Name tests WHEN → THEN. Query by role, label and text with the page doc's exact copy; never by class or CSS structure. A locator more than one spec needs lives in `e2e/support/locators.ts` (`pageHeading`, `mainNav`, `jobRows`); an API call with an API key goes through `RelayClient.withToken(key)` (`raw` for an answer you check yourself), and types come from the app (`import type` only: a value import loads the app's env check). Wait on UI state (`expect(locator)…` with a longer `timeout` for live job changes), never `waitForTimeout`.
 - Every test must pass in all three engines. A failure in one engine only is a finding: report it with its trace before any `test.fixme` (with a one-line reason).
 - Accessibility: add a new page to `e2e/a11y.spec.ts` (axe, WCAG 2.2 AA tags, light and dark, Chromium only); a page only a journey can reach calls `expectNoAxeViolations` from `e2e/support/axe.ts` there. Don't allowlist or disable rules.
-- Journeys that spend scarce resources are opt-in: `E2E_RUN_IMPORT=1` (upload slips, S3), `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (an admin made by SQL). Playground journeys and audits skip with `E2E_TEST_JOB_TYPES=0`, for an app built without the Playground.
+- Journeys that spend scarce resources are opt-in: `E2E_RUN_IMPORT=1` (upload slips, S3), `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (an admin made by SQL). The Playground's journeys and axe audit run only when the dashboard offers it, with `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local` (restart `npm run dev` after changing it): gate a new one on `TEST_JOB_TYPES` from `e2e/support/env.ts`.
 
 ## Output requirements
 

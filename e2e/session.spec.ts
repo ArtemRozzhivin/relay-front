@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, signIn, test } from './support/fixtures';
+import { pageHeading } from './support/locators';
 import { newCredentials } from './support/relay-api';
 
 const SIGN_OUT = 'Sign out (all devices)';
@@ -34,9 +35,7 @@ test.describe('Session', () => {
 		await page.getByLabel('Password').fill(password);
 		await page.getByRole('button', { name: 'Create account' }).click();
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Overview' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Overview')).toBeVisible();
 		await expect(page).toHaveURL('/');
 		await userMenu(page, email).click();
 		const menu = page.getByRole('menu');
@@ -51,15 +50,11 @@ test.describe('Session', () => {
 	}) => {
 		await signIn(page, account);
 		await page.goto('/jobs');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Jobs' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Jobs')).toBeVisible();
 
 		await page.reload();
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Jobs' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Jobs')).toBeVisible();
 		await expect(userMenu(page, account.email)).toBeVisible();
 		await expect(page).toHaveURL('/jobs');
 	});
@@ -70,21 +65,15 @@ test.describe('Session', () => {
 	}) => {
 		await signIn(page, account);
 		await page.goto('/');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Overview' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Overview')).toBeVisible();
 
 		await signOutFromMenu(page, account.email);
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Sign in')).toBeVisible();
 		await expect(page).toHaveURL('/login');
 
 		await page.goto('/jobs');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Sign in')).toBeVisible();
 		await expect(page).toHaveURL(/\/login\?next=%2Fjobs$/);
 	});
 
@@ -129,16 +118,12 @@ test.describe('Session', () => {
 	}) => {
 		await page.goto('/jobs?status=SUCCEEDED');
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Sign in')).toBeVisible();
 		await expect(page).toHaveURL(/\/login\?next=/);
 
 		await fillSignIn(page, account.email, account.password);
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Jobs' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Jobs')).toBeVisible();
 		await expect(page).toHaveURL('/jobs?status=SUCCEEDED');
 		await expect(page.getByRole('combobox', { name: 'Status' })).toHaveText(
 			'Done',
@@ -155,15 +140,11 @@ test.describe('Session', () => {
 		await expect(userMenu(page, account.email)).toBeVisible();
 		const otherTab = await context.newPage();
 		await otherTab.goto('/products');
-		await expect(
-			otherTab.getByRole('heading', { level: 1, name: 'Products' }),
-		).toBeVisible();
+		await expect(pageHeading(otherTab, 'Products')).toBeVisible();
 
 		await signOutFromMenu(page, account.email);
 
-		await expect(
-			otherTab.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toBeVisible();
+		await expect(pageHeading(otherTab, 'Sign in')).toBeVisible();
 		await expect(otherTab).toHaveURL(/\/login/);
 		await expect(
 			otherTab.getByText('Your session has ended. Please sign in again.'),
@@ -189,22 +170,16 @@ test.describe('Session', () => {
 		await expect(jobLink).toBeVisible();
 		const otherTab = await context.newPage();
 		await otherTab.goto('/products');
-		await expect(
-			otherTab.getByRole('heading', { level: 1, name: 'Products' }),
-		).toBeVisible();
+		await expect(pageHeading(otherTab, 'Products')).toBeVisible();
 
 		await context.clearCookies();
 		await otherTab.reload();
-		await expect(
-			otherTab.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toBeVisible();
+		await expect(pageHeading(otherTab, 'Sign in')).toBeVisible();
 		await expect(otherTab).toHaveURL(/\/login\?next=%2Fproducts$/);
 
 		await jobLink.click();
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Mock job' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Mock job')).toBeVisible();
 		await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/);
 	});
 
@@ -220,9 +195,7 @@ test.describe('Session', () => {
 		await expect(userMenu(otherPage, account.email)).toBeVisible();
 		await signIn(page, account);
 		await page.goto('/settings');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Account' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Account')).toBeVisible();
 		await expect(
 			page.getByText(
 				'Ends your session here and on every other device. Other devices are signed out within 15 minutes.',
@@ -233,9 +206,7 @@ test.describe('Session', () => {
 		await expect(page).toHaveURL('/login');
 
 		await otherPage.reload();
-		await expect(
-			otherPage.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toBeVisible();
+		await expect(pageHeading(otherPage, 'Sign in')).toBeVisible();
 		await expect(otherPage).toHaveURL(/\/login\?next=%2Fjobs$/);
 		await otherDevice.close();
 	});
@@ -265,16 +236,12 @@ test.describe('Session', () => {
 		await expect(page.getByRole('main').getByRole('alert')).toContainText(
 			"Can't reach Relay. Check your connection.",
 		);
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Sign in' }),
-		).toHaveCount(0);
+		await expect(pageHeading(page, 'Sign in')).toHaveCount(0);
 
 		await page.unroute('**/api/session/refresh');
 		await page.getByRole('button', { name: 'Retry' }).click();
 
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Jobs' }),
-		).toBeVisible();
+		await expect(pageHeading(page, 'Jobs')).toBeVisible();
 		await expect(userMenu(page, account.email)).toBeVisible();
 	});
 });

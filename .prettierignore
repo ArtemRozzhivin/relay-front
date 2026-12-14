@@ -6,6 +6,9 @@ node_modules/
 # Testing
 coverage/
 
+# Generator templates: Prettier reads .hbs as Glimmer HTML and mangles the TypeScript inside
+plop/templates/
+
 # Next.js
 .next/
 out/

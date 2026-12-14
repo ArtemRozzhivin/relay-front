@@ -8,7 +8,6 @@ const rootReducer = combineReducers({
 	[api.reducerPath]: api.reducer,
 	session: sessionReducer,
 	socketStatus: socketStatusReducer,
-	// plop:reducer
 });
 
 // From the reducer, not the store, so makeStore can take Partial<RootState> without a type cycle.

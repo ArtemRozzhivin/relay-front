@@ -6,46 +6,23 @@ import {
 } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
+import type { ApiKeyScope, CreatedApiKey } from '@/entities/api-key';
+import type { Job, JobStatus, SubmitJobRequest } from '@/entities/job';
+
+import type { Page } from '@/shared/types';
+
 import { API_URL } from './env';
 
 export type Credentials = { email: string; password: string };
 
-export type JobStatus =
-	'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'DEAD_LETTERED' | 'CANCELLED';
+export type SubmitJob = Extract<SubmitJobRequest, { type: 'MOCK' | 'CHARGE' }>;
 
-export type Job = {
-	id: string;
-	type: string;
-	status: JobStatus;
-	attempts: number;
-	maxAttempts: number;
-	correlationId: string;
-	error: { code: string; message: string } | null;
-	finishedAt: string | null;
-};
-
-export type SubmitJob = { maxAttempts?: number } & (
-	| {
-			type: 'MOCK';
-			payload: { durationMs?: number; steps?: number; failureRate?: number };
-	  }
-	| {
-			type: 'CHARGE';
-			payload: { amountCents: number; reference: string; delayMs?: number };
-	  }
-);
-
-export type ApiKeyScope = 'read' | 'write';
-
-export type CreatedApiKey = { id: string; name: string; key: string };
-
-type Page<T> = { items: T[]; nextCursor: string | null };
-
-const FINAL_STATUSES: readonly JobStatus[] = [
+// Not the app's FINAL_JOB_STATUSES: a value import would load the entity and its env check.
+const FINAL_STATUSES = [
 	'SUCCEEDED',
 	'DEAD_LETTERED',
 	'CANCELLED',
-];
+] as const satisfies readonly JobStatus[];
 
 export const newCredentials = (): Credentials => ({
 	email: `e2e-${randomUUID()}@example.com`,

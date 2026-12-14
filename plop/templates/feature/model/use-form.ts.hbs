@@ -1,12 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-import { API_ERROR_CODES } from '@/shared/config';
-import { applyServerFieldErrors } from '@/shared/lib';
-import { useIdempotencyKey } from '@/shared/lib/hooks';
+import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
+import { applyRateLimitFailure, applyValidationFailure } from '@/shared/lib';
+import {
+	useFocusFirstInvalid,
+	useIdempotencyKey,
+	useRetryAfterCountdown,
+} from '@/shared/lib/hooks';
 import type { Result } from '@/shared/types';
 
 import {
@@ -15,7 +19,10 @@ import {
 	type {{pascalCase name}}Values,
 } from './{{kebabCase name}}.schema';
 
-const HANDLED_CODES = [API_ERROR_CODES.VALIDATION_FAILED];
+const HANDLED_CODES = [
+	API_ERROR_CODES.VALIDATION_FAILED,
+	API_ERROR_CODES.TOO_MANY_REQUESTS,
+];
 
 // TODO(generated): delete this placeholder and call the entity's mutation hook in its place, e.g. `const { createX, isLoading } = useCreateX({ handledCodes: HANDLED_CODES });` from `@/entities/<entity>`.
 function usePlaceholderMutation(_options: { handledCodes: readonly string[] }) {
@@ -28,11 +35,13 @@ function usePlaceholderMutation(_options: { handledCodes: readonly string[] }) {
 }
 
 interface Use{{pascalCase name}}FormResult {
+	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<{{pascalCase name}}Values>;
 	errors: FieldErrors<{{pascalCase name}}Values>;
 	formError: string | null;
-	onSubmit: () => void;
+	onSubmit: (event?: BaseSyntheticEvent) => void;
 	isLoading: boolean;
+	isBlocked: boolean;
 }
 
 export function use{{pascalCase name}}Form(): Use{{pascalCase name}}FormResult {
@@ -41,42 +50,65 @@ export function use{{pascalCase name}}Form(): Use{{pascalCase name}}FormResult {
 		handleSubmit,
 		reset,
 		setError,
-		formState: { errors },
+		formState: { errors, submitCount },
 	} = useForm<{{pascalCase name}}Values>({
 		resolver: zodResolver({{camelCase name}}Schema),
 		defaultValues: {{camelCase name}}DefaultValues,
 		mode: 'onTouched',
+		shouldFocusError: false,
 	});
+	const formRef = useFocusFirstInvalid<HTMLFormElement>(submitCount);
 	const [formError, setFormError] = useState<string | null>(null);
+	const countdown = useRetryAfterCountdown();
 	// TODO(generated): keep the key only if this form starts work (POST /jobs, POST /pipelines); otherwise delete it and its reset() calls.
 	const idempotencyKey = useIdempotencyKey();
 	const { submit, isLoading } = usePlaceholderMutation({
 		handledCodes: HANDLED_CODES,
 	});
 
-	const onSubmit = handleSubmit(async (values) => {
+	const submitValues = handleSubmit(async (values) => {
 		setFormError(null);
 		const result = await submit({
 			...values,
 			idempotencyKey: idempotencyKey.get(),
 		});
 
-		if (!result.ok) {
-			const { error } = result;
-			if (error.code === API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED) {
-				idempotencyKey.reset();
-			}
-			if (error.code === API_ERROR_CODES.VALIDATION_FAILED) {
-				const unplaced = applyServerFieldErrors(setError, error.details);
-				setFormError(unplaced.length > 0 ? unplaced.join(' ') : null);
-			}
+		if (result.ok) {
+			idempotencyKey.reset();
+			// TODO(generated): the success copy (a toast from @/shared/ui), then reset or redirect.
+			reset();
 			return;
 		}
 
-		idempotencyKey.reset();
-		// TODO(generated): the success copy (a toast from @/shared/ui), then reset or redirect.
-		reset();
+		const { error } = result;
+		switch (error.code) {
+			case API_ERROR_CODES.VALIDATION_FAILED:
+				setFormError(applyValidationFailure(setError, error));
+				return;
+			case API_ERROR_CODES.TOO_MANY_REQUESTS:
+				setFormError(applyRateLimitFailure(error, countdown.start));
+				return;
+			case API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED:
+				idempotencyKey.reset();
+				return;
+		}
 	});
 
-	return { control, errors, formError, onSubmit, isLoading };
+	const onSubmit = (event?: BaseSyntheticEvent): void => {
+		// A second press can land before the button re-renders aria-disabled.
+		if (isLoading || countdown.isBlocked) event?.preventDefault();
+		else void submitValues(event);
+	};
+
+	return {
+		formRef,
+		control,
+		errors,
+		formError: countdown.isBlocked
+			? rateLimitMessage(countdown.remaining)
+			: formError,
+		onSubmit,
+		isLoading,
+		isBlocked: countdown.isBlocked,
+	};
 }
