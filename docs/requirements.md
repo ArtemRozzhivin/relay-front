@@ -32,8 +32,8 @@ KEYS · ACCT · OVER · PLAY · HIST · ADMIN · SPEC (required specs) · PDOC (
 Existing code worth knowing when the catalogue was written (2026-12-04, read-only): `next` 16.3.0,
 `nuqs` ^2.8.9, `sonner`, `react-hook-form`, `zod` ^4, `msw`, `vitest` in `package.json`.
 `src/shared/lib/date/format-relative-time.ts` (`formatRelativeTime`) and
-`src/shared/lib/hooks/use-debounced-callback.ts` already existed. `socket.io-client` was added by
-the realtime work (F1.8); the template's `compare-date.ts` has since been removed. API routes in
+`src/shared/lib/hooks/use-debounced-callback.ts` already existed. `socket.io-client` was added in
+F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 `../relay-api/src/**/**.controller.ts` matched api.md's route list one for one.
 
 ---

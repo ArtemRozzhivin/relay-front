@@ -2,9 +2,9 @@
 
 ## Project: the Relay dashboard
 
-This app is the dashboard for **Relay**, a background-job API in a separate repository (`../relay-api`, which you don't change). Almost every task talks to that API, so **read [`docs/relay/README.md`](docs/relay/README.md) before your first task**: what Relay is, how to run both apps, the rules every request follows, and the Task 0 checklist that wires this template to Relay.
+This app is the dashboard for **Relay**, a background-job API in a separate repository (`../relay-api`, which you don't change). Almost every task talks to that API, so **read [`docs/relay/README.md`](docs/relay/README.md) before your first task**: what Relay is, how to run both apps, and the rules every request follows.
 
-- The API answers `{ success, data, requestId }` or `{ success: false, error: { code, message, details? }, requestId }`; ids are UUID strings; paths have no `/api` prefix. Where the template's docs or code assume otherwise, `docs/relay/` is right.
+- The API answers `{ success, data, requestId }` or `{ success: false, error: { code, message, details? }, requestId }`; ids are UUID strings; paths have no `/api` prefix. The code, the fsd skill and the generators follow this contract (Task 0 wired the template to Relay); if one of them disagrees with `docs/relay/`, the guide is right and that's a bug.
 - Never invent an endpoint or fake data: if the API lacks something, use the workaround in `docs/relay/screens.md` or tell the user.
 - Data is fetched in the browser with RTK Query. The only server code that calls the API is `src/features/session-server` (the session route handlers); Server Components, route files and `proxy.ts` never do, and nothing rewrites or proxies requests to the API (`docs/STRUCTURE.md` → Next.js integration).
 
