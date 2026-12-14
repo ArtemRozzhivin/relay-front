@@ -348,7 +348,8 @@ revokes every key in the system, the admin's own included. What the API does is 
    in between." when the real number differs from the dialog's. The answer invalidates
    `{ApiKey,'ADMIN_LIST'}` and `{ApiKey,'LIST'}`, so the admin list and the admin's own key list
    refetch.
-9. **Outcome unknown.** If the real revoke gets no answer, an answer that isn't the API's envelope
+9. **Outcome unknown.** If the real revoke gets no answer (none within 30 s counts: the dialog can't
+   be closed while it waits), an answer that isn't the API's envelope
    (a proxy's HTML 502/504) or a 5xx, the revoke may have committed before the answer was lost.
    Both tags are invalidated as after a `200`, and the dialog stays open with "It isn't known
    whether these keys were revoked: Relay's answer didn't come through. The list reloads to show
@@ -472,7 +473,7 @@ revokes every key in the system, the admin's own included. What the API does is 
     `compactParams` of `email`, `status`, `cursor`; provides `{ApiKey,'ADMIN_LIST'}`),
     `revokeAdminApiKeys` (the body as given; invalidates `ADMIN_LIST` and `LIST` after a real
     revoke that succeeded or whose outcome is unknown, `isOutcomeUnknown` from `@/shared/api`,
-    nothing after a dry run or a refusal below 500); `useGetAdminApiKeys` (skips on `null`),
+    nothing after a dry run or a refusal below 500; a 30 s `timeout`, as `createApiKey`); `useGetAdminApiKeys` (skips on `null`),
     `useRevokeAdminApiKeys` (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
     `model/revoke-admin-api-keys.ts`.
   - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),

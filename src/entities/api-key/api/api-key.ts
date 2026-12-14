@@ -42,6 +42,9 @@ const mayHaveRevoked = (
 ): boolean =>
 	result !== undefined || (error !== undefined && isOutcomeUnknown(error));
 
+// Their dialogs can't be closed while they run, so a request that hangs must end on its own.
+const UNCLOSABLE_DIALOG_TIMEOUT_MS = 30_000;
+
 export const apiKeyApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		getApiKeys: build.query<ApiKey[], void>({
@@ -60,8 +63,7 @@ export const apiKeyApi = api.injectEndpoints({
 				url: API_ROUTES.API_KEYS.CREATE,
 				method: HTTP_METHODS.POST,
 				body,
-				// The create form can't be closed while this runs, so a request that hangs must end on its own.
-				timeout: 30_000,
+				timeout: UNCLOSABLE_DIALOG_TIMEOUT_MS,
 			}),
 			transformResponse: (response: CreateApiKeyResponse) => response.data,
 			// A refetch, not an upsert of this answer: the answer holds the secret. A lost answer may
@@ -107,6 +109,7 @@ export const apiKeyApi = api.injectEndpoints({
 				method: HTTP_METHODS.POST,
 				// Sent as given, never through compactParams: dropping an empty email would widen the revoke to every account.
 				body,
+				timeout: UNCLOSABLE_DIALOG_TIMEOUT_MS,
 			}),
 			transformResponse: (response: RevokeAdminApiKeysResponse) =>
 				response.data,

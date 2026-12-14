@@ -73,6 +73,7 @@ const REFUSAL_CODES = ['VALIDATION_FAILED', 'FORBIDDEN', 'TOO_MANY_REQUESTS'];
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe('useRevokeAdminApiKeys', () => {
@@ -217,6 +218,39 @@ describe('useRevokeAdminApiKeys', () => {
 			await waitFor(() => expect(ownGets()).toBe(2));
 		},
 	);
+
+	it('WHEN a real revoke gets no answer for 30 s THEN it gives up as a lost answer, so the dialog waiting on it is released and both lists refetch', async () => {
+		const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
+		const ownGets = countGets(OWN_LIST_URL, [apiKey()]);
+		server.use(http.post(REVOKE_URL, () => new Promise<Response>(() => {})));
+
+		const { result } = renderWithLists();
+		await waitFor(() =>
+			expect(result.current.adminList.apiKeys).toHaveLength(1),
+		);
+		await waitFor(() => expect(result.current.ownList.apiKeys).toBeDefined());
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		let outcome: Result<RevokeAdminApiKeysResult> | undefined;
+		let pending!: Promise<Result<RevokeAdminApiKeysResult>>;
+		act(() => {
+			pending = result.current.revoke.revokeAdminApiKeys({ dryRun: false });
+			void pending.then((settled) => {
+				outcome = settled;
+			});
+		});
+		await act(() => vi.advanceTimersByTimeAsync(29_999));
+		expect(outcome).toBeUndefined();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1);
+			await pending;
+		});
+		vi.useRealTimers();
+
+		expect(outcome).toMatchObject({ ok: false, error: { kind: 'network' } });
+		await waitFor(() => expect(adminGets()).toBe(2));
+		await waitFor(() => expect(ownGets()).toBe(2));
+	});
 
 	it('WHEN the answer to a dry run is lost THEN no list refetches', async () => {
 		const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
