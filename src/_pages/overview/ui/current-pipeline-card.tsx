@@ -1,13 +1,13 @@
 'use client';
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import Link from 'next/link';
 
 import { PipelineStages } from '@/widgets/pipeline-stages';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
-import { PipelineStatusAnnouncer } from '@/entities/pipeline';
+import { type Pipeline, PipelineStatusAnnouncer } from '@/entities/pipeline';
 
 import { ROUTING_PATH } from '@/shared/config';
 import {
@@ -25,17 +25,43 @@ import { SectionLink } from './section-link';
 
 const HEADING_ID = 'overview-current-pipeline';
 
-const SKELETON_STAGES = 4;
+// Shaped like a finished pipeline: the import's result line, two batch bars, the summary's badge.
+const SKELETON_STAGES = [
+	{ bar: false, detail: true },
+	{ bar: true, detail: true },
+	{ bar: true, detail: true },
+	{ bar: false, detail: false },
+] as const;
 
 function CurrentPipelineSkeleton(): JSX.Element {
 	return (
 		<div className="flex flex-col gap-3">
 			<LoadingAnnouncer label={COPY.loadingPipeline} />
-			{Array.from({ length: SKELETON_STAGES }, (_, stage) => (
-				<Skeleton key={stage} aria-hidden="true" className="h-6 w-full" />
+			{SKELETON_STAGES.map(({ bar, detail }, stage) => (
+				<div key={stage} aria-hidden="true" className="flex flex-col gap-1">
+					<div className="flex items-center justify-between gap-3">
+						<Skeleton className="h-5 w-28" />
+						<Skeleton className="h-5 w-20 rounded-4xl" />
+					</div>
+					{bar ? <Skeleton className="h-1 w-full" /> : null}
+					{detail ? <Skeleton className="h-5 w-40" /> : null}
+				</div>
 			))}
 		</div>
 	);
+}
+
+function createdLine(pipeline: Pipeline | null, isLoading: boolean): ReactNode {
+	if (pipeline) {
+		return (
+			<>
+				{COPY.created} <DateTime iso={pipeline.createdAt} />
+			</>
+		);
+	}
+	return isLoading ? (
+		<Skeleton aria-hidden="true" className="h-5 w-48" />
+	) : null;
 }
 
 function NoPipelineYet(): JSX.Element {
@@ -67,13 +93,7 @@ export function CurrentPipelineCard({
 			headingId={HEADING_ID}
 			title={COPY.currentPipeline}
 			className={className}
-			description={
-				pipeline ? (
-					<>
-						{COPY.created} <DateTime iso={pipeline.createdAt} />
-					</>
-				) : null
-			}
+			description={createdLine(pipeline, isLoading)}
 			action={
 				pipeline ? (
 					<SectionLink href={ROUTING_PATH.PIPELINE_DETAILS(pipeline.id)}>

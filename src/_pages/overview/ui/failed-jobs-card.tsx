@@ -23,9 +23,13 @@ const HEADING_ID = 'overview-failed-jobs';
 
 function FailedCountSkeleton(): JSX.Element {
 	return (
-		<div>
+		<div className="flex flex-col gap-1">
 			<LoadingAnnouncer label={COPY.loadingFailedJobs} />
 			<Skeleton aria-hidden="true" className="h-10 w-32" />
+			{/* The note's own lines at this width, so the count that usually comes moves nothing. */}
+			<Text size="sm" aria-hidden="true" className="invisible">
+				{COPY.failedJobsNote}
+			</Text>
 		</div>
 	);
 }
