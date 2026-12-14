@@ -56,11 +56,12 @@ const isSending = (run: Run): boolean =>
 	run.phase === 'checking' ||
 	(run.phase === 'confirming' && run.sending !== null);
 
-// A finished revoke names its own target, so it may stay shown under another one.
 const belongsElsewhere = (run: Run, key: string): boolean =>
 	run.phase !== 'idle' &&
+	// A finished revoke names its own target, so it may stay shown under another one.
 	run.phase !== 'done' &&
 	run.key !== key &&
+	// A run in flight is left to its answer, so its dialog never closes on a revoke still running.
 	!isSending(run);
 
 interface UseAdminRevokeApiKeysOptions {
@@ -180,6 +181,7 @@ export function useAdminRevokeApiKeys({
 						checkedAt: isStale ? current.checkedAt : 0,
 						sending: null,
 						message:
+							// A recount is a dry run: losing its answer revoked nothing.
 							!isStale && isOutcomeUnknown(result.error)
 								? ADMIN_REVOKE_COPY.outcomeUnknown
 								: refusal(result.error),
