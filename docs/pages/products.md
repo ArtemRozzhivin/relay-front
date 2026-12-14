@@ -89,9 +89,11 @@ category failed, or is waiting, a short note explains when Relay tries it again 
 and goes as the products change, so it sits where it can't move the rows. The list never says how
 many products there are in total.
 
-While the page is open, the list reloads by itself within a few seconds whenever an import, an image
-batch or an AI batch finishes successfully; the more pages are loaded, the longer it waits between
-reloads. Thumbnails already on screen don't reload when the list does.
+While the page is open, the list reloads by itself after an import, an image batch or an AI batch
+finishes successfully. It waits a second for each 100 products loaded first: a second with the
+first 100, up to 50 seconds with all 5 000. Batches that finish during that wait share its reload,
+so it never reloads more often than that.
+Thumbnails already on screen don't reload when the list does.
 
 The browser tab reads "Products · Relay".
 

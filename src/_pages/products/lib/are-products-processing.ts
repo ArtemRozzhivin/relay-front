@@ -8,7 +8,7 @@ type CurrentPipeline = {
 	isRunning: boolean;
 };
 
-// A batch retried after its pipeline finished moves the counts, never the status (PIPE-14).
+// A batch retried after its pipeline finished moves the counts but never puts the status back.
 export function areProductsProcessing({
 	pipeline,
 	isRunning,
