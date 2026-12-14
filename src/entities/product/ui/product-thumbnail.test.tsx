@@ -264,7 +264,7 @@ describe('the seller’s image link', () => {
 			const { container } = renderWithProviders(
 				<>
 					<ProductThumbnail image={withLink.image} alt={withLink.name} />
-					<ImageStatus image={withLink.image} pipelineRunning />
+					<ImageStatus image={withLink.image} processing />
 					<EnrichmentStatus enrichment={withLink.enrichment} />
 				</>,
 			);

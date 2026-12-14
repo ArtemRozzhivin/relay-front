@@ -6,21 +6,18 @@ import { type ReasonDisplay, StatusWithReason } from './status-with-reason';
 
 interface ImageStatusProps {
 	image: Product['image'];
-	pipelineRunning: boolean;
+	processing: boolean;
 	reasonAs?: ReasonDisplay;
 	className?: string;
 }
 
 export function ImageStatus({
 	image,
-	pipelineRunning,
+	processing,
 	reasonAs = 'tooltip',
 	className,
 }: ImageStatusProps): JSX.Element {
-	const { label, tone, reason } = productImageView(
-		{ image },
-		{ pipelineRunning },
-	);
+	const { label, tone, reason } = productImageView({ image }, { processing });
 
 	return (
 		<StatusWithReason

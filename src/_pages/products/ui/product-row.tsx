@@ -67,7 +67,7 @@ export const ProductRow = memo(function ProductRow({
 				/>
 			</TableCell>
 			<TableCell>
-				<ImageStatus image={product.image} pipelineRunning={processing} />
+				<ImageStatus image={product.image} processing={processing} />
 			</TableCell>
 		</TableRow>
 	);

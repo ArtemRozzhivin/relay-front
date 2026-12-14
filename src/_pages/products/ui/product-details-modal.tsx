@@ -96,7 +96,7 @@ export function ProductDetailsModal({
 						<Detail term={COPY.image}>
 							<ImageStatus
 								image={image}
-								pipelineRunning={processing}
+								processing={processing}
 								reasonAs="text"
 							/>
 						</Detail>

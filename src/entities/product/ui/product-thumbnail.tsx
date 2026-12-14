@@ -12,7 +12,6 @@ import {
 	TooltipTrigger,
 } from '@/shared/ui';
 
-import { productImageView } from '../lib/product-image-view';
 import type { Product } from '../model/product';
 
 export type ProductImageSize = 'thumb' | 'medium' | 'large';
@@ -62,10 +61,6 @@ export function ProductThumbnail({
 	onExpired,
 	className,
 }: ProductThumbnailProps): JSX.Element {
-	const { state, reason } = productImageView(
-		{ image },
-		{ pipelineRunning: false },
-	);
 	const src = image?.status === 'READY' ? image[size] : null;
 	const [held, setHeld] = useState(() => nextHeldLink(null, src));
 	const reportedSrc = useRef<string | null>(null);
@@ -94,8 +89,8 @@ export function ProductThumbnail({
 					onError={handleError}
 					className="size-full object-contain"
 				/>
-			) : state === 'failed' ? (
-				<FailedPlaceholder reason={reason} />
+			) : image?.status === 'FAILED' ? (
+				<FailedPlaceholder reason={image.error} />
 			) : (
 				<ImagePlaceholder />
 			)}
