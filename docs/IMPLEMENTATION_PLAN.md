@@ -356,14 +356,16 @@ npm run lint:fsd   2>&1 | grep -F -e '<slice path>'              # must print no
 offered and at every milestone gate:
 
 ```bash
-npm run verify   # with .env.local: format check, lint, lint:fsd, type-check, test and build
+npm run verify   # format:check → lint → lint:fsd → type-check → test → build; stops at the first failure
 ```
 
-(During the build these were six commands run by hand; `npm run verify` is the same set in one
-script, and the gate every change still passes.) Then the PR's proof from the [PR map](#pr-map), and at a milestone gate its _Done when_ demo,
-against the running API. _Why the build: `npm run dev` doesn't
-prerender and CI runs only after a push, so route, prerender and client-boundary errors would
-otherwise first show at G10._
+The build reads `NEXT_PUBLIC_API_URL` from `.env.local`; where there is none (a fresh worktree), run
+`NEXT_PUBLIC_API_URL=http://localhost:3000 npm run verify`. The pre-push hook and `ci.yml` run the
+same script; `CLAUDE.md` § Task Completion is its source. (During the build these were six commands
+run by hand; `npm run verify` is the same set in one script.) Then the PR's proof from the
+[PR map](#pr-map), and at a milestone gate its _Done when_ demo, against the running API. _Why the
+build: `npm run dev` doesn't prerender and CI runs only after a push, so route, prerender and
+client-boundary errors would otherwise first show at G10._
 
 ### Review gate (per task)
 
@@ -677,7 +679,7 @@ PR can merge once the PRs below it have.
 ## Testing policy
 
 **Tests are written with the code they cover, in every task.** Each task names its test files; it
-isn't done until they pass. The four checks pass at every gate (X-PROC-01). Test names follow
+isn't done until they pass. `npm run verify` passes at every gate (X-PROC-01). Test names follow
 WHEN → THEN (`.claude/agents/test-writer.md` § Structure & naming).
 
 | Scope                                                                                                                | Written when       | Runner and how                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -750,8 +752,8 @@ X-PROC-01
       notes as the baseline.
     - **`@x` probe:** a throwaway `src/entities/zz-a/@x/zz-b.ts` imported from
       `src/entities/zz-b/index.ts`; run `npx eslint src/entities`; record whether
-      `boundaries/element-types` rejects it (`eslint.config.mjs` allows entities → shared
-      only); delete both folders.
+      `boundaries/element-types` (now the one `boundaries/dependencies` rule) rejects it
+      (`eslint.config.mjs` allows entities → shared only); delete both folders.
     - Ask the user U15 and U20 now (U1, U14, U16, U17, U17b and U19 were answered on 2026-12-04),
       so F1 isn't held up. For U15 the lead proposes about 10 candidate image links already checked
       with `curl -sI` (`200 image/*`, no redirect); the approved list goes into the lead's notes

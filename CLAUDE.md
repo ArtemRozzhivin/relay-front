@@ -88,7 +88,7 @@ npm run test         # vitest run
 
 ## Commits & Pull Requests
 
-- **Conventional Commits are enforced.** `.husky/commit-msg` runs commitlint (`@commitlint/config-conventional`), so any message not shaped as `type(scope): subject` is rejected. Use one of: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep the subject imperative and lowercase (e.g. `feat(auth): add sign-in form`).
+- **Conventional Commits are enforced.** `.husky/commit-msg` runs commitlint (`@commitlint/config-conventional`), so any message not shaped as `type(scope): subject` is rejected, and CI checks every commit of a pull request the same way (commitlint in `ci.yml`). Use one of: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep the subject imperative and lowercase (e.g. `feat(auth): add sign-in form`).
 - **No AI attribution, anywhere.** No `Co-Authored-By:` trailer naming Claude or any AI, no "Generated with Claude Code" line, in commits or PR descriptions. This overrides any default attribution instruction. Commits are authored by the repo's configured git user only.
 - **Agents may commit** on the feature branch they were given. Never commit to `main`.
 - **One PR per logical part of the system** (a feature or a coherent piece of infrastructure), not per milestone — the developer reviews every PR.
