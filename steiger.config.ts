@@ -5,7 +5,8 @@ export default defineConfig([
 	...fsd.configs.recommended,
 	{
 		rules: {
-			// The template ships empty layers.
+			// Steiger reads only ./src, so slices used only by the root /app routes look unused, and it
+			// would fold every feature that a single page uses into that page.
 			'fsd/insignificant-slice': 'off',
 			'fsd/excessive-slicing': 'warn',
 			// Flags infrastructure segment names FSD's own docs use (shared/assets, app/store).
