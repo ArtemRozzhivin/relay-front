@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 
-import { Container, H1{{#if param}}, Text{{/if}} } from '@/shared/ui';
+import { PageShell } from '@/shared/ui';
 {{#if param}}
 
 interface {{pascalCase name}}PageProps {
@@ -12,13 +12,6 @@ interface {{pascalCase name}}PageProps {
 // TODO(generated): compose the screen from widgets, features and entities (docs/relay/screens.md); data is fetched in client components.
 export function {{pascalCase name}}Page({{#if param}}{ {{param}} }: {{pascalCase name}}PageProps{{/if}}): JSX.Element {
 	return (
-		<main className="py-16">
-			<Container>
-				<H1>{{pascalCase name}}</H1>
-				{{#if param}}
-				<Text variant="secondary">{ {{param}} }</Text>
-				{{/if}}
-			</Container>
-		</main>
+		<PageShell title="{{pascalCase name}}"{{#if param}} description={ {{param}} }{{/if}} />
 	);
 }

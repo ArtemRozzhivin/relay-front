@@ -15,7 +15,7 @@ import {
 import { rateLimitWait } from '@/shared/api';
 import { API_ERROR_CODES, resolveErrorCopy } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
-import { Container, ErrorState, H2 } from '@/shared/ui';
+import { ErrorState, H2, PageShell } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 import { FailedBatches } from './failed-batches';
@@ -118,10 +118,8 @@ function PipelineContent({ id }: PipelinePageProps): JSX.Element {
 
 export function PipelinePage({ id }: PipelinePageProps): JSX.Element {
 	return (
-		<main className="py-16">
-			<Container className="flex flex-col gap-8">
-				<PipelineContent id={id} />
-			</Container>
-		</main>
+		<PageShell>
+			<PipelineContent id={id} />
+		</PageShell>
 	);
 }
