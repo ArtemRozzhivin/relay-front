@@ -10,8 +10,12 @@ npm run analyze      # Bundle analyzer, served on http://localhost:4000
 npm run start        # Start production server on http://localhost:3001
 ```
 
-**Port 3001.** The Relay API holds port 3000, so `dev`, `dev:https` and
-`start` pass `-p 3001`. Start the API and its worker first, in `../relay-api`
+**Port 3001, this machine only.** The Relay API holds port 3000, so `dev`, `dev:https` and
+`start` pass `-p 3001`. They also pass `-H 127.0.0.1`: Next listens on every interface by
+default, which would put the dev server, and its dev-only endpoints, on your network. To open it
+from another device on purpose, override it: `npm run dev -- -H 0.0.0.0` (the last `-H` wins).
+
+Start the API and its worker first, in `../relay-api`
 ([`docs/relay/README.md`](relay/README.md#run-both-locally)), and set
 `NEXT_PUBLIC_API_URL` in `.env.local` (copied from `.env.example`). Docker
 Compose reads `.env` instead.

@@ -12,11 +12,11 @@
 		"node": ">=24"
 	},
 	"scripts": {
-		"dev": "next dev -p 3001",
-		"dev:https": "next dev --experimental-https -p 3001",
+		"dev": "next dev -H 127.0.0.1 -p 3001",
+		"dev:https": "next dev --experimental-https -H 127.0.0.1 -p 3001",
 		"build": "next build",
 		"analyze": "next experimental-analyze",
-		"start": "next start -p 3001",
+		"start": "next start -H 127.0.0.1 -p 3001",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"lint:fsd": "steiger ./src",
