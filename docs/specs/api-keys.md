@@ -48,9 +48,11 @@ and display pieces (KEYS-01) and the page (KEYS-06, 10, 11) are described in the
 3. this tab hasn't just made a key the list doesn't show yet (step 4);
 4. no rate-limit wait is running (step 6).
 
-Otherwise it is disabled. When 2 or 3 fails, the hint under it reads "Revoke your current key to
-create a new one."; during a wait it reads the wait ("Too many requests — try again in 60 min.").
-The hint is linked to the button with `aria-describedby`.
+Otherwise it is `aria-disabled`: it ignores presses but keeps its place in the Tab order, so a
+dialog it opened gives focus back to it when it closes, and its hint is read. When 2 or 3 fails,
+the hint under it reads "Revoke your current key to create a new one."; during a wait it reads the
+wait ("Too many requests — try again in 60 min."). The hint is linked to the button with
+`aria-describedby`.
 
 ### 2. Fill in the form
 

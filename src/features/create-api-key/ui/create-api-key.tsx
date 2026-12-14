@@ -46,7 +46,8 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 			<Button
 				type="button"
 				onClick={() => setIsOpen(true)}
-				disabled={
+				// aria-disabled, not disabled: a closing dialog gives focus back to it, and its hint is read.
+				aria-disabled={
 					apiKeys === undefined || holdsActiveKey || rateLimit.isBlocked
 				}
 				aria-describedby={hint ? hintId : undefined}

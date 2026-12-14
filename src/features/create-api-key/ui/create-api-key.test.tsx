@@ -95,7 +95,9 @@ function answerCreate(respond: () => Response | Promise<Response>): {
 const newKeyButton = () => screen.getByRole('button', { name: 'New key' });
 
 async function openForm(user: UserEvent): Promise<HTMLElement> {
-	await waitFor(() => expect(newKeyButton()).toBeEnabled());
+	await waitFor(() =>
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+	);
 	await user.click(newKeyButton());
 	return screen.getByRole('dialog', { name: 'New API key' });
 }
@@ -124,7 +126,7 @@ afterEach(() => {
 });
 
 describe('CreateApiKey', () => {
-	it('WHEN the key list has not answered yet THEN "New key" is disabled', async () => {
+	it('WHEN the key list has not answered yet THEN "New key" keeps its place in the Tab order but a press opens nothing', async () => {
 		let release!: () => void;
 		const answered = new Promise<void>((resolve) => {
 			release = resolve;
@@ -136,11 +138,19 @@ describe('CreateApiKey', () => {
 			}),
 		);
 
-		renderScreen();
+		const { user } = renderScreen();
 
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(newKeyButton()).toBeEnabled();
+		await user.tab();
+		expect(newKeyButton()).toHaveFocus();
+		await user.keyboard('{Enter}');
+		await user.click(newKeyButton());
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 		release();
-		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
 	});
 
 	it('WHEN the account holds an active key THEN "New key" is disabled and says why', async () => {
@@ -149,7 +159,7 @@ describe('CreateApiKey', () => {
 		renderScreen();
 
 		const hint = await screen.findByText(ACTIVE_KEY_HINT);
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(newKeyButton()).toHaveAttribute('aria-describedby', hint.id);
 	});
 
@@ -311,7 +321,7 @@ describe('CreateApiKey', () => {
 				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
 			);
 			await waitFor(() => {
-				expect(newKeyButton()).toBeDisabled();
+				expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 				expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
 				expect(
 					within(screen.getByRole('list', { name: 'Keys' })).getByText(
@@ -370,14 +380,14 @@ describe('CreateApiKey', () => {
 				'Shop sync',
 			),
 		).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
 
 		release();
 		await within(screen.getByRole('list', { name: 'Keys' })).findByText(
 			'Shop sync',
 		);
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN the refetched list shows the new key already revoked (in another tab) THEN "New key" is enabled again and opens an empty form, never the old secret', async () => {
@@ -399,7 +409,9 @@ describe('CreateApiKey', () => {
 		await within(screen.getByRole('list', { name: 'Keys' })).findByText(
 			'Shop sync',
 		);
-		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
 
 		const form = await openForm(user);
@@ -444,7 +456,7 @@ describe('CreateApiKey', () => {
 			within(screen.getByRole('list', { name: 'Keys' })).getByText('Old sync'),
 		).toBeVisible();
 		expect(list.calls()).toBe(1);
-		expect(newKeyButton()).toBeEnabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
 	it('WHEN the account already holds a key the list did not show (429 TOO_MANY_API_KEYS) THEN the form says to revoke it, the list refetches and "New key" turns disabled', async () => {
@@ -473,7 +485,7 @@ describe('CreateApiKey', () => {
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
 		);
 		await waitFor(() => {
-			expect(newKeyButton()).toBeDisabled();
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 			expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
 		});
 	});
@@ -508,7 +520,7 @@ describe('CreateApiKey', () => {
 		await waitFor(() =>
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
 		);
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(
 			screen.getByText('Too many requests — try again in 60 min.'),
 		).toBeVisible();
@@ -731,4 +743,61 @@ describe('CreateApiKey', () => {
 			expect(create.bodies).toHaveLength(1);
 		},
 	);
+
+	it.each([
+		[
+			'Done',
+			(user: UserEvent, dialog: HTMLElement) =>
+				user.click(within(dialog).getByRole('button', { name: 'Done' })),
+		],
+		['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
+	])(
+		'WHEN the secret dialog is closed with %s THEN focus goes back to "New key", which now refuses presses and is described by why',
+		async (_how, close) => {
+			answerList([[REVOKED], [CREATED_AS_LISTED, REVOKED]]);
+			answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+			const { user } = renderScreen();
+			const secretDialog = await createKey(user);
+			await close(user, secretDialog);
+			await waitFor(() =>
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+			);
+
+			expect(newKeyButton()).toHaveFocus();
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+			expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+			await user.keyboard('{Enter}');
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		},
+	);
+
+	it('WHEN the form is cancelled after a 429 TOO_MANY_API_KEYS THEN focus goes back to "New key", described by why it refuses presses', async () => {
+		answerList([[], [ACTIVE]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_API_KEYS',
+				'At most 1 API keys can be unrevoked at once; revoke one to make another',
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+		await within(form).findByRole('alert');
+		// The open dialog hides the page from the accessibility tree.
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'New key', hidden: true }),
+			).toHaveAttribute('aria-disabled', 'true'),
+		);
+		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+
+		expect(newKeyButton()).toHaveFocus();
+		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+	});
 });

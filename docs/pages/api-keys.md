@@ -35,8 +35,9 @@ afterwards.
 - **Goal:** get a secret for a script.
 - **Steps:** press **New key** → type a name and tick **Read**, **Write** or both → **Create key**
   → the secret shows once → **Copy key** → **Done**.
-- **Result:** the new key appears in the list as Active, without its secret. **New key** turns
-  disabled, so closing the dialog puts focus on the new key's **Revoke**.
+- **Result:** the new key appears in the list as Active, without its secret. **New key** looks
+  disabled and ignores presses; closing the dialog puts focus back on it, and screen readers read
+  why it can't be used ("Revoke your current key to create a new one.").
 - **Next:** put the secret in the script's settings and try the example under "Using your key".
 - **Blocked when:** a key is already active; the list hasn't loaded yet; too many keys were made
   in the last hour; the server has API keys turned off (the form says so).
@@ -168,3 +169,5 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
   - While creating or blocked, **Create key** is `aria-disabled`, never `disabled`, so keyboard
     focus stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an
     Enter then. The end of the wait is read from a `StatusAnnouncer` mounted with the form.
+  - **New key** is `aria-disabled` too, never `disabled`: the dialog gives focus back to it on
+    close even when a key is now active, and its hint is read as its description.
