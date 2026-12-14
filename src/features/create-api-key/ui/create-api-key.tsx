@@ -33,8 +33,9 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 	// Until the refetched list shows the new key, the list still says no key is active.
 	const awaitingCreatedKey =
 		createdKeyId !== null && !apiKeys?.some(({ id }) => id === createdKeyId);
+	const isListLoading = apiKeys === undefined;
 	const holdsActiveKey =
-		awaitingCreatedKey || (apiKeys !== undefined && hasActiveKey(apiKeys));
+		awaitingCreatedKey || (!isListLoading && hasActiveKey(apiKeys));
 	const hint = holdsActiveKey
 		? ACTIVE_KEY_HINT
 		: rateLimit.isBlocked
@@ -42,21 +43,25 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 			: null;
 
 	return (
-		<div className={cn('flex flex-col items-end gap-2', className)}>
+		<div className={cn('flex flex-col items-start gap-2', className)}>
 			<Button
 				type="button"
 				onClick={() => setIsOpen(true)}
 				// aria-disabled, not disabled: a closing dialog gives focus back to it, and its hint is read.
-				aria-disabled={
-					apiKeys === undefined || holdsActiveKey || rateLimit.isBlocked
-				}
+				aria-disabled={isListLoading || holdsActiveKey || rateLimit.isBlocked}
 				aria-describedby={hint ? hintId : undefined}
 			>
 				<Plus aria-hidden="true" />
 				New key
 			</Button>
-			{hint ? (
-				<Text id={hintId} size="sm" variant="secondary">
+			{hint !== null || isListLoading ? (
+				<Text
+					id={hintId}
+					size="sm"
+					variant="secondary"
+					// The hint's two lines, held while the list loads, so the hint that usually comes moves nothing.
+					className={cn(isListLoading && 'min-h-10')}
+				>
 					{hint}
 				</Text>
 			) : null}

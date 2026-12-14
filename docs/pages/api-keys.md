@@ -31,7 +31,8 @@ afterwards.
 
 ### Create a key
 
-- **Starts from:** **New key**, at the top right of "Your keys".
+- **Starts from:** **New key**, at the top right of "Your keys" (under its explanation on a narrow
+  screen).
 - **Goal:** get a secret for a script.
 - **Steps:** press **New key** → type a name (marked "(required)") and tick **Read**, **Write** or
   both (the form says "choose at least one") → **Create key** → the secret shows once → **Copy
@@ -83,7 +84,8 @@ close it while the secret shows.
 
 The title "API keys", with "A key lets your own scripts call Relay without your password." Below
 it, **Your keys**: a short explanation of one active key at a time and of rotation, the **New key**
-button (with a hint under it when it is disabled), and the list of keys as a table. Each active
+button (with a hint under it when it is disabled; beside the explanation, or under it on a narrow
+screen), and the list of keys as a table. Each active
 key's row ends with **Revoke**. Last, **Using your key**: Relay's address for this dashboard, the
 header a script sends (`Authorization: Bearer relay_…`), what each scope allows and where a key
 never works, a copyable example, and a link to the API reference.
@@ -172,3 +174,6 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
     Enter then. The end of the wait is read from a `StatusAnnouncer` mounted with the form.
   - **New key** is `aria-disabled` too, never `disabled`: the dialog gives focus back to it on
     close even when a key is now active, and its hint is read as its description.
+  - The header's action has a fixed width (16rem) and stacks under the description below a 36rem
+    card (`@container/keys-card`); while the list loads, its hint keeps two empty lines. Otherwise
+    the hint, which comes with the list, widens the column and pushes the page down.

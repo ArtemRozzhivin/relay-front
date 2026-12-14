@@ -32,8 +32,9 @@ export function ApiKeysPage(): JSX.Element {
 					</Text>
 				</div>
 				<section aria-labelledby={KEYS_HEADING_ID}>
-					<Card>
-						<CardHeader>
+					<Card className="@container/keys-card">
+						{/* The action stacks under the description on a narrow card, beside it in a fixed column on a wide one. */}
+						<CardHeader className="has-data-[slot=card-action]:grid-cols-1 @xl/keys-card:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
 							<CardTitle>
 								<H2 id={KEYS_HEADING_ID}>Your keys</H2>
 							</CardTitle>
@@ -43,8 +44,8 @@ export function ApiKeysPage(): JSX.Element {
 								stop working from the moment you revoke it until they get the
 								new one.
 							</CardDescription>
-							<CardAction>
-								<CreateApiKey className="max-w-64 text-right" />
+							<CardAction className="col-start-1 row-span-1 row-start-3 justify-self-stretch pt-2 @xl/keys-card:col-start-2 @xl/keys-card:row-span-2 @xl/keys-card:row-start-1 @xl/keys-card:justify-self-end @xl/keys-card:pt-0">
+								<CreateApiKey className="w-64 max-w-full @xl/keys-card:items-end @xl/keys-card:text-right" />
 							</CardAction>
 						</CardHeader>
 						<CardContent>
