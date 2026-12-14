@@ -10,7 +10,7 @@ import type { RelayError } from '@/shared/types';
 import {
 	FAILED_BATCH_MAX_PAGES,
 	FAILED_BATCH_PAGE_LIMIT,
-	type FailedBatchType,
+	type ScannedJobType,
 } from '../config';
 import { scanFailedBatches } from '../lib';
 
@@ -26,7 +26,7 @@ interface UsePipelineFailedBatchesReturn {
 // TODO(M2): ask GET /jobs/dead-letters for the pipelineId once relay-api can filter by it, and drop the scan.
 export function usePipelineFailedBatches(
 	pipeline: Pick<Pipeline, 'id' | 'createdAt' | 'jobs'>,
-	type: FailedBatchType,
+	type: ScannedJobType,
 ): UsePipelineFailedBatchesReturn {
 	const expected = deadLetteredCount(pipeline.jobs, type);
 	const { jobs, hasMore, loadMore, isLoading, isFetching, error, refetch } =

@@ -19,12 +19,11 @@ import {
 	BATCH_TABLE_LABELS,
 	batchesFoundOf,
 	FAILED_BATCH_TYPES,
+	type FailedBatchType,
 	PIPELINE_PAGE_COPY as COPY,
 } from '../config';
 import { usePipelineFailedBatches } from '../model';
 import { LINK_CLASS_NAME } from './link-class-name';
-
-type BatchType = (typeof FAILED_BATCH_TYPES)[number];
 
 function NotAllFound({
 	found,
@@ -46,7 +45,7 @@ function NotAllFound({
 
 type FailedBatchGroupProps = {
 	pipeline: Pipeline;
-	type: BatchType;
+	type: FailedBatchType;
 };
 
 function FailedBatchGroup({

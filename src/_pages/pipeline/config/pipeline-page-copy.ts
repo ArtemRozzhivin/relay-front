@@ -2,8 +2,6 @@ import { formatCount } from '@/shared/lib';
 
 import type { FailedBatchType } from './scan-limits';
 
-type BatchType = Exclude<FailedBatchType, 'pipeline.finalize'>;
-
 export const PIPELINE_PAGE_COPY = {
 	title: 'Pipeline',
 	loading: 'Loading pipeline…',
@@ -44,7 +42,7 @@ export const PIPELINE_PAGE_COPY = {
 	failedJobsLink: 'Failed jobs',
 } as const;
 
-export const BATCH_TABLE_LABELS: Record<BatchType, string> = {
+export const BATCH_TABLE_LABELS: Record<FailedBatchType, string> = {
 	'ai.enrich': 'Failed AI enrichment batches',
 	'image.process': 'Failed image batches',
 };
