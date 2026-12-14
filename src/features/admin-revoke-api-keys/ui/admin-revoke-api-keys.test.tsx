@@ -966,3 +966,40 @@ describe('AdminRevokeApiKeys: the phrase on a reopen', () => {
 		).toHaveValue('');
 	});
 });
+
+describe('AdminRevokeApiKeys: a target change mid-revoke', () => {
+	it('WHEN the email filter changes while the revoke runs THEN the dialog stays on Revoking… until the answer, which is told for the email it was sent for', async () => {
+		const held = deferred();
+		const revoke = answerRevoke(async (body) => {
+			if (!body.dryRun) await held.promise;
+			return ok(
+				body.dryRun ? { matched: 3, revoked: 0 } : { matched: 3, revoked: 3 },
+			);
+		});
+		const { user, retarget } = renderRevoke(BOB);
+		const dialog = await openConfirm(user);
+		await user.click(confirmButton(dialog));
+		await within(dialog).findByRole('button', { name: 'Revoking…' });
+
+		retarget(ALICE);
+		await act(settle);
+
+		expect(screen.getByRole('dialog')).toBe(dialog);
+		expect(
+			within(dialog).getByRole('button', { name: 'Revoking…' }),
+		).toBeInTheDocument();
+
+		await act(async () => {
+			held.resolve();
+			await settle();
+		});
+
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(screen.getByRole('status')).toHaveTextContent(
+			'Revoked 3 keys of bob@example.com.',
+		);
+		expect(revoke.revokes()).toStrictEqual([
+			{ email: 'bob@example.com', dryRun: false },
+		]);
+	});
+});
