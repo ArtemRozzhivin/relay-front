@@ -1,7 +1,6 @@
 import type { JSX } from 'react';
 
-import { cn } from '@/shared/lib';
-import { Badge, Text } from '@/shared/ui';
+import { StatusBadge } from '@/shared/ui';
 
 import { jobStatusView } from '../lib';
 import type { Job } from '../model/job';
@@ -23,18 +22,11 @@ export function JobStatusBadge({
 	const { label, tone, detail } = jobStatusView(job);
 
 	return (
-		<span className={cn('inline-flex flex-col items-start gap-1', className)}>
-			<Badge tone={tone}>{label}</Badge>
-			{showDetail && detail !== null ? (
-				<Text
-					as="span"
-					size="xs"
-					variant="secondary"
-					className="break-words whitespace-normal"
-				>
-					{detail}
-				</Text>
-			) : null}
-		</span>
+		<StatusBadge
+			label={label}
+			tone={tone}
+			detail={showDetail ? detail : null}
+			className={className}
+		/>
 	);
 }

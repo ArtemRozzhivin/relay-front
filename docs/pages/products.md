@@ -168,9 +168,10 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   (`products-table.tsx`, `product-row.tsx`), filter, empty states, `StatusExplainer` and
   `ProductDetailsModal` (the shared `Modal`) from the product entity's pieces: `ProductThumbnail`
   (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
-  and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog; the list's
-  default `"tooltip"` is a badge that isn't a control, with the reason in visually hidden text and
-  a hover tooltip, so a status never holds focus that a refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the
+  and tags, so they share one column), `PriceLabel`. The statuses render through `StatusBadge`
+  (`@/shared/ui`), as the job status does: `reasonAs="text"` in the dialog; the list's default
+  `"tooltip"` is a badge that isn't a control, with the reason in visually hidden text and a hover
+  tooltip, so a status never holds focus that a refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the
   dialog's is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the
   jobs table's rule: clicks on the name button or that end a text selection are left alone. Route
   file `app/(dashboard)/products/page.tsx`.

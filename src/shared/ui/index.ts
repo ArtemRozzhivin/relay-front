@@ -36,4 +36,5 @@ export * from './date-time';
 export * from './relative-time';
 export * from './filter-select';
 export * from './clear-filters-button';
+export * from './status-badge';
 // plop:component
