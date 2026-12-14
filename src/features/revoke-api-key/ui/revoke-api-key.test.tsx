@@ -26,6 +26,7 @@ const REVOKED_AT = '2026-12-02T09:30:00.000Z';
 const ACTIVE_REVOKED = { ...ACTIVE, revokedAt: REVOKED_AT };
 const OLD = apiKey({ name: 'Old sync', revokedAt: '2026-11-30T08:00:00.000Z' });
 
+const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
 const REVOKE_URL = `${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`;
 
 function KeyRows(): JSX.Element {
