@@ -55,4 +55,27 @@ describe('CodeBlock', () => {
 
 		expect(window.getSelection()?.toString()).toBe(COMMAND);
 	});
+
+	it.each([
+		['wraps', <CodeBlock key="wrap" code={COMMAND} />],
+		[
+			'scrolls',
+			<CodeBlock
+				key="scroll"
+				code={COMMAND}
+				overflow="scroll"
+				label="Example"
+			/>,
+		],
+	])(
+		'WHEN it %s THEN its code is marked for page translators to leave alone',
+		(_how, block) => {
+			render(block);
+
+			const code = screen.getByText(COMMAND);
+			expect(code.tagName).toBe('CODE');
+			expect(code).toHaveAttribute('translate', 'no');
+			expect(code).toHaveClass('notranslate');
+		},
+	);
 });

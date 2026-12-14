@@ -895,4 +895,16 @@ describe('CreateApiKey', () => {
 		);
 		expect(within(form).getByRole('status')).toBeEmptyDOMElement();
 	});
+
+	it('WHEN the secret shows THEN it is marked for page translators to leave alone, so none sends it to its server', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+
+		const secret = within(secretDialog).getByText(SECRET);
+		expect(secret).toHaveAttribute('translate', 'no');
+		expect(secret).toHaveClass('notranslate');
+	});
 });

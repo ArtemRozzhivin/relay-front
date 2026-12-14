@@ -221,6 +221,10 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   `Result` (handed straight to the dialog and not kept), in `CreateApiKeyDialog`'s state and in the
   rendered secret block. The tests check, after the dialog closes, that the DOM, every store state
   seen during the flow, the URL, `console` and every toast hold no trace of it.
+- **Page translation.** A browser that translates the page (Chrome's and Edge's are server-based)
+  would send the secret block's text to its translation service. The block's `<code>` carries
+  `translate="no"` and the `notranslate` class (for older translators), so they leave it alone; so
+  does every `CodeBlock`.
 - **Known residue.** RTK Query still dispatches the untracked mutation's `fulfilled` action with
   the answer as its payload. No reducer keeps it, but middleware sees it in passing, and in
   development builds the Redux DevTools extension, when installed, records it (DevTools is off in

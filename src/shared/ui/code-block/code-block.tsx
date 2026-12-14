@@ -43,6 +43,8 @@ export function CodeBlock({
 }: CodeBlockProps): JSX.Element {
 	const codeRef = useRef<HTMLElement>(null);
 
+	// Kept from page translation (notranslate for older translators): a translator sends the text to
+	// its server, and code, a key's secret among it, means nothing translated anyway.
 	return (
 		<div className={cn(boxVariants({ overflow }), className)}>
 			{overflow === 'scroll' ? (
@@ -52,10 +54,16 @@ export function CodeBlock({
 					tabIndex={0}
 					className={codeVariants({ overflow })}
 				>
-					<code ref={codeRef}>{code}</code>
+					<code ref={codeRef} translate="no" className="notranslate">
+						{code}
+					</code>
 				</pre>
 			) : (
-				<code ref={codeRef} className={codeVariants({ overflow })}>
+				<code
+					ref={codeRef}
+					translate="no"
+					className={cn(codeVariants({ overflow }), 'notranslate')}
+				>
 					{code}
 				</code>
 			)}
