@@ -78,7 +78,9 @@ carries the scopes message.
 3. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
    key list, which refetches and now shows the new key, without its secret.
 4. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
-   Nothing is retried on its own.
+   Nothing is retried on its own. When the outcome is unknown (`isOutcomeUnknown`: a `5xx`, no
+   answer, the 30 s timeout), the key may have been made, so the answer invalidates the key list
+   too: a key that was made shows in the list, and "New key" turns unavailable with its hint.
 
 ### 4. The secret, once
 
@@ -144,7 +146,7 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | List unknown               | `GET /api-keys` answers                          | Can create / Can't      | "New key" enabled only with no unrevoked key                         |
 | Can create                 | "New key"                                        | Form open               | —                                                                    |
 | Form open                  | "Create key", 201                                | Secret shown            | List invalidated and refetched; the new key's id kept by the parent  |
-| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy in the form or a toast; `TOO_MANY_API_KEYS` also refetches list |
+| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy or a toast; 5xx, no answer, `TOO_MANY_API_KEYS`: list refetched |
 | Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited | Countdown starts; form and "New key" refuse presses until it ends    |
 | Form open, creating        | Cancel, close, `Escape`, outside click           | Form open, creating     | Nothing: the dialog stays until the answer (30 s at most)            |
 | Form open / Secret shown   | Done, close, `Escape` (outside click: form only) | Closed                  | The dialog unmounts; the secret is gone                              |
@@ -201,8 +203,8 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | `429 TOO_MANY_API_KEYS` (another tab made a key this list doesn't show)          | In the form, not toasted; the list refetches, so "New key" turns disabled                                                                                            | "Revoke your current key to create a new one."                                               |
 | `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)   | Countdown; form and "New key" refuse presses; never retried                                                                                                          | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                        |
 | `429 TOO_MANY_REQUESTS` without `Retry-After`                                    | In the form; nothing disabled                                                                                                                                        | "Too many requests — try again shortly."                                                     |
-| Create, any other error                                                          | Toast from the entity hook; form stays open                                                                                                                          | "Something went wrong. Reference: {requestId}"                                               |
-| Create, no answer (or none within 30 s)                                          | One toast from the error middleware; form stays open. If the key was made, the next create answers `TOO_MANY_API_KEYS` (above)                                       | "Can't reach Relay. Check your connection."                                                  |
+| Create, any other error                                                          | Toast from the entity hook; form stays open; a `5xx` refetches the list, so a key it may have made shows                                                             | "Something went wrong. Reference: {requestId}"                                               |
+| Create, no answer (or none within 30 s)                                          | One toast from the error middleware; form stays open; the list refetches, so a key it may have made shows                                                            | "Can't reach Relay. Check your connection."                                                  |
 | Cancel, close, `Escape` or a click outside while the create runs                 | Ignored: the dialog stays open, so the answer's secret has somewhere to show                                                                                         | "Creating…"; Cancel looks disabled                                                           |
 | Double press on "Create key" / "Revoke key"                                      | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                    |
 | Dialog closed before the list refetch lands                                      | "New key" stays disabled: the parent waits for the new key's id in the list                                                                                          | The hint about revoking                                                                      |
@@ -252,8 +254,8 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   list and `RevokeApiKey` in each row, and links this spec from "For developers".
 - **Code:**
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates
-    `LIST` on success, never upserts; a 30 s `timeout`), `revokeApiKey` (invalidates `{ApiKey,id}`
-    on success);
+    `LIST` on success and on an unknown outcome, never upserts; a 30 s `timeout`), `revokeApiKey`
+    (invalidates `{ApiKey,id}` on success);
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
     `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions.
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,

@@ -966,4 +966,29 @@ describe('CreateApiKey', () => {
 		expect(screen.getByRole('dialog', { name: 'New API key' })).toBe(form);
 		expect(within(form).getByLabelText('Name')).toHaveValue('Shop sync');
 	});
+
+	it('WHEN a create fails with a 500 after making the key THEN the list shows the key and "New key" says to revoke it first', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+				'INTERNAL_ERROR',
+				'Internal server error',
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+		await within(
+			screen.getByRole('list', { name: 'Keys', hidden: true }),
+		).findByText('Shop sync');
+		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+	});
 });

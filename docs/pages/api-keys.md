@@ -157,7 +157,8 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
   loading, empty and error states), and `ApiKeyUsage`. Route file:
   `app/(dashboard)/settings/api-keys/page.tsx`.
 - **Data:** `GET /api-keys` through `useGetApiKeys`, one cache entry shared by the list, "New key"
-  and every Revoke button. Create invalidates `{ApiKey,'LIST'}`, revoke `{ApiKey,id}`; neither
+  and every Revoke button. Create invalidates `{ApiKey,'LIST'}` (also after a `5xx` or no answer,
+  when the key may exist), revoke `{ApiKey,id}`; neither
   upserts, so the secret never enters the cache. The list keeps the API's order (newest first).
 - **Spec:** [`docs/specs/api-keys.md`](../specs/api-keys.md) — the one-time secret, one key per
   account, revocation, rate limits, and what is never stored.
