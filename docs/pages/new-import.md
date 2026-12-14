@@ -97,8 +97,8 @@ The title "New import" and a line saying what the page is for. On the left (on t
 screens): the drop zone ("One .csv file with a header row, up to 50 MB."), the preview once a file
 is checked, the two start buttons with "Import and enrich imports the products, then categorises
 and tags them with AI and stores their images. Import only imports them." under them (while a
-pipeline runs, the running-pipeline hint takes that line's place, so the page doesn't move when
-the lookup answers), the status line, and, while a start is under way, the upload's progress and
+pipeline runs, the running-pipeline hint shows over that line, which keeps its space, so the page
+doesn't move when the lookup answers), the status line, and, while a start is under way, the upload's progress and
 any failure. On the right: "What the file needs", with the sample download and the
 file's rules, and "Importing again".
 

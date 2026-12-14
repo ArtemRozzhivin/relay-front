@@ -138,17 +138,30 @@ export function StartImport({
 						{START_IMPORT_COPY.importOnly}
 					</Button>
 				</div>
-				{/* One slot of about the same length: the lookup answers late and mustn't push the rules down. */}
-				{runningPipelineId ? (
-					<Text id={runningHintId} size="sm">
-						{START_IMPORT_COPY.pipelineRunning}{' '}
-						<RunningPipelineLink id={runningPipelineId} />
-					</Text>
-				) : (
-					<Text size="sm" variant="secondary">
+				{/* The hint covers the choices line, which keeps its space: a late lookup mustn't move the rules. */}
+				<div className="grid">
+					<Text
+						size="sm"
+						variant="secondary"
+						aria-hidden={isPipelineHeld || undefined}
+						className={cn(
+							'col-start-1 row-start-1',
+							isPipelineHeld && 'invisible',
+						)}
+					>
 						{START_IMPORT_COPY.choices}
 					</Text>
-				)}
+					{runningPipelineId ? (
+						<Text
+							id={runningHintId}
+							size="sm"
+							className="col-start-1 row-start-1"
+						>
+							{START_IMPORT_COPY.pipelineRunning}{' '}
+							<RunningPipelineLink id={runningPipelineId} />
+						</Text>
+					) : null}
+				</div>
 			</div>
 
 			<div role="status" className="flex flex-col gap-2 empty:sr-only">

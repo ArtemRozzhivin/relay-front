@@ -207,7 +207,7 @@ describe('StartImport', () => {
 		expect(fileInput().getAttribute('aria-describedby')).toContain(problem.id);
 	});
 
-	it('WHEN a pipeline is running THEN Import and enrich is off with a link to it in the choices line’s place, and Import only stays on', async () => {
+	it('WHEN a pipeline is running THEN Import and enrich is off with a link to it over the hidden choices line, and Import only stays on', async () => {
 		const user = userEvent.setup();
 		const runningId = fakeUuid();
 		renderStartImport(runningId);
@@ -223,9 +223,10 @@ describe('StartImport', () => {
 		expect(enrichButton()).toHaveAccessibleDescription(
 			/A pipeline is already running/,
 		);
-		expect(
-			screen.queryByText(/Import only imports them\./),
-		).not.toBeInTheDocument();
+		expect(screen.getByText(/Import only imports them\./)).toHaveAttribute(
+			'aria-hidden',
+			'true',
+		);
 		expect(
 			screen.getByText(
 				'File checked: products.csv. Choose Import only: Import and enrich waits until the running pipeline finishes.',
