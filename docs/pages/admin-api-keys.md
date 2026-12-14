@@ -208,7 +208,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   whose role is `ADMIN` (the list query isn't even mounted for anyone else);
   `AdminApiKeysContent` reads the URL filters (`useAdminApiKeysFilters`, nuqs), calls
   `useGetAdminApiKeys` once and composes `AdminApiKeysFilterBar`, `AdminRevokeApiKeys`
-  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the `entities/api-key` UI per row).
+  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the owner, then the key's cells
+  from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared with the API keys page).
   Route file: `app/(dashboard)/admin/api-keys/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
 - **Data:** `GET /admin/api-keys` through `useGetAdminApiKeys` (an infinite query, one cache entry

@@ -6,17 +6,14 @@ import { KeyRound } from 'lucide-react';
 import { RevokeApiKey } from '@/features/revoke-api-key';
 
 import {
+	API_KEY_COLUMNS,
 	type ApiKey,
-	ApiKeyLastUsed,
-	ApiKeyPrefix,
-	ApiKeyScopes,
-	ApiKeyStatusBadge,
+	ApiKeyCells,
 	hasActiveKey,
 	useGetApiKeys,
 } from '@/entities/api-key';
 
 import { rateLimitWait } from '@/shared/api';
-import { formatDate } from '@/shared/lib';
 import {
 	EmptyState,
 	ErrorState,
@@ -27,17 +24,7 @@ import {
 	TableHeader,
 	TableRow,
 	TableSkeleton,
-	Text,
 } from '@/shared/ui';
-
-const COLUMNS = [
-	'Name',
-	'Key',
-	'Scopes',
-	'Created',
-	'Last used',
-	'Status',
-] as const;
 
 const SKELETON_ROWS = 2;
 
@@ -45,7 +32,7 @@ function ApiKeysTableHeader(): JSX.Element {
 	return (
 		<TableHeader>
 			<TableRow>
-				{COLUMNS.map((column) => (
+				{API_KEY_COLUMNS.map((column) => (
 					<TableHead key={column}>{column}</TableHead>
 				))}
 				<TableHead>
@@ -59,28 +46,7 @@ function ApiKeysTableHeader(): JSX.Element {
 function ApiKeyRow({ apiKey }: { apiKey: ApiKey }): JSX.Element {
 	return (
 		<TableRow>
-			<TableCell className="max-w-64 min-w-40 font-medium whitespace-normal wrap-break-word">
-				{apiKey.name}
-			</TableCell>
-			<TableCell>
-				<ApiKeyPrefix prefix={apiKey.prefix} />
-			</TableCell>
-			<TableCell>
-				<ApiKeyScopes scopes={apiKey.scopes} />
-			</TableCell>
-			<TableCell>
-				<Text as="span">
-					<time dateTime={apiKey.createdAt}>
-						{formatDate(apiKey.createdAt)}
-					</time>
-				</Text>
-			</TableCell>
-			<TableCell>
-				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
-			</TableCell>
-			<TableCell>
-				<ApiKeyStatusBadge revokedAt={apiKey.revokedAt} />
-			</TableCell>
+			<ApiKeyCells apiKey={apiKey} />
 			<TableCell className="text-right">
 				<RevokeApiKey apiKey={apiKey} />
 			</TableCell>
@@ -103,7 +69,7 @@ export function ApiKeysList(): JSX.Element {
 	if (apiKeys === undefined) {
 		return isLoading || !errorState ? (
 			<TableSkeleton
-				columns={COLUMNS}
+				columns={API_KEY_COLUMNS}
 				loadingLabel="Loading API keys…"
 				rows={SKELETON_ROWS}
 			/>

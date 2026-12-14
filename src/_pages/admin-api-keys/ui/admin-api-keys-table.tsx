@@ -4,14 +4,11 @@ import type { JSX, ReactNode } from 'react';
 
 import {
 	type AdminApiKey,
-	ApiKeyLastUsed,
-	ApiKeyPrefix,
-	ApiKeyScopes,
-	ApiKeyStatusBadge,
+	API_KEY_COLUMNS,
+	ApiKeyCells,
 } from '@/entities/api-key';
 
 import { rateLimitWait } from '@/shared/api';
-import { formatDate } from '@/shared/lib';
 import type { RelayError } from '@/shared/types';
 import {
 	ErrorState,
@@ -23,20 +20,11 @@ import {
 	TableColumnsHeader,
 	TableRow,
 	TableSkeleton,
-	Text,
 } from '@/shared/ui';
 
 import { ADMIN_API_KEYS_COPY, apiKeysShown } from '../config';
 
-const COLUMNS = [
-	'Owner',
-	'Name',
-	'Key',
-	'Scopes',
-	'Created',
-	'Last used',
-	'Status',
-] as const;
+const COLUMNS = ['Owner', ...API_KEY_COLUMNS] as const;
 
 const SKELETON_ROWS = 3;
 
@@ -44,28 +32,7 @@ function AdminApiKeyRow({ apiKey }: { apiKey: AdminApiKey }): JSX.Element {
 	return (
 		<TableRow>
 			<TableCell className="font-medium">{apiKey.owner.email}</TableCell>
-			<TableCell className="max-w-64 min-w-40 whitespace-normal wrap-break-word">
-				{apiKey.name}
-			</TableCell>
-			<TableCell>
-				<ApiKeyPrefix prefix={apiKey.prefix} />
-			</TableCell>
-			<TableCell>
-				<ApiKeyScopes scopes={apiKey.scopes} />
-			</TableCell>
-			<TableCell>
-				<Text as="span">
-					<time dateTime={apiKey.createdAt}>
-						{formatDate(apiKey.createdAt)}
-					</time>
-				</Text>
-			</TableCell>
-			<TableCell>
-				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
-			</TableCell>
-			<TableCell>
-				<ApiKeyStatusBadge revokedAt={apiKey.revokedAt} />
-			</TableCell>
+			<ApiKeyCells apiKey={apiKey} emphasizeName={false} />
 		</TableRow>
 	);
 }

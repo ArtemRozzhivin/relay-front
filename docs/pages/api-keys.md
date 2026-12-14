@@ -151,8 +151,9 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
 ## For developers
 
 - **Code:** `src/_pages/api-keys` — `ApiKeysPage` (a server component) composes `CreateApiKey`
-  (`features/create-api-key`) in the "Your keys" card header, `ApiKeysList` (the table from the
-  `entities/api-key` UI, `RevokeApiKey` from `features/revoke-api-key` in each row, and the
+  (`features/create-api-key`) in the "Your keys" card header, `ApiKeysList` (the table: the key's
+  cells from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, both from `entities/api-key` and
+  shared with the admin list, then `RevokeApiKey` from `features/revoke-api-key`; and the
   loading, empty and error states), and `ApiKeyUsage`. Route file:
   `app/(dashboard)/settings/api-keys/page.tsx`.
 - **Data:** `GET /api-keys` through `useGetApiKeys`, one cache entry shared by the list, "New key"
