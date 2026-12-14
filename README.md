@@ -161,7 +161,7 @@ Segments inside a slice are `ui` / `api` / `model` / `lib` / `config`. See `docs
 
 ```bash
 npm run g                                  # interactive picker
-npx plop endpoint product get-product query # or pass args to skip the prompts
+npx plop endpoint <entity> <new-endpoint> query # or pass args to skip the prompts
 ```
 
 | Generator                                              | What it does                                                                                 |

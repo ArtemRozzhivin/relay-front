@@ -46,7 +46,7 @@ Open these only when your task touches them:
 ## Before Writing Any Code
 
 1. **Check** `src/shared/ui` for an existing component — import from `@/shared/ui`.
-2. **Check** `src/widgets` for composites (empty in the fresh template — add your own).
+2. **Check** `src/widgets` for composites.
 3. **Read** `src/app/styles/globals.css` for design tokens before using any color/spacing/radius.
 
 ## Styling, Typography & Components
