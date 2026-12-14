@@ -35,8 +35,7 @@
 		"reinstall": "npm run clean:all && npm install",
 		"plop": "plop",
 		"g": "plop",
-		"prepare": "husky",
-		"prepare-hooks": "bash setup-hooks.sh"
+		"prepare": "husky"
 	},
 	"dependencies": {
 		"@hookform/resolvers": "^5.2.2",

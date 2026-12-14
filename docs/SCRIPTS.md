@@ -139,13 +139,16 @@ tests.
 npm run clean            # Clean .next and cache
 npm run clean:all        # Remove node_modules and builds
 npm run reinstall        # Full cleanup + reinstall dependencies
-npm run prepare          # Husky: points Git at .husky/ (npm install runs it)
-npm run prepare-hooks    # Legacy: writes basic hooks to .git/hooks, which Git ignores under Husky
+npm run prepare          # Husky: points Git at .husky/ (npm install and npm ci run it)
 ```
 
 ---
 
 ## Git Hooks (Automatic)
+
+Husky installs them: `npm install` runs `prepare`, which sets `core.hooksPath` to `.husky/_`. If
+`git config core.hooksPath` prints anything else (say, after `npm install --ignore-scripts`), run
+`npm run prepare`. Husky runs each hook with `sh -e`, so the first failing command stops it.
 
 ### Pre-commit Hook
 
