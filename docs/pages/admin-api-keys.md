@@ -148,7 +148,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Key          | Column | —                           | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret.                                                                                                    |
 | Scopes       | Column | —                           | **Read**, **Write** or both.                                                                                                                                                  |
 | Created      | Column | —                           | The day the key was made.                                                                                                                                                     |
-| Last used    | Column | —                           | How long ago a script last used it, or "Never". Updated at most once a minute.                                                                                                |
+| Last used    | Column | —                           | How long ago a script last used it, moving on each minute, or "Never". Relay updates it at most once a minute.                                                                |
 | Status       | Status | —                           | **Active**, or **Revoked** with the day.                                                                                                                                      |
 
 ## States & messages
