@@ -15,8 +15,10 @@
 #                    and the suite's E2E_API_URL must name the same port
 #   E2E_APP_ORIGINS  the dashboard origins the API and the bucket accept, comma-separated
 #                    (http://localhost:3001); set it when the dashboard runs elsewhere
-# The API listens on every interface (relay-api has no host setting): keep the stack off
-# untrusted networks.
+# E2E_BIND_HOST is the address Postgres, Redis and the S3 store listen on (127.0.0.1). On Docker
+# Desktop, if the stack doesn't answer from the Mac, set E2E_BIND_HOST=0.0.0.0; on a Linux host
+# keep the default. The API listens on every interface (relay-api has no host setting): keep the
+# stack off untrusted networks.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -68,7 +70,7 @@ down)
 	compose down --volumes --remove-orphans
 	;;
 *)
-	awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" >&2
+	awk 'NR > 1 && !/^#/ { exit } NR > 1' "${0##*/}" >&2
 	exit 2
 	;;
 esac
