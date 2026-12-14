@@ -1003,3 +1003,18 @@ describe('AdminRevokeApiKeys: a target change mid-revoke', () => {
 		]);
 	});
 });
+
+describe('AdminRevokeApiKeys: the phrase before a submit', () => {
+	it('WHEN a wrong phrase is typed but not yet submitted THEN the field shows no error', async () => {
+		answerRevoke(() => ok({ matched: 57, revoked: 0 }));
+		const { user } = renderRevoke(EVERYONE);
+		const dialog = await openConfirm(user);
+		const phrase = within(dialog).getByLabelText(`Type “${PHRASE}” to confirm`);
+
+		await user.type(phrase, 'revoke all');
+
+		expect(phrase).toHaveAttribute('aria-invalid', 'false');
+		expect(phrase).not.toHaveAccessibleDescription();
+		expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+	});
+});

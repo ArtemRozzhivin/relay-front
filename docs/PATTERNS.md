@@ -796,6 +796,11 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
 
 - Use **react-hook-form** with **Zod** via `zodResolver` from
   `@hookform/resolvers/zod` — no other validation libraries.
+  One exception: the admin bulk revoke's confirm (`useAdminRevokeApiKeysForm`)
+  has one field and is the only form on its route, so it keeps the value in
+  `useState` and checks it with the schema's `safeParse`, rather than load
+  react-hook-form there. It keeps the rest of these rules: the schema file, the
+  message after a submit that then follows the field, `useFocusFirstInvalid`.
 - The schema file exports the schema, the inferred value type
   (`z.infer<typeof schema>`), and the exported default values — never write the
   value type by hand.

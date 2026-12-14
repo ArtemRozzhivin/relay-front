@@ -1,7 +1,6 @@
 'use client';
 
 import { type JSX, useId } from 'react';
-import { Controller } from 'react-hook-form';
 
 import { RATE_LIMIT_OVER_MESSAGE, rateLimitMessage } from '@/shared/config';
 import { Button, Input, Label, StatusAnnouncer, Text } from '@/shared/ui';
@@ -40,7 +39,7 @@ export function AdminRevokeApiKeysForm({
 	const requiresPhrase = target.kind === 'every-account';
 	const isWaiting = waitSeconds > 0;
 	const isSending = sending !== null;
-	const { formRef, control, errors, submitCount, onSubmit } =
+	const { formRef, phrase, setPhrase, phraseError, submitCount, onSubmit } =
 		useAdminRevokeApiKeysForm({
 			requiresPhrase,
 			isBusy: isSending || isWaiting,
@@ -68,37 +67,33 @@ export function AdminRevokeApiKeysForm({
 				</Text>
 			) : null}
 			{requiresPhrase ? (
-				<Controller
-					name="phrase"
-					control={control}
-					render={({ field }) => (
-						<div className="flex flex-col gap-2">
-							<Label htmlFor={phraseId}>{ADMIN_REVOKE_COPY.phraseLabel}</Label>
-							<Input
-								{...field}
-								id={phraseId}
-								autoComplete="off"
-								autoCapitalize="none"
-								spellCheck={false}
-								readOnly={isSending}
-								aria-invalid={Boolean(errors.phrase)}
-								aria-describedby={errors.phrase ? phraseErrorId : undefined}
-							/>
-							{errors.phrase ? (
-								// Enter leaves focus in the field, so only an alert, new on each submit, is read out.
-								<Text
-									key={submitCount}
-									id={phraseErrorId}
-									role="alert"
-									size="sm"
-									className="text-destructive-text"
-								>
-									{errors.phrase.message}
-								</Text>
-							) : null}
-						</div>
+				<div className="flex flex-col gap-2">
+					<Label htmlFor={phraseId}>{ADMIN_REVOKE_COPY.phraseLabel}</Label>
+					<Input
+						id={phraseId}
+						name="phrase"
+						value={phrase}
+						onChange={(event) => setPhrase(event.target.value)}
+						autoComplete="off"
+						autoCapitalize="none"
+						spellCheck={false}
+						readOnly={isSending}
+						aria-invalid={phraseError !== null}
+						aria-describedby={phraseError === null ? undefined : phraseErrorId}
+					/>
+					{phraseError === null ? null : (
+						// Enter leaves focus in the field, so only an alert, new on each submit, is read out.
+						<Text
+							key={submitCount}
+							id={phraseErrorId}
+							role="alert"
+							size="sm"
+							className="text-destructive-text"
+						>
+							{phraseError}
+						</Text>
 					)}
-				/>
+				</div>
 			) : null}
 			{message ? (
 				<Text role="alert" size="sm" className="text-destructive-text">

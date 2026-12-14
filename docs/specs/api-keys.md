@@ -432,7 +432,8 @@ revokes every key in the system, the admin's own included. What the API does is 
   - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),
     `useAdminRevokeApiKeys` (the run: snapshot, freshness, one request at a time through
     `useSingleFlight`; handles `FORBIDDEN`,
-    `TOO_MANY_REQUESTS`, `VALIDATION_FAILED`), `useAdminRevokeApiKeysForm` (the phrase),
+    `TOO_MANY_REQUESTS`, `VALIDATION_FAILED`), `useAdminRevokeApiKeysForm` (the phrase, in
+    `useState`, checked by the schema's `safeParse`: no react-hook-form on the admin route),
     `toRevokeRequest`, `COUNT_FRESH_MS`, `EVERY_ACCOUNT_PHRASE`.
   - `src/_pages/admin-api-keys` — the role gate, the URL filters (`useAdminApiKeysFilters`, which
     reads the email as raw text and yields `revokeTarget`), the list.
