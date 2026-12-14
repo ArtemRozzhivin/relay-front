@@ -12,6 +12,7 @@ import { API_ROUTES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
 import { job, jobOfEachType } from '@/__tests__/fixtures';
+import { inSequence } from '@/__tests__/sequence';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { CancelJobButton } from './cancel-job-button';
@@ -36,9 +37,10 @@ function answerCancel(subject: Job, answer: () => Response) {
 
 function answerGet(subject: Job, answers: Job[]) {
 	const reads: Job[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(subject.id)}`, () => {
-			const answer = answers[Math.min(reads.length, answers.length - 1)];
+			const answer = next();
 			reads.push(answer);
 			return ok(answer);
 		}),

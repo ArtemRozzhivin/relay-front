@@ -9,6 +9,7 @@ import { toast } from '@/shared/ui';
 
 import { settle } from '@/__tests__/async';
 import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
+import { inSequence } from '@/__tests__/sequence';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import type { StartedPipeline } from './start-pipeline';
@@ -34,6 +35,7 @@ const jobListProbe = api.injectEndpoints({
 
 function answerStart(...answers: StartedPipeline[]): SentRequest[] {
 	const sent: SentRequest[] = [];
+	const next = inSequence(answers);
 	server.use(
 		http.post(
 			`${apiUrl}${API_ROUTES.PIPELINES.CREATE}`,
@@ -43,7 +45,7 @@ function answerStart(...answers: StartedPipeline[]): SentRequest[] {
 					contentType: request.headers.get('Content-Type'),
 					body: await request.json(),
 				});
-				return ok(answers[Math.min(sent.length, answers.length) - 1], {
+				return ok(next(), {
 					status: 202,
 				});
 			},

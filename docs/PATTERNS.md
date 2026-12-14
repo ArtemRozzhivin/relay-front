@@ -1253,6 +1253,7 @@ The harness (C10), all from `@/__tests__/test-utils` unless named:
 | The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library           |
 | `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                             |
 | An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                       |
+| Answers in turn               | `const next = inSequence(answers)` and `next()` per request (the last answer repeats), with the `Answer` type, from `@/__tests__/sequence`, never a local copy                                            |
 | API key tests                 | `answerList`, `LOST_ANSWERS` (outcome unknown), `spyOnOutputs()` and `TOAST_METHODS` (where a secret could leak) from `@/__tests__/api-keys`, never a local copy                                          |
 
 After each test the setup resets the handlers, the token holder, the in-flight refresh, the job

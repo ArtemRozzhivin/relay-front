@@ -7,14 +7,17 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { inSequence } from './sequence';
+
 type ListAnswer = ApiKey[] | (() => Response | Promise<Response>);
 
 // Each GET /api-keys takes the next answer, and the last one answers every request after it.
 export function answerList(answers: ListAnswer[]): { calls: () => number } {
 	let calls = 0;
+	const next = inSequence(answers);
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.API_KEYS.LIST}`, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
+			const answer = next();
 			calls += 1;
 			return typeof answer === 'function' ? answer() : ok(answer);
 		}),
