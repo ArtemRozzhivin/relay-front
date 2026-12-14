@@ -213,6 +213,17 @@ describe('OverviewPage', () => {
 		expect(requests).toContain(FAILED_REQUEST);
 	});
 
+	it('WHEN exactly 100 dead letters come with no next cursor THEN the failed count reads 100, not 100+ (OVER-03)', async () => {
+		serve({ failed: [() => ok(page(deadLetters(100), null))] });
+
+		renderPage();
+
+		const card = region('Failed jobs');
+		expect(await within(card).findByText('100')).toBeVisible();
+		expect(within(card).queryByText('100+')).not.toBeInTheDocument();
+		expect(within(card).getByText('failed jobs')).toBeVisible();
+	});
+
 	it('WHEN the dead letters fit in one page THEN the failed count is their number (OVER-03)', async () => {
 		serve({ failed: [() => ok(page(deadLetters(1)))] });
 
