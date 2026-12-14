@@ -30,7 +30,7 @@ folder away to compare two runs. Like `build`, it needs `NEXT_PUBLIC_API_URL`.
 Run these commands before committing to ensure code quality:
 
 ```bash
-npm run format       # Format source files with Prettier
+npm run format       # Format with Prettier
 npm run lint:fix     # Auto-fix ESLint issues
 ```
 
@@ -66,18 +66,13 @@ npm run type-check && npm run test
 ### Formatting (Prettier)
 
 ```bash
-npm run format              # Format source files (.js, .ts, .tsx, json, etc.)
-npm run format:all          # Format ALL files including configs
-npm run format:check        # Check formatting without changes (CI/CD)
-npm run format:staged       # Format staged files only (used by hooks)
+npm run format              # Format every file Prettier can parse, configs and .mjs/.mts included
+npm run format:check        # The same files, checked without changes (pre-push hook, CI)
+npm run format:staged       # lint-staged on the staged files (the pre-commit hook runs it)
 ```
 
-**When to use:**
-
-- `format` - Universal command, use anytime
-- `format:all` - After merge/pull to sync formatting
-- `format:check` - In CI/CD pipelines
-- `format:staged` - Automatically called by git hooks
+`.prettierignore` skips `plop/templates/`: Prettier reads `.hbs` as Glimmer HTML and would
+break the TypeScript inside, so the generator templates are formatted by hand.
 
 ### Linting (ESLint)
 
@@ -232,7 +227,6 @@ git push
 
 ```bash
 npm install              # Update dependencies
-npm run format:all       # Sync formatting across team
 npm run type-check       # Ensure types are valid
 ```
 
