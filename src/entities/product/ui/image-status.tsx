@@ -1,13 +1,14 @@
 import type { JSX } from 'react';
 
+import { StatusBadge, type StatusDetailDisplay } from '@/shared/ui';
+
 import { productImageView } from '../lib/product-image-view';
 import type { Product } from '../model/product';
-import { type ReasonDisplay, StatusWithReason } from './status-with-reason';
 
 interface ImageStatusProps {
 	image: Product['image'];
 	processing: boolean;
-	reasonAs?: ReasonDisplay;
+	reasonAs?: StatusDetailDisplay;
 	className?: string;
 }
 
@@ -20,11 +21,11 @@ export function ImageStatus({
 	const { label, tone, reason } = productImageView({ image }, { processing });
 
 	return (
-		<StatusWithReason
+		<StatusBadge
 			label={label}
 			tone={tone}
-			reason={reason}
-			reasonAs={reasonAs}
+			detail={reason}
+			detailAs={reasonAs}
 			className={className}
 		/>
 	);

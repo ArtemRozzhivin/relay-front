@@ -47,9 +47,9 @@ describe('ImageStatus', () => {
 		},
 	);
 
-	it('WHEN the image FAILED THEN "Image failed", and focusing it shows the API’s error as a tooltip', async () => {
+	it('WHEN the image FAILED THEN "Image failed" carries the API’s error for screen readers, shows it as a tooltip on hover, and takes no focus', async () => {
 		const user = userEvent.setup();
-		renderWithProviders(
+		const { container } = renderWithProviders(
 			<ImageStatus
 				image={{
 					status: 'FAILED',
@@ -59,12 +59,15 @@ describe('ImageStatus', () => {
 			/>,
 		);
 
-		const badge = screen.getByRole('button', { name: 'Image failed' });
+		const badge = screen.getByText('Image failed');
 		expect(badge).toHaveAttribute('data-tone', 'failed');
+		expect(badge).toHaveTextContent(
+			'Image failed: Gave up after 5 attempts: Timed out',
+		);
+		expect(container.querySelector('button, a, [tabindex]')).toBeNull();
 
-		await user.tab();
+		await user.hover(badge);
 
-		expect(badge).toHaveFocus();
 		expect(
 			await screen.findByRole('tooltip', {
 				name: 'Gave up after 5 attempts: Timed out',

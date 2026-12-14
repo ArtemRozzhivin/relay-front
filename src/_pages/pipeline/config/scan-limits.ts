@@ -1,11 +1,8 @@
-import type { JobType } from '@/entities/job';
+import { PIPELINE_BATCH_TYPES } from '@/entities/job';
 
 import { API_MAX_PAGE_LIMIT } from '@/shared/config';
 
-export const FAILED_BATCH_TYPES = [
-	'ai.enrich',
-	'image.process',
-] as const satisfies readonly JobType[];
+export const FAILED_BATCH_TYPES = PIPELINE_BATCH_TYPES;
 
 export type FailedBatchType = (typeof FAILED_BATCH_TYPES)[number];
 

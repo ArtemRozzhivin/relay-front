@@ -1,0 +1,99 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+
+import { PriceLabel, type Product } from '@/entities/product';
+
+import { api } from '@/shared/api';
+import { apiUrl, ok, page, server } from '@/shared/api/msw';
+import { API_ROUTES } from '@/shared/config';
+
+import { product } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { ProductsPage } from './products';
+
+vi.mock('@/entities/product', async (importOriginal) => {
+	const original = await importOriginal<typeof import('@/entities/product')>();
+	return { ...original, PriceLabel: vi.fn(original.PriceLabel) };
+});
+
+const pricesRendered = (): number[] =>
+	vi.mocked(PriceLabel).mock.calls.map(([{ priceCents }]) => priceCents);
+
+// A next cursor keeps Load more on screen, whose busy state shows a refetch settling.
+const NEXT_CURSOR = 'cursor-2';
+
+const PRODUCTS: Product[] = [
+	product({ sku: 'MUG-01', name: 'Stoneware cup', priceCents: 1200 }),
+	product({ sku: 'MUG-02', name: 'Glass cup', priceCents: 1300 }),
+	product({ sku: 'LAMP-3', name: 'Desk light', priceCents: 4500 }),
+];
+
+async function renderLoadedPage() {
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
+			ok(page(PRODUCTS, NEXT_CURSOR)),
+		),
+	);
+	const user = userEvent.setup();
+	const rendered = renderWithProviders(<ProductsPage />);
+	await screen.findByRole('table', { name: 'Products' });
+	vi.mocked(PriceLabel).mockClear();
+	return { ...rendered, user };
+}
+
+const rows = () =>
+	within(screen.getByRole('table', { name: 'Products' }))
+		.getAllByRole('row')
+		.slice(1);
+
+describe('ProductRow', () => {
+	it('WHEN the filter is typed in THEN the rows still shown do not render again', async () => {
+		const { user } = await renderLoadedPage();
+
+		await user.type(screen.getByRole('searchbox'), 'mug');
+
+		await waitFor(() => expect(rows()).toHaveLength(2));
+		expect(pricesRendered()).toStrictEqual([]);
+	});
+
+	it('WHEN a dialog opens and closes THEN only the dialog renders the product', async () => {
+		const { user } = await renderLoadedPage();
+
+		await user.click(screen.getByRole('button', { name: 'Glass cup' }));
+		await screen.findByRole('dialog', { name: 'Glass cup' });
+		await user.keyboard('{Escape}');
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		expect(new Set(pricesRendered())).toStrictEqual(new Set([1300]));
+	});
+
+	it('WHEN the list is asked again and comes back unchanged THEN no row renders again', async () => {
+		const asked = vi.fn();
+		const { store } = await renderLoadedPage();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () => {
+				asked();
+				return ok(page(PRODUCTS, NEXT_CURSOR));
+			}),
+		);
+
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
+
+		await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Load more' }),
+			).not.toHaveAttribute('aria-busy', 'true'),
+		);
+		expect(pricesRendered()).toStrictEqual([]);
+	});
+});

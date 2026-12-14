@@ -30,8 +30,7 @@ this page after signing in.
 - **Result:** the next products are added under the ones already shown. **Load more** disappears
   once the last product is shown. Screen readers hear how many came ("Loaded 100 more.", or "Loaded
   {n} more. Nothing more to load." once the last came); when it disappears, focus moves to the last
-  row shown (its name, or its status when that has a reason), or to **Clear filter** when nothing
-  matches the filter.
+  row shown (its name), or to **Clear filter** when nothing matches the filter.
 - **Next:** filter the loaded products, or open one.
 - **Blocked when:** —
 
@@ -62,8 +61,9 @@ this page after signing in.
 
 - **Starts from:** a row of the list.
 - **Goal:** see one product in full.
-- **Steps:** click the product's name, or anywhere else on its row. Clicking a status that has a
-  reason doesn't open the product: the reason shows when the status is hovered or focused.
+- **Steps:** click the product's name, or anywhere else on its row, a status included. The name is
+  the row's only stop for the keyboard. A Ctrl-, Cmd- or Shift-click opens the dialog too: a
+  product has no page to open in a new tab.
 - **Result:** a dialog opens with the product's name, a larger image, **Open the large image**
   (the full-size picture, in a new tab), its SKU, price, category and tags, image status,
   description, and the reason for anything that failed, written out. When the product failed or is
@@ -83,15 +83,18 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, when a loaded product's image or category failed, or is waiting, a
-short note explains when Relay tries it again (below). Then the filter, and the list of products:
-each row shows the thumbnail, the SKU, the name, the price, the category with its tags, and the
-image's status. **Load more** sits under the list while more products remain. The list never says
-how many products there are in total.
+The title "Products". Under it, the filter, and the list of products: each row shows the thumbnail,
+the SKU, the name, the price, the category with its tags, and the image's status. **Load more** sits
+under the list while more products remain. Under all of them, when a loaded product's image or
+category failed, or is waiting, a short note explains when Relay tries it again (below): it comes
+and goes as the products change, so it sits where it can't move the rows. The list never says how
+many products there are in total.
 
-While the page is open, the list reloads by itself within a few seconds whenever an import, an image
-batch or an AI batch finishes successfully; the more pages are loaded, the longer it waits between
-reloads. Thumbnails already on screen don't reload when the list does.
+While the page is open, the list reloads by itself after an import, an image batch or an AI batch
+finishes successfully. It waits a second for each 100 products loaded first: a second with the
+first 100, up to 50 seconds with all 5 000. Batches that finish during that wait share its reload,
+so it never reloads more often than that.
+Thumbnails already on screen don't reload when the list does.
 
 The browser tab reads "Products · Relay".
 
@@ -119,7 +122,8 @@ The notes, word for word:
 | Processing        | Status | Conditional | A waiting image while the account's newest import is running, or while a batch of its images or categories, retried after it finished, still waits or runs                                                                            |
 | Not processed     | Status | Conditional | A waiting image at any other time                                                                                                                                                                                                     |
 
-A reason shows when the status is hovered or focused in the list, and written out in the dialog.
+In the list, a reason shows when the status is hovered, and screen readers read it with the status
+("Image failed: {reason}"); a tap on the status opens the dialog, which writes the reason out.
 
 ## States & messages
 
@@ -164,19 +168,28 @@ A reason shows when the status is hovered or focused in the list, and written ou
 
 - **Code:** `src/_pages/products` — `ui/products.tsx` composes the page's own table
   (`products-table.tsx`, `product-row.tsx`), filter, empty states, `StatusExplainer` and
-  `ProductDetailsModal` (the shared `Modal`) from the product entity's pieces: `ProductThumbnail`
-  (`size="medium"` in the dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category
-  and tags, so they share one column), `PriceLabel`. `reasonAs="text"` in the dialog, the default
-  tooltip in the list. The row thumbnail's `alt` is empty (the name is in the same row); the
-  dialog's is the product's name. Route file `app/(dashboard)/products/page.tsx`.
+  `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
+  entity's pieces: `ProductThumbnail` (`size="medium"` in the dialog), `ImageStatus`,
+  `EnrichmentStatus` (READY renders the category and tags, so they share one column), `PriceLabel`.
+  The statuses render through `StatusBadge` (`@/shared/ui`), as the job status does:
+  `reasonAs="text"` in the dialog; the list's default `"tooltip"` is a badge that isn't a control,
+  with the reason in visually hidden text and a hover tooltip, so a status never holds focus that a
+  refetch could drop. The row thumbnail's `alt` is empty (the name is in the same row); the dialog's
+  is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the jobs table's
+  rule: clicks on the name button or that end a text selection are left alone. Route file
+  `app/(dashboard)/products/page.tsx`.
 - **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
   query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
-  filter is `lib/filter-products.ts`, over the loaded rows (M4).
+  filter is `lib/filter-products.ts`, over the loaded rows (M4), run on `useDeferredValue(query)`
+  so the input answers each keystroke before the list. `ProductRow` is memoised: a keystroke, the
+  dialog or a refetch renders again only the rows whose product changed (RTK keeps an unchanged
+  product's object).
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went
   final moves the counts, never the status: PIPE-14). The lead's rule; it covers both batch types
-  even though only images show "Processing".
+  even though only images show "Processing". The two types are `PIPELINE_BATCH_TYPES`
+  (`src/entities/job`), which the pipeline stages, the failed-batch scan and retry-job read too.
 - **Held image links:** the list re-signs every link on each fetch, so `ProductThumbnail` keeps a
   link once it has loaded and shows it until it fails, even after a refetch. It holds loaded links
   across remounts too, in a module-level map by image path
@@ -216,5 +229,7 @@ A reason shows when the status is hovered or focused in the list, and written ou
   - An image that never loads (its stored file gone) fails again after each refetch, so each
     refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.
   - The dialog looks its product up by id in the loaded rows on every render, so it follows live
-    refetches and stays open while the filter hides its row.
+    refetches and stays open while the filter hides its row. When a refetch pushes it off the
+    loaded pages (an import adds SKUs that sort before it), it stays open with its last copy
+    (`model/use-open-product.ts`); closing it forgets the id, so **Load more** never reopens it.
   - Never render `imageUrl`: the seller's raw link (PROD-07). Every `<img>` uses `image.*`.

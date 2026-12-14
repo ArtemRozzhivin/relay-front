@@ -7,6 +7,8 @@ import {
 	JOB_TYPE_LABELS,
 	type JobStatus,
 	jobStatusView,
+	PIPELINE_BATCH_TYPES,
+	type PipelineBatchType,
 	progressView,
 } from '@/entities/job';
 import {
@@ -73,7 +75,7 @@ export type DerivedPipelineStages = {
 const BATCH_TYPES = {
 	enrich: 'ai.enrich',
 	images: 'image.process',
-} as const satisfies Record<BatchStageKey, keyof PipelineJobCounts>;
+} as const satisfies Record<BatchStageKey, PipelineBatchType>;
 
 const IMPORT_STATES: Record<JobStatus, PipelineStageState> = {
 	QUEUED: 'waiting',
@@ -193,7 +195,7 @@ function absentBatchState(
 	const importStatus = soleStatus(jobs['import.csv']);
 	const fannedOut =
 		importStatus === 'SUCCEEDED' ||
-		Object.values(BATCH_TYPES).some((type) => jobs[type] !== undefined);
+		PIPELINE_BATCH_TYPES.some((type) => jobs[type] !== undefined);
 
 	if (fannedOut) return 'nothing-to-do';
 	if (importStatus === 'DEAD_LETTERED' || importStatus === 'CANCELLED') {
