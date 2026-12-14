@@ -5,20 +5,20 @@ import { formatDate } from '@/shared/lib';
 
 import { renderWithProviders } from '@/__tests__/test-utils';
 
-import { ApiKeyStatus } from './api-key-status';
+import { ApiKeyStatusBadge } from './api-key-status-badge';
 
 const REVOKED_AT = '2026-12-02T12:00:00.000Z';
 
-describe('ApiKeyStatus', () => {
+describe('ApiKeyStatusBadge', () => {
 	it('WHEN revokedAt is null THEN the key is shown Active', () => {
-		renderWithProviders(<ApiKeyStatus revokedAt={null} />);
+		renderWithProviders(<ApiKeyStatusBadge revokedAt={null} />);
 
 		expect(screen.getByText('Active')).toHaveAttribute('data-tone', 'done');
 		expect(screen.queryByText('Revoked')).not.toBeInTheDocument();
 	});
 
 	it('WHEN revokedAt is set THEN the key is shown Revoked, with the day it was revoked', () => {
-		renderWithProviders(<ApiKeyStatus revokedAt={REVOKED_AT} />);
+		renderWithProviders(<ApiKeyStatusBadge revokedAt={REVOKED_AT} />);
 
 		expect(screen.getByText('Revoked')).toHaveAttribute(
 			'data-tone',

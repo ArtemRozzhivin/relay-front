@@ -2,7 +2,11 @@
 
 import { type JSX, useId, useState } from 'react';
 
-import type { AdminApiKeyStatus } from '@/entities/api-key';
+import {
+	API_KEY_STATUS_LABELS,
+	API_KEY_STATUSES,
+	type ApiKeyStatus,
+} from '@/entities/api-key';
 
 import {
 	Button,
@@ -13,20 +17,16 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import {
-	ADMIN_API_KEY_STATUS_LABELS,
-	ADMIN_API_KEY_STATUSES,
-	ADMIN_API_KEYS_COPY,
-} from '../config';
+import { ADMIN_API_KEYS_COPY } from '../config';
 import { parseEmailFilter } from '../lib';
 
 type AdminApiKeysFilterBarProps = {
 	emailInput: string;
 	emailError: string | null;
-	status: AdminApiKeyStatus | undefined;
+	status: ApiKeyStatus | undefined;
 	canClear: boolean;
 	onEmailChange: (email: string | null) => void;
-	onStatusChange: (status: AdminApiKeyStatus | null) => void;
+	onStatusChange: (status: ApiKeyStatus | null) => void;
 	onClearFilters: () => void;
 };
 
@@ -117,8 +117,8 @@ export function AdminApiKeysFilterBar({
 				<FilterSelect
 					label={ADMIN_API_KEYS_COPY.status}
 					anyLabel={ADMIN_API_KEYS_COPY.anyStatus}
-					values={ADMIN_API_KEY_STATUSES}
-					labels={ADMIN_API_KEY_STATUS_LABELS}
+					values={API_KEY_STATUSES}
+					labels={API_KEY_STATUS_LABELS}
 					value={status}
 					onChange={onStatusChange}
 				/>

@@ -1,8 +1,6 @@
 import type { ApiSuccessResponse, Page } from '@/shared/types';
 
-import type { ApiKey } from './api-key';
-
-export type AdminApiKeyStatus = 'active' | 'revoked';
+import type { ApiKey, ApiKeyStatus } from './api-key';
 
 export type ApiKeyOwner = {
 	id: string;
@@ -13,7 +11,7 @@ export type AdminApiKey = ApiKey & { owner: ApiKeyOwner };
 
 export type GetAdminApiKeysFilters = {
 	email?: string;
-	status?: AdminApiKeyStatus;
+	status?: ApiKeyStatus;
 };
 
 export type GetAdminApiKeysParams = GetAdminApiKeysFilters & {

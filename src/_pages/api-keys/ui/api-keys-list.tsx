@@ -10,7 +10,7 @@ import {
 	ApiKeyLastUsed,
 	ApiKeyPrefix,
 	ApiKeyScopes,
-	ApiKeyStatus,
+	ApiKeyStatusBadge,
 	hasActiveKey,
 	useGetApiKeys,
 } from '@/entities/api-key';
@@ -102,7 +102,7 @@ function ApiKeyRow({ apiKey }: { apiKey: ApiKey }): JSX.Element {
 				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyStatus revokedAt={apiKey.revokedAt} />
+				<ApiKeyStatusBadge revokedAt={apiKey.revokedAt} />
 			</TableCell>
 			<TableCell className="text-right">
 				<RevokeApiKey apiKey={apiKey} />

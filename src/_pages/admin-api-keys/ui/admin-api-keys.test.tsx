@@ -317,6 +317,28 @@ describe('AdminApiKeysPage: the list', () => {
 	});
 });
 
+describe('AdminApiKeysPage: the status filter', () => {
+	it('WHEN the Status filter opens THEN it offers Any status and every key status, named as the rows name them, and a pick goes into the URL', async () => {
+		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const { user, lastUrl } = renderPage();
+		await table();
+
+		await user.click(screen.getByRole('combobox', { name: 'Status' }));
+		const listbox = await screen.findByRole('listbox');
+		expect(
+			within(listbox)
+				.getAllByRole('option')
+				.map((option) => option.textContent),
+		).toStrictEqual(['Any status', 'Active', 'Revoked']);
+		await user.click(within(listbox).getByRole('option', { name: 'Revoked' }));
+
+		await waitFor(() => expect(lastUrl()).toBe('status=revoked'));
+		await waitFor(() =>
+			expect(list.queries()).toStrictEqual(['', 'status=revoked']),
+		);
+	});
+});
+
 describe('AdminApiKeysPage: the email filter', () => {
 	it('WHEN a whole address is applied THEN it goes into the URL, the list asks for that owner only and its result is read out', async () => {
 		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);

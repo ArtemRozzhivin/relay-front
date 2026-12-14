@@ -7,7 +7,7 @@ import {
 	ApiKeyLastUsed,
 	ApiKeyPrefix,
 	ApiKeyScopes,
-	ApiKeyStatus,
+	ApiKeyStatusBadge,
 } from '@/entities/api-key';
 
 import { rateLimitWait } from '@/shared/api';
@@ -64,7 +64,7 @@ function AdminApiKeyRow({ apiKey }: { apiKey: AdminApiKey }): JSX.Element {
 				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyStatus revokedAt={apiKey.revokedAt} />
+				<ApiKeyStatusBadge revokedAt={apiKey.revokedAt} />
 			</TableCell>
 		</TableRow>
 	);
