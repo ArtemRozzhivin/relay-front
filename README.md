@@ -106,7 +106,11 @@ worker's and the setup steps' logs. A test that passes on its retry is marked fl
 
 The same stack boots on a Linux machine (or Docker Desktop with host networking turned on) with
 `e2e/stack/stack.sh up` and `e2e/stack/stack.sh down`; the script's header lists the ports it can
-move to beside a running dev stack.
+move beside a running dev stack, and what has to follow the API's. Postgres, Redis and the S3 store
+listen on `E2E_BIND_HOST` (127.0.0.1), but the API listens on every interface (relay-api has no
+host setting) with the stack's public JWT secrets: don't run it on an untrusted network. On Docker
+Desktop, if the stack doesn't answer from the Mac, set `E2E_BIND_HOST=0.0.0.0`; on a Linux host
+keep the default.
 
 ## Stack
 
@@ -195,7 +199,7 @@ Every script is explained in `docs/SCRIPTS.md`.
 
 ## Docker: don't rely on it yet
 
-Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template: the image copies `.env` into itself, and nothing here is tested against them. Run the dashboard with `npm run dev` as above until hosting is decided.
+Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template, and nothing here builds or tests them. The image installs with `npm ci` on Node 24 (pinned by digest) and runs as the `node` user; `.env*` stays out of it, so compose passes the `NEXT_PUBLIC_*` values from `.env` as build arguments, and publishes port 3001 on 127.0.0.1 only. Run the dashboard with `npm run dev` as above until hosting is decided.
 
 ## Documentation
 
@@ -215,6 +219,6 @@ The repo ships Claude Code configuration so the AI follows the same rules you do
 - **Agents** (`.claude/agents/`) — `test-writer` writes Vitest/RTL unit tests and Playwright e2e journeys.
 - **Skills** (`.claude/skills/`) — `fsd` (this repo's layers/segments/generators + two-layer RTK Query pattern).
 - **Commands** (`.claude/commands/`) — `/worktree-new` and `/worktree-remove` create/remove a git worktree as a sibling folder.
-- **Settings** (`.claude/settings.json`) — shared permissions plus a `PostToolUse` hook that runs Prettier on every file Claude writes, so formatting never blocks a commit. Per-developer overrides live in the gitignored `.claude/settings.local.json`.
+- **Settings** (`.claude/settings.json`) — shared permissions (Claude writes Markdown under `docs/` without asking, nothing else) plus a `PostToolUse` hook, `.claude/hooks/format-file.mjs`, that runs the project's Prettier with the root `.prettierrc` on every file Claude writes inside the project, without a shell, so formatting never blocks a commit. Per-developer overrides live in the gitignored `.claude/settings.local.json`.
 
 `CLAUDE.md` at the repo root is the always-loaded rule summary: it points into `docs/` and the `fsd` skill, and has Claude keep `docs/pages` and `docs/specs` current as it changes code.
