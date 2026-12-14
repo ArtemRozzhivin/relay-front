@@ -1,38 +1,33 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 import { useSelector } from 'react-redux';
 
 import { SignOutButton } from '@/features/sign-out';
 
-import { ROLE_LABELS, selectViewer } from '@/entities/session';
+import { ROLE_LABELS, selectViewer, type Viewer } from '@/entities/session';
 
 import { formatDate } from '@/shared/lib';
-import { Container, H1, H2, Text } from '@/shared/ui';
+import { Container, type Fact, FactList, H1, H2, Text } from '@/shared/ui';
 
 const DETAILS_HEADING_ID = 'account-details';
 const SIGN_OUT_HEADING_ID = 'account-sign-out';
 
-type DetailProps = {
-	term: string;
-	children: ReactNode;
-};
-
-function Detail({ term, children }: DetailProps): JSX.Element {
-	return (
-		<div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-			<dt className="sm:w-40 sm:shrink-0">
-				<Text as="span" variant="secondary">
-					{term}
-				</Text>
-			</dt>
-			<dd className="min-w-0">
-				<Text as="span" className="font-medium break-all">
-					{children}
-				</Text>
-			</dd>
-		</div>
-	);
+function accountFacts(viewer: Viewer): Fact[] {
+	const facts: Fact[] = [
+		{ key: 'email', label: 'Email', value: viewer.email, wide: true },
+		{ key: 'role', label: 'Role', value: ROLE_LABELS[viewer.role] },
+	];
+	if (viewer.createdAt) {
+		facts.push({
+			key: 'member-since',
+			label: 'Member since',
+			value: (
+				<time dateTime={viewer.createdAt}>{formatDate(viewer.createdAt)}</time>
+			),
+		});
+	}
+	return facts;
 }
 
 export function AccountPage(): JSX.Element | null {
@@ -49,17 +44,7 @@ export function AccountPage(): JSX.Element | null {
 					className="flex flex-col gap-3"
 				>
 					<H2 id={DETAILS_HEADING_ID}>Your details</H2>
-					<dl className="flex flex-col gap-3">
-						<Detail term="Email">{viewer.email}</Detail>
-						<Detail term="Role">{ROLE_LABELS[viewer.role]}</Detail>
-						{viewer.createdAt ? (
-							<Detail term="Member since">
-								<time dateTime={viewer.createdAt}>
-									{formatDate(viewer.createdAt)}
-								</time>
-							</Detail>
-						) : null}
-					</dl>
+					<FactList facts={accountFacts(viewer)} />
 					<Text variant="secondary">
 						A change to your role shows here after your session next renews
 						(within 15 minutes) or the next time you sign in.
