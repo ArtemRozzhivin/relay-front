@@ -44,8 +44,9 @@ import** quick action, and **Import your first CSV** on an empty Products page.
   Import and enrich or Import only." under the buttons, or a message under the drop zone saying
   why the file was refused (below). The preview shows the file's name, the header row and up to
   the first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. Screen readers
-  also hear the drop zone described as "Chosen file: {file}." Nothing is sent to Relay for a
-  refused file, so it doesn't use an upload.
+  also hear the drop zone described as "Chosen file: {file}.", and the table's caption: "The
+  header and the first {n} rows of the file." ("…the first row…" for one row, "The header row of
+  the file." for none). Nothing is sent to Relay for a refused file, so it doesn't use an upload.
 - **Next:** start the import, or choose another file.
 - **Blocked when:** an import is being started (the drop zone is off until it ends).
 

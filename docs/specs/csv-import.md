@@ -172,10 +172,11 @@ click.
 - No timeout: a slow upload that still moves must never be cut. **Cancel upload**, beside the bar
   while the file uploads, aborts it through its `signal`; the run ends as `aborted`, nothing is
   submitted, the file and its preview stay, and Start makes a new slip and key.
-- The result never throws. Only `204` is success. Any other answer is read as untrusted text: only
-  the first `<Code>` element is used, and only when it is a plain word of letters and digits.
+- The result never throws. Only `204` is success. Any other answer is read as untrusted text: the
+  first `<Code>` element that holds 1 to 64 letters and digits gives the code; with none, `code`
+  is `null`.
 
-| S3 answers                                                                    | Result                          | What the flow does                                                                                                                                                                                                           |
+| S3 answers                                                                    | The flow reads it as            | What the flow does                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `204`                                                                         | `ok`                            | Submit (step 6)                                                                                                                                                                                                              |
 | `403` `AccessDenied`, the slip asked for 55 s or more before the upload began | `expired`                       | **Once per click, by itself:** a new slip and the upload again, same Idempotency-Key, telling the user it used another upload. A second `expired` ends the flow                                                              |
@@ -184,6 +185,11 @@ click.
 | any other status or code (`SignatureDoesNotMatch`…)                           | `refused` (status, code)        | Ends; the Start buttons stay on: a new click starts over from a new slip and a new key                                                                                                                                       |
 | no answer: offline, or the bucket's CORS refusal                              | `network`                       | Ends; never submits ([below](#rules--invariants)); a new click starts over from a new slip                                                                                                                                   |
 | **Cancel upload** pressed, or the screen left                                 | `aborted`                       | Cancel: ends with the cancelled copy; the file stays, and Start makes a new slip and key. Leaving the screen: nothing runs after it                                                                                          |
+
+`uploadToPresignedPost` doesn't know the slip's age, so it reports every `AccessDenied` as
+`expired`. `useStartImport` turns it into `refused` (403, `AccessDenied`) when the slip was asked
+for less than `SLIP_EXPIRY_PLAUSIBLE_MS` (55 s) before the upload began: the table's middle column
+is the flow's reading, after that step.
 
 ### 6. Submit
 
@@ -391,8 +397,8 @@ readers hear the shared "You can try again now."
   `useCreateUploadSlip` dispatches the request untracked (`initiate(undefined, { track: false })`),
   so the slip never lands in the Redux store's mutation cache either; the entity exports no
   tracked mutation hook (`useCreateUploadSlipMutation`) that would bypass it.
-- **S3's answer is untrusted.** Only the first `<Code>` is read, and only a word of letters and
-  digits; anything else is `code: null`. S3's message (which can quote the policy) is never read or
+- **S3's answer is untrusted.** Only a `<Code>` element is read: the first that holds 1 to 64
+  letters and digits; with none, `code` is `null`. S3's message (which can quote the policy) is never read or
   shown. The code is looked up in a `Map`, so a code such as `constructor` can't match an object
   member.
 - **No credentials go to S3:** no `Authorization`, no cookies (`withCredentials` stays off), no
@@ -419,9 +425,9 @@ readers hear the shared "You can try again now."
   - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
     `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
   - `api/` — `uploadToPresignedPost`, `toUploadPercent`.
-  - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `lastStartUnsure`,
-    `isBusy`, `canStart`, `canRetrySubmit`, `chooseFiles`, `start` and `retrySubmit`; the states in
-    `start-import-state.ts`.
+  - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `isWaiting`,
+    `lastStartUnsure`, `isBusy`, `canStart`, `canRetrySubmit`, `isResending`, `chooseFiles`,
+    `start`, `cancelUpload` and `retrySubmit`; the states in `start-import-state.ts`.
   - `ui/` — `StartImport({ runningPipelineId?, className? })`, the slice's public component: the
     drop zone (`CsvDropZone`), the preview (`CsvPreview`), the two Start buttons, status, progress,
     the failure and Try again. The page passes the current-pipeline lookup's running id.
