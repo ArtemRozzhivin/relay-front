@@ -8,11 +8,9 @@ import {
 	API_KEY_SCOPE_LABELS,
 	API_KEY_SCOPES,
 	type ApiKeyScope,
-	type CreatedApiKey,
 } from '@/entities/api-key';
 
 import { RATE_LIMIT_OVER_MESSAGE } from '@/shared/config';
-import type { RetryAfterCountdown } from '@/shared/lib/hooks';
 import {
 	Button,
 	Checkbox,
@@ -22,12 +20,11 @@ import {
 	Text,
 } from '@/shared/ui';
 
-import { useCreateApiKeyForm } from '../model';
+import type { UseCreateApiKeyFormResult } from '../model';
 
 interface CreateApiKeyFormProps {
-	onCreated: (created: CreatedApiKey) => void;
+	form: UseCreateApiKeyFormResult;
 	onCancel: () => void;
-	rateLimit: RetryAfterCountdown;
 }
 
 function toggleScope(
@@ -41,9 +38,8 @@ function toggleScope(
 }
 
 export function CreateApiKeyForm({
-	onCreated,
+	form,
 	onCancel,
-	rateLimit,
 }: CreateApiKeyFormProps): JSX.Element {
 	const {
 		formRef,
@@ -53,7 +49,7 @@ export function CreateApiKeyForm({
 		onSubmit,
 		isLoading,
 		isBlocked,
-	} = useCreateApiKeyForm({ onCreated, rateLimit });
+	} = form;
 
 	return (
 		<form
@@ -159,6 +155,7 @@ export function CreateApiKeyForm({
 					type="button"
 					variant="outline"
 					color="secondary"
+					aria-disabled={isLoading}
 					onClick={onCancel}
 				>
 					Cancel

@@ -16,6 +16,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { deferred } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -681,4 +682,53 @@ describe('CreateApiKey', () => {
 		expect(screen.getByRole('dialog', { name: 'New API key' })).toBeVisible();
 		expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
 	});
+
+	it.each([
+		[
+			'Cancel',
+			(user: UserEvent, form: HTMLElement) =>
+				user.click(within(form).getByRole('button', { name: 'Cancel' })),
+		],
+		[
+			'the close button',
+			(user: UserEvent, form: HTMLElement) =>
+				user.click(within(form).getByRole('button', { name: 'Close' })),
+		],
+		['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
+		[
+			'a click outside',
+			async () => {
+				fireEvent.pointerDown(document.body);
+			},
+		],
+	])(
+		'WHEN %s comes while the create runs THEN the form stays open and the secret shows once the 201 lands, from one request',
+		async (_how, close) => {
+			answerList([[], [CREATED_AS_LISTED]]);
+			const answer = deferred();
+			const create = answerCreate(async () => {
+				await answer.promise;
+				return ok(CREATED, { status: HTTP_STATUS_CODES.CREATED });
+			});
+
+			const { user } = renderScreen();
+			const form = await openForm(user);
+			await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+			await within(form).findByRole('button', { name: 'Creating…' });
+			expect(
+				within(form).getByRole('button', { name: 'Cancel' }),
+			).toHaveAttribute('aria-disabled', 'true');
+
+			await close(user, form);
+			await act(async () => {});
+			expect(screen.getByRole('dialog', { name: 'New API key' })).toBe(form);
+
+			answer.resolve();
+			const secretDialog = await screen.findByRole('dialog', {
+				name: 'Your new API key',
+			});
+			expect(within(secretDialog).getByText(SECRET)).toBeVisible();
+			expect(create.bodies).toHaveLength(1);
+		},
+	);
 });

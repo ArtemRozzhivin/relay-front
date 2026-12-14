@@ -350,4 +350,40 @@ describe('useCreateApiKey', () => {
 		});
 		expect(list.calls()).toBe(1);
 	});
+
+	it('WHEN the create gets no answer for 30 s THEN it gives up as a lost answer, so whoever waits on it is released', async () => {
+		answerList([[]]);
+		server.use(http.post(CREATE_URL, () => new Promise<Response>(() => {})));
+		const toastError = vi.spyOn(toast, 'error');
+
+		const { result } = renderListAndCreate();
+		await waitFor(() => expect(result.current.list.apiKeys).toBeDefined());
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		let outcome: Result<CreatedApiKey> | undefined;
+		let pending!: Promise<Result<CreatedApiKey>>;
+		act(() => {
+			pending = result.current.create.createApiKey({
+				name: 'Shop sync',
+				scopes: ['read'],
+			});
+			void pending.then((settled) => {
+				outcome = settled;
+			});
+		});
+		await act(() => vi.advanceTimersByTimeAsync(29_999));
+		expect(outcome).toBeUndefined();
+		expect(result.current.create.isLoading).toBe(true);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1);
+			await pending;
+		});
+		vi.useRealTimers();
+
+		expect(outcome).toMatchObject({ ok: false, error: { kind: 'network' } });
+		expect(result.current.create.isLoading).toBe(false);
+		expect(toastError).toHaveBeenCalledExactlyOnceWith(NETWORK_ERROR_MESSAGE, {
+			id: expect.any(String),
+		});
+	});
 });

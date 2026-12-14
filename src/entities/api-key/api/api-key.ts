@@ -35,6 +35,9 @@ export type GetAdminApiKeysArgs = Omit<GetAdminApiKeysParams, 'cursor'>;
 const ADMIN_LIST_TAG = { type: 'ApiKey', id: 'ADMIN_LIST' } as const;
 const LIST_TAG = { type: 'ApiKey', id: LIST_TAG_ID } as const;
 
+// The create form can't be closed while its request runs, so a request that hangs must end on its own.
+const CREATE_TIMEOUT_MS = 30_000;
+
 // A revoke whose answer was lost may still have happened: its keys must not stay shown as active.
 const mayHaveRevoked = (
 	result: RevokeAdminApiKeysResult | undefined,
@@ -60,6 +63,7 @@ export const apiKeyApi = api.injectEndpoints({
 				url: API_ROUTES.API_KEYS.CREATE,
 				method: HTTP_METHODS.POST,
 				body,
+				timeout: CREATE_TIMEOUT_MS,
 			}),
 			transformResponse: (response: CreateApiKeyResponse) => response.data,
 			// A refetch, not an upsert of this answer: the answer holds the secret.
