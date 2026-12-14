@@ -237,7 +237,9 @@ npm ci                   # Clean install
 npm run verify           # format:check, lint, lint:fsd, type-check, test, build
 ```
 
-That is `.github/workflows/ci.yml` (Node 24) on every pull request and push to `main`.
+That is `.github/workflows/ci.yml` on every pull request and push to `main`, on the Node version
+in `.nvmrc` (24, the API's; `package.json` `engines` asks for it too). On a pull request it also
+runs commitlint over every commit the PR adds, so a commit made with `--no-verify` is caught.
 `.github/workflows/e2e.yml` runs the e2e suite on the same events and on demand, against a Relay
 stack it starts (README → End-to-end tests → In CI).
 

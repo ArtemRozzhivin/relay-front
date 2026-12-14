@@ -30,7 +30,7 @@ The dashboard has no mock backend: it needs the API and its worker running. Firs
 - **`.env.local`** must set `NEXT_PUBLIC_API_URL` to the API's absolute URL. `src/shared/config/env.ts` validates it when Next loads its config, so `npm run dev` and `npm run build` stop without it. It must be an origin, with no path, query or fragment (a trailing slash is fine), since socket.io would read a path as its namespace. A production build also stops on an `http://` URL unless its host is `localhost` or `127.0.0.1`. `NEXT_PUBLIC_` values are built into the bundle: set it before `npm run build`.
 - **Test job types** (`NEXT_PUBLIC_TEST_JOB_TYPES`, off by default). `true` shows the Playground and offers Mock job and Charge in the Jobs and Failed jobs filters; it needs `TEST_JOB_TYPES=true` in `../relay-api/.env` too, or the API refuses those types. Turn it on for local runs and demos, never in production. Like `NEXT_PUBLIC_API_URL`, it is built into the bundle.
 - **CORS.** The API must allow this origin: `CORS_ORIGINS=http://localhost:3001` in `../relay-api/.env`, then restart the API. Without it every request fails as a network error. CSV uploads also need the S3 bucket's CORS rule ([`docs/relay/README.md`](docs/relay/README.md#run-both-locally)).
-- **Node 24**, the version the API and CI use.
+- **Node 24**, the version the API and CI use: `.nvmrc` names it (`nvm use`), and `engines` in `package.json`.
 
 ## End-to-end tests
 
@@ -191,7 +191,7 @@ Every script is explained in `docs/SCRIPTS.md`.
 - **ESLint `boundaries`** — downward-only imports + public-API-only entry points (covers every layer incl. `_pages`).
 - **Steiger** — FSD-specific structural checks (`app`, `widgets`, `features`, `entities`, `shared`).
 - **Husky** — pre-commit (lint-staged + type-check), commit-msg (commitlint, [Conventional Commits](https://www.conventionalcommits.org)), pre-push (`npm run verify`: format + lint + steiger + type-check + test + build).
-- **CI** — `.github/workflows/ci.yml` runs `npm run verify` on Node 24, for every pull request and every push to `main`. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
+- **CI** — `.github/workflows/ci.yml` runs `npm run verify` on Node 24, for every pull request and every push to `main`, and commitlint over each pull request's commits. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
 - **Editor** — in VS Code / Cursor, accept the recommended extensions (Prettier, ESLint, Tailwind CSS IntelliSense) for format-on-save; `.editorconfig` covers other editors.
 
 ## Docker: don't rely on it yet
