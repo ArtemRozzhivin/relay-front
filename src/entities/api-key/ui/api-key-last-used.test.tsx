@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -31,6 +31,19 @@ describe('ApiKeyLastUsed', () => {
 		const when = screen.getByText('3 minutes ago');
 		expect(when.tagName).toBe('TIME');
 		expect(when).toHaveAttribute('datetime', lastUsedAt);
+	});
+
+	it('WHEN the page sits idle THEN the time moves on each minute without a re-render from above', () => {
+		vi.useRealTimers();
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(NOW);
+		renderWithProviders(
+			<ApiKeyLastUsed lastUsedAt="2026-12-06T11:57:00.000Z" />,
+		);
+
+		act(() => vi.advanceTimersByTime(10 * 60_000));
+
+		expect(screen.getByText('13 minutes ago')).toBeInTheDocument();
 	});
 
 	it('WHEN the key was used days ago THEN the relative time says so', () => {

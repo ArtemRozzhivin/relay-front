@@ -155,6 +155,7 @@ src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
             #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
+            #   CodeBlock (code in a bordered box, wrapping or scrolling, with its copy button),
             #   CopyableReference (a request id or reference with its copy button), toast,
             #   TextLink (an in-app link: underlined in text, on hover in tables), Notice (a muted or
             #   destructive message box), FilterSelect (an "Any …" filter), ClearFiltersButton (focus-rescued), TableColumnsHeader and TableSkeleton (a list table's header and

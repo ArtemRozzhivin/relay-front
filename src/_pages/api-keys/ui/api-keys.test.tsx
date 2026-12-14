@@ -9,12 +9,13 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type ApiKey, apiKeyApi } from '@/entities/api-key';
+import { apiKeyApi } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 
+import { answerList } from '@/__tests__/api-keys';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -42,22 +43,6 @@ const REVOKED = apiKey({
 });
 
 const ACTIVE_KEY_HINT = 'Revoke your current key to create a new one.';
-
-function answerList(answers: (() => Response | Promise<Response>)[]): {
-	calls: () => number;
-} {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return answer();
-		}),
-	);
-	return { calls: () => calls };
-}
-
-const listing = (keys: ApiKey[]) => () => ok(keys);
 
 function renderPage() {
 	const user = userEvent.setup();
@@ -88,7 +73,7 @@ afterEach(() => {
 
 describe('ApiKeysPage', () => {
 	it('WHEN the account has no keys yet THEN the empty state shows and "New key" is enabled', async () => {
-		answerList([listing([])]);
+		answerList([[]]);
 		renderPage();
 
 		expect(await screen.findByText('No API keys yet')).toBeInTheDocument();
@@ -98,7 +83,7 @@ describe('ApiKeysPage', () => {
 			),
 		).toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeEnabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
 	});
 
@@ -120,7 +105,7 @@ describe('ApiKeysPage', () => {
 			within(keysSection()).getByRole('status'),
 			'Loading API keys…',
 		);
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 
 		release();
 		expect(await screen.findByText('No API keys yet')).toBeInTheDocument();
@@ -128,7 +113,7 @@ describe('ApiKeysPage', () => {
 	});
 
 	it('WHEN the list answers THEN every key shows in the order the API sent, with its name, prefix, scopes, dates and status', async () => {
-		answerList([listing([ACTIVE, REVOKED])]);
+		answerList([[ACTIVE, REVOKED]]);
 		renderPage();
 
 		const table = await screen.findByRole('table', { name: 'API keys' });
@@ -179,8 +164,19 @@ describe('ApiKeysPage', () => {
 		);
 	});
 
+	it('WHEN no listed key is active THEN the table, with no control left in it, is still a keyboard stop so it can be scrolled sideways', async () => {
+		answerList([[REVOKED]]);
+		renderPage();
+
+		const table = await screen.findByRole('table', { name: 'API keys' });
+		expect(within(table).queryByRole('button')).not.toBeInTheDocument();
+		const scrollRegion = screen.getByRole('region', { name: 'API keys' });
+		expect(scrollRegion).toContainElement(table);
+		expect(scrollRegion).toHaveAttribute('tabindex', '0');
+	});
+
 	it('WHEN a key is active THEN only its row can be revoked and "New key" waits for the revoke', async () => {
-		answerList([listing([ACTIVE, REVOKED])]);
+		answerList([[ACTIVE, REVOKED]]);
 		renderPage();
 
 		await screen.findByRole('table', { name: 'API keys' });
@@ -192,13 +188,13 @@ describe('ApiKeysPage', () => {
 		expect(
 			within(rowOf('Old sync')).queryByRole('button', { name: /Revoke/ }),
 		).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(within(keysSection()).getByText(ACTIVE_KEY_HINT)).toBeVisible();
 	});
 
 	it('WHEN the active key is revoked after the confirm THEN the list shows it revoked and "New key" turns enabled, so a new key can follow', async () => {
 		const revokedNow = { ...ACTIVE, revokedAt: '2026-12-06T12:00:00.000Z' };
-		const list = answerList([listing([ACTIVE]), listing([revokedNow])]);
+		const list = answerList([[ACTIVE], [revokedNow]]);
 		let revokes = 0;
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`, () => {
@@ -224,13 +220,13 @@ describe('ApiKeysPage', () => {
 		);
 		expect(revokes).toBe(1);
 		expect(list.calls()).toBe(2);
-		expect(newKeyButton()).toBeEnabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
 		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
 	});
 
 	it('WHEN the revoke is confirmed THEN focus goes back to Revoke and, once the reload removes it, on to "New key", never to the page', async () => {
 		const revokedNow = { ...ACTIVE, revokedAt: '2026-12-06T12:00:00.000Z' };
-		answerList([listing([ACTIVE]), listing([revokedNow])]);
+		answerList([[ACTIVE], [revokedNow]]);
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`, () =>
 				ok(revokedNow),
@@ -253,9 +249,9 @@ describe('ApiKeysPage', () => {
 		await waitFor(() => expect(newKeyButton()).toHaveFocus());
 	});
 
-	it('WHEN Done closes the new key\'s secret THEN focus lands on the new key\'s Revoke, since "New key" is disabled now, not on the page', async () => {
+	it('WHEN Done closes the new key\'s secret THEN focus goes back to "New key", which now refuses presses and says why, not to the page', async () => {
 		const created = apiKey({ name: 'Shop sync', scopes: ['read'] });
-		answerList([listing([REVOKED]), listing([created, REVOKED])]);
+		answerList([[REVOKED], [created, REVOKED]]);
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.API_KEYS.CREATE}`, () =>
 				ok(createdApiKey(created), { status: HTTP_STATUS_CODES.CREATED }),
@@ -263,9 +259,11 @@ describe('ApiKeysPage', () => {
 		);
 		const { user } = renderPage();
 
-		await waitFor(() => expect(newKeyButton()).toBeEnabled());
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		await user.click(newKeyButton());
-		const form = screen.getByRole('dialog', { name: 'New API key' });
+		const form = await screen.findByRole('dialog', { name: 'New API key' });
 		await user.type(within(form).getByLabelText('Name'), 'Shop sync');
 		await user.click(within(form).getByRole('checkbox', { name: 'Read' }));
 		await user.click(within(form).getByRole('button', { name: 'Create key' }));
@@ -276,12 +274,9 @@ describe('ApiKeysPage', () => {
 		await screen.findByRole('cell', { name: 'Shop sync', hidden: true });
 		await user.click(within(secret).getByRole('button', { name: 'Done' }));
 
-		expect(newKeyButton()).toBeDisabled();
-		await waitFor(() =>
-			expect(
-				screen.getByRole('button', { name: 'Revoke Shop sync' }),
-			).toHaveFocus(),
-		);
+		await waitFor(() => expect(newKeyButton()).toHaveFocus());
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
 	});
 
 	it('WHEN the list fails THEN its error shows with the reference, and Retry loads the keys', async () => {
@@ -307,7 +302,7 @@ describe('ApiKeysPage', () => {
 		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
 		expect(alert).toHaveTextContent(`Reference: ${TEST_REQUEST_ID}`);
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 
 		await user.click(within(alert).getByRole('button', { name: 'Retry' }));
 
@@ -326,7 +321,7 @@ describe('ApiKeysPage', () => {
 
 	it('WHEN a refetch fails THEN the loaded keys stay, with the error under them', async () => {
 		answerList([
-			listing([ACTIVE]),
+			[ACTIVE],
 			() =>
 				fail(
 					HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
@@ -345,7 +340,7 @@ describe('ApiKeysPage', () => {
 		expect(alert).toHaveTextContent('Something went wrong. Please try again.');
 		expect(alert).toHaveTextContent(`Reference: ${TEST_REQUEST_ID}`);
 		expect(rowOf('Shop sync')).toBeInTheDocument();
-		expect(newKeyButton()).toBeDisabled();
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN the list answers 429 with Retry-After THEN the wait counts down and Retry does nothing until it ends (X-429-01)', async () => {
@@ -373,7 +368,7 @@ describe('ApiKeysPage', () => {
 	});
 
 	it('WHEN the page shows THEN rotation is explained beside the list', async () => {
-		answerList([listing([])]);
+		answerList([[]]);
 		renderPage();
 
 		expect(
@@ -385,7 +380,7 @@ describe('ApiKeysPage', () => {
 	});
 
 	it('WHEN the page shows THEN the usage block uses the configured base URL and a placeholder, never a key', async () => {
-		answerList([listing([ACTIVE])]);
+		answerList([[ACTIVE]]);
 		renderPage();
 		await screen.findByRole('table', { name: 'API keys' });
 
@@ -405,7 +400,7 @@ describe('ApiKeysPage', () => {
 	});
 
 	it('WHEN the page shows THEN the usage block says what Read and Write allow, and where a key never works', async () => {
-		answerList([listing([])]);
+		answerList([[]]);
 		renderPage();
 
 		const usage = usageSection();

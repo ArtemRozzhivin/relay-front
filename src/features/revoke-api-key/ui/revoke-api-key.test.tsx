@@ -4,7 +4,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type ApiKey, useGetApiKeys } from '@/entities/api-key';
+import { useGetApiKeys } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import {
@@ -14,19 +14,19 @@ import {
 } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { answerList } from '@/__tests__/api-keys';
 import { deferred, settle } from '@/__tests__/async';
 import { apiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { RevokeApiKey } from './revoke-api-key';
 
-const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
-
 const ACTIVE = apiKey({ name: 'Shop sync', prefix: 'relay_AbC123' });
 const REVOKED_AT = '2026-12-02T09:30:00.000Z';
 const ACTIVE_REVOKED = { ...ACTIVE, revokedAt: REVOKED_AT };
 const OLD = apiKey({ name: 'Old sync', revokedAt: '2026-11-30T08:00:00.000Z' });
 
+const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
 const REVOKE_URL = `${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`;
 
 function KeyRows(): JSX.Element {
@@ -46,18 +46,6 @@ function KeyRows(): JSX.Element {
 function renderRows() {
 	const user = userEvent.setup();
 	return { user, ...renderWithProviders(<KeyRows />) };
-}
-
-function answerList(answers: ApiKey[][]): { calls: () => number } {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return ok(answer);
-		}),
-	);
-	return { calls: () => calls };
 }
 
 function answerRevoke(respond: () => Response | Promise<Response>): {
@@ -297,5 +285,55 @@ describe('RevokeApiKey', () => {
 			await screen.findByRole('listitem', { name: 'Old sync' }),
 		).toHaveTextContent('Revoked');
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+});
+
+function KeysWithNewKey(): JSX.Element {
+	const { apiKeys } = useGetApiKeys();
+	const canCreate = apiKeys?.every((key) => key.revokedAt !== null) ?? false;
+	return (
+		<>
+			<button type="button" disabled={!canCreate}>
+				New key
+			</button>
+			<KeyRows />
+		</>
+	);
+}
+
+describe('RevokeApiKey: focus', () => {
+	it('WHEN the list reloads only after the dialog has closed THEN focus goes back to Revoke, then on to "New key" once the reload removes Revoke, never to the page', async () => {
+		const reload = deferred();
+		let listCalls = 0;
+		server.use(
+			http.get(LIST_URL, async () => {
+				listCalls += 1;
+				if (listCalls === 1) return ok([ACTIVE, OLD]);
+				await reload.promise;
+				return ok([ACTIVE_REVOKED, OLD]);
+			}),
+		);
+		answerRevoke(() => ok(ACTIVE_REVOKED));
+		const user = userEvent.setup();
+		renderWithProviders(<KeysWithNewKey />);
+
+		const dialog = await openConfirm(user);
+		await user.click(
+			within(dialog).getByRole('button', { name: 'Revoke key' }),
+		);
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+		);
+		const revoke = screen.getByRole('button', { name: 'Revoke Shop sync' });
+		await waitFor(() => expect(revoke).toHaveFocus());
+		await waitFor(() => expect(listCalls).toBe(2));
+		await act(settle);
+		expect(revoke).toHaveFocus();
+
+		reload.resolve();
+
+		await waitFor(() => expect(revoke).not.toBeInTheDocument());
+		expect(screen.getByRole('button', { name: 'New key' })).toHaveFocus();
 	});
 });

@@ -196,6 +196,34 @@ describe('AdminApiKeysPage: the list', () => {
 		).not.toBeInTheDocument();
 	});
 
+	it('WHEN Load more brings the last page THEN it goes and focus moves to the table, whose rows hold no control, not to the page', async () => {
+		answerList([
+			{ items: [BOB_KEY], nextCursor: 'cursor-2' },
+			{
+				items: [{ ...ALICE_KEY, lastUsedAt: '2026-12-01T08:00:00.000Z' }],
+				nextCursor: null,
+			},
+		]);
+		const { user } = renderPage();
+
+		const keys = await table();
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Load more' }),
+			).not.toBeInTheDocument(),
+		);
+		await waitFor(() =>
+			expect(
+				screen.getByRole('region', { name: 'API keys of every account' }),
+			).toHaveFocus(),
+		);
+		expect(
+			screen.getByRole('region', { name: 'API keys of every account' }),
+		).toContainElement(keys);
+	});
+
 	it('WHEN Load more is pressed while the list is asked again THEN the next page is asked once that answer is in', async () => {
 		let release!: () => void;
 		const held = new Promise<void>((resolve) => {
@@ -317,6 +345,28 @@ describe('AdminApiKeysPage: the list', () => {
 	});
 });
 
+describe('AdminApiKeysPage: the status filter', () => {
+	it('WHEN the Status filter opens THEN it offers Any status and every key status, named as the rows name them, and a pick goes into the URL', async () => {
+		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const { user, lastUrl } = renderPage();
+		await table();
+
+		await user.click(screen.getByRole('combobox', { name: 'Status' }));
+		const listbox = await screen.findByRole('listbox');
+		expect(
+			within(listbox)
+				.getAllByRole('option')
+				.map((option) => option.textContent),
+		).toStrictEqual(['Any status', 'Active', 'Revoked']);
+		await user.click(within(listbox).getByRole('option', { name: 'Revoked' }));
+
+		await waitFor(() => expect(lastUrl()).toBe('status=revoked'));
+		await waitFor(() =>
+			expect(list.queries()).toStrictEqual(['', 'status=revoked']),
+		);
+	});
+});
+
 describe('AdminApiKeysPage: the email filter', () => {
 	it('WHEN a whole address is applied THEN it goes into the URL, the list asks for that owner only and its result is read out', async () => {
 		const list = answerList([{ items: [BOB_KEY], nextCursor: null }]);
@@ -365,6 +415,25 @@ describe('AdminApiKeysPage: the email filter', () => {
 		expect(
 			screen.getByRole('button', { name: "Revoke every account's keys…" }),
 		).toBeInTheDocument();
+	});
+
+	it('WHEN a partial address is refused THEN the hint and the error sit with the email field, apart from the Status filter, so a wrapped row keeps them under the field', async () => {
+		answerList([{ items: [BOB_KEY], nextCursor: null }]);
+		const { user } = renderPage();
+		await table();
+
+		await user.type(screen.getByLabelText('Owner email'), 'bob@{Enter}');
+
+		const error = await screen.findByText('Enter a valid email address.');
+		const hint = screen.getByText(
+			'The whole address: an exact match, not a search.',
+		);
+		const emailBlock = hint.parentElement;
+		expect(emailBlock).toContainElement(screen.getByLabelText('Owner email'));
+		expect(emailBlock).toContainElement(error);
+		expect(emailBlock).not.toContainElement(
+			screen.getByRole('combobox', { name: 'Status' }),
+		);
 	});
 
 	it('WHEN the URL holds an address that isn’t valid THEN no list is asked for, the field and a state say why, and no revoke is offered', async () => {

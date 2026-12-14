@@ -28,7 +28,7 @@ describe('useAdminApiKeysFilters', () => {
 			kind: 'account',
 			email: 'bob@example.com',
 		});
-		expect(result.current.isEmailInvalid).toBe(false);
+		expect(result.current.emailError).toBeNull();
 		expect(result.current.hasFilters).toBe(true);
 	});
 
@@ -51,7 +51,7 @@ describe('useAdminApiKeysFilters', () => {
 			email: undefined,
 			status: undefined,
 		});
-		expect(result.current.isEmailInvalid).toBe(true);
+		expect(result.current.emailError).toBe('Enter a valid email address.');
 		expect(result.current.emailInput).toBe('bob');
 		expect(result.current.revokeTarget).toBeNull();
 		expect(result.current.hasFilters).toBe(true);
@@ -61,7 +61,7 @@ describe('useAdminApiKeysFilters', () => {
 		const { result } = renderFilters('?email=%20');
 
 		expect(result.current.filters.email).toBeUndefined();
-		expect(result.current.isEmailInvalid).toBe(false);
+		expect(result.current.emailError).toBeNull();
 		expect(result.current.revokeTarget).toStrictEqual({
 			kind: 'every-account',
 		});

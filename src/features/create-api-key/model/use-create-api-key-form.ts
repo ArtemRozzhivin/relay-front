@@ -38,12 +38,13 @@ interface UseCreateApiKeyFormOptions {
 	rateLimit: RetryAfterCountdown;
 }
 
-interface UseCreateApiKeyFormResult {
+export interface UseCreateApiKeyFormResult {
 	formRef: RefObject<HTMLFormElement | null>;
 	control: Control<CreateApiKeyValues>;
 	errors: FieldErrors<CreateApiKeyValues>;
 	formError: string | null;
 	onSubmit: (event?: BaseSyntheticEvent) => void;
+	isSubmitting: boolean;
 	isLoading: boolean;
 	isBlocked: boolean;
 }
@@ -120,6 +121,7 @@ export function useCreateApiKeyForm({
 			? rateLimitMessage(rateLimit.remaining)
 			: formError,
 		onSubmit,
+		isSubmitting,
 		isLoading,
 		isBlocked: rateLimit.isBlocked,
 	};

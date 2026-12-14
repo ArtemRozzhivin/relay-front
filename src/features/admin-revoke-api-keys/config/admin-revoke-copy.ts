@@ -7,6 +7,9 @@ const keys = (count: number): string =>
 
 export const EVERY_ACCOUNT_PHRASE = 'revoke every key';
 
+const OUTCOME_UNKNOWN_REASON =
+	"Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking.";
+
 export const ADMIN_REVOKE_COPY = {
 	revokeEveryAccount: "Revoke every account's keys…",
 	checking: 'Checking…',
@@ -19,8 +22,7 @@ export const ADMIN_REVOKE_COPY = {
 	recounted:
 		'Keys may have changed since the first count, so it was checked again. Check the number, then revoke.',
 	nothingEveryAccount: 'No account has an active key.',
-	outcomeUnknown:
-		"It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking.",
+	outcomeUnknown: `It isn't known whether these keys were revoked: ${OUTCOME_UNKNOWN_REASON}`,
 } as const;
 
 export const revokeAccountLabel = (email: string): string =>
@@ -39,6 +41,14 @@ export const nothingToRevoke = (target: RevokeTarget): string =>
 	target.kind === 'account'
 		? `${target.email} has no active keys.`
 		: ADMIN_REVOKE_COPY.nothingEveryAccount;
+
+export const outcomeUnknownFor = (target: RevokeTarget): string => {
+	const whose =
+		target.kind === 'account'
+			? `the keys of ${target.email}`
+			: "every account's keys";
+	return `It isn't known whether ${whose} were revoked: ${OUTCOME_UNKNOWN_REASON}`;
+};
 
 export const doneMessage = (
 	target: RevokeTarget,

@@ -7,6 +7,7 @@ import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
+import { LOST_ANSWERS } from '@/__tests__/api-keys';
 import { settle } from '@/__tests__/async';
 import { adminApiKey, apiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
@@ -70,29 +71,9 @@ async function send(
 
 const REFUSAL_CODES = ['VALIDATION_FAILED', 'FORBIDDEN', 'TOO_MANY_REQUESTS'];
 
-const LOST_ANSWERS: [string, () => Response][] = [
-	['no answer at all', () => HttpResponse.error()],
-	[
-		'a proxy 502 with an HTML body',
-		() =>
-			new HttpResponse('<html><body>Bad gateway</body></html>', {
-				status: 502,
-				headers: { 'Content-Type': 'text/html' },
-			}),
-	],
-	[
-		'500 INTERNAL_ERROR',
-		() =>
-			fail(
-				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
-				'INTERNAL_ERROR',
-				'Internal server error',
-			),
-	],
-];
-
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe('useRevokeAdminApiKeys', () => {
@@ -237,6 +218,39 @@ describe('useRevokeAdminApiKeys', () => {
 			await waitFor(() => expect(ownGets()).toBe(2));
 		},
 	);
+
+	it('WHEN a real revoke gets no answer for 30 s THEN it gives up as a lost answer, so the dialog waiting on it is released and both lists refetch', async () => {
+		const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));
+		const ownGets = countGets(OWN_LIST_URL, [apiKey()]);
+		server.use(http.post(REVOKE_URL, () => new Promise<Response>(() => {})));
+
+		const { result } = renderWithLists();
+		await waitFor(() =>
+			expect(result.current.adminList.apiKeys).toHaveLength(1),
+		);
+		await waitFor(() => expect(result.current.ownList.apiKeys).toBeDefined());
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		let outcome: Result<RevokeAdminApiKeysResult> | undefined;
+		let pending!: Promise<Result<RevokeAdminApiKeysResult>>;
+		act(() => {
+			pending = result.current.revoke.revokeAdminApiKeys({ dryRun: false });
+			void pending.then((settled) => {
+				outcome = settled;
+			});
+		});
+		await act(() => vi.advanceTimersByTimeAsync(29_999));
+		expect(outcome).toBeUndefined();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1);
+			await pending;
+		});
+		vi.useRealTimers();
+
+		expect(outcome).toMatchObject({ ok: false, error: { kind: 'network' } });
+		await waitFor(() => expect(adminGets()).toBe(2));
+		await waitFor(() => expect(ownGets()).toBe(2));
+	});
 
 	it('WHEN the answer to a dry run is lost THEN no list refetches', async () => {
 		const adminGets = countGets(ADMIN_LIST_URL, page([adminApiKey()]));

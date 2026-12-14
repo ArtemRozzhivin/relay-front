@@ -86,9 +86,9 @@ visitors are sent to Sign in, and come back here afterwards.
   a new key, and so does the Admin.
 - **Next:** tell the sellers.
 - **Blocked when:** the typed phrase isn't exactly `revoke every key`: pressing **Revoke {n} keys**
-  or `Enter` shows "Type “revoke every key” exactly as shown." and revokes nothing. Capitals
-  matter; spaces at the ends don't. No account has an active key: "No account has an active key."
-  and no dialog.
+  or `Enter` shows and reads out "Type “revoke every key” exactly as shown." and revokes nothing.
+  Capitals matter; spaces at the ends don't. No account has an active key: "No account has an
+  active key." and no dialog.
 
 ### When the count may be out of date
 
@@ -112,23 +112,31 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Goal:** never take a lost answer for "nothing was revoked".
 - **Steps:** the dialog stays open and says "It isn't known whether these keys were revoked:
   Relay's answer didn't come through. The list reloads to show where they stand, and the next press
-  counts again before revoking." The list and your own API keys page reload meanwhile.
+  counts again before revoking." The list and your own API keys page reload meanwhile. If the email
+  filter changed while the revoke ran (for example with the browser's Back button), or changes
+  while this shows, the dialog closes and the warning moves under the button instead, naming whose
+  keys the revoke was for: "It isn't known whether the keys of {email} were revoked: …" (or
+  "… whether every account's keys were revoked: …"). It stays until the button is pressed again.
 - **Result:** the list shows which keys are now Revoked. The next press counts the keys still
   active; 0 closes the dialog with "… has no active keys."
 - **Next:** press again to revoke what is left, or **Cancel**.
 - **Blocked when:** —
 
-If the filters change while the dialog is open (for example with the browser's Back button), the
-dialog closes and nothing is revoked: a count is only ever used for the email it was made for.
+If the email filter changes while the dialog is open (for example with the browser's Back button),
+the dialog closes and nothing is revoked: a count is only ever used for the email it was made for.
+A status change leaves the dialog open, since the count doesn't depend on status. A revoke already
+on its way keeps the dialog on **Revoking…** until Relay answers, and its outcome names the email
+it was sent for, even when the answer is lost.
 
 ## What's on the page
 
 The title "Admin · API keys", with "Every account's API keys, newest first. Revoke one account's
-keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter** and
-the hint "The whole address: an exact match, not a search.", **Status**, and **Clear filters**
-while a filter is set. Then **Revoke in bulk**: one line saying what the button revokes, the button,
-and the outcome of the last revoke under it. Last, the list of keys as a table, with **Load more**
-under it.
+keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter**, the
+hint "The whole address: an exact match, not a search." and any error right under them, then
+**Status**, and **Clear filters** while a filter is set (on a narrow screen these two go on a line
+of their own, below the hint). Then **Revoke in bulk**: one line saying what the button revokes,
+the button, and the outcome of the last revoke under it. Last, the list of keys as a table, with
+**Load more** under it.
 
 The page never shows a key's secret: Relay doesn't keep it. The list shows each key's first 12
 characters only.
@@ -147,7 +155,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Key          | Column | —                           | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret.                                                                                                    |
 | Scopes       | Column | —                           | **Read**, **Write** or both.                                                                                                                                                  |
 | Created      | Column | —                           | The day the key was made.                                                                                                                                                     |
-| Last used    | Column | —                           | How long ago a script last used it, or "Never". Updated at most once a minute.                                                                                                |
+| Last used    | Column | —                           | How long ago a script last used it, moving on each minute, or "Never". Relay updates it at most once a minute.                                                                |
 | Status       | Status | —                           | **Active**, or **Revoked** with the day.                                                                                                                                      |
 
 ## States & messages
@@ -167,7 +175,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Checking                        | Relay is counting the keys a revoke would take                                             | The button reads **Checking…**, keeps focus and ignores presses                                                                                                                                                                                                                                                                                                                      |
 | Confirm, one account            | The count found keys                                                                       | "Revoke {n} keys?" (or "Revoke 1 key?") — "Every active key of {email} stops working on its next request. You can't undo this." **Cancel** / **Revoke {n} keys**                                                                                                                                                                                                                     |
 | Confirm, every account          | The count found keys and no email filter is set                                            | "Revoke {n} keys?" — the every-account warning, "Type “revoke every key” to confirm", **Cancel** / **Revoke {n} keys**                                                                                                                                                                                                                                                               |
-| Wrong phrase                    | **Revoke {n} keys** or `Enter` with a phrase that doesn't match                            | "Type “revoke every key” exactly as shown." under the field; nothing is revoked                                                                                                                                                                                                                                                                                                      |
+| Wrong phrase                    | **Revoke {n} keys** or `Enter` with a phrase that doesn't match                            | "Type “revoke every key” exactly as shown." under the field, read out on every press; nothing is revoked                                                                                                                                                                                                                                                                             |
 | Checked again                   | The count was over a minute old, or the last try failed                                    | The new number in the title and "Keys may have changed since the first count, so it was checked again. Check the number, then revoke."                                                                                                                                                                                                                                               |
 | Revoking                        | The revoke is running                                                                      | **Revoking…**, keeps focus and ignores presses; **Cancel** keeps focus too, and it and `Escape` wait for the answer                                                                                                                                                                                                                                                                  |
 | Nothing to revoke               | The count is 0                                                                             | "{email} has no active keys." or "No account has an active key."                                                                                                                                                                                                                                                                                                                     |
@@ -179,6 +187,7 @@ The browser tab reads "Admin · API keys · Relay".
 | Not an Admin, on revoke         | Relay refuses the count or the revoke                                                      | "You don't have access to this page." under the button, or in the dialog                                                                                                                                                                                                                                                                                                             |
 | Email refused by Relay          | Relay refuses the email                                                                    | "Some fields aren't valid."                                                                                                                                                                                                                                                                                                                                                          |
 | Outcome unknown                 | The answer to a revoke is lost: no answer, an answer that isn't Relay's, or a server error | In the dialog: "It isn't known whether these keys were revoked: Relay's answer didn't come through. The list reloads to show where they stand, and the next press counts again before revoking."; also a notification ("Something went wrong. Reference: {reference}" or "Can't reach Relay. Check your connection."); the list reloads                                              |
+| Outcome unknown, filter changed | The email filter changes while a revoke runs, or while its lost answer shows               | The dialog closes and the warning shows under the button instead: "It isn't known whether the keys of {email} were revoked: …" (or "… whether every account's keys were revoked: …"), until the button is pressed again; also the notification; the list reloads                                                                                                                     |
 | Unexpected failure              | The count fails for another reason, or Relay refuses the revoke in another way             | A notification: "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); after a failed revoke the dialog stays open, and the next press counts again first                                                                                                                                                                                  |
 
 The table is announced to screen readers as "API keys of every account", and the keyboard can
@@ -207,7 +216,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   whose role is `ADMIN` (the list query isn't even mounted for anyone else);
   `AdminApiKeysContent` reads the URL filters (`useAdminApiKeysFilters`, nuqs), calls
   `useGetAdminApiKeys` once and composes `AdminApiKeysFilterBar`, `AdminRevokeApiKeys`
-  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the `entities/api-key` UI per row).
+  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the owner, then the key's cells
+  from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared with the API keys page).
   Route file: `app/(dashboard)/admin/api-keys/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
 - **Data:** `GET /admin/api-keys` through `useGetAdminApiKeys` (an infinite query, one cache entry
@@ -226,7 +236,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
     the access copy: `AdminApiKeysForbidden` and `AdminApiKeysContent` each render the page title.
   - The URL email is read as raw text (`parseAsString`) and validated in the hook, not dropped by
     a nuqs parser: a bad address must hold the list and block the revoke, never turn into "every
-    account".
+    account". The hook and **Filter** share one rule, `parseEmailFilter` (`lib`): blank is no
+    filter, anything else must pass `emailSchema`.
   - The revoke body is never passed through `compactParams`: it would drop an empty `email` and
     widen the revoke to every account.
   - While revoking or waiting, **Revoke {n} keys** is `aria-disabled`, never `disabled`, so

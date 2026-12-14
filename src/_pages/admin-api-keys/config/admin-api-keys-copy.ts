@@ -1,16 +1,4 @@
-import type { AdminApiKeyStatus } from '@/entities/api-key';
-
 import { formatShownCount } from '@/shared/lib';
-
-export const ADMIN_API_KEY_STATUSES = [
-	'active',
-	'revoked',
-] as const satisfies readonly AdminApiKeyStatus[];
-
-export const ADMIN_API_KEY_STATUS_LABELS: Record<AdminApiKeyStatus, string> = {
-	active: 'Active',
-	revoked: 'Revoked',
-};
 
 export const ADMIN_API_KEYS_COPY = {
 	title: 'Admin · API keys',

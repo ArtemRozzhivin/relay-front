@@ -48,16 +48,22 @@ and display pieces (KEYS-01) and the page (KEYS-06, 10, 11) are described in the
 3. this tab hasn't just made a key the list doesn't show yet (step 4);
 4. no rate-limit wait is running (step 6).
 
-Otherwise it is disabled. When 2 or 3 fails, the hint under it reads "Revoke your current key to
-create a new one."; during a wait it reads the wait ("Too many requests — try again in 60 min.").
-The hint is linked to the button with `aria-describedby`.
+Otherwise it is `aria-disabled`: it ignores presses but keeps its place in the Tab order, so a
+dialog it opened gives focus back to it when it closes, and its hint is read. When 2 or 3 fails,
+the hint under it reads "Revoke your current key to create a new one."; during a wait it reads the
+wait ("Too many requests — try again in 60 min."). The hint is linked to the button with
+`aria-describedby`.
 
 ### 2. Fill in the form
 
 "New key" opens the "New API key" dialog: a **name** (trimmed, 1–100 characters, the API's own
 limit) and **scopes**, `Read` and/or `Write`, each with what it allows. No scope is pre-ticked: the
-user chooses what the key may do. The form checks both before sending: "Enter a name.", "Use 100
-characters or fewer.", "Choose at least one scope.".
+user chooses what the key may do. Both are marked as required before any submit: Name with
+"(required)" and `aria-required`, the scopes in their legend, "Scopes (choose at least one)". The
+form checks both before sending: "Enter a name.", "Use 100 characters or fewer.", "Choose at least
+one scope.". A failed check moves focus to the first field with an error (Name, or else the first
+scope), which carries the message as its description, so a screen reader reads it; every scope box
+carries the scopes message.
 
 ### 3. Create
 
@@ -65,10 +71,16 @@ characters or fewer.", "Choose at least one scope.".
    `read`, `write`) through `useCreateApiKey`. The button reads "Creating…" and is `aria-disabled`
    until the answer, and the form ignores a press or an Enter meanwhile, so one press makes one
    request and keyboard focus stays on the button. No `Idempotency-Key`: the route takes none.
-2. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
+2. Until the answer, the dialog can't be closed: Cancel is `aria-disabled`, and `Escape`, the close
+   button and a click outside do nothing. A create closed mid-flight would still make its key, and
+   its secret would have no dialog left to show in. The request gives up after 30 s without an
+   answer (`timeout` on the endpoint), so a hung request holds the dialog for 30 s at most.
+3. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
    key list, which refetches and now shows the new key, without its secret.
-3. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
-   Nothing is retried on its own.
+4. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
+   Nothing is retried on its own. When the outcome is unknown (`isOutcomeUnknown`: a `5xx`, no
+   answer, the 30 s timeout), the key may have been made, so the answer invalidates the key list
+   too: a key that was made shows in the list, and "New key" turns unavailable with its hint.
 
 ### 4. The secret, once
 
@@ -86,10 +98,14 @@ characters or fewer.", "Choose at least one scope.".
 ### 5. Close
 
 "Done", the close button or `Escape` close the dialog; a click outside doesn't, so a stray click
-can't lose the secret (the form step still closes on one). Closing **unmounts**
+can't lose the secret (the form step still closes on one, except while its create runs: step 3).
+Closing **unmounts**
 it: the secret leaves the DOM and the React tree, and no copy of it remains anywhere in the
 dashboard. Reopening "New key" (only possible once that key is revoked) shows an empty form, never
-the old secret. Reloading or leaving the page while the secret shows has the same effect.
+the old secret. Reloading or leaving the page while the secret shows has the same effect: on
+`pagehide` the dialog closes synchronously (`flushSync`), so the back/forward cache stores the page
+without it, and a page that comes back from that cache anyway (`pageshow` with `persisted`) closes
+it. The form step stays open across both.
 
 ### 6. Rate limit
 
@@ -113,7 +129,8 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
    a double click's second one included.
 4. **200** → the dialog closes, "API key revoked." is toasted, and the answer invalidates that key's
    tag, so the list refetches and shows it revoked. "New key" becomes enabled once the list shows
-   no unrevoked key.
+   no unrevoked key. Focus goes back to the row's "Revoke" and, when the refetch removes it (even
+   one slower than the dialog's close), on to the nearest control left, "New key".
 5. **404 `API_KEY_NOT_FOUND`** → "This key no longer exists." is toasted, the dialog closes, and the
    feature refetches the list itself: a refused revoke invalidates nothing.
 6. Any other failure keeps the dialog open so the user can try again.
@@ -130,8 +147,9 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | List unknown               | `GET /api-keys` answers                          | Can create / Can't      | "New key" enabled only with no unrevoked key                         |
 | Can create                 | "New key"                                        | Form open               | —                                                                    |
 | Form open                  | "Create key", 201                                | Secret shown            | List invalidated and refetched; the new key's id kept by the parent  |
-| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy in the form or a toast; `TOO_MANY_API_KEYS` also refetches list |
+| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy or a toast; 5xx, no answer, `TOO_MANY_API_KEYS`: list refetched |
 | Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited | Countdown starts; form and "New key" refuse presses until it ends    |
+| Form open, creating        | Cancel, close, `Escape`, outside click           | Form open, creating     | Nothing: the dialog stays until the answer (30 s at most)            |
 | Form open / Secret shown   | Done, close, `Escape` (outside click: form only) | Closed                  | The dialog unmounts; the secret is gone                              |
 | Closed, list not refetched | refetch lands with the new key                   | Can't create            | Hint "Revoke your current key to create a new one."                  |
 | Key active                 | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
@@ -164,7 +182,8 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Hint, an unrevoked key exists | "Revoke your current key to create a new one."                                                                         |
 | Form dialog                   | Title "New API key"; "A key lets your own scripts call Relay. You can hold one active key at a time."                  |
 | Name                          | "Name"; hint "Where the key is used, for example “Shop sync”."; "Enter a name."; "Use 100 characters or fewer."        |
-| Scopes                        | "Scopes"; "Read" — "Read jobs, pipelines and products (the GET requests)."                                             |
+|                               | "(required)" beside the "Name" label                                                                                   |
+| Scopes                        | "Scopes (choose at least one)"; "Read" — "Read jobs, pipelines and products (the GET requests)."                       |
 |                               | "Write" — "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)."                    |
 |                               | "Choose at least one scope."                                                                                           |
 | Form buttons                  | "Cancel"; "Create key" / "Creating…"                                                                                   |
@@ -185,12 +204,14 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | `429 TOO_MANY_API_KEYS` (another tab made a key this list doesn't show)          | In the form, not toasted; the list refetches, so "New key" turns disabled                                                                                            | "Revoke your current key to create a new one."                                               |
 | `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)   | Countdown; form and "New key" refuse presses; never retried                                                                                                          | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                        |
 | `429 TOO_MANY_REQUESTS` without `Retry-After`                                    | In the form; nothing disabled                                                                                                                                        | "Too many requests — try again shortly."                                                     |
-| Create, any other error                                                          | Toast from the entity hook; form stays open                                                                                                                          | "Something went wrong. Reference: {requestId}"                                               |
-| Create, no answer                                                                | One toast from the error middleware; form stays open. If the key was made, the next create answers `TOO_MANY_API_KEYS` (above)                                       | "Can't reach Relay. Check your connection."                                                  |
+| Create, any other error                                                          | Toast from the entity hook; form stays open; a `5xx` refetches the list, so a key it may have made shows                                                             | "Something went wrong. Reference: {requestId}"                                               |
+| Create, no answer (or none within 30 s)                                          | One toast from the error middleware; form stays open; the list refetches, so a key it may have made shows                                                            | "Can't reach Relay. Check your connection."                                                  |
+| Cancel, close, `Escape` or a click outside while the create runs                 | Ignored: the dialog stays open, so the answer's secret has somewhere to show                                                                                         | "Creating…"; Cancel looks disabled                                                           |
 | Double press on "Create key" / "Revoke key"                                      | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                    |
 | Dialog closed before the list refetch lands                                      | "New key" stays disabled: the parent waits for the new key's id in the list                                                                                          | The hint about revoking                                                                      |
 | The list refetch after a create fails                                            | The list keeps its last data; "New key" stays disabled (the safe side) until a later fetch shows the key                                                             | The page's list error state                                                                  |
 | Secret dialog closed by mistake (`Escape`, the close button), reload, navigation | The secret is gone for good; the key stays active                                                                                                                    | Revoke it and create a new one                                                               |
+| Back to the page from the back/forward cache after leaving with the secret shown | The dialog closed on `pagehide`, before the page was stored; a `persisted` `pageshow` closes it too                                                                  | The page without the dialog                                                                  |
 | Clipboard refused or missing                                                     | The secret is selected for copying by hand                                                                                                                           | "Couldn't copy. The text is selected: copy it by hand."                                      |
 | Revoke a key already revoked in another tab                                      | The API answers 200 with the first revoke's time (revoking twice is safe); the list refetches                                                                        | "API key revoked."                                                                           |
 | Revoke a key that doesn't exist or isn't this account's                          | `404 API_KEY_NOT_FOUND`; toast; dialog closes; the feature refetches the list                                                                                        | "This key no longer exists."                                                                 |
@@ -207,6 +228,13 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   `Result` (handed straight to the dialog and not kept), in `CreateApiKeyDialog`'s state and in the
   rendered secret block. The tests check, after the dialog closes, that the DOM, every store state
   seen during the flow, the URL, `console` and every toast hold no trace of it.
+- **Back/forward cache.** Leaving the page with the secret shown and pressing Back must not show it
+  to the next person at that browser: the dialog unmounts on `pagehide`, before the page is stored,
+  and again on a `persisted` `pageshow`.
+- **Page translation.** A browser that translates the page (Chrome's and Edge's are server-based)
+  would send the secret block's text to its translation service. The block's `<code>` carries
+  `translate="no"` and the `notranslate` class (for older translators), so they leave it alone; so
+  does every `CodeBlock`.
 - **Known residue.** RTK Query still dispatches the untracked mutation's `fulfilled` action with
   the answer as its payload. No reducer keeps it, but middleware sees it in passing, and in
   development builds the Redux DevTools extension, when installed, records it (DevTools is off in
@@ -227,12 +255,16 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   list and `RevokeApiKey` in each row, and links this spec from "For developers".
 - **Code:**
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates
-    `LIST` on success, never upserts), `revokeApiKey` (invalidates `{ApiKey,id}` on success);
+    `LIST` on success and on an unknown outcome, never upserts; a 30 s `timeout`), `revokeApiKey`
+    (invalidates `{ApiKey,id}` on success);
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
-    `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions.
+    `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions;
+    `API_KEY_STATUSES` and their labels, the one source for the status badge and the admin filter.
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
-    the countdown, the created key's id, and the dialog mounted only while open);
-    `CreateApiKeyDialog` (the secret's state), `CreateApiKeyForm`, `ApiKeySecret`;
+    the countdown, the created key's id, and the dialog mounted only while open and loaded with
+    `next/dynamic` on first open, so react-hook-form isn't in the page's first load);
+    `CreateApiKeyDialog` (the secret's state, and the form's model, so it knows to refuse closing
+    while the create runs), `CreateApiKeyForm`, `ApiKeySecret`;
     `createApiKeySchema` and `useCreateApiKeyForm` (handles `VALIDATION_FAILED`,
     `API_KEYS_DISABLED`, `TOO_MANY_API_KEYS`, `TOO_MANY_REQUESTS`; every other failure is the
     entity hook's toast).
@@ -284,9 +316,11 @@ revokes every key in the system, the admin's own included. What the API does is 
    `{ kind: 'account', email }` or `{ kind: 'every-account' }`, or `null` for an invalid email. The
    trigger names it: "Revoke the keys of {email}…" or "Revoke every account's keys…".
 2. **Dry run.** The trigger sends `POST /admin/api-keys/revoke` with `{ email, dryRun: true }` (one
-   account) or `{ dryRun: true }` (every account). It reads "Checking…" and is disabled until the
-   answer. The API answers `{ matched, revoked: 0 }`: `matched` is how many **unrevoked** keys the
-   real revoke would take now.
+   account) or `{ dryRun: true }` (every account). It reads "Checking…" and ignores presses until
+   the answer; it is `aria-disabled`, not disabled, so it keeps focus and every close of the dialog
+   (Cancel, `Escape`, the close button, a finished revoke) gives focus back to it. The API answers
+   `{ matched, revoked: 0 }`: `matched` is how many **unrevoked** keys the real revoke would take
+   now.
 3. **Nothing to revoke.** `matched === 0` → no dialog; "{email} has no active keys." or "No account
    has an active key." under the trigger.
 4. **Confirm.** Otherwise the dialog "Revoke {matched} keys?" opens, holding a **snapshot**: the
@@ -314,13 +348,20 @@ revokes every key in the system, the admin's own included. What the API does is 
    in between." when the real number differs from the dialog's. The answer invalidates
    `{ApiKey,'ADMIN_LIST'}` and `{ApiKey,'LIST'}`, so the admin list and the admin's own key list
    refetch.
-9. **Outcome unknown.** If the real revoke gets no answer, an answer that isn't the API's envelope
+9. **Outcome unknown.** If the real revoke gets no answer (none within 30 s counts: the dialog can't
+   be closed while it waits), an answer that isn't the API's envelope
    (a proxy's HTML 502/504) or a 5xx, the revoke may have committed before the answer was lost.
    Both tags are invalidated as after a `200`, and the dialog stays open with "It isn't known
    whether these keys were revoked: Relay's answer didn't come through. The list reloads to show
    where they stand, and the next press counts again before revoking." The next press is a dry run
    (step 6). A refusal below 500 (`400`, `401`, `403`, `429`) comes before the revoke runs, so it
-   invalidates nothing.
+   invalidates nothing. If the email filter (the target) changed while the revoke ran, or changes
+   while that message shows, the dialog closes as for any target change, but the warning moves
+   under the trigger (state Unknown), naming the target the revoke was sent for: "It isn't known
+   whether the keys of {email} were revoked: …" or "It isn't known whether every account's keys
+   were revoked: …", with the same end. It stays through later filter changes until the trigger
+   starts a new count. Its status region spells out `aria-live`, so the closing dialog's
+   `aria-hidden` on the rest of the page doesn't silence it.
 
 ### States & transitions
 
@@ -330,10 +371,11 @@ revokes every key in the system, the admin's own included. What the API does is 
 | Checking   | `matched > 0`                                           | Confirming           | Snapshot: target, `matched`, time                                                                   |
 | Checking   | `matched === 0`                                         | Nothing              | "… has no active keys." / "No account has an active key."                                           |
 | Checking   | `403` / `400` / `429` without `Retry-After`             | Refused              | The copy under the trigger                                                                          |
-| Checking   | `429` with `Retry-After`                                | Idle, waiting        | Countdown; trigger disabled until it ends                                                           |
+| Checking   | `429` with `Retry-After`                                | Idle, waiting        | Countdown; trigger ignores presses (`aria-disabled`) until it ends                                  |
 | Checking   | Other error / no answer                                 | Idle                 | Toast (entity hook or error middleware)                                                             |
 | Confirming | Cancel / `Escape` / close                               | Idle                 | Nothing sent                                                                                        |
 | Confirming | Target changes (URL, Back)                              | Idle                 | Dialog closes; nothing sent                                                                         |
+| Revoking   | Target changes (URL, Back)                              | Revoking             | The dialog stays on "Revoking…" until the answer; a `200` names the email it was sent for           |
 | Confirming | Confirm, phrase wrong (every account)                   | Confirming           | Nothing sent; the field's error                                                                     |
 | Confirming | Confirm, count older than 60 s or after a failed revoke | Rechecking           | Dry run with the snapshot's target                                                                  |
 | Rechecking | `matched > 0` / `0`                                     | Confirming / Nothing | New count and the "checked again" note / dialog closes                                              |
@@ -341,6 +383,9 @@ revokes every key in the system, the admin's own included. What the API does is 
 | Revoking   | `200`                                                   | Done                 | Outcome line; `ADMIN_LIST` and `LIST` invalidated                                                   |
 | Revoking   | Refusal below 500                                       | Confirming           | Copy in the dialog (or a toast); the next confirm checks again                                      |
 | Revoking   | No answer, unreadable answer, 5xx                       | Confirming           | "It isn't known…" in the dialog; `ADMIN_LIST` and `LIST` invalidated; the next confirm checks again |
+| Revoking   | No answer, unreadable answer, 5xx, target changed       | Unknown              | Dialog closes; the warning under the trigger names the revoke's target; both tags invalidated       |
+| Confirming | Target changes after a lost answer                      | Unknown              | Dialog closes; its warning moves under the trigger                                                  |
+| Unknown    | Trigger                                                 | Checking             | The warning goes; dry run with the current target                                                   |
 | Checking   | Target changes before the answer                        | Idle                 | The answer opens no dialog                                                                          |
 
 ### Rules & invariants
@@ -363,13 +408,14 @@ revokes every key in the system, the admin's own included. What the API does is 
   the revoke.
 - **Never:** revoke on a count older than 60 s, or on a count followed by a failed revoke, without
   checking again first.
-- **Never:** keep a typed phrase across dialogs: the form unmounts on close.
+- **Never:** keep a typed phrase across dialogs: each opening mounts a new form, so a reopen
+  starts empty even while the last dialog still fades out.
 - **Never:** render the list, the filters or the revoke for a viewer who isn't `ADMIN`, or after the
   API's `403` on the list; never treat the client's role check as the protection.
 - **Never:** request or show the list while the URL email isn't a whole, valid address: it would
   show every account's keys under a filter that reads as one account's.
 - **Never:** treat a revoke whose answer was lost as refused: refetch both lists and say the
-  outcome is unknown.
+  outcome is unknown, under the trigger and naming its target if the filter changed meanwhile.
 
 ### Failure & edge cases
 
@@ -383,16 +429,17 @@ revokes every key in the system, the admin's own included. What the API does is 
 | `400 VALIDATION_FAILED` (an email the API refuses)                           | Shown; nothing revoked                                                                                                                              | "Some fields aren't valid."                                                                                                                                                                                       |
 | Any other error on the dry run                                               | Toast from the entity hook; back to idle                                                                                                            | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
 | No answer, an unreadable answer (proxy HTML 502/504) or a 5xx, on the revoke | The revoke may have committed: `ADMIN_LIST` and `LIST` invalidated, so both lists refetch; the dialog stays open; the next press checks again first | "It isn't known whether these keys were revoked: Relay's answer didn't come through. …" and a toast ("Something went wrong. Reference: {requestId}" / "Can't reach Relay. Check your connection.")                |
+| Email filter changed during "Revoking…", then the answer is lost             | Both lists refetch; a toast; the dialog closes and the warning moves under the trigger, naming the revoke's target, until the next press            | "It isn't known whether the keys of {email} were revoked: …" / "It isn't known whether every account's keys were revoked: …"                                                                                      |
 | Any other refusal below 500 on the revoke                                    | Toast; nothing invalidated; the dialog stays open; the next press checks again first                                                                | "Something went wrong. Reference: {requestId}"                                                                                                                                                                    |
 | Double click on the trigger or the confirm                                   | One request                                                                                                                                         | "Checking…" / "Revoking…"                                                                                                                                                                                         |
-| Filter changed while the dialog is open (Back, a bookmark)                   | The dialog closes, nothing sent; the next trigger counts the new target                                                                             | The new trigger label                                                                                                                                                                                             |
-| Filter changed while the dry run is on its way                               | Its answer opens no dialog                                                                                                                          | The new trigger label                                                                                                                                                                                             |
+| Email filter changed while the dialog is open (Back, a bookmark)             | The dialog closes, nothing sent; the next trigger counts the new target. A status change leaves it open: the count never depends on status          | The new trigger label                                                                                                                                                                                             |
+| Email filter changed while the dry run is on its way                         | Its answer opens no dialog                                                                                                                          | The new trigger label                                                                                                                                                                                             |
 | Email filter cleared while one account is being confirmed                    | The dialog closes; it never becomes an every-account revoke                                                                                         | "Revoke every account's keys…"                                                                                                                                                                                    |
 | Invalid email in the URL (a link, a bookmark, an edited address)             | No list request (`useGetAdminApiKeys(null)`); no rows; no revoke offered                                                                            | The field with "Enter a valid email address."; "The email filter needs a whole address" with **Clear filters** in place of the list; "The email filter isn’t a valid address. Fix it or clear it to revoke keys." |
 | Dialog left open over a minute                                               | The press checks again first                                                                                                                        | The new count and "Keys may have changed since the first count, so it was checked again. …"                                                                                                                       |
 | Keys made or revoked between the count and the revoke                        | The API revokes what is active at that moment; the outcome reports its own number                                                                   | "Revoked {n} keys … The check counted {m}: keys changed in between."                                                                                                                                              |
 | Recheck finds 0                                                              | The dialog closes                                                                                                                                   | "… has no active keys." / "No account has an active key."                                                                                                                                                         |
-| Wrong phrase, submitted with `Enter`                                         | Nothing sent                                                                                                                                        | "Type “revoke every key” exactly as shown."                                                                                                                                                                       |
+| Wrong phrase, submitted with `Enter`                                         | Nothing sent; the field is left and focused again on each submit, so its error is read out with it each time                                        | "Type “revoke every key” exactly as shown."                                                                                                                                                                       |
 | `Escape` or Cancel while the revoke runs                                     | Ignored until the answer, so a late answer can't reopen or contradict a closed dialog                                                               | "Revoking…"                                                                                                                                                                                                       |
 | The session ends mid-request (`401`)                                         | The base query refreshes and resends once ([`session.md` §5](session.md#5-a-request-meets-a-401))                                                   | —                                                                                                                                                                                                                 |
 | The admin's own key is among those revoked                                   | Expected: `{ApiKey,'LIST'}` is invalidated, so `/settings/api-keys` shows it revoked                                                                | —                                                                                                                                                                                                                 |
@@ -405,8 +452,9 @@ revokes every key in the system, the admin's own included. What the API does is 
   effect only when the admin's access token is next refreshed (up to 15 minutes); the dashboard
   can't shorten that.
 - **Blast radius.** Every-account revokes need three steps: a trigger that names "every account",
-  a dialog with the count, and the typed phrase, checked by the button, the form schema and the
-  run's `confirm`. A typo in the email filter never widens the target.
+  a dialog with the count, and the typed phrase, checked twice: by the form's Zod schema and by the
+  run's `confirm`. The button never looks disabled for a wrong phrase: its press runs the check,
+  which says what to type. A typo in the email filter never widens the target.
 - **Rate limit.** 10 a minute per account on `POST /admin/api-keys/revoke`, dry runs included;
   `GET /admin/api-keys` shares the 300-a-minute budget of every `GET`.
 - **Personal data.** The list shows other accounts' emails to the admin, as the API returns them.
@@ -425,13 +473,14 @@ revokes every key in the system, the admin's own included. What the API does is 
     `compactParams` of `email`, `status`, `cursor`; provides `{ApiKey,'ADMIN_LIST'}`),
     `revokeAdminApiKeys` (the body as given; invalidates `ADMIN_LIST` and `LIST` after a real
     revoke that succeeded or whose outcome is unknown, `isOutcomeUnknown` from `@/shared/api`,
-    nothing after a dry run or a refusal below 500); `useGetAdminApiKeys` (skips on `null`),
+    nothing after a dry run or a refusal below 500; a 30 s `timeout`, as `createApiKey`); `useGetAdminApiKeys` (skips on `null`),
     `useRevokeAdminApiKeys` (toasts unless the caller handles the code). Types: `model/get-admin-api-keys.ts`,
     `model/revoke-admin-api-keys.ts`.
   - `src/features/admin-revoke-api-keys` — `AdminRevokeApiKeys` (trigger, outcome line, dialog),
     `useAdminRevokeApiKeys` (the run: snapshot, freshness, one request at a time through
     `useSingleFlight`; handles `FORBIDDEN`,
-    `TOO_MANY_REQUESTS`, `VALIDATION_FAILED`), `useAdminRevokeApiKeysForm` (the phrase),
+    `TOO_MANY_REQUESTS`, `VALIDATION_FAILED`), `useAdminRevokeApiKeysForm` (the phrase, in
+    `useState`, checked by the schema's `safeParse`: no react-hook-form on the admin route),
     `toRevokeRequest`, `COUNT_FRESH_MS`, `EVERY_ACCOUNT_PHRASE`.
   - `src/_pages/admin-api-keys` — the role gate, the URL filters (`useAdminApiKeysFilters`, which
     reads the email as raw text and yields `revokeTarget`), the list.
