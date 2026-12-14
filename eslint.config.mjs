@@ -40,7 +40,7 @@ const eslintConfig = [
 	...nextCoreWebVitals,
 	eslintConfigPrettier,
 	{
-		files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
+		files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts}'],
 		plugins: {
 			'@typescript-eslint': tseslint.plugin,
 			'unused-imports': unusedImports,
