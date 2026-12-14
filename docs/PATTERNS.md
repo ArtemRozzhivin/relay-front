@@ -1122,7 +1122,9 @@ All are re-exported from `@/shared/config`, which is server-safe.
   `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
 - A page's name comes only from `PAGE_TITLES`: the route file's `metadata.title`, its
   nav entry's label and any menu item that names it. Its type requires one title per
-  `ROUTING_PATH` key, so a new route without a name fails type-check.
+  `ROUTING_PATH` key, so a new route without a name fails type-check, and
+  `app/page-titles.test.ts` reads every `page.tsx` under `app/`: one without a
+  `ROUTING_PATH` entry, or whose title isn't read from `PAGE_TITLES`, fails it.
 
 ### Template
 
