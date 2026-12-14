@@ -1,11 +1,6 @@
-import type { ImportChoice } from '../model';
 import { MAX_FILE_MB } from './csv-file';
+import { IMPORT_CHOICE_LABELS } from './import-choice-labels';
 import { ANOTHER_OF_TODAYS_UPLOADS } from './upload-copy';
-
-export const IMPORT_CHOICE_LABELS = {
-	pipeline: 'Import and enrich',
-	'import-only': 'Import only',
-} as const satisfies Record<ImportChoice, string>;
 
 export const START_IMPORT_COPY = {
 	dropTitle: 'Drop a CSV file here, or choose one',
