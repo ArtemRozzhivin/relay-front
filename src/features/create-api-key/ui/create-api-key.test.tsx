@@ -10,12 +10,17 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { delay, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type ApiKey, useGetApiKeys } from '@/entities/api-key';
+import { useGetApiKeys } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import {
+	answerList,
+	CONSOLE_METHODS,
+	TOAST_METHODS,
+} from '@/__tests__/api-keys';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -34,15 +39,6 @@ const CREATED = createdApiKey(CREATED_AS_LISTED);
 const SECRET = CREATED.key;
 
 const ACTIVE_KEY_HINT = 'Revoke your current key to create a new one.';
-
-const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
-const TOAST_METHODS = [
-	'success',
-	'error',
-	'info',
-	'warning',
-	'message',
-] as const;
 
 function KeyNames(): JSX.Element {
 	const { apiKeys } = useGetApiKeys();
@@ -64,18 +60,6 @@ function renderScreen() {
 		</>,
 	);
 	return { user, ...rendered };
-}
-
-function answerList(answers: ApiKey[][]): { calls: () => number } {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return ok(answer);
-		}),
-	);
-	return { calls: () => calls };
 }
 
 function answerCreate(respond: () => Response | Promise<Response>): {

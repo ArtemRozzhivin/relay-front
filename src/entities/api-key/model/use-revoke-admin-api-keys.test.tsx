@@ -7,6 +7,7 @@ import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
+import { LOST_ANSWERS } from '@/__tests__/api-keys';
 import { settle } from '@/__tests__/async';
 import { adminApiKey, apiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
@@ -69,27 +70,6 @@ async function send(
 }
 
 const REFUSAL_CODES = ['VALIDATION_FAILED', 'FORBIDDEN', 'TOO_MANY_REQUESTS'];
-
-const LOST_ANSWERS: [string, () => Response][] = [
-	['no answer at all', () => HttpResponse.error()],
-	[
-		'a proxy 502 with an HTML body',
-		() =>
-			new HttpResponse('<html><body>Bad gateway</body></html>', {
-				status: 502,
-				headers: { 'Content-Type': 'text/html' },
-			}),
-	],
-	[
-		'500 INTERNAL_ERROR',
-		() =>
-			fail(
-				HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
-				'INTERNAL_ERROR',
-				'Internal server error',
-			),
-	],
-];
 
 afterEach(() => {
 	vi.restoreAllMocks();

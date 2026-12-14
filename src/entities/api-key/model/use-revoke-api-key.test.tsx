@@ -11,6 +11,7 @@ import {
 import type { Result } from '@/shared/types';
 import { toast } from '@/shared/ui';
 
+import { answerList } from '@/__tests__/api-keys';
 import { settle } from '@/__tests__/async';
 import { apiKey } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
@@ -19,23 +20,9 @@ import type { ApiKey } from './api-key';
 import { useGetApiKeys } from './use-get-api-keys';
 import { useRevokeApiKey } from './use-revoke-api-key';
 
-const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
-
 const ACTIVE = apiKey({ name: 'Shop sync' });
 const REVOKED_AT = '2026-12-02T09:30:00.000Z';
 const ACTIVE_REVOKED = { ...ACTIVE, revokedAt: REVOKED_AT };
-
-function answerList(answers: ApiKey[][]): { calls: () => number } {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return ok(answer);
-		}),
-	);
-	return { calls: () => calls };
-}
 
 function renderListAndRevoke(options?: Parameters<typeof useRevokeApiKey>[0]) {
 	return renderHookWithProviders(() => ({

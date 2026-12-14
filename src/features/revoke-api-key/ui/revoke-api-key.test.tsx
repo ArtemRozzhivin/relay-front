@@ -4,7 +4,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type ApiKey, useGetApiKeys } from '@/entities/api-key';
+import { useGetApiKeys } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import {
@@ -14,13 +14,12 @@ import {
 } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { answerList } from '@/__tests__/api-keys';
 import { deferred, settle } from '@/__tests__/async';
 import { apiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { RevokeApiKey } from './revoke-api-key';
-
-const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
 
 const ACTIVE = apiKey({ name: 'Shop sync', prefix: 'relay_AbC123' });
 const REVOKED_AT = '2026-12-02T09:30:00.000Z';
@@ -46,18 +45,6 @@ function KeyRows(): JSX.Element {
 function renderRows() {
 	const user = userEvent.setup();
 	return { user, ...renderWithProviders(<KeyRows />) };
-}
-
-function answerList(answers: ApiKey[][]): { calls: () => number } {
-	let calls = 0;
-	server.use(
-		http.get(LIST_URL, () => {
-			const answer = answers[Math.min(calls, answers.length - 1)];
-			calls += 1;
-			return ok(answer);
-		}),
-	);
-	return { calls: () => calls };
 }
 
 function answerRevoke(respond: () => Response | Promise<Response>): {
