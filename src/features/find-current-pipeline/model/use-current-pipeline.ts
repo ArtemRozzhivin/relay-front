@@ -6,7 +6,7 @@ import { type Pipeline, useGetPipeline } from '@/entities/pipeline';
 import type { RelayError } from '@/shared/types';
 
 const IMPORTS: GetJobsFilters = { type: 'import.csv' };
-// U10: an account runs one pipeline at a time, and TOO_MANY_RUNNING_PIPELINES at submit backs this up.
+// Import only jobs can push the running pipeline's import down; one missed is refused at start.
 const NEWEST_IMPORTS = 5;
 
 interface UseCurrentPipelineReturn {

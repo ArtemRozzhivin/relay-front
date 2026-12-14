@@ -266,8 +266,7 @@ describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/do
 });
 
 describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE-14', () => {
-	it('WHEN COMPLETED_WITH_ERRORS has failedBatches: 0 everywhere THEN the stages are Done and the status still reads Completed with errors', () => {
-		// Status counts first outcomes, the summary batches not SUCCEEDED at finalize (relay-api pipeline-summary.ts:30-47, 89-98).
+	it('WHEN a batch failed, then a retry succeeded before the summary (COMPLETED_WITH_ERRORS, failedBatches: 0) THEN the stages are Done and the status still reads Completed with errors', () => {
 		const subject = pipelineWith(
 			'COMPLETED_WITH_ERRORS',
 			{

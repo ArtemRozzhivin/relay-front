@@ -182,7 +182,7 @@ function deriveImportStage(
 	};
 }
 
-// One transaction writes every batch (relay-api job-transition.service.ts:532-603): once any shows, an absent key had nothing to do.
+// Relay creates all of a pipeline's batches at once: once any shows, an absent key had nothing to do.
 function absentBatchState(
 	pipeline: Pipeline,
 ): 'waiting' | 'nothing-to-do' | 'not-started' {
