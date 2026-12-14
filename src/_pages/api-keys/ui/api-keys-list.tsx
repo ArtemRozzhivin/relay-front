@@ -11,6 +11,7 @@ import {
 	ApiKeyPrefix,
 	ApiKeyScopes,
 	ApiKeyStatus,
+	hasActiveKey,
 	useGetApiKeys,
 } from '@/entities/api-key';
 
@@ -135,7 +136,11 @@ export function ApiKeysList(): JSX.Element {
 					description="Create a key with “New key” to let your own scripts call Relay."
 				/>
 			) : (
-				<Table aria-label="API keys">
+				<Table
+					aria-label="API keys"
+					// Only while no row holds a Revoke: the table's own tab stop would take focus meant for it.
+					scrollRegionLabel={hasActiveKey(apiKeys) ? undefined : 'API keys'}
+				>
 					<ApiKeysTableHeader />
 					<TableBody>
 						{apiKeys.map((apiKey) => (

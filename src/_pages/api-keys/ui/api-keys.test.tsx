@@ -179,6 +179,17 @@ describe('ApiKeysPage', () => {
 		);
 	});
 
+	it('WHEN no listed key is active THEN the table, with no control left in it, is still a keyboard stop so it can be scrolled sideways', async () => {
+		answerList([listing([REVOKED])]);
+		renderPage();
+
+		const table = await screen.findByRole('table', { name: 'API keys' });
+		expect(within(table).queryByRole('button')).not.toBeInTheDocument();
+		const scrollRegion = screen.getByRole('region', { name: 'API keys' });
+		expect(scrollRegion).toContainElement(table);
+		expect(scrollRegion).toHaveAttribute('tabindex', '0');
+	});
+
 	it('WHEN a key is active THEN only its row can be revoked and "New key" waits for the revoke', async () => {
 		answerList([listing([ACTIVE, REVOKED])]);
 		renderPage();
