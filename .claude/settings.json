@@ -2,8 +2,8 @@
 	"$schema": "https://json.schemastore.org/claude-code-settings.json",
 	"permissions": {
 		"allow": [
-			"Edit(docs/**)",
-			"Write(docs/**)",
+			"Edit(docs/**/*.md)",
+			"Write(docs/**/*.md)",
 			"Bash(npx plop:*)",
 			"Bash(npm run g:*)",
 			"Bash(npm run plop:*)",
@@ -30,7 +30,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const cp=require('child_process');const f=(JSON.parse(s).tool_input||{}).file_path;const e=(f||'').split('.').pop().toLowerCase();if(f&&['ts','tsx','js','jsx','json','css','scss','md','yml','yaml'].indexOf(e)>=0)cp.execSync('npx prettier --write '+JSON.stringify(f),{stdio:'ignore'})}catch(x){}})\" 2>/dev/null || true",
+						"command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/format-file.mjs\" 2>/dev/null || true",
 						"statusMessage": "Formatting with Prettier…"
 					}
 				]
