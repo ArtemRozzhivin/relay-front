@@ -24,6 +24,7 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 | [Products](products.md)          | `/products`          | partial |
 | [Playground](playground.md)      | `/playground`        | real    |
 | [API keys](api-keys.md)          | `/settings/api-keys` | real    |
+| [Billing](billing.md)            | `/settings/billing`  | real    |
 | [Account](account.md)            | `/settings`          | partial |
 | [Admin keys](admin-api-keys.md)  | `/admin/api-keys`    | real    |
 | [Sign in](login.md)              | `/login`             | real    |
