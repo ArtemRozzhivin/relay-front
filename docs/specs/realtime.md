@@ -396,29 +396,31 @@ a comparison can't be fooled by a reset in between.
 
 Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_TAG_ID` from
 `@/shared/api` so the batcher's windows below find it; the dead letters are `{Job,'DEAD_LETTERS'}`,
-`DEAD_LETTERS_TAG` from `@/entities/job`; tag types `['Job','Pipeline','Product','ApiKey']`
+`DEAD_LETTERS_TAG` from `@/entities/job`; tag types `['Job','Pipeline','Product','ApiKey','Billing']`
 (F1.2). The endpoints (F3.1, F4.1, F6.1, F7.1) provide and invalidate exactly these:
 
-| Endpoint                                                  | Provides                                    | Invalidates or writes                                                                          |
-| --------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `getJobs` (infinite)                                      | `{Job,'LIST'}`, **no** per-item tags        | —                                                                                              |
-| `getDeadLetters` (infinite)                               | `{Job,'DEAD_LETTERS'}`, no per-item tags    | —                                                                                              |
-| `getJob(id)`                                              | `{Job,id}`                                  | —                                                                                              |
-| `submitJob`                                               | —                                           | `{Job,'LIST'}`; upserts `getJob` from the answer, or a newer event that came first             |
-| `cancelJob`, `retryJob`                                   | —                                           | `{Job,'LIST'}`, plus `{Pipeline,pipelineId}` when set; upserts `getJob` (no `{Job,id}`: a GET) |
-| `retryJob` only                                           | —                                           | also `{Job,'DEAD_LETTERS'}`: Relay retries only a dead letter                                  |
-| `retryDeadLetters`                                        | —                                           | nothing on a dry run; otherwise `{Job,'LIST'}`, `{Job,'DEAD_LETTERS'}` and `'Pipeline'`        |
-| `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                              |
-| `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                              |
-| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, at most 3 times  |
-| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts, rereads as getPipeline does     |
-| `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                              |
-| `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                              |
-| `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`. The secret lives only in the mutation result                |
-| `getAdminApiKeys` (F9.3)                                  | `{ApiKey,'ADMIN_LIST'}`                     | —                                                                                              |
-| `revokeAdminApiKeys` (F9.3)                               | —                                           | `{ApiKey,'ADMIN_LIST'}`, `{ApiKey,'LIST'}` after a revoke that worked or got no answer         |
-| Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product']`: only mounted queries refetch                                   |
-| `job.updated` (through the batcher)                       | —                                           | R5–R9 above; never a GET per unknown job                                                       |
+| Endpoint                                                  | Provides                                    | Invalidates or writes                                                                               |
+| --------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `getJobs` (infinite)                                      | `{Job,'LIST'}`, **no** per-item tags        | —                                                                                                   |
+| `getDeadLetters` (infinite)                               | `{Job,'DEAD_LETTERS'}`, no per-item tags    | —                                                                                                   |
+| `getJob(id)`                                              | `{Job,id}`                                  | —                                                                                                   |
+| `submitJob`                                               | —                                           | `{Job,'LIST'}`; upserts `getJob` from the answer, or a newer event that came first                  |
+| `cancelJob`, `retryJob`                                   | —                                           | `{Job,'LIST'}`, plus `{Pipeline,pipelineId}` when set; upserts `getJob` (no `{Job,id}`: a GET)      |
+| `retryJob` only                                           | —                                           | also `{Job,'DEAD_LETTERS'}`: Relay retries only a dead letter                                       |
+| `retryDeadLetters`                                        | —                                           | nothing on a dry run; otherwise `{Job,'LIST'}`, `{Job,'DEAD_LETTERS'}` and `'Pipeline'`             |
+| `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                                   |
+| `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                                   |
+| `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, at most 3 times       |
+| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts, rereads as getPipeline does          |
+| `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                                   |
+| `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                                   |
+| `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`, and `'Billing'`. The secret lives only in the mutation result    |
+| `getAdminApiKeys` (F9.3)                                  | `{ApiKey,'ADMIN_LIST'}`                     | —                                                                                                   |
+| `revokeAdminApiKeys` (F9.3)                               | —                                           | `{ApiKey,'ADMIN_LIST'}`, `{ApiKey,'LIST'}`, `'Billing'` after a revoke that worked or got no answer |
+| `getBilling` (refetched on every mount)                   | `'Billing'`                                 | —                                                                                                   |
+| `startCheckout` / `openPortal`                            | —                                           | `'Billing'` only on `BILLING_DISABLED` or `NO_SUBSCRIPTION`: the plan or the switch moved           |
+| Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product']`: only mounted queries refetch                                        |
+| `job.updated` (through the batcher)                       | —                                           | R5–R9 above; never a GET per unknown job                                                            |
 
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab

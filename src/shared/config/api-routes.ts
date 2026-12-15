@@ -31,6 +31,11 @@ export const API_ROUTES = {
 		CREATE: '/api-keys',
 		REVOKE: (id: string) => `/api-keys/${encodeURIComponent(id)}/revoke`,
 	},
+	BILLING: {
+		GET: '/billing',
+		CHECKOUT: '/billing/checkout',
+		PORTAL: '/billing/portal',
+	},
 	ADMIN: {
 		API_KEYS: {
 			LIST: '/admin/api-keys',

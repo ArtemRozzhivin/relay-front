@@ -40,6 +40,7 @@ export const ERROR_COPY = {
 	API_KEY_NOT_ALLOWED: REFERENCE,
 	API_KEY_SCOPE_MISSING: REFERENCE,
 	API_KEYS_DISABLED: text('API keys are turned off on this server.'),
+	API_KEY_DISABLED: text('This key is switched off on your plan.'),
 
 	NOT_FOUND: REFERENCE,
 	JOB_NOT_FOUND: text("This job doesn't exist, or isn't yours."),
@@ -77,6 +78,12 @@ export const ERROR_COPY = {
 		`You've reached today's upload limit (${UPLOADS_PER_DAY} in 24 hours).`,
 	),
 	TOO_MANY_API_KEYS: text('Revoke your current key to create a new one.'),
+	ALREADY_SUBSCRIBED: text('Your account is already on Pro.'),
+	NO_SUBSCRIPTION: {
+		kind: 'server-message',
+		fallback: 'Stripe has no subscription for this account.',
+	},
+	BILLING_DISABLED: text('Billing is off on this server.'),
 
 	INTERNAL_ERROR: REFERENCE,
 	SERVICE_UNAVAILABLE: text(NETWORK_ERROR_MESSAGE),
