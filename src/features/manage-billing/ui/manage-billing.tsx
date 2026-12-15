@@ -1,8 +1,23 @@
+'use client';
+
 import type { JSX } from 'react';
 
 import { Button } from '@/shared/ui';
 
-// TODO(generated): POST /billing/portal and the navigation, per docs/specs/billing.md; its state and side effects go in ../model.
+import { useManageBilling } from '../model';
+
 export function ManageBilling(): JSX.Element {
-	return <Button variant="outline">Manage billing</Button>;
+	const { manage, isBusy } = useManageBilling();
+
+	// aria-disabled, not disabled: focus stays on it while the link is on its way.
+	return (
+		<Button
+			type="button"
+			variant="outline"
+			aria-disabled={isBusy}
+			onClick={() => void manage()}
+		>
+			Manage billing
+		</Button>
+	);
 }
