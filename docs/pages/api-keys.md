@@ -9,8 +9,9 @@ status: real
 
 ## Purpose
 
-Lets a seller make the one key their own scripts use to call Relay without a password, see that
-key's secret once to copy it, revoke it, and learn how a script sends it.
+Lets a seller make the keys their own scripts use to call Relay without a password, as many at once
+as their plan allows (1 on Free, 5 on Pro), see each key's secret once to copy it, revoke keys, and
+learn how a script sends one.
 
 ## Access
 
@@ -40,12 +41,13 @@ afterwards.
 - **Steps:** press **New key** → type a name (marked "(required)") and tick **Read**, **Write** or
   both (the form says "choose at least one") → **Create key** → the secret shows once → **Copy
   key** → **Done**.
-- **Result:** the new key appears in the list as Active, without its secret. **New key** looks
-  disabled and ignores presses; closing the dialog puts focus back on it, and screen readers read
-  why it can't be used ("Revoke your current key to create a new one.").
+- **Result:** the new key appears in the list as Active, without its secret. Closing the dialog
+  puts focus back on **New key**. If that key was the plan's last, **New key** now looks disabled
+  and ignores presses, and screen readers read why ("Your Free plan allows 1 API key. Revoke one, or
+  upgrade for 5.").
 - **Next:** put the secret in the script's settings and try the example under "Using your key".
-- **Blocked when:** a key is already active; the list hasn't loaded yet; too many keys were made
-  in the last hour; the server has API keys turned off (the form says so).
+- **Blocked when:** the plan's keys are all active; the list or the plan hasn't loaded yet; too
+  many keys were made in the last hour; the server has API keys turned off (the form says so).
 
 The secret is shown in that one dialog only: closing it (with **Done**, the close button or
 `Escape`), reloading or leaving the page loses it for good, and going back to the page doesn't bring
@@ -58,7 +60,8 @@ it back. A click outside the dialog doesn't close it while the secret shows.
   off for good, so an upgrade doesn't switch it back on.
 - **Steps:** **Revoke** → read "Revoke this API key?" → **Revoke key** (or **Cancel**).
 - **Result:** "API key revoked." The row now reads Revoked with the day, and **New key** turns
-  enabled. Focus goes back to **Revoke** and, once the row reloads without it, to **New key**.
+  enabled if the plan was full, once the plan's count reloads too. Focus goes back to **Revoke**
+  and, once the row reloads without it, to **New key**.
   Anything using the key fails from its very next request. This can't be undone.
 - **Next:** create a new key if a script still needs one.
 - **Blocked when:** —
@@ -66,13 +69,14 @@ it back. A click outside the dialog doesn't close it while the secret shows.
 ### Rotate a key
 
 - **Starts from:** "Your keys", whose description explains rotation.
-- **Goal:** replace the active key with a new one.
-- **Steps:** revoke the current key (above), then create a new one (above).
-- **Result:** one new active key. Scripts using the old key stop working from the revoke until
-  they get the new secret.
+- **Goal:** replace an active key with a new one.
+- **Steps:** while the plan has room, create the new key (above), move the scripts to it, then
+  revoke the old one (above). At the plan's limit (always on Free, with its one key), revoke the old
+  key first, then create the new one.
+- **Result:** a new active key in the old one's place. Revoking first, scripts using the old key
+  stop working from the revoke until they get the new secret.
 - **Next:** update every script with the new secret.
-- **Blocked when:** — (an account can hold only one active key, so it is always revoke first,
-  then create).
+- **Blocked when:** —
 
 ### Use the key in a script
 
@@ -87,10 +91,10 @@ it back. A click outside the dialog doesn't close it while the secret shows.
 ## What's on the page
 
 The title "API keys", with "A key lets your own scripts call Relay without your password." Below
-it, **Your keys**: a short explanation of one active key at a time and of rotation, the **New key**
-button (with a hint under it when it is disabled; beside the explanation, or under it on a narrow
-screen), and the list of keys as a table. Each active
-key's row ends with **Revoke**. Last, **Using your key**: Relay's address for this dashboard, the
+it, **Your keys**: a short explanation that the plan sets how many keys can be active at once, and
+of rotation, the **New key** button (with a hint under it when it is disabled; beside the
+explanation, or under it on a narrow screen), and the list of keys as a table. Each row of a key
+that isn't revoked ends with **Revoke**. Last, **Using your key**: Relay's address for this dashboard, the
 header a script sends (`Authorization: Bearer relay_…`), what each scope allows and where a key
 never works, a copyable example, and a link to the API reference.
 
@@ -115,29 +119,31 @@ The browser tab reads "API keys · Relay".
 
 ## States & messages
 
-| State                      | When                                                                  | What the user sees                                                                                                                                                                                                                              |
-| -------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading                    | The list hasn't loaded yet, or Retry is reloading it                  | Placeholder rows; screen readers hear "Loading API keys…"; **New key** disabled                                                                                                                                                                 |
-| Empty                      | The account has never made a key                                      | "No API keys yet" — "Create a key with “New key” to let your own scripts call Relay."; **New key** enabled                                                                                                                                      |
-| Error                      | The list can't load                                                   | "Something went wrong. Please try again." (or "Can't reach Relay. Check your connection."), "Reference: …" with a copy button, **Retry**                                                                                                        |
-| Error, too many requests   | The list is asked for too often                                       | "Too many requests — try again in {n} s." (in minutes from 2 minutes: "… in {n} min"), counting down, "Reference: …" and **Retry**, which can't be pressed until the wait ends; then "Too many requests — try again shortly."                   |
-| Error, list already shown  | Reloading the list fails                                              | The keys stay; the same error and **Retry** show under them                                                                                                                                                                                     |
-| New key disabled           | A key is active, or a key was just made and the list hasn't caught up | "Revoke your current key to create a new one."                                                                                                                                                                                                  |
-| New key disabled, waiting  | Too many keys were made in the last hour                              | "Too many requests — try again in {n} s." (in minutes from 2 minutes: "… in {n} min"); the wait counts down                                                                                                                                     |
-| Creating                   | **Create key** was pressed, until Relay answers                       | The button reads "Creating…", looks disabled and ignores presses. **Cancel** looks disabled too, and the dialog can't be closed until Relay answers (30 s at most), so the new key's secret can't be lost                                       |
-| Waiting, in the form       | Relay says too many keys were made while the form is open             | The same wait in the form, counting down; **Create key** looks disabled and ignores presses until it ends                                                                                                                                       |
-| Wait over                  | The countdown ends with the form open                                 | The message goes; a screen reader hears "You can try again now."                                                                                                                                                                                |
-| Too many requests, no wait | The server refuses a create without saying how long to wait           | "Too many requests — try again shortly." in the form                                                                                                                                                                                            |
-| Another key already active | A key made in another tab or device isn't in this list yet            | "Revoke your current key to create a new one." in the form; the list reloads and **New key** turns disabled                                                                                                                                     |
-| Keys turned off            | The server's operator turned API keys off (shown on create)           | "API keys are turned off on this server." in the form; the list stays, and revoking still works                                                                                                                                                 |
-| Field errors               | The name or scopes aren't valid                                       | The message under the field, and focus on the first field with an error, so screen readers read it; "Some fields aren't valid." when the server gives no field                                                                                  |
-| Success, created           | **Create key** worked                                                 | "Your new API key" — "Copy it now. You won't see this key again.", the whole secret, **Copy key**, "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one.", **Done**             |
-| Copied                     | **Copy key** or **Copy example**                                      | "Copied"; if the browser refuses: "Couldn't copy. The text is selected: copy it by hand."                                                                                                                                                       |
-| Confirm revoke             | **Revoke**                                                            | "Revoke this API key?" — "Anything using {name} ({first 12 characters}…) stops working on its very next request. You can't undo this." **Cancel** / **Revoke key** ("Revoking…" while it runs: it keeps focus, ignores presses and is read out) |
-| Confirm revoke, key off    | **Revoke** on a key that is off on your plan                          | "Revoke this API key?" — "{name} ({first 12 characters}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this."                                                                                         |
-| Success, revoked           | **Revoke key** worked                                                 | "API key revoked."; the row reads Revoked                                                                                                                                                                                                       |
-| Key gone                   | The key no longer exists                                              | "This key no longer exists."; the list reloads                                                                                                                                                                                                  |
-| Unexpected failure         | Creating or revoking fails for another reason                         | "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); the dialog stays open to try again                                                                                                             |
+| State                       | When                                                                                                         | What the user sees                                                                                                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading                     | The list hasn't loaded yet, or Retry is reloading it                                                         | Placeholder rows; screen readers hear "Loading API keys…"; **New key** disabled                                                                                                                                                                 |
+| Plan loading                | The keys have loaded, the plan hasn't yet                                                                    | The keys; **New key** disabled, with room kept for its hint                                                                                                                                                                                     |
+| Empty                       | The account has never made a key                                                                             | "No API keys yet" — "Create a key with “New key” to let your own scripts call Relay."; **New key** enabled                                                                                                                                      |
+| Error                       | The list can't load                                                                                          | "Something went wrong. Please try again." (or "Can't reach Relay. Check your connection."), "Reference: …" with a copy button, **Retry**                                                                                                        |
+| Error, too many requests    | The list is asked for too often                                                                              | "Too many requests — try again in {n} s." (in minutes from 2 minutes: "… in {n} min"), counting down, "Reference: …" and **Retry**, which can't be pressed until the wait ends; then "Too many requests — try again shortly."                   |
+| Error, list already shown   | Reloading the list fails                                                                                     | The keys stay; the same error and **Retry** show under them                                                                                                                                                                                     |
+| New key disabled, plan full | As many keys are active as the plan allows, or a key was just made and the list or the plan hasn't caught up | Free: "Your Free plan allows 1 API key. Revoke one, or upgrade for 5.", "upgrade" linking to Billing (on a server with billing off: "… Revoke one to make another."). Pro: "Your Pro plan allows 5 API keys. Revoke one to make another."       |
+| Plan unavailable            | The plan can't load                                                                                          | Nothing more on this page; **New key** stays enabled, and a create past the limit gets Relay's own message (below)                                                                                                                              |
+| New key disabled, waiting   | Too many keys were made in the last hour                                                                     | "Too many requests — try again in {n} s." (in minutes from 2 minutes: "… in {n} min"); the wait counts down                                                                                                                                     |
+| Creating                    | **Create key** was pressed, until Relay answers                                                              | The button reads "Creating…", looks disabled and ignores presses. **Cancel** looks disabled too, and the dialog can't be closed until Relay answers (30 s at most), so the new key's secret can't be lost                                       |
+| Waiting, in the form        | Relay says too many keys were made while the form is open                                                    | The same wait in the form, counting down; **Create key** looks disabled and ignores presses until it ends                                                                                                                                       |
+| Wait over                   | The countdown ends with the form open                                                                        | The message goes; a screen reader hears "You can try again now."                                                                                                                                                                                |
+| Too many requests, no wait  | The server refuses a create without saying how long to wait                                                  | "Too many requests — try again shortly." in the form                                                                                                                                                                                            |
+| Plan full elsewhere         | A key made in another tab or device, or a plan change, isn't on this page yet                                | Relay's message in the form, naming the plan, e.g. "The Free plan allows one API key; revoke it to make another"; the list and the plan reload and **New key** turns disabled                                                                   |
+| Keys turned off             | The server's operator turned API keys off (shown on create)                                                  | "API keys are turned off on this server." in the form; the list stays, and revoking still works                                                                                                                                                 |
+| Field errors                | The name or scopes aren't valid                                                                              | The message under the field, and focus on the first field with an error, so screen readers read it; "Some fields aren't valid." when the server gives no field                                                                                  |
+| Success, created            | **Create key** worked                                                                                        | "Your new API key" — "Copy it now. You won't see this key again.", the whole secret, **Copy key**, "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one.", **Done**             |
+| Copied                      | **Copy key** or **Copy example**                                                                             | "Copied"; if the browser refuses: "Couldn't copy. The text is selected: copy it by hand."                                                                                                                                                       |
+| Confirm revoke              | **Revoke**                                                                                                   | "Revoke this API key?" — "Anything using {name} ({first 12 characters}…) stops working on its very next request. You can't undo this." **Cancel** / **Revoke key** ("Revoking…" while it runs: it keeps focus, ignores presses and is read out) |
+| Confirm revoke, key off     | **Revoke** on a key that is off on your plan                                                                 | "Revoke this API key?" — "{name} ({first 12 characters}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this."                                                                                         |
+| Success, revoked            | **Revoke key** worked                                                                                        | "API key revoked."; the row reads Revoked                                                                                                                                                                                                       |
+| Key gone                    | The key no longer exists                                                                                     | "This key no longer exists."; the list reloads                                                                                                                                                                                                  |
+| Unexpected failure          | Creating or revoking fails for another reason                                                                | "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); the dialog stays open to try again                                                                                                             |
 
 The table is announced to screen readers as "API keys", and each **Revoke** names its key
 ("Revoke Shop sync"). While every key is revoked, so no **Revoke** is in it, the keyboard can reach
@@ -155,6 +161,9 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
   offers neither. Make a new key instead; revoked keys stay listed.
 - The dashboard can't tell in advance whether the server has API keys turned off; it finds out
   when you try to create one.
+- A plan change made elsewhere (an upgrade in another tab, a subscription that ended) shows when
+  the page is opened again, or after your next create or revoke here. If the plan can't load,
+  **New key** stays enabled and Relay's answer says when the limit is reached.
 - A lost secret can't be shown again: revoke the key and create a new one.
 
 ## For developers
@@ -167,11 +176,14 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
   loading, empty and error states), and `ApiKeyUsage`, each in a `SectionCard` from `@/shared/ui`.
   Route file: `app/(dashboard)/settings/api-keys/page.tsx`.
 - **Data:** `GET /api-keys` through `useGetApiKeys`, one cache entry shared by the list, "New key"
-  and every Revoke button. Create invalidates `{ApiKey,'LIST'}` (also after a `5xx` or no answer,
-  when the key may exist), revoke `{ApiKey,id}`; neither
-  upserts, so the secret never enters the cache. The list keeps the API's order (newest first).
-- **Spec:** [`docs/specs/api-keys.md`](../specs/api-keys.md) — the one-time secret, one key per
-  account, revocation, rate limits, and what is never stored.
+  and every Revoke button. `GET /billing` through `useGetBilling` (`entities/billing`), asked on
+  every mount of "New key", for `limits.apiKeys` and `usage.apiKeys`. Create invalidates
+  `{ApiKey,'LIST'}` and `'Billing'` (also after a `5xx` or no answer, when the key may exist, and
+  after a `429 TOO_MANY_API_KEYS`, when this page was stale), revoke `{ApiKey,id}` and `'Billing'`;
+  neither upserts, so the secret never enters the cache. The list keeps the API's order (newest
+  first).
+- **Spec:** [`docs/specs/api-keys.md`](../specs/api-keys.md) — the one-time secret, the plan's key
+  limit, keys the plan switched off, revocation, rate limits, and what is never stored.
 - **Gotchas:**
   - `ApiKeyUsage` gets the base URL as a prop: the page passes `getPublicApiBaseUrl()`, i.e.
     `NEXT_PUBLIC_API_URL`, which is built into the bundle, so set it before `next build`. The
@@ -190,8 +202,11 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
     focus stays on it after a failed attempt and through the wait; `onSubmit` ignores a press or an
     Enter then. The end of the wait is read from a `StatusAnnouncer` mounted with the form.
   - **New key** is `aria-disabled` too, never `disabled`: the dialog gives focus back to it on
-    close even when a key is now active, and its hint is read as its description.
+    close even when the plan is now full, and its hint is read as its description.
+  - **New key** counts the higher of the plan's `usage.apiKeys` and the active keys in the list,
+    plus a key just made that the list doesn't show yet (`useKeyAllowance`): the list and the plan
+    refetch apart after a create or a revoke, so it turns enabled only once both show room.
   - The header's action has a fixed width (16rem) and stacks under the description below a 36rem
-    card (`@container/keys-card`, on the card's section); while the list loads, its hint keeps two
-    empty lines. Otherwise the hint, which comes with the list, widens the column and pushes the
-    page down.
+    card (`@container/keys-card`, on the card's section); while the list or the plan loads, its
+    hint keeps two empty lines. Otherwise the hint, which comes with them, widens the column and
+    pushes the page down.

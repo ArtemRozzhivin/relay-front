@@ -15,7 +15,8 @@ import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES, ROUTING_PATH } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 
-import { answerList } from '@/__tests__/api-keys';
+import { answerBilling, answerList, keyBilling } from '@/__tests__/api-keys';
+import { deferred } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -50,7 +51,10 @@ const OFF = apiKey({
 	disabledAt: '2026-12-04T00:00:00.000Z',
 });
 
-const ACTIVE_KEY_HINT = 'Revoke your current key to create a new one.';
+const FREE_FULL_HINT =
+	'Your Free plan allows 1 API key. Revoke one, or upgrade for 5.';
+const PRO_FULL_HINT =
+	'Your Pro plan allows 5 API keys. Revoke one to make another.';
 
 function renderPage() {
 	const user = userEvent.setup();
@@ -73,6 +77,7 @@ function rowOf(name: string): HTMLElement {
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(NOW);
+	answerBilling([keyBilling('FREE', 0)]);
 });
 
 afterEach(() => {
@@ -92,7 +97,7 @@ describe('ApiKeysPage', () => {
 		).toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
-		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+		expect(newKeyButton()).not.toHaveAccessibleDescription();
 	});
 
 	it('WHEN the list has not answered yet THEN it shows as loading and "New key" is disabled', async () => {
@@ -199,8 +204,9 @@ describe('ApiKeysPage', () => {
 		expect(scrollRegion).toHaveAttribute('tabindex', '0');
 	});
 
-	it('WHEN a key is active THEN only its row can be revoked and "New key" waits for the revoke', async () => {
+	it('WHEN a Free account\'s one key is active THEN only its row can be revoked and "New key" waits for the revoke, offering an upgrade', async () => {
 		answerList([[ACTIVE, REVOKED]]);
+		answerBilling([keyBilling('FREE', 1)]);
 		renderPage();
 
 		await screen.findByRole('table', { name: 'API keys' });
@@ -212,13 +218,128 @@ describe('ApiKeysPage', () => {
 		expect(
 			within(rowOf('Old sync')).queryByRole('button', { name: /Revoke/ }),
 		).not.toBeInTheDocument();
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
+		);
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(within(keysSection()).getByText(ACTIVE_KEY_HINT)).toBeVisible();
+		expect(
+			within(keysSection()).getByRole('link', { name: 'upgrade' }),
+		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+	});
+
+	it('WHEN a Pro account uses 2 of its 5 keys THEN "New key" is enabled beside them', async () => {
+		answerList([[ACTIVE, apiKey({ name: 'Warehouse' }), REVOKED]]);
+		answerBilling([keyBilling('PRO', 2)]);
+		renderPage();
+
+		await screen.findByRole('table', { name: 'API keys' });
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(newKeyButton()).not.toHaveAccessibleDescription();
+	});
+
+	it('WHEN a Pro account uses all 5 of its keys THEN "New key" is disabled with the Pro hint, and no upgrade', async () => {
+		const keys = [1, 2, 3, 4, 5].map((n) => apiKey({ name: `Sync ${n}` }));
+		answerList([keys]);
+		answerBilling([keyBilling('PRO', 5)]);
+		renderPage();
+
+		await screen.findByRole('table', { name: 'API keys' });
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(PRO_FULL_HINT),
+		);
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(
+			within(keysSection()).queryByRole('link', { name: 'upgrade' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN GET /billing fails THEN the keys still show and "New key" is enabled, leaving the limit to the API', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([
+			() =>
+				fail(
+					HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+					'INTERNAL_ERROR',
+					'Internal server error',
+				),
+		]);
+		renderPage();
+
+		await screen.findByRole('table', { name: 'API keys' });
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(rowOf('Shop sync')).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN GET /billing has not answered yet THEN the keys show while "New key" waits for the plan', async () => {
+		answerList([[ACTIVE]]);
+		const answer = deferred();
+		answerBilling([
+			async () => {
+				await answer.promise;
+				return ok(keyBilling('PRO', 1));
+			},
+		]);
+		renderPage();
+
+		await screen.findByRole('table', { name: 'API keys' });
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+
+		answer.resolve();
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+	});
+
+	it('WHEN a Pro account at its 5 keys revokes one THEN "New key" turns enabled once the refetched plan counts 4, not before', async () => {
+		const keys = [1, 2, 3, 4, 5].map((n) => apiKey({ name: `Sync ${n}` }));
+		const revokedNow = { ...keys[0], revokedAt: '2026-12-06T12:00:00.000Z' };
+		answerList([keys, [revokedNow, ...keys.slice(1)]]);
+		const refetched = deferred();
+		const plan = answerBilling([
+			keyBilling('PRO', 5),
+			async () => {
+				await refetched.promise;
+				return ok(keyBilling('PRO', 4));
+			},
+		]);
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(keys[0].id)}`, () =>
+				ok(revokedNow),
+			),
+		);
+		const { user } = renderPage();
+
+		await user.click(
+			await screen.findByRole('button', { name: 'Revoke Sync 1' }),
+		);
+		await user.click(
+			within(
+				screen.getByRole('dialog', { name: 'Revoke this API key?' }),
+			).getByRole('button', { name: 'Revoke key' }),
+		);
+		await waitFor(() =>
+			expect(within(rowOf('Sync 1')).getByText('Revoked')).toBeVisible(),
+		);
+		await waitFor(() => expect(plan.calls()).toBe(2));
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(newKeyButton()).toHaveAccessibleDescription(PRO_FULL_HINT);
+
+		refetched.resolve();
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(newKeyButton()).not.toHaveAccessibleDescription();
 	});
 
 	it('WHEN the active key is revoked after the confirm THEN the list shows it revoked and "New key" turns enabled, so a new key can follow', async () => {
 		const revokedNow = { ...ACTIVE, revokedAt: '2026-12-06T12:00:00.000Z' };
 		const list = answerList([[ACTIVE], [revokedNow]]);
+		answerBilling([keyBilling('FREE', 1), keyBilling('FREE', 0)]);
 		let revokes = 0;
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`, () => {
@@ -244,13 +365,16 @@ describe('ApiKeysPage', () => {
 		);
 		expect(revokes).toBe(1);
 		expect(list.calls()).toBe(2);
-		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
-		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(newKeyButton()).not.toHaveAccessibleDescription();
 	});
 
 	it('WHEN the revoke is confirmed THEN focus goes back to Revoke and, once the reload removes it, on to "New key", never to the page', async () => {
 		const revokedNow = { ...ACTIVE, revokedAt: '2026-12-06T12:00:00.000Z' };
 		answerList([[ACTIVE], [revokedNow]]);
+		answerBilling([keyBilling('FREE', 1), keyBilling('FREE', 0)]);
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`, () =>
 				ok(revokedNow),
@@ -276,6 +400,7 @@ describe('ApiKeysPage', () => {
 	it('WHEN Done closes the new key\'s secret THEN focus goes back to "New key", which now refuses presses and says why, not to the page', async () => {
 		const created = apiKey({ name: 'Shop sync', scopes: ['read'] });
 		answerList([[REVOKED], [created, REVOKED]]);
+		answerBilling([keyBilling('FREE', 0), keyBilling('FREE', 1)]);
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.API_KEYS.CREATE}`, () =>
 				ok(createdApiKey(created), { status: HTTP_STATUS_CODES.CREATED }),
@@ -300,7 +425,7 @@ describe('ApiKeysPage', () => {
 
 		await waitFor(() => expect(newKeyButton()).toHaveFocus());
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+		expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 	});
 
 	it('WHEN the list fails THEN its error shows with the reference, and Retry loads the keys', async () => {
@@ -344,6 +469,7 @@ describe('ApiKeysPage', () => {
 	});
 
 	it('WHEN a refetch fails THEN the loaded keys stay, with the error under them', async () => {
+		answerBilling([keyBilling('FREE', 1)]);
 		answerList([
 			[ACTIVE],
 			() =>
@@ -397,7 +523,7 @@ describe('ApiKeysPage', () => {
 
 		expect(
 			within(keysSection()).getByText(
-				/To rotate it, revoke the current key, then create a new one/,
+				/To rotate a key, create the new one, move your scripts to it, then revoke the old one\. At your plan's limit, revoke the old key first/,
 			),
 		).toBeInTheDocument();
 		await screen.findByText('No API keys yet');

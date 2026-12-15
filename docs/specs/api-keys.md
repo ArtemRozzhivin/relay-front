@@ -2,10 +2,11 @@
 
 ## Summary
 
-How a seller makes the one API key their own scripts use to call Relay, sees its secret exactly
-once, and revokes it. It is sensitive twice over: the secret is a bearer credential that the API
+How a seller makes the API keys their own scripts use to call Relay, sees each secret exactly once,
+and revokes them. It is sensitive twice over: the secret is a bearer credential that the API
 returns in one answer only and never again, and revoking is irreversible and takes effect on the
-very next request. An account holds at most one unrevoked key, so rotating means revoking first.
+very next request. An account holds as many active keys as its plan allows (1 on Free, 5 on Pro),
+read from `GET /billing`; at the limit, rotating means revoking first.
 
 What the API does is in [`api.md` §7](../relay/api.md#7-api-keys-for-the-sellers-own-scripts) and
 [`domain.md` §6](../relay/domain.md#6-api-keys-and-roles); this spec says what the dashboard does
@@ -32,8 +33,9 @@ and display pieces (KEYS-01) and the page (KEYS-06, 10, 11) are described in the
 ## Preconditions
 
 - Signed in (the dashboard routes are guarded, [`session.md`](session.md)).
-- `GET /api-keys` has answered: until it has, the dashboard doesn't know whether a key is active,
-  and "New key" stays disabled.
+- `GET /api-keys` and `GET /billing` have answered: until both have, the dashboard doesn't know
+  whether the plan has room, and "New key" stays disabled. `GET /billing` failing is the exception
+  ([§1](#1-can-a-key-be-made)).
 - Copy needs the Clipboard API (a secure context: `localhost` or HTTPS); without it, Copy selects
   the secret for the user to copy by hand.
 
@@ -43,16 +45,26 @@ and display pieces (KEYS-01) and the page (KEYS-06, 10, 11) are described in the
 
 "New key" is enabled only when **all** hold:
 
-1. the key list has loaded (`useGetApiKeys().apiKeys` is defined);
-2. no key in it is unrevoked (`hasActiveKey`);
-3. this tab hasn't just made a key the list doesn't show yet (step 4);
-4. no rate-limit wait is running (step 6).
+1. the key list has loaded (`useGetApiKeys().apiKeys` is defined) and `GET /billing` has answered
+   or failed;
+2. the plan has room: the keys in use are fewer than `limits.apiKeys`. The keys in use are the
+   higher of the plan's `usage.apiKeys` and the list's active keys (`countActiveKeys`), plus a key
+   this tab just made that the list doesn't show yet (step 4). The list and the plan refetch apart
+   after a create or a revoke, so neither alone may enable the button early;
+3. no rate-limit wait is running (step 6).
+
+If `GET /billing` fails, 2 isn't checked: the API is the authority, and its
+`429 TOO_MANY_API_KEYS` says why a create is refused. Keys that are off on the plan
+([§9](#9-keys-the-plan-switched-off)) never count.
 
 Otherwise it is `aria-disabled`: it ignores presses but keeps its place in the Tab order, so a
-dialog it opened gives focus back to it when it closes, and its hint is read. When 2 or 3 fails,
-the hint under it reads "Revoke your current key to create a new one."; during a wait it reads the
-wait ("Too many requests — try again in 60 min."). The hint is linked to the button with
-`aria-describedby`.
+dialog it opened gives focus back to it when it closes, and its hint is read. When 2 fails, the
+hint names the plan, built from `PLAN_NAMES`, `limits.apiKeys` and `PRO_OFFER`
+(`entities/billing`): on Free, "Your Free plan allows 1 API key. Revoke one, or upgrade for 5.",
+"upgrade" a link to `/settings/billing`; on Pro, or on Free while `billingEnabled` is false (no
+upgrade is possible), "Your … plan allows {n} API keys. Revoke one to make another.". During a wait
+it reads the wait ("Too many requests — try again in 60 min."). The hint is linked to the button
+with `aria-describedby`.
 
 ### 2. Fill in the form
 
@@ -76,11 +88,13 @@ carries the scopes message.
    its secret would have no dialog left to show in. The request gives up after 30 s without an
    answer (`timeout` on the endpoint), so a hung request holds the dialog for 30 s at most.
 3. **201** → the dialog swaps the form for the secret (step 4). The answer also invalidates the
-   key list, which refetches and now shows the new key, without its secret.
+   key list and the plan (`'Billing'`), which refetch and now show the new key, without its secret,
+   and count it.
 4. A failure keeps the form open with the copy in [Failure & edge cases](#failure--edge-cases).
    Nothing is retried on its own. When the outcome is unknown (`isOutcomeUnknown`: a `5xx`, no
    answer, the 30 s timeout), the key may have been made, so the answer invalidates the key list
-   too: a key that was made shows in the list, and "New key" turns unavailable with its hint.
+   and the plan too: a key that was made shows in the list and is counted. A
+   `429 TOO_MANY_API_KEYS` invalidates both as well: this tab's count or limit was stale.
 
 ### 4. The secret, once
 
@@ -92,8 +106,8 @@ carries the scopes message.
    doesn't exist), it selects the secret and announces "Couldn't copy. The text is selected: copy
    it by hand." (KEYS-10).
 3. The dialog holds the secret in its own React state and nowhere else. The parent keeps only the
-   new key's **id**, so that "New key" stays disabled until the refetched list contains that id,
-   even if the dialog is closed before the refetch lands.
+   new key's **id**, so that "New key" counts that key until the refetched list contains it, even if
+   the dialog is closed before the refetch lands.
 
 ### 5. Close
 
@@ -101,8 +115,8 @@ carries the scopes message.
 can't lose the secret (the form step still closes on one, except while its create runs: step 3).
 Closing **unmounts**
 it: the secret leaves the DOM and the React tree, and no copy of it remains anywhere in the
-dashboard. Reopening "New key" (only possible once that key is revoked) shows an empty form, never
-the old secret. Reloading or leaving the page while the secret shows has the same effect: on
+dashboard. Reopening "New key" (possible while the plan has room) shows an empty form, never the
+old secret. Reloading or leaving the page while the secret shows has the same effect: on
 `pagehide` the dialog closes synchronously (`flushSync`), so the back/forward cache stores the page
 without it, and a page that comes back from that cache anyway (`pageshow` with `persisted`) closes
 it. The form step stays open across both.
@@ -129,8 +143,8 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
    until the answer, read out once, and is `aria-disabled` (so it keeps focus) and ignores presses,
    a double click's second one included.
 4. **200** → the dialog closes, "API key revoked." is toasted, and the answer invalidates that key's
-   tag, so the list refetches and shows it revoked. "New key" becomes enabled once the list shows
-   no unrevoked key. Focus goes back to the row's "Revoke" and, when the refetch removes it (even
+   tag and the plan, so the list refetches and shows it revoked. "New key" becomes enabled once both
+   the list and the plan's `usage.apiKeys` show room. Focus goes back to the row's "Revoke" and, when the refetch removes it (even
    one slower than the dialog's close), on to the nearest control left, "New key".
 5. **404 `API_KEY_NOT_FOUND`** → "This key no longer exists." is toasted, the dialog closes, and the
    feature refetches the list itself: a refused revoke invalidates nothing.
@@ -138,8 +152,10 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
 
 ### 8. Rotate
 
-Rotation is revoke, then create (the API refuses a second unrevoked key). Scripts using the old key
-fail from the revoke until they get the new secret. The page explains it beside the list.
+While the plan has room, rotation is create, move the scripts, then revoke, and no script stops.
+At the limit (always on Free, with its one key) it is revoke, then create: the API refuses a key
+past the limit, and scripts using the old key fail from the revoke until they get the new secret.
+The page explains both beside the list.
 
 ### 9. Keys the plan switched off
 
@@ -157,26 +173,29 @@ one, after `revokedAt` and before active (`apiKeyStatus`):
 
 ## States & transitions
 
-| From                       | Event                                            | To                      | Side effects                                                         |
-| -------------------------- | ------------------------------------------------ | ----------------------- | -------------------------------------------------------------------- |
-| List unknown               | `GET /api-keys` answers                          | Can create / Can't      | "New key" enabled only with no unrevoked key                         |
-| Can create                 | "New key"                                        | Form open               | —                                                                    |
-| Form open                  | "Create key", 201                                | Secret shown            | List invalidated and refetched; the new key's id kept by the parent  |
-| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open               | Copy or a toast; 5xx, no answer, `TOO_MANY_API_KEYS`: list refetched |
-| Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited | Countdown starts; form and "New key" refuse presses until it ends    |
-| Form open, creating        | Cancel, close, `Escape`, outside click           | Form open, creating     | Nothing: the dialog stays until the answer (30 s at most)            |
-| Form open / Secret shown   | Done, close, `Escape` (outside click: form only) | Closed                  | The dialog unmounts; the secret is gone                              |
-| Closed, list not refetched | refetch lands with the new key                   | Can't create            | Hint "Revoke your current key to create a new one."                  |
-| Key active                 | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
-| Key active (stale row)     | "Revoke key", 404 `API_KEY_NOT_FOUND`            | Row gone                | Toast "This key no longer exists."; list refetched by the feature    |
-| Key off                    | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
+| From                       | Event                                            | To                       | Side effects                                                                           |
+| -------------------------- | ------------------------------------------------ | ------------------------ | -------------------------------------------------------------------------------------- |
+| List or plan unknown       | `GET /api-keys` and `GET /billing` answer        | Can create / Can't       | "New key" enabled only while the plan has room, or when the plan failed                |
+| Can create                 | "New key"                                        | Form open                | —                                                                                      |
+| Form open                  | "Create key", 201                                | Secret shown             | List invalidated and refetched; the new key's id kept by the parent                    |
+| Form open                  | "Create key", 4xx/5xx/no answer                  | Form open                | Copy or a toast; 5xx, no answer, `TOO_MANY_API_KEYS`: list and plan refetched          |
+| Form open                  | `429 TOO_MANY_REQUESTS` with `Retry-After`       | Form open, rate-limited  | Countdown starts; form and "New key" refuse presses until it ends                      |
+| Form open, creating        | Cancel, close, `Escape`, outside click           | Form open, creating      | Nothing: the dialog stays until the answer (30 s at most)                              |
+| Form open / Secret shown   | Done, close, `Escape` (outside click: form only) | Closed                   | The dialog unmounts; the secret is gone                                                |
+| Closed, list not refetched | refetch lands with the new key                   | Can't create (plan full) | The plan's hint, e.g. "Your Free plan allows 1 API key. Revoke one, or upgrade for 5." |
+| Key active                 | "Revoke" → "Revoke key", 200                     | Key revoked              | Toast "API key revoked."; key tag invalidated, list refetched                          |
+| Key active (stale row)     | "Revoke key", 404 `API_KEY_NOT_FOUND`            | Row gone                 | Toast "This key no longer exists."; list refetched by the feature                      |
+| Key off                    | "Revoke" → "Revoke key", 200                     | Key revoked              | Toast "API key revoked."; key tag invalidated, list refetched                          |
 
 ## Rules & invariants
 
 - The secret comes from the create's answer only. The dashboard puts it in the dialog's state and
   the rendered secret block, nothing else.
-- "New key" is enabled only after the list has loaded and shows no unrevoked key, and not while
-  this tab's new key is missing from the list or a rate-limit wait runs.
+- "New key" is enabled only after the list and the plan have answered (or the plan has failed)
+  and the plan has room by the higher count of [§1](#1-can-a-key-be-made), and not while a
+  rate-limit wait runs.
+- The limit comes from `GET /billing`'s `limits.apiKeys`, never from a constant; `PRO_OFFER` only
+  names what an upgrade gives.
 - Revoking always asks for confirmation first.
 - Every create and revoke is one press, one request: both buttons refuse presses while their
   request runs, and nothing is retried automatically.
@@ -185,57 +204,62 @@ one, after `revokedAt` and before active (`apiKeyStatus`):
   URL.
 - **Never:** log or toast the secret, or put it in an error message.
 - **Never:** re-show the secret after its dialog closes.
-- **Never:** enable "New key" while an unrevoked key exists, or while the list is still unknown.
+- **Never:** enable "New key" while the plan's keys are all in use by either count, or while the
+  list or the plan is still loading.
 - **Never:** revoke without the confirmation.
 - **Never:** use `apiKeyApi.useCreateApiKeyMutation` (a tracked mutation keeps its answer in the
   store); create only through `useCreateApiKey`.
 
 ### Copy
 
-| Where                         | Copy                                                                                                                   |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Button                        | "New key"                                                                                                              |
-| Hint, an unrevoked key exists | "Revoke your current key to create a new one."                                                                         |
-| Form dialog                   | Title "New API key"; "A key lets your own scripts call Relay. You can hold one active key at a time."                  |
-| Name                          | "Name"; hint "Where the key is used, for example “Shop sync”."; "Enter a name."; "Use 100 characters or fewer."        |
-|                               | "(required)" beside the "Name" label                                                                                   |
-| Scopes                        | "Scopes (choose at least one)"; "Read" — "Read jobs, pipelines and products (the GET requests)."                       |
-|                               | "Write" — "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)."                    |
-|                               | "Choose at least one scope."                                                                                           |
-| Form buttons                  | "Cancel"; "Create key" / "Creating…"                                                                                   |
-| Secret dialog                 | Title "Your new API key"; "Copy it now. You won't see this key again."; "Copy key"; "Done"                             |
-| Under the secret              | "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one." |
-| Copy feedback (announced)     | "Copied"; "Couldn't copy. The text is selected: copy it by hand."                                                      |
-| Revoke                        | "Revoke"; title "Revoke this API key?"; "Cancel"; "Revoke key" / "Revoking…"                                           |
-| Revoke body                   | "Anything using {name} ({prefix}…) stops working on its very next request. You can't undo this."                       |
-| Revoke body, key off          | "{name} ({prefix}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this."      |
-| Status, key off               | "Off on your plan"; on the seller's list, "upgrade to use it" (a link to `/settings/billing`)                          |
-| Revoke done                   | Toast "API key revoked."                                                                                               |
+| Where                     | Copy                                                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button                    | "New key"                                                                                                                                                 |
+| Hint, plan full (Free)    | "Your Free plan allows 1 API key. Revoke one, or upgrade for 5." — "upgrade" links to `/settings/billing`                                                 |
+| Hint, plan full (Pro)     | "Your Pro plan allows 5 API keys. Revoke one to make another." (on Free with billing off: "Your Free plan allows 1 API key. Revoke one to make another.") |
+| Form dialog               | Title "New API key"; "A key lets your own scripts call Relay. Your plan sets how many can be active at once."                                             |
+| Name                      | "Name"; hint "Where the key is used, for example “Shop sync”."; "Enter a name."; "Use 100 characters or fewer."                                           |
+|                           | "(required)" beside the "Name" label                                                                                                                      |
+| Scopes                    | "Scopes (choose at least one)"; "Read" — "Read jobs, pipelines and products (the GET requests)."                                                          |
+|                           | "Write" — "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)."                                                       |
+|                           | "Choose at least one scope."                                                                                                                              |
+| Form buttons              | "Cancel"; "Create key" / "Creating…"                                                                                                                      |
+| Secret dialog             | Title "Your new API key"; "Copy it now. You won't see this key again."; "Copy key"; "Done"                                                                |
+| Under the secret          | "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one."                                    |
+| Copy feedback (announced) | "Copied"; "Couldn't copy. The text is selected: copy it by hand."                                                                                         |
+| Revoke                    | "Revoke"; title "Revoke this API key?"; "Cancel"; "Revoke key" / "Revoking…"                                                                              |
+| Revoke body               | "Anything using {name} ({prefix}…) stops working on its very next request. You can't undo this."                                                          |
+| Revoke body, key off      | "{name} ({prefix}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this."                                         |
+| Status, key off           | "Off on your plan"; on the seller's list, "upgrade to use it" (a link to `/settings/billing`)                                                             |
+| Revoke done               | Toast "API key revoked."                                                                                                                                  |
 
 ## Failure & edge cases
 
-| Case                                                                             | Expected behavior                                                                                                                                                    | User sees                                                                                    |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Name empty, blank, or over 100 characters; no scope                              | Not sent                                                                                                                                                             | "Enter a name." / "Use 100 characters or fewer." / "Choose at least one scope."              |
-| `400 VALIDATION_FAILED`                                                          | Each `details` entry under its field (`name`, `scopes`, `scopes.N` → scopes); the rest above the buttons, or "Some fields aren't valid." when none came; not toasted | The API's message under the field; e.g. "must not contain a NUL character"                   |
-| `403 API_KEYS_DISABLED`                                                          | In the form, not toasted; the list stays and isn't refetched; listing and revoking still work; "New key" stays enabled (M10)                                         | "API keys are turned off on this server."                                                    |
-| `429 TOO_MANY_API_KEYS` (another tab made a key this list doesn't show)          | In the form, not toasted; the list refetches, so "New key" turns disabled                                                                                            | "Revoke your current key to create a new one."                                               |
-| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)   | Countdown; form and "New key" refuse presses; never retried                                                                                                          | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                        |
-| `429 TOO_MANY_REQUESTS` without `Retry-After`                                    | In the form; nothing disabled                                                                                                                                        | "Too many requests — try again shortly."                                                     |
-| Create, any other error                                                          | Toast from the entity hook; form stays open; a `5xx` refetches the list, so a key it may have made shows                                                             | "Something went wrong. Reference: {requestId}"                                               |
-| Create, no answer (or none within 30 s)                                          | One toast from the error middleware; form stays open; the list refetches, so a key it may have made shows                                                            | "Can't reach Relay. Check your connection."                                                  |
-| Cancel, close, `Escape` or a click outside while the create runs                 | Ignored: the dialog stays open, so the answer's secret has somewhere to show                                                                                         | "Creating…"; Cancel looks disabled                                                           |
-| Double press on "Create key" / "Revoke key"                                      | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                    |
-| Dialog closed before the list refetch lands                                      | "New key" stays disabled: the parent waits for the new key's id in the list                                                                                          | The hint about revoking                                                                      |
-| The list refetch after a create fails                                            | The list keeps its last data; "New key" stays disabled (the safe side) until a later fetch shows the key                                                             | The page's list error state                                                                  |
-| Secret dialog closed by mistake (`Escape`, the close button), reload, navigation | The secret is gone for good; the key stays active                                                                                                                    | Revoke it and create a new one                                                               |
-| Back to the page from the back/forward cache after leaving with the secret shown | The dialog closed on `pagehide`, before the page was stored; a `persisted` `pageshow` closes it too                                                                  | The page without the dialog                                                                  |
-| Clipboard refused or missing                                                     | The secret is selected for copying by hand                                                                                                                           | "Couldn't copy. The text is selected: copy it by hand."                                      |
-| Revoke a key already revoked in another tab                                      | The API answers 200 with the first revoke's time (revoking twice is safe); the list refetches                                                                        | "API key revoked."                                                                           |
-| Revoke a key that doesn't exist or isn't this account's                          | `404 API_KEY_NOT_FOUND`; toast; dialog closes; the feature refetches the list                                                                                        | "This key no longer exists."                                                                 |
-| Revoke, any other error / no answer                                              | Toast; the dialog stays open to try again; the list isn't refetched                                                                                                  | "Something went wrong. Reference: {requestId}" / "Can't reach Relay. Check your connection." |
-| Confirm dialog closed while the revoke runs                                      | The request completes; its toast still shows                                                                                                                         | "API key revoked."                                                                           |
-| The session ends mid-create (`401`)                                              | The base query refreshes and resends once ([`session.md` §5](session.md#5-a-request-meets-a-401)); the refused first try made nothing                                | —                                                                                            |
+| Case                                                                                    | Expected behavior                                                                                                                                                    | User sees                                                                                                                                      |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name empty, blank, or over 100 characters; no scope                                     | Not sent                                                                                                                                                             | "Enter a name." / "Use 100 characters or fewer." / "Choose at least one scope."                                                                |
+| `400 VALIDATION_FAILED`                                                                 | Each `details` entry under its field (`name`, `scopes`, `scopes.N` → scopes); the rest above the buttons, or "Some fields aren't valid." when none came; not toasted | The API's message under the field; e.g. "must not contain a NUL character"                                                                     |
+| `403 API_KEYS_DISABLED`                                                                 | In the form, not toasted; the list stays and isn't refetched; listing and revoking still work; "New key" stays enabled (M10)                                         | "API keys are turned off on this server."                                                                                                      |
+| `429 TOO_MANY_API_KEYS` (a key made elsewhere, or a plan change, this tab doesn't show) | In the form, not toasted; the entity invalidates the list and the plan, so "New key" turns disabled                                                                  | `error.message`, naming the plan: "The Free plan allows one API key; revoke it to make another" (fallback "Revoke a key to create a new one.") |
+| `429 TOO_MANY_REQUESTS` with `Retry-After` (10 an hour; a block up to an hour)          | Countdown; form and "New key" refuse presses; never retried                                                                                                          | "Too many requests — try again in {n} s." / "… in {n} min" from 120 s                                                                          |
+| `429 TOO_MANY_REQUESTS` without `Retry-After`                                           | In the form; nothing disabled                                                                                                                                        | "Too many requests — try again shortly."                                                                                                       |
+| Create, any other error                                                                 | Toast from the entity hook; form stays open; a `5xx` refetches the list, so a key it may have made shows                                                             | "Something went wrong. Reference: {requestId}"                                                                                                 |
+| Create, no answer (or none within 30 s)                                                 | One toast from the error middleware; form stays open; the list refetches, so a key it may have made shows                                                            | "Can't reach Relay. Check your connection."                                                                                                    |
+| Cancel, close, `Escape` or a click outside while the create runs                        | Ignored: the dialog stays open, so the answer's secret has somewhere to show                                                                                         | "Creating…"; Cancel looks disabled                                                                                                             |
+| Double press on "Create key" / "Revoke key"                                             | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                                                                      |
+| Dialog closed before the list refetch lands                                             | "New key" counts the new key's id until the list shows it                                                                                                            | The plan's hint, when that key was its last                                                                                                    |
+| `GET /billing` still loading                                                            | "New key" waits, as it waits for the list; the hint keeps its two lines                                                                                              | —                                                                                                                                              |
+| `GET /billing` fails                                                                    | "New key" is enabled: the API is the authority, and its 429 says why a create is refused. No error on this page                                                      | —                                                                                                                                              |
+| The list refetch after a create fails                                                   | The list keeps its last data; "New key" counts the new key (the safe side) until a later fetch shows it                                                              | The page's list error state                                                                                                                    |
+| The plan's refetch after a revoke fails                                                 | The plan keeps its last `usage.apiKeys`; "New key" stays disabled (the safe side) until a later fetch, such as reopening the page                                    | The plan's hint                                                                                                                                |
+| Secret dialog closed by mistake (`Escape`, the close button), reload, navigation        | The secret is gone for good; the key stays active                                                                                                                    | Revoke it and create a new one                                                                                                                 |
+| Back to the page from the back/forward cache after leaving with the secret shown        | The dialog closed on `pagehide`, before the page was stored; a `persisted` `pageshow` closes it too                                                                  | The page without the dialog                                                                                                                    |
+| Clipboard refused or missing                                                            | The secret is selected for copying by hand                                                                                                                           | "Couldn't copy. The text is selected: copy it by hand."                                                                                        |
+| Revoke a key already revoked in another tab                                             | The API answers 200 with the first revoke's time (revoking twice is safe); the list refetches                                                                        | "API key revoked."                                                                                                                             |
+| Revoke a key that doesn't exist or isn't this account's                                 | `404 API_KEY_NOT_FOUND`; toast; dialog closes; the feature refetches the list                                                                                        | "This key no longer exists."                                                                                                                   |
+| Revoke, any other error / no answer                                                     | Toast; the dialog stays open to try again; the list isn't refetched                                                                                                  | "Something went wrong. Reference: {requestId}" / "Can't reach Relay. Check your connection."                                                   |
+| Confirm dialog closed while the revoke runs                                             | The request completes; its toast still shows                                                                                                                         | "API key revoked."                                                                                                                             |
+| The session ends mid-create (`401`)                                                     | The base query refreshes and resends once ([`session.md` §5](session.md#5-a-request-meets-a-401)); the refused first try made nothing                                | —                                                                                                                                              |
 
 `API_KEY_NOT_FOUND` is rare in practice: the API deletes keys only with their account, and there is
 no route that deletes an account. A key revoked in another tab is answered 200, not 404.
@@ -273,8 +297,9 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   list and `RevokeApiKey` in each row, and links this spec from "For developers".
 - **Code:**
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates
-    `LIST` on success and on an unknown outcome, never upserts; a 30 s `timeout`), `revokeApiKey`
-    (invalidates `{ApiKey,id}` on success);
+    `LIST` and `'Billing'` on success, on an unknown outcome and on `TOO_MANY_API_KEYS`, never
+    upserts; a 30 s `timeout`), `revokeApiKey` (invalidates `{ApiKey,id}` and `'Billing'` on
+    success);
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
     `apiKeyStatus`, `isApiKeyActive`, `isApiKeyRevoked`, `countActiveKeys`, `formatKeyPrefix`, the
     scope labels and descriptions; `API_KEY_STATUSES` (active, off, revoked) and their labels, the
@@ -283,18 +308,21 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
     the countdown, the created key's id, and the dialog mounted only while open and loaded with
     `next/dynamic` on first open, so react-hook-form isn't in the page's first load);
+    `useKeyAllowance` (loading, open, or full with the plan, from `useGetApiKeys` and
+    `useGetBilling`) and `KeyLimitHint` (the plan's hint);
     `CreateApiKeyDialog` (the secret's state, and the form's model, so it knows to refuse closing
     while the create runs), `CreateApiKeyForm`, `ApiKeySecret`;
     `createApiKeySchema` and `useCreateApiKeyForm` (handles `VALIDATION_FAILED`,
-    `API_KEYS_DISABLED`, `TOO_MANY_API_KEYS`, `TOO_MANY_REQUESTS`; every other failure is the
-    entity hook's toast).
+    `API_KEYS_DISABLED`, `TOO_MANY_API_KEYS` (its `error.message`), `TOO_MANY_REQUESTS`; every
+    other failure is the entity hook's toast).
   - `src/features/revoke-api-key` (F7.2) — `RevokeApiKey` (the public API: the button and the
     confirmation) and `useRevokeApiKeyConfirm` (the success toast; on `API_KEY_NOT_FOUND`, the list
     refetch).
   - Tests: `src/features/create-api-key/**/*.test.ts(x)`,
     `src/features/revoke-api-key/ui/revoke-api-key.test.tsx`.
 - **API:** `GET /api-keys`, `POST /api-keys`, `POST /api-keys/:id/revoke`
-  ([`api.md` §7](../relay/api.md#7-api-keys-for-the-sellers-own-scripts)), with the session's
+  ([`api.md` §7](../relay/api.md#7-api-keys-for-the-sellers-own-scripts)), and `GET /billing` for the
+  plan's key limit and usage ([`api.md` §10](../relay/api.md#10-billing-plans-free-and-pro)), with the session's
   Bearer token. No `Idempotency-Key`. Retries: only the base query's resend after a refreshed `401`.
 
 ## Admin bulk revoke

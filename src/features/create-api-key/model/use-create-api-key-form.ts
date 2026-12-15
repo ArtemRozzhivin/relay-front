@@ -4,11 +4,7 @@ import { type BaseSyntheticEvent, type RefObject, useState } from 'react';
 import { type Control, type FieldErrors, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-import {
-	type CreatedApiKey,
-	useCreateApiKey,
-	useGetApiKeys,
-} from '@/entities/api-key';
+import { type CreatedApiKey, useCreateApiKey } from '@/entities/api-key';
 
 import { API_ERROR_CODES, rateLimitMessage } from '@/shared/config';
 import { applyRateLimitFailure, applyValidationFailure } from '@/shared/lib';
@@ -69,7 +65,6 @@ export function useCreateApiKeyForm({
 	const { createApiKey, isLoading } = useCreateApiKey({
 		handledCodes: HANDLED_CODES,
 	});
-	const { refetch: refetchKeys } = useGetApiKeys();
 
 	const submit = handleSubmit(async (values) => {
 		setFormError(null);
@@ -89,10 +84,6 @@ export function useCreateApiKeyForm({
 				setFormError(applyRateLimitFailure(error, rateLimit.start));
 				return;
 			case API_ERROR_CODES.TOO_MANY_API_KEYS:
-				setFormError(error.message);
-				// Our list said no key was active, so it is stale (a key made in another tab).
-				refetchKeys();
-				return;
 			case API_ERROR_CODES.API_KEYS_DISABLED:
 				setFormError(error.message);
 				return;
