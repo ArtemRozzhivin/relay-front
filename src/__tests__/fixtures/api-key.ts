@@ -11,6 +11,7 @@ export function apiKey(fixture: Partial<ApiKey> = {}): ApiKey {
 		createdAt: FIXTURE_TIMES.created,
 		lastUsedAt: null,
 		revokedAt: null,
+		disabledAt: null,
 		...fixture,
 	};
 }

@@ -14,4 +14,5 @@ export type ApiKey = {
 	createdAt: string;
 	lastUsedAt: string | null;
 	revokedAt: string | null;
+	disabledAt: string | null;
 };
