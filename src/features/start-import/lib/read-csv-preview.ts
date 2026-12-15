@@ -1,4 +1,5 @@
 import { MAX_PREVIEW_CELLS, PREVIEW_BYTES, PREVIEW_ROWS } from '../config';
+import { estimateCsvRows } from './estimate-csv-rows';
 
 export type CsvLineEnding = '\r\n' | '\n' | '\r' | '';
 
@@ -12,6 +13,7 @@ export type CsvHeader = {
 export type CsvPreview = {
 	header: CsvHeader | null;
 	rows: string[][];
+	estimatedRows: number | null;
 };
 
 type CsvRecord = {
@@ -34,10 +36,22 @@ export async function readCsvPreview(file: Blob): Promise<CsvPreview> {
 		await file.slice(0, PREVIEW_BYTES).arrayBuffer(),
 	);
 
-	return parseCsvPreview(bytes, file.size <= PREVIEW_BYTES);
+	const isWholeFile = file.size <= PREVIEW_BYTES;
+	const { header, rows } = parseCsvPreview(bytes, isWholeFile);
+
+	return {
+		header,
+		rows,
+		estimatedRows: header
+			? estimateCsvRows(bytes, header.bytes, isWholeFile, file.size)
+			: null,
+	};
 }
 
-function parseCsvPreview(bytes: Uint8Array, isWholeFile: boolean): CsvPreview {
+function parseCsvPreview(
+	bytes: Uint8Array,
+	isWholeFile: boolean,
+): Omit<CsvPreview, 'estimatedRows'> {
 	const decoder = new TextDecoder();
 	const records: CsvRecord[] = [];
 	let offset = startsWithBom(bytes) ? 3 : 0;

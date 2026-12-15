@@ -21,7 +21,7 @@ import {
 	signedInState,
 } from '@/__tests__/test-utils';
 
-import { StartImport } from './start-import';
+import { StartImport, type StoreCapacity } from './start-import';
 
 const router = vi.hoisted(() => ({
 	push: vi.fn<(href: string) => void>(),
@@ -89,6 +89,122 @@ beforeEach(async () => {
 
 afterEach(() => {
 	vi.useRealTimers();
+});
+
+describe('StartImport: rows past the plan’s store limit', () => {
+	const ROWS_HINT =
+		"Rows past your plan's 500 are skipped and listed in the error report.";
+
+	const threeRows = () =>
+		new File(
+			[
+				'sku,name,price,currency\nA-1,Mug,9.50,EUR\n\nA-2,Cup,4.00,EUR\nA-3,"Bowl\nwith a lid",6.00,EUR\n',
+			],
+			'products.csv',
+			{ type: 'text/csv' },
+		);
+
+	async function checkThreeRows(
+		storeCapacity: StoreCapacity | null,
+		runningPipelineId: string | null = null,
+	) {
+		const user = userEvent.setup();
+		renderWithProviders(
+			<StartImport
+				runningPipelineId={runningPipelineId}
+				storeCapacity={storeCapacity}
+			/>,
+			{ preloadedState: signedInState() },
+		);
+		await user.upload(fileInput(), threeRows());
+		await screen.findByRole('table');
+	}
+
+	it('WHEN the store’s products and the file’s rows go past the plan’s limit THEN the hint shows under the preview and describes both choices', async () => {
+		await checkThreeRows({ products: 498, limit: 500 });
+
+		expect(screen.getByText(ROWS_HINT)).toBeVisible();
+		expect(enrichButton()).toHaveAccessibleDescription(ROWS_HINT);
+		expect(importOnlyButton()).toHaveAccessibleDescription(ROWS_HINT);
+	});
+
+	it('WHEN they reach the limit exactly THEN no hint: every row fits', async () => {
+		await checkThreeRows({ products: 497, limit: 500 });
+
+		expect(screen.queryByText(ROWS_HINT)).not.toBeInTheDocument();
+		expect(enrichButton()).not.toHaveAccessibleDescription();
+		expect(importOnlyButton()).not.toHaveAccessibleDescription();
+	});
+
+	it('WHEN the store already holds more than the limit, after a move to Free THEN any row brings the hint', async () => {
+		await checkThreeRows({ products: 3_000, limit: 500 });
+
+		expect(screen.getByText(ROWS_HINT)).toBeVisible();
+	});
+
+	it('WHEN the limit is Pro’s THEN the hint names it as 5,000', async () => {
+		await checkThreeRows({ products: 4_999, limit: 5_000 });
+
+		expect(
+			screen.getByText(
+				"Rows past your plan's 5,000 are skipped and listed in the error report.",
+			),
+		).toBeVisible();
+	});
+
+	it.each([
+		[1_000, true],
+		[999, false],
+	])(
+		'WHEN a file past the 64 KiB read is estimated at 4,001 rows and the store holds %i of 5,000 THEN the hint shows: %s',
+		async (products, shown) => {
+			const user = userEvent.setup();
+			const row = 'A-0001,Mug,9.50,EUR\n';
+			renderWithProviders(
+				<StartImport storeCapacity={{ products, limit: 5_000 }} />,
+				{ preloadedState: signedInState() },
+			);
+
+			await user.upload(
+				fileInput(),
+				new File(
+					['sku,name,price,currency\n', row.repeat(4_000) + row],
+					'big.csv',
+					{
+						type: 'text/csv',
+					},
+				),
+			);
+			await screen.findByRole('table');
+
+			expect(screen.queryByText(/Rows past your plan's 5,000/) !== null).toBe(
+				shown,
+			);
+		},
+	);
+
+	it('WHEN the store’s capacity isn’t known THEN no hint, however full the store may be', async () => {
+		await checkThreeRows(null);
+
+		expect(screen.queryByText(/Rows past your plan/)).not.toBeInTheDocument();
+	});
+
+	it('WHEN a pipeline is running too THEN Import and enrich is described by both hints', async () => {
+		await checkThreeRows({ products: 500, limit: 500 }, fakeUuid());
+
+		expect(enrichButton()).toHaveAccessibleDescription(
+			`A pipeline is already running: Import and enrich waits until it finishes. Import only still works. Open the running pipeline ${ROWS_HINT}`,
+		);
+	});
+
+	it('WHEN no file is checked yet THEN no hint, even with the store full', () => {
+		renderWithProviders(
+			<StartImport storeCapacity={{ products: 500, limit: 500 }} />,
+			{ preloadedState: signedInState() },
+		);
+
+		expect(screen.queryByText(/Rows past your plan/)).not.toBeInTheDocument();
+	});
 });
 
 describe('StartImport', () => {

@@ -9,9 +9,16 @@ import {
 } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, Progress, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
+import {
+	Button,
+	Notice,
+	Progress,
+	StatusAnnouncer,
+	Text,
+	TextLink,
+} from '@/shared/ui';
 
-import { checkedStatus, START_IMPORT_COPY } from '../config';
+import { checkedStatus, rowsPastLimitNote, START_IMPORT_COPY } from '../config';
 import {
 	type ImportChoice,
 	type StartImportState,
@@ -20,8 +27,11 @@ import {
 import { CsvDropZone } from './csv-drop-zone';
 import { CsvPreview } from './csv-preview';
 
+export type StoreCapacity = { products: number; limit: number };
+
 type StartImportProps = {
 	runningPipelineId?: string | null;
+	storeCapacity?: StoreCapacity | null;
 	className?: string;
 };
 
@@ -57,6 +67,7 @@ function RunningPipelineLink({ id }: { id: string }): JSX.Element {
 
 export function StartImport({
 	runningPipelineId = null,
+	storeCapacity = null,
 	className,
 }: StartImportProps): JSX.Element {
 	const {
@@ -75,11 +86,20 @@ export function StartImport({
 		retrySubmit,
 	} = useStartImport();
 	const runningHintId = useId();
+	const rowsHintId = useId();
 	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 	const isPipelineHeld = runningPipelineId !== null;
 	const checked = 'csv' in state ? state : null;
 	const slipRenewed = 'slipRenewed' in state && state.slipRenewed;
 	const status = statusLine(state, isPipelineHeld);
+	// "May": a row whose sku is already in the store updates it and takes no room.
+	const mayNotFit =
+		checked !== null &&
+		checked.csv.estimatedRows !== null &&
+		storeCapacity !== null &&
+		storeCapacity.products + checked.csv.estimatedRows > storeCapacity.limit;
+	const describedBy = (...ids: (string | false)[]) =>
+		ids.filter(Boolean).join(' ') || undefined;
 	const refusedForRunningPipeline =
 		state.status === 'failed' &&
 		state.step === 'submit' &&
@@ -106,6 +126,12 @@ export function StartImport({
 				<CsvPreview fileName={checked.file.name} csv={checked.csv} />
 			) : null}
 
+			{mayNotFit ? (
+				<Notice id={rowsHintId}>
+					{rowsPastLimitNote(storeCapacity.limit)}
+				</Notice>
+			) : null}
+
 			<div className="flex flex-col gap-2">
 				{lastStartUnsure ? (
 					<Text
@@ -124,7 +150,10 @@ export function StartImport({
 					<Button
 						type="button"
 						aria-disabled={!canStart || isPipelineHeld}
-						aria-describedby={isPipelineHeld ? runningHintId : undefined}
+						aria-describedby={describedBy(
+							isPipelineHeld && runningHintId,
+							mayNotFit && rowsHintId,
+						)}
 						onClick={startOnce('pipeline', !canStart || isPipelineHeld)}
 					>
 						{START_IMPORT_COPY.importAndEnrich}
@@ -133,6 +162,7 @@ export function StartImport({
 						type="button"
 						variant="outline"
 						aria-disabled={!canStart}
+						aria-describedby={describedBy(mayNotFit && rowsHintId)}
 						onClick={startOnce('import-only', !canStart)}
 					>
 						{START_IMPORT_COPY.importOnly}
