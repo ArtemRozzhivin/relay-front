@@ -708,11 +708,14 @@ refresh.
 - `GET /admin/api-keys?email=&status=active|revoked&limit=&cursor=` → **200**
   `Page<ApiKey & { owner: { id: string; email: string } }>`, newest first. `email` must be a whole,
   valid address (an exact match in any case, not a search); leave out what you don't filter on.
+  `status=active` means not revoked, so it includes keys a downgrade switched off (`disabledAt`); no
+  filter picks those out (`relay-api/src/api-keys/api-keys.service.ts`).
 - `POST /admin/api-keys/revoke` with `{ email?: string; dryRun?: boolean }` → **200**
   `{ matched: number; revoked: number }` (`dryRun`: `revoked: 0`, `matched` is how many would be).
-  **Without `email` it revokes every account's keys.** Only unrevoked keys count, so on a real
-  revoke `matched` equals `revoked` (`relay-api/src/api-keys/api-keys.service.ts`). Rate limit 10
-  a minute, dry runs included: a count and its revoke spend two.
+  **Without `email` it revokes every account's keys.** Only unrevoked keys count, switched-off ones
+  included, so on a real revoke `matched` equals `revoked`
+  (`relay-api/src/api-keys/api-keys.service.ts`). Rate limit 10 a minute, dry runs included: a count
+  and its revoke spend two.
 
 These are optional for the dashboard; build them last, if at all.
 

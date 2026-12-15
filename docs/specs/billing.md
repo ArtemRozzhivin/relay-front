@@ -107,6 +107,29 @@ Three, each "{used} of {limit}" from `usage` and `limits` — never from a const
   (`pageshow` with `persisted`), the buttons are enabled again and `GET /billing` is asked again.
 - With `billingEnabled: false`, nothing on the page can call checkout or the Portal.
 - The dashboard loads no Stripe.js and holds no Stripe key.
+- An upgrade link or offer shows only when `billingEnabled` is true, on this page and every other.
+
+## The plan on other screens
+
+Every screen limited by the plan reads `limits` and `usage` from `GET /billing`, never a constant.
+While it loads or after it fails, these screens show none of what follows and work as before: the
+API is the authority, and its own error says why it refused.
+
+- **API keys:** "New key" is disabled at `usage.apiKeys >= limits.apiKeys`, with "Your Free plan allows
+  1 API key. Revoke one, or upgrade for 5." / "Your Pro plan allows 5 API keys. Revoke one to make
+  another." A key a downgrade switched off (`disabledAt`) reads "Off on your plan", with "upgrade to
+  use it" linking here; it can still be revoked and doesn't count as active
+  ([api-keys.md](api-keys.md)).
+- **New import:** "{used} of {limit} products in your store." above the upload, with "Upgrade to Pro
+  for 5,000 products" on Free. When the store's products plus the file's rows (exact up to 64 KiB,
+  estimated past it) pass the limit: "Rows past your plan's {limit} are skipped and listed in the
+  error report." ([csv-import.md](csv-import.md)).
+- **Pipeline:** on Free at `usage.aiProducts >= limits.aiProductsPerMonth`, "This month's AI allowance
+  is used. Upgrade for 5,000 a month." Never on Pro.
+- **Overview:** a "Plan" card with the plan's name, the AI meter and its UTC reset date, and "View
+  billing". It renders nothing until `GET /billing` answers, so billing never breaks the Overview.
+- **Live:** a mounted `GET /billing` is also asked again when an import or AI batch ends, and on every
+  socket connect ([realtime.md](realtime.md) R10).
 
 ## Failure & edge cases
 
