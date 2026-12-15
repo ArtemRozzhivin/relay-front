@@ -357,7 +357,7 @@ Paths, auth and answers are the same as locally. Where the dashboard itself will
 | `NEXT_PUBLIC_API_URL` (this repo) | `http://localhost:3000`                           | `https://relay-jobs.duckdns.org` (no trailing slash). `NEXT_PUBLIC_` values are built into the bundle: set it before `next build`                                                  |
 | `CORS_ORIGINS` (the API's)        | `http://localhost:3001` in `../relay-api/.env`    | **The dashboard's exact origin** (scheme, host, port if any, no trailing slash) in the server's `deploy/.env`, comma-separated if several; the API restarts to read it (see below) |
 | The S3 bucket's CORS rule         | The dev bucket allows `http://localhost:3001`     | The **prod bucket is a different bucket** and needs its own rule with the dashboard's origin (same JSON as in the [README](README.md#run-both-locally))                            |
-| The AI model                      | The fake, unless the API's `.env` turns Claude on | The fake: the deployed worker stays on it until the API limits what each account may spend on AI (`relay-api/deploy/compose.yml:45-46`)                                            |
+| The AI model                      | The fake, unless the API's `.env` turns Claude on | Claude (`LLM_PROVIDER=claude` in the server's `deploy/.env`, with its key and `AI_DAILY_BUDGET_USD`); each account's plan caps its AI products a month                             |
 
 - `CORS_ORIGINS` and the bucket rule are the API owner's to set, outside this repo. The deploy
   template leaves `CORS_ORIGINS` empty, which admits no browser
