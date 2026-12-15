@@ -44,14 +44,14 @@ Read in this order; the first row that matches wins.
 | ---------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
 | `billingEnabled: false`                  | The plan's name, no date line; "Billing is off on this server."       | **None rendered**                              |
 | `plan: 'PRO'`, `status: 'past_due'`      | Pro, with a warning: "Your last payment failed; Stripe is retrying."  | Manage billing                                 |
-| `plan: 'PRO'`, `cancelAtPeriodEnd: true` | Pro · "Pro until 14 January 2027, then Free"                          | Manage billing                                 |
-| `plan: 'PRO'`                            | Pro · "Renews on 14 January 2027"                                     | Manage billing                                 |
+| `plan: 'PRO'`, `cancelAtPeriodEnd: true` | Pro · "Pro until January 14, 2027, then Free"                         | Manage billing                                 |
+| `plan: 'PRO'`                            | Pro · "Renews on January 14, 2027"                                    | Manage billing                                 |
 | `plan: 'FREE'`, `subscription: null`     | Free                                                                  | Upgrade to Pro — $19/month                     |
 | `plan: 'FREE'`, `subscription` not null  | Free (its `cancelAtPeriodEnd` is ignored: the subscription has ended) | Upgrade to Pro — $19/month, and Manage billing |
 
 - On Pro with `currentPeriodEnd: null`, the date line is left out.
 - `status` other than `past_due` (`active`, `trialing`, …) reads as renewing.
-- Dates (`currentPeriodEnd`, `aiResetsAt`) are written in UTC, day month year ("14 January 2027"), so
+- Dates (`currentPeriodEnd`, `aiResetsAt`) are written in UTC, in the app's date format ("January 14, 2027"), so
   they don't shift by the viewer's time zone.
 - Next to Upgrade, a "Test mode" badge: "No real money moves: pay with the card 4242 4242 4242 4242,
   any future date and any CVC."
@@ -60,16 +60,16 @@ Read in this order; the first row that matches wins.
 
 Three, each "{used} of {limit}" from `usage` and `limits` — never from a constant:
 
-| Meter                  | Used               | Limit                       | Extra line                                  |
-| ---------------------- | ------------------ | --------------------------- | ------------------------------------------- |
-| AI products this month | `usage.aiProducts` | `limits.aiProductsPerMonth` | "Resets on 1 January" (UTC of `aiResetsAt`) |
-| Products in the store  | `usage.products`   | `limits.products`           | —                                           |
-| Active API keys        | `usage.apiKeys`    | `limits.apiKeys`            | —                                           |
+| Meter                  | Used               | Limit                       | Extra line                                        |
+| ---------------------- | ------------------ | --------------------------- | ------------------------------------------------- |
+| AI products this month | `usage.aiProducts` | `limits.aiProductsPerMonth` | "Resets on January 1, 2027" (UTC of `aiResetsAt`) |
+| Products in the store  | `usage.products`   | `limits.products`           | —                                                 |
+| Active API keys        | `usage.apiKeys`    | `limits.apiKeys`            | —                                                 |
 
-- Usage can exceed the limit after a downgrade (3 000 of 500 products): the bar stops at full, the
+- Usage can exceed the limit after a downgrade (3,000 of 500 products): the bar stops at full, the
   numbers stay true, and the meter reads as over.
 - **On Free, from 80 % of a limit**, a hint under that meter names what Pro gives, from `PRO_OFFER`
-  (`@/entities/billing`): "Upgrade to Pro for 5 000 a month." / "…for 5 000 products." / "…for 5 API
+  (`@/entities/billing`): "Upgrade to Pro for 5,000 a month." / "…for 5,000 products." / "…for 5 API
   keys." The hint has no button of its own when billing is off.
 
 ### Coming back from Stripe
