@@ -78,7 +78,7 @@ Three, each "{used} of {limit}" from `usage` and `limits` — never from a const
 | Query on arrival      | Plan read by `GET /billing` | The page                                                                                               |
 | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `?checkout=success`   | already `PRO`               | Toast "You're on Pro now." No polling                                                                  |
-| `?checkout=success`   | `FREE`                      | **Upgrading:** "Payment received — upgrading…" on the plan card; `GET /billing` every 2 s              |
+| `?checkout=success`   | `FREE`                      | **Upgrading:** "Checking your upgrade…" on the plan card; `GET /billing` every 2 s                     |
 | (upgrading)           | turns `PRO`                 | Polling stops; toast "You're on Pro now."                                                              |
 | (upgrading)           | still `FREE` after 30 s     | Polling stops; "Your upgrade is taking longer than usual; refresh in a minute." stays on the plan card |
 | `?checkout=cancelled` | any                         | Toast "No charge was made."                                                                            |
@@ -97,7 +97,8 @@ Three, each "{used} of {limit}" from `usage` and `limits` — never from a const
 ## Rules & invariants
 
 - **Never** set, show or assume the plan from the URL. Only `GET /billing` says it: `?checkout=success`
-  only starts a poll.
+  only starts a poll. Nor claim a payment from it: anyone can send a signed-in user that link, so
+  Upgrading reads "Checking your upgrade…".
 - **Never** ask for a Stripe link before the click, and never keep it: not in storage, the URL, the
   cache or state that outlives the navigation. A Checkout link lasts a day, a Portal link minutes.
 - **Navigate only to an `https:` URL.** Any other answer (a `javascript:` URL would run script) is
@@ -138,7 +139,7 @@ API is the authority, and its own error says why it refused.
 | `GET /billing` fails on load                                   | The page's error state with Retry; no plan card, no buttons                     | The shared error copy for the code, with Retry                           |
 | A refetch fails while data is loaded                           | The loaded data stays                                                           | The error under the page header, as other pages show it                  |
 | Checkout `503 BILLING_DISABLED`                                | `GET /billing` refetches; the card turns "billing off"; focus stays on the page | "Billing is off on this server."                                         |
-| Checkout `409 ALREADY_SUBSCRIBED`                              | Upgrading, as above                                                             | "Payment received — upgrading…"                                          |
+| Checkout `409 ALREADY_SUBSCRIBED`                              | Upgrading, as above                                                             | "Checking your upgrade…"                                                 |
 | Portal `409 NO_SUBSCRIPTION`                                   | `GET /billing` refetches; the page shows Free and Upgrade; focus stays on page  | `error.message` (Stripe no longer has the customer; the account is Free) |
 | Checkout or Portal `429`                                       | The button is enabled again                                                     | The rate-limit copy with its wait                                        |
 | Checkout or Portal: no answer                                  | The button is enabled again                                                     | "Can't reach Relay. Check your connection."                              |

@@ -39,7 +39,7 @@ handled.
 - **Steps:** **Upgrade to Pro — $19/month** → Stripe's payment page → pay → Stripe sends the
   browser back here. In test mode, pay with the card 4242 4242 4242 4242, any future date and any
   CVC.
-- **Result:** "Payment received — upgrading…" on the plan card, read out by screen readers, while
+- **Result:** "Checking your upgrade…" on the plan card, read out by screen readers, while
   the page waits for Relay to hear from Stripe, asking again every 2 seconds. Then the toast "You're
   on Pro now.", and the card shows Pro with its renewal date. The meters show Pro's limits.
 - **Next:** —
@@ -47,7 +47,7 @@ handled.
 
 From the press until Relay answers, and once Stripe's link has arrived, until the browser leaves,
 the button looks disabled and ignores presses. A double click sends one request. If Relay already
-has the payment but hasn't switched the plan yet, the page shows "Payment received — upgrading…" as
+has the payment but hasn't switched the plan yet, the page shows "Checking your upgrade…" as
 after a payment, with no error.
 
 ### Leave Stripe's payment page without paying
@@ -121,7 +121,7 @@ The browser tab reads "Billing · Relay".
 | Pro                         | Subscribed, renewing                                                    | "Pro plan", "Renews on January 14, 2027", **Manage billing**                                                                                                       |
 | Pro, cancelled              | Cancelled in the portal, still paid up                                  | "Pro plan", "Pro until January 14, 2027, then Free", **Manage billing**                                                                                            |
 | Pro, payment failed         | Stripe couldn't charge the card and is retrying                         | "Pro plan" with the warning "Your last payment failed; Stripe is retrying.", **Manage billing**                                                                    |
-| Upgrading                   | Back from paying, or Relay already has the payment, while still on Free | "Payment received — upgrading…" on the plan card, read out by screen readers                                                                                       |
+| Upgrading                   | Back from paying, or Relay already has the payment, while still on Free | "Checking your upgrade…" on the plan card, read out by screen readers                                                                                              |
 | Upgrade taking long         | Still Free 30 seconds later                                             | The page stops asking; "Your upgrade is taking longer than usual; refresh in a minute." stays on the plan card, read out by screen readers                         |
 | Upgraded                    | Relay reads Pro after a payment                                         | The toast "You're on Pro now."                                                                                                                                     |
 | Payment left                | Back from Stripe's payment page without paying                          | The toast "No charge was made."                                                                                                                                    |

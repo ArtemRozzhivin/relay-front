@@ -39,7 +39,7 @@ vi.mock('@/features/upgrade-plan', () => ({
 
 const BILLING_URL = `${apiUrl}${API_ROUTES.BILLING.GET}`;
 
-const UPGRADING = 'Payment received — upgrading…';
+const UPGRADING = 'Checking your upgrade…';
 const UPGRADE_SLOW =
 	'Your upgrade is taking longer than usual; refresh in a minute.';
 const UPGRADED = "You're on Pro now.";
@@ -209,7 +209,7 @@ describe('BillingPage, coming back from Stripe', () => {
 			expect(screen.queryByText(UPGRADING)).not.toBeInTheDocument();
 		});
 
-		it('WHEN GET /billing reads Free THEN the card says "Payment received — upgrading…", read out politely, and GET /billing is asked every 2 s until Pro, then one toast', async () => {
+		it('WHEN GET /billing reads Free THEN the card says "Checking your upgrade…", read out politely, and GET /billing is asked every 2 s until Pro, then one toast', async () => {
 			const toasts = spyOnToasts();
 			const live = watchLiveRegions();
 			const billingCalls = serveBilling(

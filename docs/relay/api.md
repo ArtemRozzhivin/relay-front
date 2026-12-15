@@ -802,7 +802,7 @@ type Billing = {
   fetch). Stripe sends it back to the billing page with `?checkout=success` or
   `?checkout=cancelled`.
 - **Coming back from a payment doesn't make the account Pro yet.** Only Stripe's webhook does,
-  usually within seconds. On `?checkout=success`, show "Payment received — upgrading…" and refetch
+  usually within seconds. On `?checkout=success`, show "Checking your upgrade…" and refetch
   `GET /billing` every 2 seconds until `plan` is `'PRO'`; after 30 seconds stop and say "Your
   upgrade is taking longer than usual; refresh in a minute." Never set the plan from the URL.
 - **Manage or cancel:** `POST /billing/portal`, then the same navigation. Stripe sends the browser
@@ -826,7 +826,7 @@ type Billing = {
   that was on stays on when Stripe sends the plan again; only a change of plan switches keys on
   or off. The ones switched off stay listed with `disabledAt`.
 - **`409 ALREADY_SUBSCRIBED` right after paying** means Stripe has the payment and the webhook has
-  not brought it in yet: say "Payment received, switching to Pro…" and keep polling `GET /billing`,
+  not brought it in yet: say "Checking your upgrade…" and keep polling `GET /billing`,
   rather than showing an error.
 - **`409 NO_SUBSCRIPTION` from the Portal on a Pro account** means Stripe no longer has the
   account's customer (the sandbox's test data was deleted). The API has put the account on Free:
