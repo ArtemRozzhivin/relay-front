@@ -149,7 +149,7 @@ actions. Every state, from `GET /billing`:
    lasts a day, a Portal link minutes.
 3. Errors:
    - `409 ALREADY_SUBSCRIBED` right after a payment means Stripe has it and the API hasn't heard
-     yet: show "Payment received, switching to Pro…" and poll as in B4, rather than an error;
+     yet: show "Checking your upgrade…" and poll as in B4, rather than an error;
    - `503 BILLING_DISABLED`: refetch `GET /billing` (it now says billing is off);
    - `429`: the api.md §9 message with its wait.
 
@@ -157,7 +157,7 @@ actions. Every state, from `GET /billing`:
 
 On `/settings/billing` with a query:
 
-- `?checkout=success`: "Payment received — upgrading…", and refetch `GET /billing` every 2 seconds
+- `?checkout=success`: "Checking your upgrade…", and refetch `GET /billing` every 2 seconds
   until `plan` is `'PRO'`. Then a success toast. After 30 seconds, stop: "Your upgrade is taking
   longer than usual; refresh in a minute."
 - `?checkout=cancelled`: "No charge was made."

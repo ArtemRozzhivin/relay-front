@@ -13,7 +13,7 @@ export const BILLING_COPY = {
 	loading: 'Loading billing…',
 	billingOff: resolveErrorCopy(API_ERROR_CODES.BILLING_DISABLED),
 	pastDue: 'Your last payment failed; Stripe is retrying.',
-	upgrading: 'Payment received — upgrading…',
+	upgrading: 'Checking your upgrade…',
 	upgradeSlow: 'Your upgrade is taking longer than usual; refresh in a minute.',
 	upgraded: `You're on ${PLAN_NAMES.PRO} now.`,
 	noCharge: 'No charge was made.',
