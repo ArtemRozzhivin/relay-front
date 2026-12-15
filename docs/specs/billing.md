@@ -38,7 +38,8 @@ What Relay offers is in [`docs/relay/billing.md`](../relay/billing.md) and
 
 ### The plan card, from `GET /billing`
 
-Read in this order; the first row that matches wins.
+Its heading names the plan ("Free plan", "Pro plan"), so focus landing there reads it. Read the rows
+in this order; the first that matches wins.
 
 | Condition                                | Plan card                                                             | Actions                                        |
 | ---------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
@@ -70,7 +71,7 @@ Three, each "{used} of {limit}" from `usage` and `limits` — never from a const
   numbers stay true, and the meter reads as over.
 - **On Free, from 80 % of a limit**, a hint under that meter names what Pro gives, from `PRO_OFFER`
   (`@/entities/billing`): "Upgrade to Pro for 5,000 a month." / "…for 5,000 products." / "…for 5 API
-  keys." The hint has no button of its own when billing is off.
+  keys." The hint is text only, so Upgrade stays the card's one button; it shows with billing off too.
 
 ### Coming back from Stripe
 
@@ -83,10 +84,13 @@ Three, each "{used} of {limit}" from `usage` and `limits` — never from a const
 | `?checkout=cancelled` | any                         | Toast "No charge was made."                                                                            |
 | `?portal=closed`      | any                         | Nothing more: the mount's `GET /billing` already reads the new state                                   |
 
-- The query is removed (`router.replace` to the bare path, no history entry) as soon as it is read, so
+- The query is removed as soon as it is read, replacing the address with no history entry, so
   a reload or Back starts no second poll or toast. Other query parameters are left alone; an unknown
   `checkout` or `portal` value is removed and ignored.
-- A refused or failed poll doesn't stop the polling; only `PRO` or the 30 s do. Leaving the page stops it.
+- A refused or failed poll doesn't stop the polling; only `PRO` or the 30 s do, counted from the first
+  answer that reads Free. Leaving the page stops it.
+- If the first `GET /billing` fails, nothing polls: the page shows its error with Retry, and the first
+  answer after it decides as the table says.
 - **Upgrade refused with `409 ALREADY_SUBSCRIBED`** enters Upgrading exactly as `?checkout=success` does:
   Stripe holds a payment Relay hasn't synced yet. It shows no error.
 
