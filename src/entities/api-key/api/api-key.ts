@@ -1,10 +1,11 @@
 import {
 	api,
+	getRelayError,
 	isOutcomeUnknown,
 	LIST_TAG_ID,
 	type RelayQueryError,
 } from '@/shared/api';
-import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
+import { API_ERROR_CODES, API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
@@ -44,6 +45,11 @@ const mayHaveRevoked = (
 ): boolean =>
 	result !== undefined || (error !== undefined && isOutcomeUnknown(error));
 
+// A refused create shows our count or our plan limit was stale (a key made elsewhere, a plan change).
+const refusedAsFull = (error: RelayQueryError | undefined): boolean =>
+	error !== undefined &&
+	getRelayError(error).code === API_ERROR_CODES.TOO_MANY_API_KEYS;
+
 // Their dialogs can't be closed while they run, so a request that hangs must end on its own.
 const UNCLOSABLE_DIALOG_TIMEOUT_MS = 30_000;
 
@@ -71,7 +77,9 @@ export const apiKeyApi = api.injectEndpoints({
 			// A refetch, not an upsert of this answer: the answer holds the secret. A lost answer may
 			// still have made a key, which the list must then show.
 			invalidatesTags: (result, error) =>
-				result !== undefined || (error !== undefined && isOutcomeUnknown(error))
+				result !== undefined ||
+				(error !== undefined && isOutcomeUnknown(error)) ||
+				refusedAsFull(error)
 					? [LIST_TAG, BILLING_TAG]
 					: [],
 		}),

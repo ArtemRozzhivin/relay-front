@@ -9,7 +9,7 @@ import {
 	API_KEY_COLUMNS,
 	type ApiKey,
 	ApiKeyCells,
-	hasActiveKey,
+	isApiKeyRevoked,
 	useGetApiKeys,
 } from '@/entities/api-key';
 
@@ -46,7 +46,7 @@ function ApiKeysTableHeader(): JSX.Element {
 function ApiKeyRow({ apiKey }: { apiKey: ApiKey }): JSX.Element {
 	return (
 		<TableRow>
-			<ApiKeyCells apiKey={apiKey} />
+			<ApiKeyCells apiKey={apiKey} offersUpgrade />
 			<TableCell className="text-right">
 				<RevokeApiKey apiKey={apiKey} />
 			</TableCell>
@@ -90,7 +90,9 @@ export function ApiKeysList(): JSX.Element {
 				<Table
 					aria-label="API keys"
 					// Only while no row holds a Revoke: the table's own tab stop would take focus meant for it.
-					scrollRegionLabel={hasActiveKey(apiKeys) ? undefined : 'API keys'}
+					scrollRegionLabel={
+						apiKeys.every(isApiKeyRevoked) ? 'API keys' : undefined
+					}
 				>
 					<ApiKeysTableHeader />
 					<TableBody>

@@ -1,2 +1,2 @@
+export * from './api-key-status';
 export * from './format-key-prefix';
-export * from './has-active-key';

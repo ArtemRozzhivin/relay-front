@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { ROUTING_PATH } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 import { Table, TableBody, TableRow } from '@/shared/ui';
 
@@ -20,12 +21,22 @@ const KEY = apiKey({
 	revokedAt: null,
 });
 
-function renderCells(key: ApiKey, emphasizeName?: boolean): HTMLElement[] {
+function renderCells(
+	key: ApiKey,
+	{
+		emphasizeName,
+		offersUpgrade,
+	}: { emphasizeName?: boolean; offersUpgrade?: boolean } = {},
+): HTMLElement[] {
 	renderWithProviders(
 		<Table>
 			<TableBody>
 				<TableRow>
-					<ApiKeyCells apiKey={key} emphasizeName={emphasizeName} />
+					<ApiKeyCells
+						apiKey={key}
+						emphasizeName={emphasizeName}
+						offersUpgrade={offersUpgrade}
+					/>
 				</TableRow>
 			</TableBody>
 		</Table>,
@@ -61,6 +72,30 @@ describe('ApiKeyCells', () => {
 	});
 
 	it('WHEN another column, such as the owner, leads the row THEN the name is not emphasized', () => {
-		expect(renderCells(KEY, false)[0]).not.toHaveClass('font-medium');
+		expect(renderCells(KEY, { emphasizeName: false })[0]).not.toHaveClass(
+			'font-medium',
+		);
+	});
+
+	it('WHEN the key is off on its plan and an upgrade is offered THEN its status links to billing', () => {
+		const cells = renderCells(
+			{ ...KEY, disabledAt: '2026-12-10T09:00:00.000Z' },
+			{ offersUpgrade: true },
+		);
+
+		expect(cells[5]).toHaveTextContent('Off on your plan');
+		expect(
+			within(cells[5]).getByRole('link', { name: 'upgrade to use it' }),
+		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+	});
+
+	it('WHEN the key is off on its plan and no upgrade is offered THEN its status has no link', () => {
+		const cells = renderCells({
+			...KEY,
+			disabledAt: '2026-12-10T09:00:00.000Z',
+		});
+
+		expect(cells[5]).toHaveTextContent('Off on your plan');
+		expect(within(cells[5]).queryByRole('link')).not.toBeInTheDocument();
 	});
 });

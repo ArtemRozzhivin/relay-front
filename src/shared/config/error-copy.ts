@@ -77,7 +77,10 @@ export const ERROR_COPY = {
 	TOO_MANY_UPLOADS: text(
 		`You've reached today's upload limit (${UPLOADS_PER_DAY} in 24 hours).`,
 	),
-	TOO_MANY_API_KEYS: text('Revoke your current key to create a new one.'),
+	TOO_MANY_API_KEYS: {
+		kind: 'server-message',
+		fallback: 'Revoke a key to create a new one.',
+	},
 	ALREADY_SUBSCRIBED: text('Your account is already on Pro.'),
 	NO_SUBSCRIPTION: {
 		kind: 'server-message',

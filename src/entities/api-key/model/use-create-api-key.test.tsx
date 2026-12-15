@@ -193,14 +193,14 @@ describe('useCreateApiKey', () => {
 		expect(result.current.create.isLoading).toBe(false);
 	});
 
-	it('WHEN the account already holds an active key (429 TOO_MANY_API_KEYS) THEN its copy is toasted, the result fails and the list does not refetch', async () => {
+	it("WHEN the plan's keys are all in use (429 TOO_MANY_API_KEYS) THEN the API's message, which names the plan, is toasted, the result fails and the stale list refetches", async () => {
 		const list = answerList([[CREATED_AS_LISTED]]);
 		server.use(
 			http.post(CREATE_URL, () =>
 				fail(
 					HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
 					'TOO_MANY_API_KEYS',
-					'You can hold 1 unrevoked API key at a time.',
+					'The Free plan allows one API key; revoke it to make another',
 				),
 			),
 		);
@@ -223,9 +223,9 @@ describe('useCreateApiKey', () => {
 			error: { code: 'TOO_MANY_API_KEYS', isCap: true },
 		});
 		expect(toastError).toHaveBeenCalledExactlyOnceWith(
-			'Revoke your current key to create a new one.',
+			'The Free plan allows one API key; revoke it to make another',
 		);
-		expect(list.calls()).toBe(1);
+		await waitFor(() => expect(list.calls()).toBe(2));
 		expect(result.current.create.isLoading).toBe(false);
 	});
 

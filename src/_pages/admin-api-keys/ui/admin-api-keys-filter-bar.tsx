@@ -3,9 +3,9 @@
 import { type JSX, useId, useState } from 'react';
 
 import {
+	API_KEY_STATUS_FILTERS,
 	API_KEY_STATUS_LABELS,
-	API_KEY_STATUSES,
-	type ApiKeyStatus,
+	type ApiKeyStatusFilter,
 } from '@/entities/api-key';
 
 import {
@@ -23,10 +23,10 @@ import { parseEmailFilter } from '../lib';
 type AdminApiKeysFilterBarProps = {
 	emailInput: string;
 	emailError: string | null;
-	status: ApiKeyStatus | undefined;
+	status: ApiKeyStatusFilter | undefined;
 	canClear: boolean;
 	onEmailChange: (email: string | null) => void;
-	onStatusChange: (status: ApiKeyStatus | null) => void;
+	onStatusChange: (status: ApiKeyStatusFilter | null) => void;
 	onClearFilters: () => void;
 };
 
@@ -117,7 +117,7 @@ export function AdminApiKeysFilterBar({
 				<FilterSelect
 					label={ADMIN_API_KEYS_COPY.status}
 					anyLabel={ADMIN_API_KEYS_COPY.anyStatus}
-					values={API_KEY_STATUSES}
+					values={API_KEY_STATUS_FILTERS}
 					labels={API_KEY_STATUS_LABELS}
 					value={status}
 					onChange={onStatusChange}

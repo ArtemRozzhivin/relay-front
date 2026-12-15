@@ -59,7 +59,7 @@ export function CreateApiKeyDialog({
 				open
 				onClose={closeUnlessCreating}
 				title="New API key"
-				description="A key lets your own scripts call Relay. You can hold one active key at a time."
+				description="A key lets your own scripts call Relay. Your plan sets how many can be active at once."
 				align="left"
 			>
 				<CreateApiKeyForm form={form} onCancel={closeUnlessCreating} />
