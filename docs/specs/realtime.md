@@ -11,8 +11,8 @@ every refetch spends a per-route rate limit that all of the account's tabs share
 The socket is a hint and `GET` is the truth (rule 8 of
 [`docs/relay/README.md`](../relay/README.md#rules-that-hold-everywhere)). What the API sends is in
 [`integration.md` §2](../relay/integration.md#2-realtime); this spec is the contract four lanes
-code against (L23): the transport (F1.8), the job merge (F3.3), the pipeline and product reactions
-(F4.1, F6.1) and the provider (F3.4). Why the socket is treated as a cache hint:
+code against (L23): the transport (F1.8), the job merge (F3.3), the pipeline, product and billing
+reactions (F4.1, F6.1, R10) and the provider (F3.4). Why the socket is treated as a cache hint:
 [ADR 0003](../adr/0003-socket-as-cache-hint.md); why lists are infinite queries:
 [ADR 0004](../adr/0004-infinite-queries-for-cursor-lists.md). The session's side (when the socket
 exists, re-auth) is in [`session.md`](session.md).
@@ -56,10 +56,10 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
    listeners to the socket **and** to its Manager (`socket.io`), sets the status to `connecting`
    and calls `connect()`.
 3. **Every `connect`**, the first and each reconnect: status `live`; then
-   `batcher.flush(['Job', 'Pipeline', 'Product'])`: **one** `invalidateTags` with every pending tag
-   and the three types. Events sent while disconnected are lost, so every mounted query refetches
-   (RT-04), once. _Why one dispatch: with no request pending, RTK applies an invalidation at once
-   and holds any later one until the refetches it started have ended
+   `batcher.flush(['Job', 'Pipeline', 'Product', 'Billing'])`: **one** `invalidateTags` with every
+   pending tag and the four types. Events sent while disconnected are lost, so every mounted query
+   refetches (RT-04), once. _Why one dispatch: with no request pending, RTK applies an invalidation
+   at once and holds any later one until the refetches it started have ended
    (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2466-2471, 2484-2491`), so a
    `flush()` followed by a separate invalidation would refetch every list the batcher held a tag for
    twice._ It answers a `connect`, never an event, and is the only time the provider asks for an
@@ -107,7 +107,7 @@ Manager** (`socket.io`), never on the socket: a listener on the socket for them 
 
 | Event               | Emitted on            | When                                                                                                                                                                                                                                                                                                 | Effect                                                                                       |
 | ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `connect`           | socket                | The handshake was accepted (first and every reconnect)                                                                                                                                                                                                                                               | `live`; `flush(['Job','Pipeline','Product'])`, one invalidation                              |
+| `connect`           | socket                | The handshake was accepted (first and every reconnect)                                                                                                                                                                                                                                               | `live`; `flush(['Job','Pipeline','Product','Billing'])`, one invalidation                    |
 | `disconnect`        | socket                | The connection dropped. With `socket.active` true (`transport close`, `ping timeout`, …) the Manager reconnects by itself (`socket.js:155-174`)                                                                                                                                                      | `reconnecting`                                                                               |
 | `disconnect`        | socket                | Reason `io server disconnect`: the server dropped the socket; it won't reconnect by itself (`socket.js:612-615`). The API does so only for a connection that reached the gateway without a user (`relay-api/src/events/events.gateway.ts:67-74`), which its handshake check prevents; handled anyway | `reconnecting`; the provider calls `connect()` after the backoff (§4: 5 s, doubling to 60 s) |
 | `disconnect`        | socket                | Reason `io client disconnect`: our own `disconnect()` on sign-out, emitted only if the socket was connected (`socket.js:647-658`)                                                                                                                                                                    | none: the provider has already set `idle` and removed its listeners                          |
@@ -171,10 +171,11 @@ For each event the provider:
 
 1. reads the job's type from the cache, before anything is patched: `selectCachedJobType(state, id)`
    (F3.3; `undefined` when no cached copy says);
-2. runs the three reactions in this order, each returning the tags it wants refetched:
+2. runs the four reactions in this order, each returning the tags it wants refetched:
    `applyJobEvent(event)` (R1–R7, `@/entities/job`, F3.3), `refreshUnfinishedPipelines(event)`
    (R8, `@/entities/pipeline`, F4.1), `refreshProductsOnJobEvent(event, cachedType)` (R9,
-   `@/entities/product`, F6.1);
+   `@/entities/product`, F6.1), `refreshBillingOnJobEvent(event, cachedType)` (R10,
+   `@/entities/billing`);
 3. hands the union of their tags to `batcher.schedule(tags)`.
 
 **Reactions return tags; the provider owns the batcher** (L19). A reaction may patch the cache
@@ -189,11 +190,13 @@ flowchart LR
   T --> J[applyJobEvent<br/>patch R1-R4, tags R5-R7]
   T --> P[refreshUnfinishedPipelines<br/>tags R8]
   T --> R[refreshProductsOnJobEvent<br/>tags R9]
+  T --> L[refreshBillingOnJobEvent<br/>tags R10]
   J --> B[batcher.schedule]
   P --> B
   R --> B
+  L --> B
   B -->|one invalidateTags per window| Q[(RTK Query cache)]
-  C[socket connect] -->|flush with Job, Pipeline, Product| B
+  C[socket connect] -->|flush with Job, Pipeline, Product, Billing| B
 ```
 
 ## States & transitions
@@ -203,7 +206,7 @@ The connection status ([§2](#2-connection-states--the-badge) for the labels):
 | From                                    | Event                                                                                   | To                               | Side effects                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `idle`                                  | the session becomes `signed-in`                                                         | `connecting`                     | socket and batcher created; listeners on the socket and the Manager; `connect()`; 30 s mark starts                            |
-| `connecting`, `reconnecting`, `offline` | socket `connect`                                                                        | `live`                           | 30 s mark cleared; `flush(['Job','Pipeline','Product'])`: one invalidation                                                    |
+| `connecting`, `reconnecting`, `offline` | socket `connect`                                                                        | `live`                           | 30 s mark cleared; `flush(['Job','Pipeline','Product','Billing'])`: one invalidation                                          |
 | `live`                                  | socket `disconnect` with `socket.active`                                                | `reconnecting`                   | 30 s mark starts                                                                                                              |
 | `live`                                  | socket `disconnect`, `io server disconnect`                                             | `reconnecting`                   | 30 s mark starts; `connect()` after the backoff ([§4](#4-connect_error))                                                      |
 | `connecting`, `reconnecting`            | `connect_error 'unauthorized'`                                                          | unchanged                        | [§4](#4-connect_error): `connect()` now, a refresh (at most one per 15 s), `connect()` after the backoff, or the session ends |
@@ -352,6 +355,17 @@ copy yet refresh nothing: see
 the batches before it already refreshed the list. An unknown type counts (a batch, or a
 `pipeline.finalize`, the cache never held): RT-12, DC3.
 
+**R10 · Billing** (`refreshBillingOnJobEvent(event, cachedType)`). An event with status `SUCCEEDED`
+whose cached type is `import.csv` or `ai.enrich`, or unknown → `'Billing'`, which refetches every
+mounted `GET /billing`: the plan card on the overview, the pipeline page's allowance banner, New
+import's store line, the billing page and the API keys page. An import moves `usage.products`, an
+AI batch `usage.aiProducts`; no other job moves the usage `GET /billing` reports. An unknown type
+counts, as in R9: a pipeline's AI batches are rarely in the cache. _Why only `SUCCEEDED`, as R9:
+a cancelled or dead-lettered import can have committed some of its 500-row batches, and an AI batch
+takes its allowance before it asks the model (`relay-api/src/billing/ai-allowance.service.ts`,
+`take`), so their usage moved too; every screen that shows billing asks `GET /billing` again on its
+next mount, which catches those up._
+
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
 it turns final again, so `finishedAt` and "Took" are shown only for a final status
 ([`domain.md`, "Statuses"](../relay/domain.md#statuses)).
@@ -417,10 +431,10 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`, and `'Billing'`. The secret lives only in the mutation result    |
 | `getAdminApiKeys` (F9.3)                                  | `{ApiKey,'ADMIN_LIST'}`                     | —                                                                                                   |
 | `revokeAdminApiKeys` (F9.3)                               | —                                           | `{ApiKey,'ADMIN_LIST'}`, `{ApiKey,'LIST'}`, `'Billing'` after a revoke that worked or got no answer |
-| `getBilling` (refetched on every mount)                   | `'Billing'`                                 | —                                                                                                   |
+| `getBilling` (refetched on every mount)                   | `'Billing'`                                 | —; refetched by R10 and on every `connect`                                                          |
 | `startCheckout` / `openPortal`                            | —                                           | `'Billing'` only on `BILLING_DISABLED` or `NO_SUBSCRIPTION`: the plan or the switch moved           |
-| Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product']`: only mounted queries refetch                                        |
-| `job.updated` (through the batcher)                       | —                                           | R5–R9 above; never a GET per unknown job                                                            |
+| Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product','Billing']`: only mounted queries refetch                              |
+| `job.updated` (through the batcher)                       | —                                           | R5–R10 above; never a GET per unknown job                                                           |
 
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab
@@ -446,8 +460,8 @@ events haven't refreshed the list yet); the refetch finds it, and the refusal sh
 - **`flush(extraTags = [])`**: one `invalidateTags` with every pending tag and every tag of
   `extraTags` (a bare type such as `'Job'` included), now; nothing stays pending and no timer is
   left. Nothing is dispatched when both are empty. The provider calls it with
-  `['Job','Pipeline','Product']` on every `connect` ([§1](#1-lifecycle) step 3), so a reconnect
-  costs one invalidation, never a flush and then a second one.
+  `['Job','Pipeline','Product','Billing']` on every `connect` ([§1](#1-lifecycle) step 3), so a
+  reconnect costs one invalidation, never a flush and then a second one.
 - **`dispose()`**: drops the pending tags and timers without dispatching; the batcher does nothing
   afterwards.
 
@@ -465,7 +479,7 @@ end later than scheduled, never earlier.
 | `{Job,'LIST'}`         | `max(INVALIDATION_BATCH_MS, pages × LIST_MS_PER_LOADED_PAGE)`, `pages` = `selectLoadedJobListPages(state)`: the loaded pages of every cached `getJobs` entry, added up |
 | `{Job,'DEAD_LETTERS'}` | the same, with `pages` = `selectLoadedDeadLetterPages(state)`: the loaded pages of every cached `getDeadLetters` entry, added up                                       |
 | `{Product,'LIST'}`     | `max(INVALIDATION_BATCH_MS, pages × LIST_MS_PER_LOADED_PAGE)`, `pages` = `selectLoadedProductPages(state)` (F6.1)                                                      |
-| anything else          | `INVALIDATION_BATCH_MS` (1 s)                                                                                                                                          |
+| anything else          | `INVALIDATION_BATCH_MS` (1 s), `'Billing'` included                                                                                                                    |
 
 _Why per loaded page: one invalidation refetches every loaded page of every mounted list that
 provides the tag (ADR 0004), so a window of one second per page keeps the lists at about 60 GETs a
@@ -492,6 +506,7 @@ handler and the account: `relay-api/node_modules/@nestjs/throttler/dist/throttle
 | `GET /jobs/:id` (`relay-api/src/jobs/api/jobs.controller.ts:172`)            | R6: one per job that turns final while its details are mounted, or one per answer      | one per job, at most once a second; one per action                       |
 | `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:68`)   | R8: one per mounted, unfinished pipeline per window; up to 3 after an overtaken read   | 60 a minute while such a pipeline is on screen                           |
 | `GET /products` (`relay-api/src/products/products.controller.ts:23`)         | R9: one request per loaded page per window                                             | about 60 a minute (L26)                                                  |
+| `GET /billing` (`relay-api/src/billing/billing.controller.ts:21`)            | R10: one request per mounted `getBilling` per 1 s window (one cache entry, no pages)   | 60 a minute while imports or AI batches finish on a billing screen       |
 | `POST /auth/refresh`, 60 a minute per address, through the Next server (M11) | `connect_error 'unauthorized'`: one refresh, shared with every other caller in the tab | at most one per 15 s per socket; about one a minute while refusals go on |
 | every route above                                                            | each `connect`: one refetch of every mounted query, every loaded page                  | one round per reconnect                                                  |
 
@@ -596,6 +611,8 @@ jobs to make up for missed events (RT-14).
     `api/pipeline.ts`.
   - `src/entities/product/model/{refresh-products-on-job-event,select-loaded-product-pages}.ts` — R9
     and its selector (F6.1).
+  - `src/entities/billing/model/refresh-billing-on-job-event.ts` — R10, reading the job types
+    through `src/entities/job/@x/billing.ts`.
   - `src/app/providers/realtime-provider.tsx`, `src/app/providers/realtime/**` — the provider (F3.4).
   - `src/widgets/app-shell` — the badge (F2.6).
 - **API:** the Socket.IO namespace `/events` on `NEXT_PUBLIC_API_URL`; the event in
@@ -637,10 +654,10 @@ and `connect()`. Every `connect()` the provider makes records the held token as 
 
 | Listener on                                    | Does                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| socket `connect`                               | clears the mark and any retry timer; notes when it connected; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product'])`                                                                                                                                                                                |
+| socket `connect`                               | clears the mark and any retry timer; notes when it connected; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product','Billing'])`                                                                                                                                                                      |
 | socket `disconnect`                            | if it was live: resets the backoff and the refresh limit when it had been up for `SOCKET_STABLE_AFTER_MS` (10 s), and starts a new 30 s mark from now; `socketDisconnected(conditions)`; if `!socket.active` (`io server disconnect`), `connect()` after the backoff                                            |
 | socket `connect_error`                         | re-derive; `'unauthorized'` → [§4](#4-connect_error): token changed since sent → `connect()`; under 15 s since this socket's last refresh → `connect()` after the backoff; else `refreshSession()` → `connect()` / `clearAccessToken()` + `sessionEnded({ reason: 'expired' })` / `connect()` after the backoff |
-| socket `job.updated`                           | `selectCachedJobType` first, then `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`; the union → `batcher.schedule`                                                                                                                                                                    |
+| socket `job.updated`                           | `selectCachedJobType` first, then `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`, `refreshBillingOnJobEvent`; the union → `batcher.schedule`                                                                                                                                        |
 | Manager `open`                                 | records the held token as the one the handshake sends (the socket's own `open` listener, which calls `auth()`, runs right after)                                                                                                                                                                                |
 | Manager `reconnect_attempt`, `reconnect_error` | re-derive                                                                                                                                                                                                                                                                                                       |
 | Manager `reconnect_failed`                     | `socketReconnectFailed()`                                                                                                                                                                                                                                                                                       |
@@ -681,4 +698,5 @@ sooner leaving both; server drops right after each connect waiting 5, 10, 20, 40
 stale token reconnecting without a refresh, and the token counted as sent at the Manager's `open`;
 `'unavailable'` answers backing off; a sign-out during a wait); the reactions and their windows; the
 two bursts (500 events in 5 s with 3 job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no
-`GET /jobs/:id`; 100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`).
+`GET /jobs/:id`; 100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`; the
+same 100 with billing mounted → at most 10 `'Billing'` invalidations and 10 `GET /billing`).
