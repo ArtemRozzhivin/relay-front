@@ -40,7 +40,11 @@ export const PIPELINE_PAGE_COPY = {
 		"The failed summary step wasn't found among recent failures. Retry it from",
 	summaryStepError: "Couldn't look up the failed summary step.",
 	failedJobsLink: 'Failed jobs',
+	aiAllowanceUsed: "This month's AI allowance is used.",
 } as const;
+
+export const aiUpgradeOffer = (perMonth: number): string =>
+	`Upgrade for ${formatCount(perMonth)} a month`;
 
 export const BATCH_TABLE_LABELS: Record<FailedBatchType, string> = {
 	'ai.enrich': 'Failed AI enrichment batches',

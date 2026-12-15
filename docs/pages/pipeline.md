@@ -89,7 +89,9 @@ right after **Import and enrich** starts one. There is no list of pipelines.
 
 The title "Pipeline" with the pipeline's status, then when it was created, when it finished (once
 it has), a **View import job** link and its Reference with a copy button. A failed pipeline then
-shows "This pipeline failed" with **Start a new import**. Below come the four stages as cards:
+shows "This pipeline failed" with **Start a new import**. On the Free plan, once this month's AI
+allowance is used, a banner follows: "This month's AI allowance is used. Upgrade for 5,000 a
+month.", the second sentence a link to Billing. Below come the four stages as cards:
 Import across the top, AI enrichment and Images side by side, Summary across the bottom. Once the
 pipeline has finished, its Summary follows. Whenever an AI or image batch of it has failed for
 good, **Failed batches** comes last: a table for AI enrichment and one for Images, each row with
@@ -112,6 +114,7 @@ The browser tab reads "Pipeline · Relay".
 | Summary stage       | Status | Always      | Waiting, Running ("Writing the summary"), **Summary step failed** with **Retry**, then the final status                                                                                                                                                                                                        |
 | Summary             | Field  | Conditional | Once finished: the import's rows read, imported and invalid rows ("The import didn't succeed, so nothing was imported." when it didn't); for AI enrichment and Images, batches, failed batches, products enriched or processed, products failed                                                                |
 | AI cost (estimate)  | Field  | Conditional | Once finished, when it can be added up and is above zero: Relay's estimate for this pipeline's AI batches, to four decimals (e.g. $0.0024). No model is named                                                                                                                                                  |
+| AI allowance banner | Status | Conditional | Only on the Free plan, once the products sent to the AI model this month reach the plan's allowance (or pass it, after a move to Free). "Upgrade for 5,000 a month" links to Billing; on a Relay with billing off it is left out, since nothing can upgrade there. Never on Pro                                |
 | Failed batches      | Table  | Conditional | Only when a batch of this pipeline failed for good. Per row: type (a link to the batch), why it failed, attempts, when it failed, **Retry**. No pipeline link: every row is this pipeline's                                                                                                                    |
 
 ## States & messages
@@ -141,6 +144,8 @@ The browser tab reads "Pipeline · Relay".
 | Error                  | a **Retry** or **Download error report** is used too often                                    | "Too many requests — try again in {N} s."; that button can't be pressed until then                                                                                                                                                                                                                                                                                                                  |
 | Error                  | a **Retry** or **Download error report** gets no answer                                       | "Can't reach Relay. Check your connection."; the button is as before                                                                                                                                                                                                                                                                                                                                |
 | Expired                | the import's error report is older than 7 days                                                | "The error report has expired (they're kept 7 days)." in place of the button                                                                                                                                                                                                                                                                                                                        |
+| AI allowance used      | Free plan, and this month's AI products have reached the allowance                            | "This month's AI allowance is used. Upgrade for 5,000 a month." under the header; with billing off on Relay, only "This month's AI allowance is used." It appears without a reload when an AI batch that used the last of it finishes                                                                                                                                                               |
+| Plan unknown           | the plan is still loading, or can't be loaded                                                 | no banner, and no error or placeholder for it: the rest of the page is unaffected                                                                                                                                                                                                                                                                                                                   |
 
 The stages are announced to screen readers as "Pipeline stages", under a "Stages" heading only
 they get; the tables as "Failed AI
@@ -168,6 +173,9 @@ focus moves to the nearest control before it instead of being lost.
   move the stage until the page reloads or reconnects.
 - Relay sends no news about pipelines, only about jobs: the page asks for the pipeline again after
   job news while it runs, about once a second.
+- The banner only says that the allowance is used. Which products it stopped, and when it resets,
+  is in each one's AI enrichment reason on the Products page, as Relay wrote it. The banner follows
+  the plan as it is now, not as it was when this pipeline ran.
 
 ## For developers
 
@@ -190,9 +198,14 @@ focus moves to the nearest control before it instead of being lost.
   above 0. AI cost: `useJobs` with `type: 'ai.enrich'` and `limit: 100` → `GET /jobs`, up to 3
   pages, only once final and when the counts hold `ai.enrich`. The dead-letter scans provide
   `{Job,'DEAD_LETTERS'}`, the AI cost list `{Job,'LIST'}`; `retryJob` invalidates both and
-  `{Pipeline,id}`.
+  `{Pipeline,id}`. The banner (`ui/ai-allowance-banner.tsx`) reads `useGetBilling()` →
+  `GET /billing`, asked on every mount and again when an import or AI batch succeeds (R10 in
+  [`realtime.md`](../specs/realtime.md)) or the socket connects; it compares `usage.aiProducts`
+  with `limits.aiProductsPerMonth`, and takes Pro's figure from `PRO_OFFER`, since `GET /billing`
+  gives only the account's own plan. Loading and errors render nothing.
 - **Spec:** [`docs/specs/pipeline.md`](../specs/pipeline.md) (stages, live behaviour, the page
-  workarounds and their limits) and [`docs/specs/job-actions.md`](../specs/job-actions.md) (Retry).
+  workarounds and their limits), [`docs/specs/job-actions.md`](../specs/job-actions.md) (Retry) and
+  [`docs/specs/billing.md`](../specs/billing.md) (the plan, its limits and usage).
 - **Gotchas:**
   - The error decides before the data: a `404` on a refetch keeps the last pipeline in the cache.
     A non-UUID id never reaches the API (it would answer `400`).
