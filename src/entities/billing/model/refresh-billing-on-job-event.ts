@@ -1,4 +1,8 @@
-import type { JobType, JobUpdatedEvent } from '@/entities/job/@x/billing';
+import {
+	isJobFinal,
+	type JobType,
+	type JobUpdatedEvent,
+} from '@/entities/job/@x/billing';
 
 import type { InvalidationTag } from '@/shared/api';
 
@@ -10,7 +14,8 @@ export function refreshBillingOnJobEvent(
 	event: JobUpdatedEvent,
 	cachedType: JobType | undefined,
 ): InvalidationTag[] {
-	if (event.status !== 'SUCCEEDED') return [];
+	// A cancelled or dead-lettered job may have committed rows or spent allowance before it stopped.
+	if (!isJobFinal(event.status)) return [];
 
 	const type = event.type ?? cachedType;
 	if (type !== undefined && !TYPES_THAT_MOVE_USAGE.includes(type)) return [];

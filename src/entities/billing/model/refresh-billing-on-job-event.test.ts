@@ -17,12 +17,9 @@ import { useGetBilling } from './use-get-billing';
 
 const BILLING: InvalidationTag[] = ['Billing'];
 
-const NOT_SUCCEEDED: JobStatus[] = [
-	'QUEUED',
-	'RUNNING',
-	'DEAD_LETTERED',
-	'CANCELLED',
-];
+const FINAL: JobStatus[] = ['SUCCEEDED', 'DEAD_LETTERED', 'CANCELLED'];
+
+const NOT_FINAL: JobStatus[] = ['QUEUED', 'RUNNING'];
 
 const EVERY_CACHED_TYPE: (JobType | undefined)[] = [
 	'MOCK',
@@ -53,25 +50,33 @@ async function mountBilling() {
 }
 
 describe('refreshBillingOnJobEvent', () => {
-	it.each<[JobType | undefined, InvalidationTag[]]>([
-		['MOCK', []],
-		['CHARGE', []],
-		['import.csv', BILLING],
-		['image.process', []],
-		['ai.enrich', BILLING],
-		['pipeline.finalize', []],
-		[undefined, BILLING],
-	])(
-		'WHEN a SUCCEEDED event comes for a job the cache knows as %s THEN %j',
-		(cachedType, expected) => {
+	it.each(
+		FINAL.flatMap((status) =>
+			(
+				[
+					['MOCK', []],
+					['CHARGE', []],
+					['import.csv', BILLING],
+					['image.process', []],
+					['ai.enrich', BILLING],
+					['pipeline.finalize', []],
+					[undefined, BILLING],
+				] as const
+			).map(
+				([cachedType, expected]) => [status, cachedType, expected] as const,
+			),
+		),
+	)(
+		'WHEN a %s event comes for a job the cache knows as %s THEN %j',
+		(status, cachedType, expected) => {
 			expect(
-				refreshBillingOnJobEvent(eventFor('SUCCEEDED'), cachedType),
+				refreshBillingOnJobEvent(eventFor(status), cachedType),
 			).toStrictEqual(expected);
 		},
 	);
 
 	it.each(
-		NOT_SUCCEEDED.flatMap((status) =>
+		NOT_FINAL.flatMap((status) =>
 			EVERY_CACHED_TYPE.map((cachedType) => [status, cachedType] as const),
 		),
 	)(

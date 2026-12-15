@@ -355,16 +355,15 @@ copy yet refresh nothing: see
 the batches before it already refreshed the list. An unknown type counts (a batch, or a
 `pipeline.finalize`, the cache never held): RT-12, DC3.
 
-**R10 · Billing** (`refreshBillingOnJobEvent(event, cachedType)`). An event with status `SUCCEEDED`
-whose cached type is `import.csv` or `ai.enrich`, or unknown → `'Billing'`, which refetches every
-mounted `GET /billing`: the plan card on the overview, the pipeline page's allowance banner, New
-import's store line, the billing page and the API keys page. An import moves `usage.products`, an
-AI batch `usage.aiProducts`; no other job moves the usage `GET /billing` reports. An unknown type
-counts, as in R9: a pipeline's AI batches are rarely in the cache. _Why only `SUCCEEDED`, as R9:
-a cancelled or dead-lettered import can have committed some of its 500-row batches, and an AI batch
-takes its allowance before it asks the model (`relay-api/src/billing/ai-allowance.service.ts`,
-`take`), so their usage moved too; every screen that shows billing asks `GET /billing` again on its
-next mount, which catches those up._
+**R10 · Billing** (`refreshBillingOnJobEvent(event, cachedType)`). An event with a final status
+(`SUCCEEDED`, `DEAD_LETTERED`, `CANCELLED`) whose cached type is `import.csv` or `ai.enrich`, or
+unknown → `'Billing'`, which refetches every mounted `GET /billing`: the plan card on the overview,
+the pipeline page's allowance banner, New import's store line, the billing page and the API keys
+page. An import moves `usage.products`, an AI batch `usage.aiProducts`; no other job moves the usage
+`GET /billing` reports. An unknown type counts, as in R9: a pipeline's AI batches are rarely in the
+cache. _Why every final status, unlike R9: a cancelled or dead-lettered import can have committed
+some of its 500-row batches, and an AI batch takes its allowance before it asks the model
+(`relay-api/src/billing/ai-allowance.service.ts`, `take`), so their usage moved too._
 
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
 it turns final again, so `finishedAt` and "Took" are shown only for a final status
