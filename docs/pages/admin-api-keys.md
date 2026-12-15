@@ -45,9 +45,10 @@ visitors are sent to Sign in, and come back here afterwards.
 - **Steps:** type the owner's whole email address and press **Filter** (or `Enter`); pick
   **Any status**, **Active** or **Revoked**. **Clear filters** removes both. An empty email field
   with **Filter** removes the email filter.
-- **Result:** the list starts again from the newest key that matches. The filters are kept in the
-  page's address, so a filtered list survives a reload and can be bookmarked. The email filter
-  also chooses what **Revoke in bulk** revokes (below).
+- **Result:** the list starts again from the newest key that matches. **Active** means not revoked,
+  as Relay filters it, so it also lists keys that are off on their owner's plan. The filters are
+  kept in the page's address, so a filtered list survives a reload and can be bookmarked. The email
+  filter also chooses what **Revoke in bulk** revokes (below).
 - **Next:** revoke that account's keys, or clear the filters.
 - **Blocked when:** the email isn't a whole, valid address. Typed in the field, **Filter** refuses
   it: "Enter a valid email address." shows under the field and the list keeps its last filter. In
@@ -145,18 +146,18 @@ The browser tab reads "Admin · API keys · Relay".
 
 ## Fields, filters & statuses
 
-| Name         | Type   | Required                    | Rules / meaning                                                                                                                                                               |
-| ------------ | ------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Owner email  | Filter | Optional                    | One whole, valid address; an exact match. Spaces at the ends are dropped and capitals ignored. Kept in the page's address. Also picks the account **Revoke in bulk** revokes. |
-| Status       | Filter | Optional                    | **Any status**, **Active** (the key works) or **Revoked**. Kept in the page's address. Doesn't change what **Revoke in bulk** revokes: always the active keys.                |
-| Typed phrase | Field  | Conditional (every account) | Must read exactly `revoke every key` (capitals matter, spaces at the ends don't). Asked only when no email filter is set. Empty each time the dialog opens.                   |
-| Owner        | Column | —                           | The email of the account the key belongs to.                                                                                                                                  |
-| Name         | Column | —                           | The name the owner gave the key.                                                                                                                                              |
-| Key          | Column | —                           | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret.                                                                                                    |
-| Scopes       | Column | —                           | **Read**, **Write** or both.                                                                                                                                                  |
-| Created      | Column | —                           | The day the key was made.                                                                                                                                                     |
-| Last used    | Column | —                           | How long ago a script last used it, moving on each minute, or "Never". Relay updates it at most once a minute.                                                                |
-| Status       | Status | —                           | **Active**, or **Revoked** with the day.                                                                                                                                      |
+| Name         | Type   | Required                    | Rules / meaning                                                                                                                                                                                           |
+| ------------ | ------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner email  | Filter | Optional                    | One whole, valid address; an exact match. Spaces at the ends are dropped and capitals ignored. Kept in the page's address. Also picks the account **Revoke in bulk** revokes.                             |
+| Status       | Filter | Optional                    | **Any status**, **Active** (not revoked: keys that are off on their plan included) or **Revoked**. Kept in the page's address. Doesn't change what **Revoke in bulk** revokes: always the unrevoked keys. |
+| Typed phrase | Field  | Conditional (every account) | Must read exactly `revoke every key` (capitals matter, spaces at the ends don't). Asked only when no email filter is set. Empty each time the dialog opens.                                               |
+| Owner        | Column | —                           | The email of the account the key belongs to.                                                                                                                                                              |
+| Name         | Column | —                           | The name the owner gave the key.                                                                                                                                                                          |
+| Key          | Column | —                           | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret.                                                                                                                                |
+| Scopes       | Column | —                           | **Read**, **Write** or both.                                                                                                                                                                              |
+| Created      | Column | —                           | The day the key was made.                                                                                                                                                                                 |
+| Last used    | Column | —                           | How long ago a script last used it, moving on each minute, or "Never". Relay updates it at most once a minute.                                                                                            |
+| Status       | Status | —                           | **Active**; **Off on your plan**: a downgrade of the owner's plan switched it off, and Relay refuses it (no upgrade link: the plan isn't the admin's); or **Revoked** with the day.                       |
 
 ## States & messages
 
@@ -198,6 +199,8 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
 
 - The email filter is an exact match on one whole address: there is no search, and no filter by
   key name, prefix or date. Relay offers none.
+- No filter for keys that are off on their plan: Relay's status filter knows only active (not
+  revoked) and revoked, so **Active** lists them along with the keys that work.
 - No total: the list loads 20 keys at a time. The only count is the one a revoke makes, of the
   active keys it would take.
 - One key of another account can't be revoked on its own, and a revoke can't be limited to some
@@ -217,7 +220,9 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
   `AdminApiKeysContent` reads the URL filters (`useAdminApiKeysFilters`, nuqs), calls
   `useGetAdminApiKeys` once and composes `AdminApiKeysFilterBar`, `AdminRevokeApiKeys`
   (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the owner, then the key's cells
-  from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared with the API keys page).
+  from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared with the API keys page, without
+  its upgrade link). The status filter's values are `API_KEY_STATUS_FILTERS`, Relay's `status`
+  query, not the three display statuses of `API_KEY_STATUSES`.
   Route file: `app/(dashboard)/admin/api-keys/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
 - **Data:** `GET /admin/api-keys` through `useGetAdminApiKeys` (an infinite query, one cache entry

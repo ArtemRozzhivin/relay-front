@@ -119,11 +119,12 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
 
 ### 7. Revoke
 
-1. Each **unrevoked** key has a "Revoke" button (accessible name "Revoke {name}"); a revoked key
-   has none.
+1. Each **unrevoked** key, active or off on the plan ([§9](#9-keys-the-plan-switched-off)), has a
+   "Revoke" button (accessible name "Revoke {name}"); a revoked key has none.
 2. It opens "Revoke this API key?": "Anything using {name} ({prefix}…) stops working on its very
-   next request. You can't undo this.", with "Cancel" and "Revoke key". Nothing is sent until
-   "Revoke key".
+   next request. You can't undo this.", with "Cancel" and "Revoke key"; for a key that is off, "{name}
+   ({prefix}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't
+   undo this.". Nothing is sent until "Revoke key".
 3. "Revoke key" sends `POST /api-keys/:id/revoke` through `useRevokeApiKey`; it reads "Revoking…"
    until the answer, read out once, and is `aria-disabled` (so it keeps focus) and ignores presses,
    a double click's second one included.
@@ -140,6 +141,20 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
 Rotation is revoke, then create (the API refuses a second unrevoked key). Scripts using the old key
 fail from the revoke until they get the new secret. The page explains it beside the list.
 
+### 9. Keys the plan switched off
+
+A downgrade to Free switches the keys past its limit **off**, not revoked: the API sets their
+`disabledAt`, refuses them with `403 API_KEY_DISABLED`, and switches them back on at the next
+upgrade ([`api.md` §10](../relay/api.md#10-billing-plans-free-and-pro)). Their status is the third
+one, after `revokedAt` and before active (`apiKeyStatus`):
+
+- The seller's list shows "Off on your plan", with "upgrade to use it", a link to
+  `/settings/billing`. The admin list shows the same status without the link: the plan is the
+  owner's, not the admin's.
+- A key that is off keeps "Revoke" (step 7): revoking it keeps it from coming back on an upgrade.
+- It isn't active: the plan doesn't count it (`usage.apiKeys`), and neither does the dashboard
+  (`countActiveKeys`).
+
 ## States & transitions
 
 | From                       | Event                                            | To                      | Side effects                                                         |
@@ -154,6 +169,7 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Closed, list not refetched | refetch lands with the new key                   | Can't create            | Hint "Revoke your current key to create a new one."                  |
 | Key active                 | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
 | Key active (stale row)     | "Revoke key", 404 `API_KEY_NOT_FOUND`            | Row gone                | Toast "This key no longer exists."; list refetched by the feature    |
+| Key off                    | "Revoke" → "Revoke key", 200                     | Key revoked             | Toast "API key revoked."; key tag invalidated, list refetched        |
 
 ## Rules & invariants
 
@@ -192,6 +208,8 @@ fail from the revoke until they get the new secret. The page explains it beside 
 | Copy feedback (announced)     | "Copied"; "Couldn't copy. The text is selected: copy it by hand."                                                      |
 | Revoke                        | "Revoke"; title "Revoke this API key?"; "Cancel"; "Revoke key" / "Revoking…"                                           |
 | Revoke body                   | "Anything using {name} ({prefix}…) stops working on its very next request. You can't undo this."                       |
+| Revoke body, key off          | "{name} ({prefix}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this."      |
+| Status, key off               | "Off on your plan"; on the seller's list, "upgrade to use it" (a link to `/settings/billing`)                          |
 | Revoke done                   | Toast "API key revoked."                                                                                               |
 
 ## Failure & edge cases
@@ -258,8 +276,10 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
     `LIST` on success and on an unknown outcome, never upserts; a 30 s `timeout`), `revokeApiKey`
     (invalidates `{ApiKey,id}` on success);
     `useGetApiKeys`, `useCreateApiKey` (runs the mutation with `track: false`), `useRevokeApiKey`;
-    `hasActiveKey`, `isApiKeyActive`, `formatKeyPrefix`, the scope labels and descriptions;
-    `API_KEY_STATUSES` and their labels, the one source for the status badge and the admin filter.
+    `apiKeyStatus`, `isApiKeyActive`, `isApiKeyRevoked`, `countActiveKeys`, `formatKeyPrefix`, the
+    scope labels and descriptions; `API_KEY_STATUSES` (active, off, revoked) and their labels, the
+    one source for the status badge (`offersUpgrade` adds the link); `API_KEY_STATUS_FILTERS`,
+    the API's `status` filter (active means unrevoked), for the admin filter.
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
     the countdown, the created key's id, and the dialog mounted only while open and loaded with
     `next/dynamic` on first open, so react-hook-form isn't in the page's first load);

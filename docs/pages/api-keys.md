@@ -25,8 +25,11 @@ afterwards.
 - **Starts from:** API keys in the navigation.
 - **Goal:** check which keys exist, what they may do and whether they are still in use.
 - **Steps:** open the page; the list loads.
-- **Result:** every key the account ever made, newest first, revoked ones included.
-- **Next:** create a key, revoke the active one, or read "Using your key".
+- **Result:** every key the account ever made, newest first, revoked ones included. A key a
+  downgrade to Free switched off reads "Off on your plan", with "upgrade to use it" linking to
+  Billing.
+- **Next:** create a key, revoke one, upgrade to switch the keys that are off back on, or read
+  "Using your key".
 - **Blocked when:** the list can't load: the error shows with **Retry**.
 
 ### Create a key
@@ -50,8 +53,9 @@ it back. A click outside the dialog doesn't close it while the secret shows.
 
 ### Revoke a key
 
-- **Starts from:** **Revoke** on the active key's row.
-- **Goal:** stop a key from working, for example when it may have leaked.
+- **Starts from:** **Revoke** on the row of a key that is active or off on your plan.
+- **Goal:** stop a key from working, for example when it may have leaked, or remove a key that is
+  off for good, so an upgrade doesn't switch it back on.
 - **Steps:** **Revoke** → read "Revoke this API key?" → **Revoke key** (or **Cancel**).
 - **Result:** "API key revoked." The row now reads Revoked with the day, and **New key** turns
   enabled. Focus goes back to **Revoke** and, once the row reloads without it, to **New key**.
@@ -98,16 +102,16 @@ The browser tab reads "API keys · Relay".
 
 ## Fields, filters & statuses
 
-| Name             | Type   | Required | Rules / meaning                                                                                                                                                                                                                       |
-| ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name             | Column | —        | The name given when the key was made.                                                                                                                                                                                                 |
-| Key              | Column | —        | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret; enough to tell keys apart.                                                                                                                                 |
-| Scopes           | Column | —        | **Read**, **Write** or both, always in that order.                                                                                                                                                                                    |
-| Created          | Column | —        | The day the key was made, e.g. "Dec 5, 2026".                                                                                                                                                                                         |
-| Last used        | Column | —        | How long ago a script last used it ("3 minutes ago"), moving on each minute, or "Never". Relay updates it at most once a minute.                                                                                                      |
-| Status           | Status | —        | **Active**: the key works. **Revoked**, with the day: it no longer works, and stays listed.                                                                                                                                           |
-| Name (New key)   | Field  | Always   | Marked "(required)". Trimmed; 1–100 characters. "Enter a name." / "Use 100 characters or fewer."                                                                                                                                      |
-| Scopes (New key) | Field  | Always   | At least one: **Read** "Read jobs, pipelines and products (the GET requests)." **Write** "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)." None ticked at first. "Choose at least one scope." |
+| Name             | Type   | Required | Rules / meaning                                                                                                                                                                                                                                     |
+| ---------------- | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name             | Column | —        | The name given when the key was made.                                                                                                                                                                                                               |
+| Key              | Column | —        | The key's first 12 characters, then "…", e.g. `relay_AbC123…`. Not secret; enough to tell keys apart.                                                                                                                                               |
+| Scopes           | Column | —        | **Read**, **Write** or both, always in that order.                                                                                                                                                                                                  |
+| Created          | Column | —        | The day the key was made, e.g. "Dec 5, 2026".                                                                                                                                                                                                       |
+| Last used        | Column | —        | How long ago a script last used it ("3 minutes ago"), moving on each minute, or "Never". Relay updates it at most once a minute.                                                                                                                    |
+| Status           | Status | —        | **Active**: the key works. **Off on your plan**, with "upgrade to use it" (a link to Billing): a downgrade switched it off; Relay refuses it until an upgrade switches it back on. **Revoked**, with the day: it no longer works, and stays listed. |
+| Name (New key)   | Field  | Always   | Marked "(required)". Trimmed; 1–100 characters. "Enter a name." / "Use 100 characters or fewer."                                                                                                                                                    |
+| Scopes (New key) | Field  | Always   | At least one: **Read** "Read jobs, pipelines and products (the GET requests)." **Write** "Start, cancel and retry jobs, start pipelines and get upload slips (the POST requests)." None ticked at first. "Choose at least one scope."               |
 
 ## States & messages
 
@@ -130,13 +134,14 @@ The browser tab reads "API keys · Relay".
 | Success, created           | **Create key** worked                                                 | "Your new API key" — "Copy it now. You won't see this key again.", the whole secret, **Copy key**, "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one.", **Done**             |
 | Copied                     | **Copy key** or **Copy example**                                      | "Copied"; if the browser refuses: "Couldn't copy. The text is selected: copy it by hand."                                                                                                                                                       |
 | Confirm revoke             | **Revoke**                                                            | "Revoke this API key?" — "Anything using {name} ({first 12 characters}…) stops working on its very next request. You can't undo this." **Cancel** / **Revoke key** ("Revoking…" while it runs: it keeps focus, ignores presses and is read out) |
+| Confirm revoke, key off    | **Revoke** on a key that is off on your plan                          | "Revoke this API key?" — "{name} ({first 12 characters}…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this."                                                                                         |
 | Success, revoked           | **Revoke key** worked                                                 | "API key revoked."; the row reads Revoked                                                                                                                                                                                                       |
 | Key gone                   | The key no longer exists                                              | "This key no longer exists."; the list reloads                                                                                                                                                                                                  |
 | Unexpected failure         | Creating or revoking fails for another reason                         | "Something went wrong. Reference: {reference}" (or "Can't reach Relay. Check your connection."); the dialog stays open to try again                                                                                                             |
 
 The table is announced to screen readers as "API keys", and each **Revoke** names its key
-("Revoke Shop sync"). While no key is active, so no **Revoke** is in it, the keyboard can reach the
-table itself, to scroll it sideways on a narrow screen.
+("Revoke Shop sync"). While every key is revoked, so no **Revoke** is in it, the keyboard can reach
+the table itself, to scroll it sideways on a narrow screen.
 
 The header and the example under "Using your key" can be reached with the
 keyboard, to scroll them on a narrow screen; screen readers call them "Authorization header" and
@@ -157,7 +162,8 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
 - **Code:** `src/_pages/api-keys` — `ApiKeysPage` (a server component) composes `CreateApiKey`
   (`features/create-api-key`) in the "Your keys" card header, `ApiKeysList` (the table: the key's
   cells from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, both from `entities/api-key` and
-  shared with the admin list, then `RevokeApiKey` from `features/revoke-api-key`; and the
+  shared with the admin list, with `offersUpgrade` so a key that is off links to Billing, then
+  `RevokeApiKey` from `features/revoke-api-key`; and the
   loading, empty and error states), and `ApiKeyUsage`, each in a `SectionCard` from `@/shared/ui`.
   Route file: `app/(dashboard)/settings/api-keys/page.tsx`.
 - **Data:** `GET /api-keys` through `useGetApiKeys`, one cache entry shared by the list, "New key"
@@ -174,7 +180,10 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
     `$RELAY_API_KEY`.
   - A query error stays set while its refetch runs, so the list shows the skeleton on Retry only
     while it has no rows (`isLoading`); with rows, the error stays under them until a fetch works.
-  - The table is a tab stop of its own (`scrollRegionLabel`) only while no key is active. With a
+  - A key's status comes from `apiKeyStatus` (`entities/api-key`): `revokedAt` wins over
+    `disabledAt`. A key that is off isn't active (the plan doesn't count it), but isn't revoked
+    either, so it keeps **Revoke** (`isApiKeyRevoked`).
+  - The table is a tab stop of its own (`scrollRegionLabel`) only while every key is revoked. With a
     **Revoke** in it, the keyboard scrolls the table from that button, and a stop on the table would
     come first and take the focus that closing the secret dialog hands on from a disabled **New key**.
   - While creating or blocked, **Create key** is `aria-disabled`, never `disabled`, so keyboard

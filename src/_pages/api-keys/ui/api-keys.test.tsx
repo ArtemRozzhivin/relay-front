@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiKeyApi } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
-import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
+import { API_ROUTES, HTTP_STATUS_CODES, ROUTING_PATH } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 
 import { answerList } from '@/__tests__/api-keys';
@@ -40,6 +40,14 @@ const REVOKED = apiKey({
 	createdAt: '2026-11-20T08:00:00.000Z',
 	lastUsedAt: null,
 	revokedAt: '2026-12-02T12:00:00.000Z',
+});
+
+const OFF = apiKey({
+	name: 'Spare sync',
+	prefix: 'relay_Off789',
+	scopes: ['write'],
+	createdAt: '2026-11-25T08:00:00.000Z',
+	disabledAt: '2026-12-04T00:00:00.000Z',
 });
 
 const ACTIVE_KEY_HINT = 'Revoke your current key to create a new one.';
@@ -162,6 +170,22 @@ describe('ApiKeysPage', () => {
 			'datetime',
 			REVOKED.revokedAt,
 		);
+	});
+
+	it('WHEN a key is off on the plan THEN its row says so, links "upgrade to use it" to billing, and still offers Revoke', async () => {
+		answerList([[ACTIVE, OFF, REVOKED]]);
+		renderPage();
+
+		await screen.findByRole('table', { name: 'API keys' });
+		const off = within(rowOf('Spare sync'));
+		expect(off.getByText('Off on your plan')).toBeVisible();
+		expect(off.queryByText('Active')).not.toBeInTheDocument();
+		expect(
+			off.getByRole('link', { name: 'upgrade to use it' }),
+		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+		expect(
+			off.getByRole('button', { name: 'Revoke Spare sync' }),
+		).toBeInTheDocument();
 	});
 
 	it('WHEN no listed key is active THEN the table, with no control left in it, is still a keyboard stop so it can be scrolled sideways', async () => {

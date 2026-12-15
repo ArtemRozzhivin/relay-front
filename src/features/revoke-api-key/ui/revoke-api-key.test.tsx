@@ -4,7 +4,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useGetApiKeys } from '@/entities/api-key';
+import { apiKeyStatus, useGetApiKeys } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import {
@@ -25,6 +25,12 @@ const ACTIVE = apiKey({ name: 'Shop sync', prefix: 'relay_AbC123' });
 const REVOKED_AT = '2026-12-02T09:30:00.000Z';
 const ACTIVE_REVOKED = { ...ACTIVE, revokedAt: REVOKED_AT };
 const OLD = apiKey({ name: 'Old sync', revokedAt: '2026-11-30T08:00:00.000Z' });
+const OFF = apiKey({
+	name: 'Spare sync',
+	prefix: 'relay_Off789',
+	disabledAt: '2026-12-10T09:00:00.000Z',
+});
+const OFF_REVOKED = { ...OFF, revokedAt: '2026-12-11T09:30:00.000Z' };
 
 const LIST_URL = `${apiUrl}${API_ROUTES.API_KEYS.LIST}`;
 const REVOKE_URL = `${apiUrl}${API_ROUTES.API_KEYS.REVOKE(ACTIVE.id)}`;
@@ -35,7 +41,7 @@ function KeyRows(): JSX.Element {
 		<ul aria-label="Keys">
 			{apiKeys?.map((key) => (
 				<li key={key.id} aria-label={key.name}>
-					{key.revokedAt === null ? 'Active' : 'Revoked'}
+					{apiKeyStatus(key)}
 					<RevokeApiKey apiKey={key} />
 				</li>
 			))}
@@ -109,7 +115,7 @@ describe('RevokeApiKey', () => {
 		expect(list.calls()).toBe(1);
 		expect(
 			screen.getByRole('listitem', { name: 'Shop sync' }),
-		).toHaveTextContent('Active');
+		).toHaveTextContent('active');
 	});
 
 	it('WHEN the revoke is confirmed THEN it is sent once, the dialog closes, "API key revoked." is toasted and the list shows the key revoked, without a Revoke button', async () => {
@@ -132,7 +138,7 @@ describe('RevokeApiKey', () => {
 		await waitFor(() =>
 			expect(
 				screen.getByRole('listitem', { name: 'Shop sync' }),
-			).toHaveTextContent('Revoked'),
+			).toHaveTextContent('revoked'),
 		);
 		expect(revoke.calls()).toBe(1);
 		expect(list.calls()).toBe(2);
@@ -283,7 +289,59 @@ describe('RevokeApiKey', () => {
 
 		expect(
 			await screen.findByRole('listitem', { name: 'Old sync' }),
-		).toHaveTextContent('Revoked');
+		).toHaveTextContent('revoked');
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the key is off on the plan THEN Revoke still shows, and its confirmation says the key is already off and stays off after an upgrade', async () => {
+		answerList([[OFF]]);
+		const revoke = answerRevoke(() => ok(OFF_REVOKED));
+
+		const { user } = renderRows();
+		await user.click(
+			await screen.findByRole('button', { name: 'Revoke Spare sync' }),
+		);
+		const dialog = screen.getByRole('dialog', { name: 'Revoke this API key?' });
+
+		expect(dialog).toHaveTextContent(
+			"Spare sync (relay_Off789…) is already off on your plan. Revoked, it stays off even if you upgrade. You can't undo this.",
+		);
+		expect(dialog).toHaveAccessibleDescription(
+			/^Spare sync .+ is already off on your plan\. Revoked, it stays off even if you upgrade\. You can't undo this\.$/,
+		);
+		await settle();
+		expect(revoke.calls()).toBe(0);
+	});
+
+	it('WHEN a key that is off is revoked THEN its own revoke is sent once and the list shows it revoked, without a Revoke button', async () => {
+		const list = answerList([[OFF], [OFF_REVOKED]]);
+		let revokes = 0;
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.API_KEYS.REVOKE(OFF.id)}`, () => {
+				revokes += 1;
+				return ok(OFF_REVOKED);
+			}),
+		);
+		const toastSuccess = vi.spyOn(toast, 'success');
+
+		const { user } = renderRows();
+		await user.click(
+			await screen.findByRole('button', { name: 'Revoke Spare sync' }),
+		);
+		await user.click(
+			within(
+				screen.getByRole('dialog', { name: 'Revoke this API key?' }),
+			).getByRole('button', { name: 'Revoke key' }),
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole('listitem', { name: 'Spare sync' }),
+			).toHaveTextContent('revoked'),
+		);
+		expect(revokes).toBe(1);
+		expect(list.calls()).toBe(2);
+		expect(toastSuccess).toHaveBeenCalledExactlyOnceWith('API key revoked.');
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 	});
 });

@@ -13,11 +13,13 @@ import { ApiKeyStatusBadge } from './api-key-status-badge';
 interface ApiKeyCellsProps {
 	apiKey: ApiKey;
 	emphasizeName?: boolean;
+	offersUpgrade?: boolean;
 }
 
 export function ApiKeyCells({
 	apiKey,
 	emphasizeName = true,
+	offersUpgrade = false,
 }: ApiKeyCellsProps): JSX.Element {
 	return (
 		<>
@@ -42,7 +44,11 @@ export function ApiKeyCells({
 				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyStatusBadge revokedAt={apiKey.revokedAt} />
+				<ApiKeyStatusBadge
+					revokedAt={apiKey.revokedAt}
+					disabledAt={apiKey.disabledAt}
+					offersUpgrade={offersUpgrade}
+				/>
 			</TableCell>
 		</>
 	);

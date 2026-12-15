@@ -4,7 +4,7 @@ import { type JSX, useId, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Plus } from 'lucide-react';
 
-import { hasActiveKey, useGetApiKeys } from '@/entities/api-key';
+import { countActiveKeys, useGetApiKeys } from '@/entities/api-key';
 
 import {
 	API_ERROR_CODES,
@@ -43,7 +43,7 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 		createdKeyId !== null && !apiKeys?.some(({ id }) => id === createdKeyId);
 	const isListLoading = apiKeys === undefined;
 	const holdsActiveKey =
-		awaitingCreatedKey || (!isListLoading && hasActiveKey(apiKeys));
+		awaitingCreatedKey || (!isListLoading && countActiveKeys(apiKeys) > 0);
 	const hint = holdsActiveKey
 		? ACTIVE_KEY_HINT
 		: rateLimit.isBlocked
