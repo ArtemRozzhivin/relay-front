@@ -10,8 +10,8 @@ status: partial
 ## Purpose
 
 The first page a signed-in seller sees: how their latest catalog import is doing, what Relay ran
-most recently, how many jobs failed for good, and a starting point to import a catalog or look at
-the products. This doc also describes the frame every dashboard page shares (the navigation, the
+most recently, how many jobs failed for good, which plan they are on and how much of the month's AI
+allowance they have used, and a starting point to import a catalog or look at the products. This doc also describes the frame every dashboard page shares (the navigation, the
 connection badge and the user menu), since that frame has no page of its own.
 
 ## Access
@@ -62,6 +62,16 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 - **Next:** Failed jobs.
 - **Blocked when:** —
 
+### Check the plan
+
+- **Starts from:** the overview, "Plan".
+- **Goal:** know the plan and how much of this month's AI allowance is left.
+- **Steps:** read the plan's name and the "AI products this month" meter; press **View billing**
+  for the other limits, upgrading or managing the plan.
+- **Result:** the Billing page opens.
+- **Next:** Billing.
+- **Blocked when:** the plan can't be loaded: the card isn't shown at all.
+
 ### Browse the products
 
 - **Starts from:** the overview.
@@ -104,13 +114,15 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 ## What's on the page
 
-Under the "Overview" heading come four cards. **Current pipeline** shows the latest import with
+Under the "Overview" heading come five cards. **Current pipeline** shows the latest import with
 enrichment: when it was created, its four stages in a compact list, and **View pipeline**.
 **Failed jobs** shows how many jobs failed for good, up to "100+", with "Jobs that failed for
 good. Retry them from Failed jobs." under it, and **View failed jobs**.
-**Quick actions** holds **New import** and **Products**. **Recent activity**, across the page,
-lists the 20 newest jobs with **View all jobs**. Each card loads, fails and retries on its own, so
-one that can't load leaves the others working. Everything on the page updates by itself while the
+**Quick actions** holds **New import** and **Products**. **Plan**, under them, names the plan
+(Free or Pro) and meters "AI products this month" as "{used} of {limit}", with "Resets on
+{date}" under it, and **View billing**. **Recent activity**, across the page, lists the 20 newest
+jobs with **View all jobs**. Each card loads, fails and retries on its own, so one that can't load
+leaves the others working; the Plan card shows only once the plan has loaded, and never an error. Everything on the page updates by itself while the
 live updates are connected. There are no charts or totals: Relay doesn't provide them.
 
 The browser tab reads "Overview · Relay".
@@ -147,21 +159,23 @@ Every dashboard page sits in the same frame:
 
 ## Fields, filters & statuses
 
-| Name                     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                       |
-| ------------------------ | ------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Created                  | Field  | Conditional | Under "Current pipeline", when there is one: the date and time it started, in the computer's time zone                                                                                                                                                |
-| Import stage             | Status | Conditional | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with a bar and "{n} rows read", then "Finishing import…" when it goes quiet · Done, with "{imported} imported, {invalid} invalid" · Failed, with why · Cancelled · Stopping…       |
-| AI enrichment stage      | Status | Conditional | Waiting, Running, Done, Done with errors, Failed, Nothing to do, Not started. "{done} of {total} batches done" (", {n} failed" when some did), with a bar                                                                                             |
-| Images stage             | Status | Conditional | As AI enrichment                                                                                                                                                                                                                                      |
-| Summary stage            | Status | Conditional | Waiting, Running, Summary step failed, then the pipeline's final status: Completed, Completed with errors or Failed. The card has no buttons: retries are on the Pipeline page                                                                        |
-| Failed jobs count        | Field  | Conditional | How many jobs failed for good and wait in Failed jobs: "1 failed job", "{n} failed jobs", or "100+ failed jobs" when there are more than 100. Not shown when there are none                                                                           |
-| Recent activity          | Table  | Conditional | The 20 newest jobs of any type and status, newest first, with the same columns as the Jobs page: Type (a link to the job), Status, Progress, Attempts, Created, Pipeline (**View pipeline**). No **Load more**: **View all jobs** opens the full list |
-| Connection: Live         | Status | —           | Live updates are connected: lists and pages change on their own as jobs move                                                                                                                                                                          |
-| Connection: Reconnecting | Status | —           | The connection dropped after having worked, and the dashboard is trying again. Pages stay as they were until it is back                                                                                                                               |
-| Connection: Offline      | Status | —           | The browser is offline, or reconnecting has failed for 30 seconds. Pages don't update on their own until it is back                                                                                                                                   |
-| Connection: (nothing)    | Status | —           | Live updates haven't connected yet, or aren't running                                                                                                                                                                                                 |
-| Role                     | Status | —           | User or Admin, as the account had it when this browser last renewed its session (at most 15 minutes ago)                                                                                                                                              |
-| Navigation entry         | —      | —           | Highlighted when its screen, or a page below it, is shown. When two entries fit (API keys under Account), the closer one is lit                                                                                                                       |
+| Name                     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                     |
+| ------------------------ | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Created                  | Field  | Conditional | Under "Current pipeline", when there is one: the date and time it started, in the computer's time zone                                                                                                                                                              |
+| Import stage             | Status | Conditional | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with a bar and "{n} rows read", then "Finishing import…" when it goes quiet · Done, with "{imported} imported, {invalid} invalid" · Failed, with why · Cancelled · Stopping…                     |
+| AI enrichment stage      | Status | Conditional | Waiting, Running, Done, Done with errors, Failed, Nothing to do, Not started. "{done} of {total} batches done" (", {n} failed" when some did), with a bar                                                                                                           |
+| Images stage             | Status | Conditional | As AI enrichment                                                                                                                                                                                                                                                    |
+| Summary stage            | Status | Conditional | Waiting, Running, Summary step failed, then the pipeline's final status: Completed, Completed with errors or Failed. The card has no buttons: retries are on the Pipeline page                                                                                      |
+| Failed jobs count        | Field  | Conditional | How many jobs failed for good and wait in Failed jobs: "1 failed job", "{n} failed jobs", or "100+ failed jobs" when there are more than 100. Not shown when there are none                                                                                         |
+| Plan                     | Field  | Conditional | The account's plan: Free or Pro. Shown once the plan has loaded                                                                                                                                                                                                     |
+| AI products this month   | Status | Conditional | "{used} of {limit}" with a bar: products sent to the AI model this month, of the plan's allowance. Over the allowance (after a move to Free) it reads "{used} of {limit}: over the plan's limit" with a full bar. "Resets on {date}": the 1st of next month, in UTC |
+| Recent activity          | Table  | Conditional | The 20 newest jobs of any type and status, newest first, with the same columns as the Jobs page: Type (a link to the job), Status, Progress, Attempts, Created, Pipeline (**View pipeline**). No **Load more**: **View all jobs** opens the full list               |
+| Connection: Live         | Status | —           | Live updates are connected: lists and pages change on their own as jobs move                                                                                                                                                                                        |
+| Connection: Reconnecting | Status | —           | The connection dropped after having worked, and the dashboard is trying again. Pages stay as they were until it is back                                                                                                                                             |
+| Connection: Offline      | Status | —           | The browser is offline, or reconnecting has failed for 30 seconds. Pages don't update on their own until it is back                                                                                                                                                 |
+| Connection: (nothing)    | Status | —           | Live updates haven't connected yet, or aren't running                                                                                                                                                                                                               |
+| Role                     | Status | —           | User or Admin, as the account had it when this browser last renewed its session (at most 15 minutes ago)                                                                                                                                                            |
+| Navigation entry         | —      | —           | Highlighted when its screen, or a page below it, is shown. When two entries fit (API keys under Account), the closer one is lit                                                                                                                                     |
 
 ## States & messages
 
@@ -175,6 +189,7 @@ Each card has its own states; one card's error or loading never hides another ca
 | Empty (pipeline)             | none of the five newest imports has a pipeline                                                                                                             | "No pipeline yet" — "Start an import with “Import and enrich” and follow its stages here." and **Start an import**                                                                                                                                                                                                                                                                                                        |
 | Empty (failed jobs)          | no job has failed for good                                                                                                                                 | "No failed jobs" — "Jobs that fail for good show up here." No "0" is shown                                                                                                                                                                                                                                                                                                                                                |
 | Empty (activity)             | the account has no jobs                                                                                                                                    | "No jobs yet" — "Your newest jobs show up here as they run."                                                                                                                                                                                                                                                                                                                                                              |
+| Loading or error (plan)      | until the plan has loaded, or when it can't be loaded                                                                                                      | no Plan card at all: no placeholder, no error and no **Retry**; the other cards are unaffected                                                                                                                                                                                                                                                                                                                            |
 | Error                        | a card's data can't be loaded                                                                                                                              | in that card only: "Something went wrong. Please try again.", "Can't reach Relay. Check your connection." or "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more; counting down, and **Retry** can't be pressed until it ends; then, or when no wait is given, "Too many requests — try again shortly."), with "Reference: {reference}" and a copy button when Relay gave one, and **Retry** |
 | Error after loading          | a card that already shows its data can't refresh it                                                                                                        | the data stays, with the error and **Retry** under it                                                                                                                                                                                                                                                                                                                                                                     |
 | Loading                      | any dashboard page opens or is reloaded, until the session is known                                                                                        | "Loading..." with a spinner over the whole page                                                                                                                                                                                                                                                                                                                                                                           |
@@ -203,6 +218,9 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
 - Recent activity shows the 20 newest jobs only; older ones are on the Jobs page.
 - After a reload, the cards load once and then once more when the live updates connect, since
   anything that changed in between would otherwise be missed.
+- The Plan card has no placeholder, so it appears a moment after the other cards; a plan that
+  can't be loaded leaves it out until the next visit or the next refresh. The Billing page shows
+  the error.
 - Signing out reaches other devices within 15 minutes, not at once: a device that already has a
   session keeps it until it would next renew it.
 - If Relay is down while signing out, this browser is still signed out, but other devices are not.
@@ -219,14 +237,17 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   `src/features/find-current-pipeline`, `PipelineStages variant="compact"` from
   `src/widgets/pipeline-stages`), `FailedJobsCard` (`useDeadLetters({}, { limit: 100 })`,
   `failedCountView` in `lib`), `RecentActivity` (`JobsTable` from `src/widgets/jobs-table`,
-  `limit: 20`, `showLoadMore={false}`) and `QuickActions`, each in a `SectionCard` from
+  `limit: 20`, `showLoadMore={false}`), `QuickActions` and `PlanCard` (`useGetBilling`,
+  `PLAN_NAMES` and `UsageMeter` from `src/entities/billing`), each in a `SectionCard` from
   `@/shared/ui`, its link to the full page a `SectionLink`.
   Copy and the two limits are in `config`. Route file `app/(dashboard)/page.tsx`;
   `app/(dashboard)/layout.tsx` wraps every dashboard route in `RequireSession`
   (`src/app/providers`) and `AppShell` (`src/widgets/app-shell`).
-- **Data:** a first load sends four GETs, all on the 300-a-minute GET budget every tab shares:
+- **Data:** a first load sends five GETs, each on its route's 300-a-minute budget every tab shares:
   `GET /jobs?type=import.csv&limit=5` (the lookup), then `GET /pipelines/:id` (skipped when no
-  import has a pipeline), `GET /jobs?limit=20` and `GET /jobs/dead-letters?limit=100`. The import
+  import has a pipeline), `GET /jobs?limit=20`, `GET /jobs/dead-letters?limit=100` and
+  `GET /billing`. `GET /billing` is read on every mount, never from the cache alone, and again when
+  an import or AI batch succeeds (R10) and on every socket `connect`. The import
   job for the compact import stage is the one the lookup followed (`useCurrentPipeline`'s
   `importJob`), so it costs no request of its own. No polling: the realtime provider
   invalidates tags. Every `{Job,'LIST'}` invalidation refetches the two job lists once each, and
@@ -263,6 +284,7 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   full page load Next falls back to when its server is down. `IncompleteSignOutNotice`, on
   `/login` and in the shell, shows it: the first to mount takes it, once.
 - **Spec:** [`docs/specs/pipeline.md`](../specs/pipeline.md) (the stages, the compact card);
+  [`docs/specs/billing.md`](../specs/billing.md) (the plan, its limits and usage);
   [`docs/specs/realtime.md`](../specs/realtime.md) (what refetches live, the badge);
   [`docs/specs/session.md`](../specs/session.md) — §3 Start-up, §7 Sign out, §9 Guarding routes,
   Copy.
@@ -270,6 +292,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   - A card shows its data and its error together after a failed refresh; it shows the error alone
     only when it has nothing to show. The pipeline and failed-jobs cards pick their state in
     `CardState`, passing their placeholder, empty state and data view.
+  - `PlanCard` returns nothing while `GET /billing` loads or after it fails, and keeps its data
+    after a failed refresh; it is last in its column so that its arrival moves no other card.
   - The placeholders are as tall as a finished pipeline and a failed count, so the usual load moves
     nothing below them. Two cases still move it: "No failed jobs" is taller than the count, and on
     a phone under about 400px wide the "Created" line wraps beside **View pipeline**.

@@ -1,4 +1,5 @@
 import { API_MAX_PAGE_LIMIT } from '@/shared/config';
+import { formatUtcDate } from '@/shared/lib';
 
 export const RECENT_ACTIVITY_LIMIT = 20;
 
@@ -29,4 +30,10 @@ export const OVERVIEW_COPY = {
 	quickActions: 'Quick actions',
 	newImport: 'New import',
 	products: 'Products',
+	plan: 'Plan',
+	viewBilling: 'View billing',
+	aiProducts: 'AI products this month',
 } as const;
+
+export const aiResetsOn = (iso: string): string =>
+	`Resets on ${formatUtcDate(iso)}`;
