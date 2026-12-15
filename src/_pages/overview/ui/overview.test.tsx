@@ -11,7 +11,13 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
-import { job, pipeline } from '@/__tests__/fixtures';
+import {
+	billing,
+	BILLING_STATES,
+	job,
+	pipeline,
+	PRO_LIMITS,
+} from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -26,6 +32,7 @@ type Backend = {
 	run?: Pipeline;
 };
 
+const BILLING_URL = `${apiUrl}${API_ROUTES.BILLING.GET}`;
 const IMPORTS_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?type=import.csv&limit=5`;
 const ACTIVITY_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?limit=20`;
 const FAILED_REQUEST = `${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}?limit=100`;
@@ -49,12 +56,25 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+// Kept apart from serve()'s requests, so the job cards' request lists stay theirs.
+function serveBilling(answers: Answer[]): { reads: () => number } {
+	let reads = 0;
+	server.use(
+		http.get(BILLING_URL, () => {
+			reads += 1;
+			return answers[Math.min(reads, answers.length) - 1]();
+		}),
+	);
+	return { reads: () => reads };
+}
+
 function serve({
 	imports = [empty],
 	activity = [empty],
 	failed = [empty],
 	run,
 }: Backend = {}): string[] {
+	serveBilling([() => ok(BILLING_STATES.freeNeverSubscribed)]);
 	const requests: string[] = [];
 	const answer = (request: Request, answers: Answer[]) => {
 		requests.push(request.url);
@@ -248,7 +268,9 @@ describe('OverviewPage', () => {
 		expect(
 			await within(region('Failed jobs')).findByText('No failed jobs'),
 		).toBeVisible();
-		expect(screen.getByRole('main').textContent).not.toMatch(/\d/);
+		for (const card of ['Current pipeline', 'Recent activity', 'Failed jobs']) {
+			expect(region(card).textContent).not.toMatch(/\d/);
+		}
 	});
 
 	it('WHEN the answers are pending THEN each card shows its own loading status', async () => {
@@ -367,16 +389,21 @@ describe('OverviewPage', () => {
 	it('WHEN the page mounts THEN it sends each request once, the import job read from the lookup it already made', async () => {
 		const { backend, run } = busyAccount();
 		const requests = serve(backend);
+		const billingReads = serveBilling([
+			() => ok(BILLING_STATES.freeNeverSubscribed),
+		]);
 
 		renderPage({ reactStrictMode: true });
 
 		await findEveryCardLoaded();
+		expect(await screen.findByRole('region', { name: 'Plan' })).toBeVisible();
 		expect(sorted(requests)).toStrictEqual(
 			sorted([
 				...LIST_REQUESTS,
 				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(run.id)}`,
 			]),
 		);
+		expect(billingReads.reads()).toBe(1);
 	});
 
 	it('WHEN the job and pipeline caches are invalidated, as a socket connect does THEN every card refetches once (OVER-06)', async () => {
@@ -432,3 +459,163 @@ describe('OverviewPage', () => {
 		).toHaveAttribute('href', ROUTING_PATH.PRODUCTS);
 	});
 });
+
+describe('OverviewPage · plan card', () => {
+	it('WHEN the account is on Free THEN the card names the plan, meters the AI products of 100 with the UTC reset date, and links to billing', async () => {
+		serve();
+		serveBilling([() => ok(BILLING_STATES.freeNeverSubscribed)]);
+
+		renderPage();
+
+		const card = await screen.findByRole('region', { name: 'Plan' });
+		expect(within(card).getByText('Free')).toBeVisible();
+		expect(within(card).getByText('AI products this month')).toBeVisible();
+		expect(within(card).getByText('12 of 100')).toBeVisible();
+		expect(
+			within(card).getByRole('progressbar', { name: 'AI products this month' }),
+		).toBeVisible();
+		expect(within(card).getByText('Resets on January 1, 2027')).toBeVisible();
+		expect(
+			within(card).getByRole('link', { name: 'View billing' }),
+		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+	});
+
+	it('WHEN the account is on Pro THEN the card names Pro and meters the AI products against Pro’s limit from GET /billing', async () => {
+		serve();
+		serveBilling([
+			() =>
+				ok(
+					billing({
+						...BILLING_STATES.proRenewing,
+						usage: { ...BILLING_STATES.proRenewing.usage, aiProducts: 1234 },
+					}),
+				),
+		]);
+
+		renderPage();
+
+		const card = await screen.findByRole('region', { name: 'Plan' });
+		expect(within(card).getByText('Pro')).toBeVisible();
+		expect(
+			within(card).getByText(
+				`1,234 of ${PRO_LIMITS.aiProductsPerMonth.toLocaleString('en-US')}`,
+			),
+		).toBeVisible();
+	});
+
+	it('WHEN Free’s allowance is used up THEN the meter reads 100 of 100, and past it reads over the plan’s limit', async () => {
+		serve();
+		serveBilling([
+			() =>
+				ok(
+					billing({
+						usage: {
+							...BILLING_STATES.freeNeverSubscribed.usage,
+							aiProducts: 140,
+						},
+					}),
+				),
+		]);
+
+		renderPage();
+
+		const card = await screen.findByRole('region', { name: 'Plan' });
+		expect(
+			within(card).getByText("140 of 100: over the plan's limit"),
+		).toBeVisible();
+	});
+
+	it('WHEN GET /billing is still on its way THEN no plan card and no loading status of its own, while the other cards load', async () => {
+		const pending = deferredAnswer();
+		serve();
+		serveBilling([pending.answer]);
+
+		renderPage();
+
+		expect(
+			await within(region('Failed jobs')).findByText('No failed jobs'),
+		).toBeVisible();
+		expect(
+			screen.queryByRole('region', { name: 'Plan' }),
+		).not.toBeInTheDocument();
+		expect(screen.queryByText(/billing/i)).not.toBeInTheDocument();
+
+		pending.release();
+		expect(await screen.findByRole('region', { name: 'Plan' })).toBeVisible();
+	});
+
+	it('WHEN GET /billing fails THEN no plan card and no error, and every other card still shows', async () => {
+		const { backend } = busyAccount();
+		serve(backend);
+		const billingReads = serveBilling([serverError]);
+
+		renderPage();
+
+		await findEveryCardLoaded();
+		await waitFor(() => expect(billingReads.reads()).toBe(1));
+		await act(settle);
+		expect(
+			screen.queryByRole('region', { name: 'Plan' }),
+		).not.toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN a refresh of billing fails THEN the card keeps what it showed, with no error', async () => {
+		serve();
+		const billingReads = serveBilling([
+			() => ok(BILLING_STATES.freeNeverSubscribed),
+			serverError,
+		]);
+		const { store } = renderPage();
+		const card = await screen.findByRole('region', { name: 'Plan' });
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(['Billing']));
+		});
+		await waitFor(() => expect(billingReads.reads()).toBe(2));
+		await act(settle);
+
+		expect(within(card).getByText('12 of 100')).toBeVisible();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('WHEN billing is invalidated, as an AI batch’s event or a socket connect does THEN the card shows the usage GET /billing now reports', async () => {
+		serve();
+		const billingReads = serveBilling([
+			() => ok(BILLING_STATES.freeNeverSubscribed),
+			() =>
+				ok(
+					billing({
+						usage: {
+							...BILLING_STATES.freeNeverSubscribed.usage,
+							aiProducts: 62,
+						},
+					}),
+				),
+		]);
+		const { store } = renderPage();
+		const card = await screen.findByRole('region', { name: 'Plan' });
+		expect(within(card).getByText('12 of 100')).toBeVisible();
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(['Billing']));
+		});
+
+		expect(await within(card).findByText('62 of 100')).toBeVisible();
+		expect(billingReads.reads()).toBe(2);
+	});
+});
+
+function deferredAnswer(): { answer: Answer; release: () => void } {
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return {
+		answer: async () => {
+			await held;
+			return ok(BILLING_STATES.freeNeverSubscribed);
+		},
+		release,
+	};
+}

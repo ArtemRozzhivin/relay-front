@@ -59,6 +59,12 @@ test.describe('Import', () => {
 		await expect(
 			page.getByText('relay-sample-products.csv', { exact: true }),
 		).toBeVisible();
+		// A new account on Free, with billing off in the stack: no upgrade link.
+		const store = page.getByText('0 of 500 products in your store.', {
+			exact: true,
+		});
+		await expect(store).toBeVisible();
+		await expect(store.getByRole('link')).toHaveCount(0);
 
 		await page.getByRole('button', { name: 'Import and enrich' }).click();
 

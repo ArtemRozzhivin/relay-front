@@ -2,7 +2,7 @@ import { expect, signIn, test } from './support/fixtures';
 import { jobRows, pageHeading } from './support/locators';
 
 test.describe('Overview', () => {
-	test('WHEN the account has run jobs THEN the overview shows its recent activity and failed count, live, and no pipeline yet', async ({
+	test('WHEN the account has run jobs THEN the overview shows its recent activity and failed count, live, no pipeline yet, and its plan', async ({
 		page,
 		account,
 		relay,
@@ -33,6 +33,14 @@ test.describe('Overview', () => {
 		await expect(rows).toHaveCount(3);
 		await expect(rows.getByText('Done', { exact: true })).toHaveCount(1);
 		await expect(rows.getByText('Failed', { exact: true })).toHaveCount(2);
+		const plan = page.getByRole('region', { name: 'Plan' });
+		await expect(plan).toContainText('Free');
+		await expect(
+			plan.getByRole('progressbar', { name: 'AI products this month' }),
+		).toBeVisible();
+		await expect(
+			plan.getByRole('link', { name: 'View billing' }),
+		).toHaveAttribute('href', '/settings/billing');
 
 		await relay.failedMockJobs(1);
 

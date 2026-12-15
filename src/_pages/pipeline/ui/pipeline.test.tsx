@@ -7,10 +7,11 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import type { Billing } from '@/entities/billing';
 import type { Job } from '@/entities/job';
 import {
 	type Pipeline,
@@ -25,6 +26,8 @@ import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { deferred, settle } from '@/__tests__/async';
 import {
+	billing,
+	BILLING_STATES,
 	fakeUuid,
 	FIXTURE_TIMES,
 	job,
@@ -180,6 +183,33 @@ async function alertWith(text: string): Promise<HTMLElement> {
 	if (alert === undefined) throw new Error(`No alert says "${text}"`);
 	return alert;
 }
+
+function answerBilling(answers: (() => Billing | Response)[]): {
+	reads: () => number;
+} {
+	let reads = 0;
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, () => {
+			reads += 1;
+			const answered = answers[Math.min(reads, answers.length) - 1]();
+			return answered instanceof Response ? answered : ok(answered);
+		}),
+	);
+	return { reads: () => reads };
+}
+
+const FREE_ALLOWANCE =
+	BILLING_STATES.freeNeverSubscribed.limits.aiProductsPerMonth;
+
+const freeWithAiUsed = (aiProducts: number, fixture: Partial<Billing> = {}) =>
+	billing({
+		...fixture,
+		usage: { ...BILLING_STATES.freeNeverSubscribed.usage, aiProducts },
+	});
+
+beforeEach(() => {
+	answerBilling([() => BILLING_STATES.freeNeverSubscribed]);
+});
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -894,5 +924,134 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		const summary = screen.getByRole('region', { name: 'Summary' });
 		expect(within(summary).queryByText('AI cost (estimate)')).toBeNull();
 		expect(within(summary).queryByText(/The AI cost isn't shown/)).toBeNull();
+	});
+});
+
+describe('PipelinePage: the AI allowance banner', () => {
+	const ALLOWANCE_USED =
+		"This month's AI allowance is used. Upgrade for 5,000 a month.";
+
+	const banner = () => screen.queryByText(/AI allowance is used/);
+
+	it.each([
+		['at', FREE_ALLOWANCE],
+		['past', FREE_ALLOWANCE + 40],
+	])(
+		'WHEN Free’s AI products are %s the allowance THEN the banner says so and links to billing for Pro’s 5,000',
+		async (_where, aiProducts) => {
+			answerBilling([() => freeWithAiUsed(aiProducts)]);
+
+			await renderLoaded(pipeline({ status: 'RUNNING' }));
+
+			const shown = await screen.findByText(/AI allowance is used/);
+			expect(shown).toHaveTextContent(ALLOWANCE_USED);
+			expect(
+				within(shown).getByRole('link', { name: 'Upgrade for 5,000 a month' }),
+			).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+		},
+	);
+
+	it('WHEN Free’s AI products are one under the allowance THEN no banner', async () => {
+		const reads = answerBilling([() => freeWithAiUsed(FREE_ALLOWANCE - 1)]);
+
+		await renderLoaded(pipeline({ status: 'RUNNING' }));
+		await waitFor(() => expect(reads.reads()).toBe(1));
+		await act(settle);
+
+		expect(banner()).not.toBeInTheDocument();
+	});
+
+	it('WHEN Pro’s AI products reach Pro’s allowance THEN no banner: there is nothing to upgrade to', async () => {
+		const { proRenewing } = BILLING_STATES;
+		const reads = answerBilling([
+			() =>
+				billing({
+					...proRenewing,
+					usage: {
+						...proRenewing.usage,
+						aiProducts: proRenewing.limits.aiProductsPerMonth,
+					},
+				}),
+		]);
+
+		await renderLoaded(pipeline({ status: 'RUNNING' }));
+		await waitFor(() => expect(reads.reads()).toBe(1));
+		await act(settle);
+
+		expect(banner()).not.toBeInTheDocument();
+	});
+
+	it('WHEN billing is off on the server THEN the banner says the allowance is used, with no upgrade offer or link', async () => {
+		answerBilling([
+			() => freeWithAiUsed(FREE_ALLOWANCE, { billingEnabled: false }),
+		]);
+
+		await renderLoaded(pipeline({ status: 'RUNNING' }));
+
+		const shown = await screen.findByText(/AI allowance is used/);
+		expect(shown).toHaveTextContent(/^This month's AI allowance is used\.$/);
+		expect(within(shown).queryByRole('link')).not.toBeInTheDocument();
+	});
+
+	it('WHEN GET /billing is still on its way THEN the pipeline shows without a banner, and the banner follows the answer', async () => {
+		const held = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, async () => {
+				await held.promise;
+				return ok(freeWithAiUsed(FREE_ALLOWANCE));
+			}),
+		);
+
+		await renderLoaded(pipeline({ status: 'RUNNING' }));
+
+		expect(
+			screen.getByRole('list', { name: 'Pipeline stages' }),
+		).toBeInTheDocument();
+		expect(banner()).not.toBeInTheDocument();
+
+		held.resolve();
+		expect(await screen.findByText(/AI allowance is used/)).toBeVisible();
+	});
+
+	it('WHEN GET /billing fails THEN no banner and no error: the pipeline page is unaffected', async () => {
+		const reads = answerBilling([
+			() => fail(500, 'INTERNAL_ERROR', 'Internal server error'),
+		]);
+
+		await renderLoaded(pipeline({ status: 'RUNNING' }));
+		await waitFor(() => expect(reads.reads()).toBe(1));
+		await act(settle);
+
+		expect(banner()).not.toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(
+			screen.getByRole('list', { name: 'Pipeline stages' }),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN billing is invalidated, as an AI batch’s event does, and the allowance is now used THEN the banner appears without a reload', async () => {
+		const reads = answerBilling([
+			() => freeWithAiUsed(FREE_ALLOWANCE - 10),
+			() => freeWithAiUsed(FREE_ALLOWANCE),
+		]);
+		const { store } = await renderLoaded(pipeline({ status: 'RUNNING' }));
+		await waitFor(() => expect(reads.reads()).toBe(1));
+		expect(banner()).not.toBeInTheDocument();
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(['Billing']));
+		});
+
+		expect(await screen.findByText(/AI allowance is used/)).toBeVisible();
+		expect(reads.reads()).toBe(2);
+	});
+
+	it('WHEN the pipeline doesn’t exist THEN no banner, even with the allowance used', async () => {
+		answerBilling([() => freeWithAiUsed(FREE_ALLOWANCE)]);
+
+		renderPage('not-a-uuid');
+		await act(settle);
+
+		expect(banner()).not.toBeInTheDocument();
 	});
 });

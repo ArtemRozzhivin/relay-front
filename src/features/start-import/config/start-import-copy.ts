@@ -1,3 +1,5 @@
+import { formatCount } from '@/shared/lib';
+
 import { MAX_FILE_MB } from './csv-file';
 import { IMPORT_CHOICE_LABELS } from './import-choice-labels';
 import { ANOTHER_OF_TODAYS_UPLOADS } from './upload-copy';
@@ -47,6 +49,10 @@ export function previewCaption(rows: number): string {
 	return rows === 1
 		? 'The header and the first row of the file.'
 		: `The header and the first ${rows} rows of the file.`;
+}
+
+export function rowsPastLimitNote(limit: number): string {
+	return `Rows past your plan's ${formatCount(limit)} are skipped and listed in the error report.`;
 }
 
 export function moreColumnsNote(hidden: number): string {

@@ -18,6 +18,7 @@ import { isUuid } from '@/shared/lib';
 import { ErrorState, H2, PageShell } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
+import { AiAllowanceBanner } from './ai-allowance-banner';
 import { FailedBatches } from './failed-batches';
 import { PipelineFailedNotice } from './pipeline-failed-notice';
 import { PipelineHeader } from './pipeline-header';
@@ -40,6 +41,7 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 		<>
 			<PipelineHeader pipeline={pipeline} />
 			{pipeline.status === 'FAILED' ? <PipelineFailedNotice /> : null}
+			<AiAllowanceBanner />
 			{/* The stage cards' H3 titles need a section of their own, not the failure notice's. */}
 			<H2 className="sr-only">{COPY.stages}</H2>
 			<PipelineStages
