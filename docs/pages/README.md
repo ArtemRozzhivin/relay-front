@@ -28,6 +28,7 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 | [Admin keys](admin-api-keys.md)  | `/admin/api-keys`    | real    |
 | [Sign in](login.md)              | `/login`             | real    |
 | [Create an account](register.md) | `/register`          | real    |
+| [Page not found](not-found.md)   | any other address    | real    |
 
 ## Writing a page doc
 
