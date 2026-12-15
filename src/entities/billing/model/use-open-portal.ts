@@ -26,7 +26,11 @@ export function useOpenPortal({
 
 	const openPortal = useCallback(async (): Promise<Result<StripeLink>> => {
 		try {
-			return { ok: true, data: await mutate().unwrap() };
+			const request = mutate();
+			const link = await request.unwrap();
+			// A Stripe link must not outlive the navigation, and RTK keeps a mutation's result in the store.
+			request.reset();
+			return { ok: true, data: link };
 		} catch (caught) {
 			const error = getRelayError(caught);
 			toastRequestFailure(error, { handledCodes });

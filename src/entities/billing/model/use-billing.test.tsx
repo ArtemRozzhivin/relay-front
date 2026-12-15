@@ -102,6 +102,30 @@ describe('useStartCheckout and useOpenPortal', () => {
 		expect(get.calls()).toBe(1);
 	});
 
+	it.each([
+		['checkout', CHECKOUT_URL],
+		['the portal', PORTAL_URL],
+	] as const)(
+		'WHEN %s answers THEN its link is not kept in the store once read',
+		async (_route, url) => {
+			answerBilling([BILLING_STATES.proRenewing]);
+			server.use(http.post(url, () => ok(stripeLink())));
+
+			const { result, store } = renderBillingAndActions();
+			await waitFor(() => expect(result.current.billing.billing).toBeDefined());
+
+			await act(async () => {
+				await (url === CHECKOUT_URL
+					? result.current.checkout.startCheckout()
+					: result.current.portal.openPortal());
+			});
+
+			expect(JSON.stringify(store.getState().api.mutations)).not.toContain(
+				stripeLink().url,
+			);
+		},
+	);
+
 	it('WHEN checkout is refused with 503 BILLING_DISABLED THEN GET /billing is asked again, and it now says billing is off', async () => {
 		const get = answerBilling([
 			BILLING_STATES.freeNeverSubscribed,
