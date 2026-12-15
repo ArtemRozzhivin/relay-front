@@ -72,6 +72,10 @@ describe('AppNav', () => {
 			'href',
 			ROUTING_PATH.SETTINGS.API_KEYS,
 		);
+		expect(link('Billing')).toHaveAttribute(
+			'href',
+			ROUTING_PATH.SETTINGS.BILLING,
+		);
 		expect(link('Account')).toHaveAttribute('href', ROUTING_PATH.SETTINGS.ROOT);
 	});
 
@@ -93,6 +97,22 @@ describe('AppNav', () => {
 		renderNav(ROUTING_PATH.SETTINGS.API_KEYS);
 
 		expect(currentLinks()).toStrictEqual([link('API keys')]);
+	});
+
+	it('WHEN on the billing page THEN Billing is current, not Account', () => {
+		renderNav(ROUTING_PATH.SETTINGS.BILLING);
+
+		expect(link('Billing')).toHaveAttribute('aria-current', 'page');
+		expect(currentLinks()).toStrictEqual([link('Billing')]);
+	});
+
+	it('WHEN rendered THEN Billing sits right after API keys', () => {
+		renderNav('/');
+
+		const labels = within(nav())
+			.getAllByRole('link')
+			.map((element) => element.textContent);
+		expect(labels.indexOf('Billing')).toBe(labels.indexOf('API keys') + 1);
 	});
 
 	it('WHEN rendered THEN Imports sits right after New import', () => {
@@ -141,7 +161,7 @@ describe('AppNav', () => {
 				.getAllByRole('link')
 				.map((element) => element.getAttribute('href')),
 		).not.toContain(ROUTING_PATH.ADMIN.API_KEYS);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(9);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(10);
 	});
 
 	it('WHEN the viewer is USER THEN the Playground entry is rendered, right after Products', () => {
@@ -157,8 +177,8 @@ describe('AppNav', () => {
 	});
 
 	it.each([
-		['USER', viewer({ role: 'USER' }), 8],
-		['ADMIN', adminViewer(), 9],
+		['USER', viewer({ role: 'USER' }), 9],
+		['ADMIN', adminViewer(), 10],
 	])(
 		'WHEN test job types are off and the viewer is %s THEN the Playground entry is not rendered and the rest are',
 		(_role, who, count) => {
@@ -200,7 +220,7 @@ describe('AppNav', () => {
 			'href',
 			ROUTING_PATH.ADMIN.API_KEYS,
 		);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(10);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(11);
 		expect(within(nav()).getAllByRole('link').at(-1)).toBe(link(ADMIN_KEYS));
 	});
 

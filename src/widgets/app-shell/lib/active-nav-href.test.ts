@@ -22,6 +22,11 @@ describe('activeNavHref', () => {
 			ROUTING_PATH.SETTINGS.API_KEYS,
 			ROUTING_PATH.SETTINGS.API_KEYS,
 		],
+		[
+			'the billing page',
+			ROUTING_PATH.SETTINGS.BILLING,
+			ROUTING_PATH.SETTINGS.BILLING,
+		],
 		['the new-import page', ROUTING_PATH.IMPORTS.NEW, ROUTING_PATH.IMPORTS.NEW],
 		[
 			'the import history',
@@ -41,5 +46,8 @@ describe('activeNavHref', () => {
 		expect(
 			activeNavHref([...NAV_ITEMS].reverse(), ROUTING_PATH.SETTINGS.API_KEYS),
 		).toBe(ROUTING_PATH.SETTINGS.API_KEYS);
+		expect(
+			activeNavHref([...NAV_ITEMS].reverse(), ROUTING_PATH.SETTINGS.BILLING),
+		).toBe(ROUTING_PATH.SETTINGS.BILLING);
 	});
 });
