@@ -297,8 +297,8 @@ Import ──► AI enrichment ──┐
 
 - **Roles:** `USER` (everyone) and `ADMIN` (set in the database by the operator). Show admin screens
   only when `user.role === 'ADMIN'`; the API refuses everyone else anyway.
-- **An account holds one unrevoked key at a time.** "New key" is disabled while one is active, with
-  "Revoke your current key to create a new one."
+- **An account holds as many active keys as its plan allows** (1 on Free, 5 on Pro). "New key" is
+  disabled at the limit, with "Revoke a key to create a new one." A key a downgrade switched off has `disabledAt`.
 - The full secret (`relay_…`, 49 characters) appears **once**, in the answer that creates it. Show
   it in a dialog with a Copy button and "You won't see this key again." Never store it.
 - A revoked key stops working on the very next request. Revoking can't be undone: confirm it.
@@ -314,14 +314,14 @@ Import ──► AI enrichment ──┐
 | Unfinished image batches | 50                      | `429 TOO_MANY_UNFINISHED_JOBS`                                             |
 | Unfinished AI batches    | 10                      | `429 TOO_MANY_UNFINISHED_JOBS`                                             |
 | Running pipelines        | 1                       | `429 TOO_MANY_RUNNING_PIPELINES`                                           |
-| Products in the store    | 5 000                   | Not an error: extra rows count as `invalid` in the import, with the reason |
+| Products in the store    | 500 Free · 5 000 Pro    | Not an error: extra rows count as `invalid` in the import, with the reason |
 | Upload slips             | 20 per rolling 24 hours | `429 TOO_MANY_UPLOADS`                                                     |
-| Active API keys          | 1                       | `429 TOO_MANY_API_KEYS`                                                    |
+| Active API keys          | 1 Free · 5 Pro          | `429 TOO_MANY_API_KEYS`                                                    |
 | CSV size                 | 50 MB                   | Check before upload; S3 refuses bigger                                     |
 
 A pipeline's batches take no place on their first run; a batch you **retry** counts against its cap
 like any job, so retrying more than 10 failed AI batches at once meets `TOO_MANY_UNFINISHED_JOBS`.
-`MOCK` and `CHARGE` have no cap.
+`MOCK` and `CHARGE` have no cap. **AI allowance** (since 2026-12-10): products sent to the model, 100 a month on Free and 5 000 on Pro, resetting at 00:00 UTC on the 1st. A batch past it, or past the server's daily AI budget, asks nothing: its products' enrichment is `FAILED` with an `error` that says why and when to try again. Not an HTTP error.
 
 ---
 
@@ -340,7 +340,7 @@ for the user and it names the limit.
 | `TOO_MANY_UNFINISHED_JOBS`                                                                                           | `error.message` (it names the type and its cap).                                                          |
 | `TOO_MANY_RUNNING_PIPELINES`                                                                                         | "A pipeline is already running. Wait for it to finish." + a link to it if you know it                     |
 | `TOO_MANY_UPLOADS`                                                                                                   | "You've reached today's upload limit (20 in 24 hours)."                                                   |
-| `TOO_MANY_API_KEYS`                                                                                                  | "Revoke your current key to create a new one."                                                            |
+| `TOO_MANY_API_KEYS`                                                                                                  | `error.message` (it names the plan and its limit).                                                        |
 | `UPLOAD_NOT_FOUND`                                                                                                   | "The upload didn't finish, or has expired. Please choose the file again."                                 |
 | `IDEMPOTENCY_KEY_REUSED`                                                                                             | A bug in the client, not the user's fault: "Something went wrong. Please try again." — and make a new key |
 | `JOB_ALREADY_FINISHED`                                                                                               | "This job has already finished." — then refetch it                                                        |

@@ -188,3 +188,12 @@ Cleanup — any time, in their own commit:
   submits, keep it while that submit is retried, drop it on success.
 - Tag types to declare in `@/shared/api`: `Job`, `Pipeline`, `Product`, `ApiKey`, with
   `{ type, id }` tags for single items and a `'LIST'` id for lists.
+
+---
+
+## Plans and billing (added 2026-12-15)
+
+The API now has two plans, Free and Pro, paid through Stripe in test mode. Building the billing page
+or anything that depends on the plan's limits? Read [billing.md](billing.md): what the API offers,
+how to run it locally, the tasks in order (B1–B6) and how to check them. Add a `Billing` tag type
+to `@/shared/api` beside the four above.
