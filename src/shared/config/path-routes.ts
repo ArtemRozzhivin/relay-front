@@ -14,6 +14,7 @@ export const ROUTING_PATH = {
 	SETTINGS: {
 		ROOT: '/settings',
 		API_KEYS: '/settings/api-keys',
+		BILLING: '/settings/billing',
 	},
 	PLAYGROUND: '/playground',
 	ADMIN: {
