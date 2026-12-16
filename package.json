@@ -2,6 +2,7 @@
 	"name": "relay-front",
 	"version": "0.1.0",
 	"private": true,
+	"license": "MIT",
 	"sideEffects": [
 		"*.css",
 		"./src/app/**",
