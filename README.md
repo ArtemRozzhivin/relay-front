@@ -227,3 +227,7 @@ The repo ships Claude Code configuration so the AI follows the same rules you do
 - **Settings** (`.claude/settings.json`) — shared permissions (Claude writes Markdown under `docs/` without asking, nothing else) plus a `PostToolUse` hook, `.claude/hooks/format-file.mjs`, that runs the project's Prettier with the root `.prettierrc` on every file Claude writes inside the project, without a shell, so formatting never blocks a commit. Per-developer overrides live in the gitignored `.claude/settings.local.json`.
 
 `CLAUDE.md` at the repo root is the always-loaded rule summary: it points into `docs/` and the `fsd` skill, and has Claude keep `docs/pages` and `docs/specs` current as it changes code.
+
+## License
+
+[MIT](LICENSE)
