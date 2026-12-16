@@ -1,5 +1,6 @@
 import type { AppStore } from '@/app/store';
 
+import { refreshBillingOnJobEvent } from '@/entities/billing';
 import {
 	applyJobEvent,
 	forgetEarlyJobEvents,
@@ -43,7 +44,7 @@ type RelayServerEvents = {
 
 export type RealtimeConnection = { close: () => void };
 
-const CONNECT_TAGS = ['Job', 'Pipeline', 'Product'] as const;
+const CONNECT_TAGS = ['Job', 'Pipeline', 'Product', 'Billing'] as const;
 
 const UNAUTHORIZED = 'unauthorized';
 
@@ -203,6 +204,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 			...store.dispatch(applyJobEvent(event)),
 			...store.dispatch(refreshUnfinishedPipelines(event)),
 			...refreshProductsOnJobEvent(event, cachedType),
+			...refreshBillingOnJobEvent(event, cachedType),
 		]);
 	}
 

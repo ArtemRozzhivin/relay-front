@@ -12,7 +12,7 @@ const keyRow = (page: Page, name: string) =>
 		.filter({ has: page.getByRole('cell', { name, exact: true }) });
 
 test.describe('API keys', () => {
-	test('WHEN a key is created THEN its secret shows once, Copy key copies it, and closing the dialog hides it for good', async ({
+	test('WHEN a key is created THEN its secret shows once, Copy key copies it, closing the dialog hides it for good, and "New key" says the Free plan\'s one key is in use', async ({
 		page,
 		context,
 		browserName,
@@ -56,10 +56,12 @@ test.describe('API keys', () => {
 		await expect(row).toContainText('Active');
 		await expect(row).toContainText(`${secret.slice(0, 12)}…`);
 		await expect(page.getByText(secret)).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'New key' })).toBeDisabled();
-		await expect(
-			page.getByText('Revoke your current key to create a new one.'),
-		).toBeVisible();
+		const newKey = page.getByRole('button', { name: 'New key' });
+		await expect(newKey).toBeDisabled();
+		// The stack runs on Free with billing off: no Stripe keys, so no upgrade is offered.
+		await expect(newKey).toHaveAccessibleDescription(
+			'Your Free plan allows 1 API key. Revoke one to make another.',
+		);
 
 		await page.reload();
 		await expect(keyRow(page, name)).toContainText('Active');

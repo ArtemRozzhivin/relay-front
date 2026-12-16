@@ -12,6 +12,7 @@ import {
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import { billingApi } from '@/entities/billing';
 import {
 	type Job,
 	jobApi,
@@ -50,6 +51,7 @@ import {
 import type { Page } from '@/shared/types';
 
 import {
+	BILLING_STATES,
 	fakeAccessToken,
 	fakeUuid,
 	FIXTURE_TIMES,
@@ -83,7 +85,7 @@ const OTHER_VIEWER = viewer({
 	email: 'other@example.com',
 });
 const REFRESH_URL = `${sessionUrl}${SESSION_ROUTES.REFRESH}`;
-const CONNECT_TYPES = ['Job', 'Pipeline', 'Product'];
+const CONNECT_TYPES = ['Job', 'Pipeline', 'Product', 'Billing'];
 const LATER = '2026-12-01T09:00:09.000Z';
 
 beforeEach(() => {
@@ -267,6 +269,22 @@ async function mountPipeline(store: AppStore, cached: Pipeline) {
 	store.dispatch(pipelineApi.endpoints.getPipeline.initiate(cached.id));
 	return reads;
 }
+
+async function mountBilling(store: AppStore) {
+	const reads: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, ({ request }) => {
+			reads.push(request.url);
+			return ok(BILLING_STATES.freeNeverSubscribed);
+		}),
+	);
+	store.dispatch(billingApi.endpoints.getBilling.initiate());
+	await vi.waitFor(() => expect(reads).toHaveLength(1));
+	return reads;
+}
+
+const billingInvalidations = (dispatch: DispatchSpy) =>
+	invalidations(dispatch).filter((tags) => tags.includes('Billing'));
 
 async function cacheJob(store: AppStore, cached: Job) {
 	await store.dispatch(
@@ -670,7 +688,7 @@ describe('RealtimeProvider · status (SHELL-02)', () => {
 });
 
 describe('RealtimeProvider · every connect refetches what is on screen (RT-04)', () => {
-	it('WHEN the socket connects, the first time and after a drop THEN one invalidateTags of Job, Pipeline and Product each time, the pending tags in it', async () => {
+	it('WHEN the socket connects, the first time and after a drop THEN one invalidateTags of Job, Pipeline, Product and Billing each time, the pending tags in it', async () => {
 		const { dispatch } = await renderRealtime();
 		const socket = lastFakeSocket();
 
@@ -1052,6 +1070,7 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 				{ type: 'Job', id: 'LIST' },
 				{ type: 'Job', id: running.id },
 				{ type: 'Product', id: 'LIST' },
+				'Billing',
 			],
 		]);
 	});
@@ -1113,6 +1132,37 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 		vi.advanceTimersByTime(INVALIDATION_BATCH_MS);
 
 		expect(invalidationsOf(dispatch, 'Product', 'LIST')).toHaveLength(1);
+	});
+
+	it('WHEN the cache never held the job THEN a SUCCEEDED event also refreshes billing (a pipeline’s AI batch)', async () => {
+		const { dispatch } = await renderRealtime();
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		dispatch.mockClear();
+
+		socket.serverEmit('job.updated', unknownJobEvent({ status: 'SUCCEEDED' }));
+		vi.advanceTimersByTime(INVALIDATION_BATCH_MS);
+
+		expect(billingInvalidations(dispatch)).toHaveLength(1);
+	});
+
+	it('WHEN a cached image batch succeeds THEN the products refresh and billing does not', async () => {
+		const store = makeStore(signedInState());
+		const running = job({ type: 'image.process', status: 'RUNNING' });
+		const { dispatch } = await renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		await cacheJob(store, running);
+		dispatch.mockClear();
+
+		socket.serverEmit(
+			'job.updated',
+			jobUpdatedEvent(running, { status: 'SUCCEEDED', updatedAt: LATER }),
+		);
+		vi.advanceTimersByTime(INVALIDATION_BATCH_MS);
+
+		expect(invalidationsOf(dispatch, 'Product', 'LIST')).toHaveLength(1);
+		expect(billingInvalidations(dispatch)).toHaveLength(0);
 	});
 });
 
@@ -1218,6 +1268,31 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 		expect(productLists.length).toBeGreaterThan(0);
 		expect(productLists.length).toBeLessThanOrEqual(3);
 		expect(reads.length).toBeLessThanOrEqual(15);
+	});
+
+	it('WHEN 100 SUCCEEDED events arrive over 10 s with billing on screen THEN billing is invalidated and read at most once a second', async () => {
+		const store = makeStore(signedInState());
+		const reads = await mountBilling(store);
+		const { dispatch } = await renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		await vi.waitFor(() => expect(reads).toHaveLength(2));
+		reads.length = 0;
+		dispatch.mockClear();
+
+		for (let index = 0; index < 100; index += 1) {
+			socket.serverEmit(
+				'job.updated',
+				unknownJobEvent({ status: 'SUCCEEDED' }),
+			);
+			await vi.advanceTimersByTimeAsync(100);
+		}
+		await vi.advanceTimersByTimeAsync(10_000);
+
+		const billing = billingInvalidations(dispatch);
+		expect(billing.length).toBeGreaterThan(0);
+		expect(billing.length).toBeLessThanOrEqual(10);
+		expect(reads.length).toBeLessThanOrEqual(10);
 	});
 });
 

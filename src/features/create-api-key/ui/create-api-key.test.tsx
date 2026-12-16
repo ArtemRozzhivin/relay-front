@@ -8,16 +8,22 @@ import {
 } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { delay, http } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useGetApiKeys } from '@/entities/api-key';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
-import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
+import { API_ROUTES, HTTP_STATUS_CODES, ROUTING_PATH } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
-import { answerList, spyOnOutputs, TOAST_METHODS } from '@/__tests__/api-keys';
-import { deferred } from '@/__tests__/async';
+import {
+	answerBilling,
+	answerList,
+	keyBilling,
+	spyOnOutputs,
+	TOAST_METHODS,
+} from '@/__tests__/api-keys';
+import { deferred, settle } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -35,7 +41,17 @@ const CREATED_AS_LISTED = apiKey({ name: 'Shop sync', scopes: ['read'] });
 const CREATED = createdApiKey(CREATED_AS_LISTED);
 const SECRET = CREATED.key;
 
-const ACTIVE_KEY_HINT = 'Revoke your current key to create a new one.';
+const OFF = apiKey({
+	name: 'Spare sync',
+	disabledAt: '2026-12-10T09:00:00.000Z',
+});
+
+const FREE_FULL_HINT =
+	'Your Free plan allows 1 API key. Revoke one, or upgrade for 5.';
+const PRO_FULL_HINT =
+	'Your Pro plan allows 5 API keys. Revoke one to make another.';
+const FULL_MESSAGE =
+	'The Free plan allows one API key; revoke it to make another';
 
 function KeyNames(): JSX.Element {
 	const { apiKeys } = useGetApiKeys();
@@ -100,6 +116,10 @@ async function createKey(user: UserEvent): Promise<HTMLElement> {
 	return screen.findByRole('dialog', { name: 'Your new API key' });
 }
 
+beforeEach(() => {
+	answerBilling([keyBilling('FREE', 0)]);
+});
+
 afterEach(() => {
 	vi.restoreAllMocks();
 	vi.useRealTimers();
@@ -133,14 +153,130 @@ describe('CreateApiKey', () => {
 		);
 	});
 
-	it('WHEN the account holds an active key THEN "New key" is disabled and says why', async () => {
+	it('WHEN a Free account uses its one key THEN "New key" is disabled, and its hint names the plan and links "upgrade" to billing', async () => {
 		answerList([[ACTIVE, REVOKED]]);
+		answerBilling([keyBilling('FREE', 1)]);
 
 		renderScreen();
 
-		const hint = await screen.findByText(ACTIVE_KEY_HINT);
+		const upgrade = await screen.findByRole('link', { name: 'upgrade' });
+		expect(upgrade).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(newKeyButton()).toHaveAttribute('aria-describedby', hint.id);
+		expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
+		expect(upgrade.closest('p')).toHaveAttribute(
+			'id',
+			newKeyButton().getAttribute('aria-describedby'),
+		);
+	});
+
+	it('WHEN a Pro account uses 3 of its 5 keys THEN "New key" is enabled, with no hint', async () => {
+		answerList([[ACTIVE, apiKey(), apiKey(), REVOKED]]);
+		answerBilling([keyBilling('PRO', 3)]);
+
+		renderScreen();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(newKeyButton()).not.toHaveAccessibleDescription();
+	});
+
+	it('WHEN a Pro account uses all 5 of its keys THEN "New key" is disabled, and its hint says to revoke one, with no upgrade', async () => {
+		answerList([[ACTIVE, apiKey(), apiKey(), apiKey(), apiKey()]]);
+		answerBilling([keyBilling('PRO', 5)]);
+
+		renderScreen();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(PRO_FULL_HINT),
+		);
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+	});
+
+	it('WHEN a Free account uses its one key on a server with billing off THEN the hint says to revoke it, with no upgrade', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('FREE', 1, { billingEnabled: false })]);
+
+		renderScreen();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(
+				'Your Free plan allows 1 API key. Revoke one to make another.',
+			),
+		);
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the list shows no active key but the plan\'s usage counts one (made in another tab) THEN "New key" is disabled', async () => {
+		answerList([[REVOKED]]);
+		answerBilling([keyBilling('FREE', 1)]);
+
+		renderScreen();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
+		);
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+	});
+
+	it('WHEN the only key is off on the plan THEN it does not count, and "New key" opens the form', async () => {
+		answerList([[OFF, REVOKED]]);
+		answerBilling([keyBilling('FREE', 0)]);
+
+		const { user } = renderScreen();
+
+		expect(await openForm(user)).toBeVisible();
+	});
+
+	it('WHEN GET /billing has not answered yet THEN "New key" waits, as it waits for the list, and opens once the plan answers', async () => {
+		answerList([[]]);
+		const answer = deferred();
+		const plan = answerBilling([
+			async () => {
+				await answer.promise;
+				return ok(keyBilling('FREE', 0));
+			},
+		]);
+
+		const { user } = renderScreen();
+		await waitFor(() => expect(plan.calls()).toBe(1));
+		await settle();
+
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
+		await user.click(newKeyButton());
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+		answer.resolve();
+		expect(await openForm(user)).toBeVisible();
+	});
+
+	it('WHEN GET /billing fails THEN "New key" is enabled even with a key active, and the API\'s 429 says why the create is refused', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([
+			() =>
+				fail(
+					HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
+					'INTERNAL_ERROR',
+					'Internal server error',
+				),
+		]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_API_KEYS',
+				FULL_MESSAGE,
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+
+		expect(await within(form).findByRole('alert')).toHaveTextContent(
+			FULL_MESSAGE,
+		);
 	});
 
 	it('WHEN every key is revoked THEN "New key" is enabled and opens the form', async () => {
@@ -156,7 +292,9 @@ describe('CreateApiKey', () => {
 		expect(
 			within(form).getByRole('checkbox', { name: 'Write' }),
 		).not.toBeChecked();
-		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+		expect(
+			screen.getByRole('button', { name: 'New key', hidden: true }),
+		).not.toHaveAccessibleDescription();
 	});
 
 	it('WHEN the form is sent empty THEN each field says what is missing and nothing is sent', async () => {
@@ -299,7 +437,7 @@ describe('CreateApiKey', () => {
 			);
 			await waitFor(() => {
 				expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-				expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
+				expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 				expect(
 					within(screen.getByRole('list', { name: 'Keys' })).getByText(
 						'Shop sync',
@@ -358,7 +496,7 @@ describe('CreateApiKey', () => {
 			),
 		).not.toBeInTheDocument();
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
+		expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 
 		release();
 		await within(screen.getByRole('list', { name: 'Keys' })).findByText(
@@ -389,7 +527,7 @@ describe('CreateApiKey', () => {
 		await waitFor(() =>
 			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
 		);
-		expect(screen.queryByText(ACTIVE_KEY_HINT)).not.toBeInTheDocument();
+		expect(newKeyButton()).not.toHaveAccessibleDescription();
 
 		const form = await openForm(user);
 		expect(within(form).getByLabelText('Name')).toHaveValue('');
@@ -436,13 +574,14 @@ describe('CreateApiKey', () => {
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
-	it('WHEN the account already holds a key the list did not show (429 TOO_MANY_API_KEYS) THEN the form says to revoke it, the list refetches and "New key" turns disabled', async () => {
+	it("WHEN the plan's keys are in use where this tab didn't see it (429 TOO_MANY_API_KEYS) THEN the form shows the API's message, the list and the plan refetch, and \"New key\" turns disabled", async () => {
 		const list = answerList([[], [ACTIVE]]);
+		const plan = answerBilling([keyBilling('FREE', 0), keyBilling('FREE', 1)]);
 		answerCreate(() =>
 			fail(
 				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
 				'TOO_MANY_API_KEYS',
-				'At most 1 API keys can be unrevoked at once; revoke one to make another',
+				FULL_MESSAGE,
 			),
 		);
 		const toastError = vi.spyOn(toast, 'error');
@@ -452,10 +591,13 @@ describe('CreateApiKey', () => {
 		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
 
 		expect(await within(form).findByRole('alert')).toHaveTextContent(
-			ACTIVE_KEY_HINT,
+			FULL_MESSAGE,
 		);
 		expect(toastError).not.toHaveBeenCalled();
-		await waitFor(() => expect(list.calls()).toBe(2));
+		await waitFor(() => {
+			expect(list.calls()).toBe(2);
+			expect(plan.calls()).toBe(2);
+		});
 
 		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
 		await waitFor(() =>
@@ -463,8 +605,31 @@ describe('CreateApiKey', () => {
 		);
 		await waitFor(() => {
 			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-			expect(screen.getByText(ACTIVE_KEY_HINT)).toBeVisible();
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 		});
+	});
+
+	it('WHEN the plan was lowered elsewhere (429 TOO_MANY_API_KEYS against a Pro limit read before) THEN the refetched plan disables "New key" though the list is unchanged', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('PRO', 1), keyBilling('FREE', 1)]);
+		answerCreate(() =>
+			fail(
+				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
+				'TOO_MANY_API_KEYS',
+				FULL_MESSAGE,
+			),
+		);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
+		await within(form).findByRole('alert');
+		await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
+		);
+		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('WHEN the hourly limit answers 429 with Retry-After THEN the wait shows in minutes, the form cannot be sent again, nothing is retried, and "New key" stays disabled after closing', async () => {
@@ -743,7 +908,7 @@ describe('CreateApiKey', () => {
 
 			expect(newKeyButton()).toHaveFocus();
 			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-			expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 			await user.keyboard('{Enter}');
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 		},
@@ -751,11 +916,12 @@ describe('CreateApiKey', () => {
 
 	it('WHEN the form is cancelled after a 429 TOO_MANY_API_KEYS THEN focus goes back to "New key", described by why it refuses presses', async () => {
 		answerList([[], [ACTIVE]]);
+		answerBilling([keyBilling('FREE', 0), keyBilling('FREE', 1)]);
 		answerCreate(() =>
 			fail(
 				HTTP_STATUS_CODES.TOO_MANY_REQUESTS,
 				'TOO_MANY_API_KEYS',
-				'At most 1 API keys can be unrevoked at once; revoke one to make another',
+				FULL_MESSAGE,
 			),
 		);
 
@@ -775,7 +941,7 @@ describe('CreateApiKey', () => {
 		);
 
 		expect(newKeyButton()).toHaveFocus();
-		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+		expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 	});
 
 	it('WHEN only the scopes are missing THEN the first scope gets focus and every scope is described by "Choose at least one scope."', async () => {
@@ -833,6 +999,9 @@ describe('CreateApiKey', () => {
 		const { user } = renderScreen();
 		const form = await openForm(user);
 
+		expect(form).toHaveAccessibleDescription(
+			'A key lets your own scripts call Relay. Your plan sets how many can be active at once.',
+		);
 		expect(within(form).getByRole('textbox', { name: 'Name' })).toBeRequired();
 		expect(within(form).getByText('(required)')).toBeVisible();
 		expect(
@@ -944,7 +1113,7 @@ describe('CreateApiKey', () => {
 		expect(within(form).getByLabelText('Name')).toHaveValue('Shop sync');
 	});
 
-	it('WHEN a create fails with a 500 after making the key THEN the list shows the key and "New key" says to revoke it first', async () => {
+	it('WHEN a create fails with a 500 after making the key THEN the list shows the key and "New key" says the plan is full', async () => {
 		answerList([[], [CREATED_AS_LISTED]]);
 		answerCreate(() =>
 			fail(
@@ -966,6 +1135,6 @@ describe('CreateApiKey', () => {
 		);
 
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(newKeyButton()).toHaveAccessibleDescription(ACTIVE_KEY_HINT);
+		expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT);
 	});
 });

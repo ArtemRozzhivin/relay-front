@@ -23,6 +23,7 @@ export type CsvProblem =
 export type CheckedCsv = {
 	header: CsvHeader;
 	rows: string[][];
+	estimatedRows: number | null;
 };
 
 export type CsvFileCheck =
@@ -42,13 +43,15 @@ export async function checkCsvFile(file: File): Promise<CsvFileCheck> {
 		return refuse({ kind: 'unreadable' });
 	}
 
-	const { header, rows } = preview;
+	const { header, rows, estimatedRows } = preview;
 	if (header === null) return refuse({ kind: 'no-header' });
 
 	const columns = new Set(header.cells.map((cell) => cell.toLowerCase()));
 	const missing = REQUIRED_CSV_COLUMNS.filter((column) => !columns.has(column));
 
-	if (missing.length === 0) return { ok: true, csv: { header, rows } };
+	if (missing.length === 0) {
+		return { ok: true, csv: { header, rows, estimatedRows } };
+	}
 	if (header.cells.some((cell) => cell.includes(';'))) {
 		return refuse({ kind: 'semicolons' });
 	}

@@ -5,8 +5,8 @@ import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import type { RevokeTarget } from '@/features/admin-revoke-api-keys';
 
 import {
-	API_KEY_STATUSES,
-	type ApiKeyStatus,
+	API_KEY_STATUS_FILTERS,
+	type ApiKeyStatusFilter,
 	type GetAdminApiKeysFilters,
 } from '@/entities/api-key';
 
@@ -15,7 +15,7 @@ import { type EmailFilter, parseEmailFilter } from '../lib';
 const ADMIN_API_KEYS_FILTER_PARSERS = {
 	// Read as text, not parsed away: a mistyped address must not quietly turn into "every account".
 	email: parseAsString,
-	status: parseAsStringLiteral(API_KEY_STATUSES),
+	status: parseAsStringLiteral(API_KEY_STATUS_FILTERS),
 };
 
 interface UseAdminApiKeysFiltersReturn {
@@ -25,7 +25,7 @@ interface UseAdminApiKeysFiltersReturn {
 	revokeTarget: RevokeTarget | null;
 	hasFilters: boolean;
 	setEmail: (email: string | null) => void;
-	setStatus: (status: ApiKeyStatus | null) => void;
+	setStatus: (status: ApiKeyStatusFilter | null) => void;
 	clearFilters: () => void;
 }
 

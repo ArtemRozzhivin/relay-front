@@ -34,8 +34,34 @@ describe('checkCsvFile', () => {
 						lineEnding: '\n',
 					},
 					rows: [['A-1', 'Mug', '9.50', 'EUR']],
+					estimatedRows: 1,
 				},
 			});
+		});
+
+		it('WHEN the whole file fits in the first 64 KiB THEN its rows are counted, past the 10 the preview keeps', async () => {
+			const rows = Array.from(
+				{ length: 2_500 },
+				(_, index) => `A-${index},Mug,9.50,EUR\n`,
+			);
+
+			const check = await checkCsvFile(
+				csvFile(['sku,name,price,currency\n', ...rows]),
+			);
+
+			expect(check.ok && check.csv.rows).toHaveLength(10);
+			expect(check.ok && check.csv.estimatedRows).toBe(2_500);
+		});
+
+		it('WHEN the file is larger than 64 KiB THEN its rows are estimated from that one read, and the rest is never read', async () => {
+			const row = 'A-0001,Mug,9.50,EUR\n';
+			const file = csvFile(['sku,name,price,currency\n', row.repeat(20_000)]);
+			const slice = vi.spyOn(file, 'slice');
+
+			const check = await checkCsvFile(file);
+
+			expect(check.ok && check.csv.estimatedRows).toBe(20_000);
+			expect(slice).toHaveBeenCalledExactlyOnceWith(0, PREVIEW_BYTES);
 		});
 
 		it('WHEN the header is SKU,Name,Price,Currency THEN case is ignored and it passes', async () => {

@@ -2,11 +2,13 @@ import { http, HttpResponse } from 'msw';
 import { vi } from 'vitest';
 
 import type { ApiKey } from '@/entities/api-key';
+import type { Billing, Plan } from '@/entities/billing';
 
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
+import { billing, FREE_LIMITS, PRO_LIMITS } from './fixtures';
 import { inSequence } from './sequence';
 
 type ListAnswer = ApiKey[] | (() => Response | Promise<Response>);
@@ -23,6 +25,37 @@ export function answerList(answers: ListAnswer[]): { calls: () => number } {
 		}),
 	);
 	return { calls: () => calls };
+}
+
+type BillingAnswer = Billing | (() => Response | Promise<Response>);
+
+// Each GET /billing takes the next answer, and the last one answers every request after it.
+export function answerBilling(answers: BillingAnswer[]): {
+	calls: () => number;
+} {
+	let calls = 0;
+	const next = inSequence(answers);
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, () => {
+			const answer = next();
+			calls += 1;
+			return typeof answer === 'function' ? answer() : ok(answer);
+		}),
+	);
+	return { calls: () => calls };
+}
+
+export function keyBilling(
+	plan: Plan,
+	usedKeys: number,
+	fixture: Partial<Billing> = {},
+): Billing {
+	const base = billing({
+		plan,
+		limits: plan === 'PRO' ? PRO_LIMITS : FREE_LIMITS,
+		...fixture,
+	});
+	return { ...base, usage: { ...base.usage, apiKeys: usedKeys } };
 }
 
 // The answers after which a request may still have been applied: its outcome is unknown.

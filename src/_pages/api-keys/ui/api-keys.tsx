@@ -20,7 +20,7 @@ export function ApiKeysPage(): JSX.Element {
 			<SectionCard
 				headingId={KEYS_HEADING_ID}
 				title="Your keys"
-				description="You can hold one active key at a time. To rotate it, revoke the current key, then create a new one: scripts using the old key stop working from the moment you revoke it until they get the new one."
+				description="Your plan sets how many keys can be active at once. To rotate a key, create the new one, move your scripts to it, then revoke the old one. At your plan's limit, revoke the old key first: scripts using it stop working from that moment until they get the new one."
 				action={
 					<CreateApiKey className="w-64 max-w-full @xl/keys-card:items-end @xl/keys-card:text-right" />
 				}

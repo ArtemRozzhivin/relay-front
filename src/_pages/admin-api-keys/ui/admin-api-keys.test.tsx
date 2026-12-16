@@ -142,6 +142,29 @@ describe('AdminApiKeysPage: access', () => {
 });
 
 describe('AdminApiKeysPage: the list', () => {
+	it("WHEN a listed key is off on its owner's plan THEN its row says so, with no upgrade link, since the plan is not the admin's", async () => {
+		answerList([
+			{
+				items: [
+					adminApiKey({
+						name: 'Bob spare',
+						owner: BOB,
+						disabledAt: '2026-12-10T09:00:00.000Z',
+					}),
+				],
+				nextCursor: null,
+			},
+		]);
+
+		renderPage();
+
+		const rows = within(await table()).getAllByRole('row');
+		expect(rows[1]).toHaveTextContent('Bob spare');
+		expect(rows[1]).toHaveTextContent('Off on your plan');
+		expect(rows[1]).not.toHaveTextContent('Active');
+		expect(within(rows[1]).queryByRole('link')).not.toBeInTheDocument();
+	});
+
 	it('WHEN an admin opens the page THEN the title and description show, every account’s keys are listed with their owner, and the query string is empty', async () => {
 		const list = answerList([
 			{ items: [BOB_KEY, ALICE_KEY], nextCursor: null },

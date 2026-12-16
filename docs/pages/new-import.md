@@ -50,6 +50,20 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 - **Next:** start the import, or choose another file.
 - **Blocked when:** an import is being started (the drop zone is off until it ends).
 
+### See whether the file fits the store
+
+- **Starts from:** "{used} of {limit} products in your store." above the drop zone, once the plan
+  has loaded.
+- **Goal:** know before importing whether the plan's store limit will cut the file short.
+- **Steps:** check a file. When the products already in the store and the file's rows together
+  go past the plan's limit, "Rows past your plan's {limit} are skipped and listed in the error
+  report." shows under the preview; screen readers also hear it on both start buttons. On Free,
+  **Upgrade to Pro for 5,000 products** after the count opens Billing.
+- **Result:** nothing is refused: the import still runs, and Relay counts the rows past the limit
+  as invalid, each with its reason in the error report.
+- **Next:** start the import, upgrade on Billing first, or trim the file.
+- **Blocked when:** —
+
 ### Import and enrich
 
 - **Starts from:** **Import and enrich**, once a file passed the check.
@@ -94,8 +108,10 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 ## What's on the page
 
 The title "New import" and a line saying what the page is for. On the left (on top on narrow
-screens): the drop zone ("One .csv file with a header row, up to 50 MB."), the preview once a file
-is checked, the two start buttons with "Import and enrich imports the products, then categorises
+screens): once the plan has loaded, "{used} of {limit} products in your store." (on Free, with
+**Upgrade to Pro for 5,000 products**), then the drop zone ("One .csv file with a header row, up to
+50 MB."), the preview once a file is checked, the store-limit note when the file may not fit, the
+two start buttons with "Import and enrich imports the products, then categorises
 and tags them with AI and stores their images. Import only imports them." under them (while a
 pipeline runs, the running-pipeline hint shows over that line, which keeps its space, so the page
 doesn't move when the lookup answers), the status line, and, while a start is under way, the upload's progress and
@@ -124,7 +140,8 @@ The rules, word for word:
   list as a report to download."
 - "A whole file is refused when more than half of its first 100 rows (of all its rows, in a
   shorter file) are invalid, or when a row is over 64 KB or has more than 1 000 cells."
-- "Your store holds up to 5 000 products: rows past that count as invalid."
+- "Your store holds as many products as your plan allows: rows past that are skipped as invalid,
+  and the error report says why."
 
 Importing again, word for word:
 
@@ -136,20 +153,23 @@ Importing again, word for word:
 
 ## Fields, filters & statuses
 
-| Name              | Type   | Required    | Rules / meaning                                                                                                                                                                                   |
-| ----------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CSV file          | Field  | Always      | One file whose name ends in .csv (any case), 1 byte to 50 MB, whose first row with content names sku, name, price and currency, separated by commas. Several files dropped at once: none is taken |
-| Import and enrich | Button | —           | On once a file passed the check; off while a start is under way, while a pipeline runs, and after a start that may have gone through                                                              |
-| Import only       | Button | —           | On once a file passed the check; off while a start is under way and after a start that may have gone through. Never held by a running pipeline                                                    |
-| Try again         | Button | Conditional | Shown after a start that may have gone through, or that Relay refused for a limit; sends the same start again without a new upload                                                                |
-| Upload progress   | Status | Conditional | While the file uploads: a bar and its percentage. At 100 % every byte has left the browser and the page waits for the file storage's answer                                                       |
-| Cancel upload     | Button | Conditional | While the file uploads: stops the upload. The import isn't started, the file stays chosen, and a start button starts over                                                                         |
-| sku               | Column | Always      | Up to 100 characters. A sku already in the store updates that product                                                                                                                             |
-| name              | Column | Always      | Up to 500 characters                                                                                                                                                                              |
-| price             | Column | Always      | Like 19.99: up to 7 digits, then up to 2 decimals; no thousands separators, no decimal comma                                                                                                      |
-| currency          | Column | Always      | Three letters, any case (eur reads as EUR)                                                                                                                                                        |
-| description       | Column | Optional    | Up to 5 000 characters; empty means none                                                                                                                                                          |
-| imageUrl          | Column | Optional    | A public http or https link, up to 2 000 characters; empty means no image                                                                                                                         |
+| Name                              | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                   |
+| --------------------------------- | ------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSV file                          | Field  | Always      | One file whose name ends in .csv (any case), 1 byte to 50 MB, whose first row with content names sku, name, price and currency, separated by commas. Several files dropped at once: none is taken                                                                 |
+| Import and enrich                 | Button | —           | On once a file passed the check; off while a start is under way, while a pipeline runs, and after a start that may have gone through                                                                                                                              |
+| Import only                       | Button | —           | On once a file passed the check; off while a start is under way and after a start that may have gone through. Never held by a running pipeline                                                                                                                    |
+| Products in your store            | Status | Conditional | "{used} of {limit} products in your store.": the products the account holds now, of what its plan allows (500 on Free, 5,000 on Pro, as Relay says). Can read more than the limit after a move to Free. Not shown while the plan loads or when it can't be loaded |
+| Upgrade to Pro for 5,000 products | Link   | Conditional | After the count, on Free only, when Relay has billing on: opens Billing                                                                                                                                                                                           |
+| Store-limit note                  | Status | Conditional | Under the preview when the store's products plus the file's rows go past the plan's limit. The rows are counted exactly in a file of up to 64 KB, and estimated from its first 64 KB in a larger one                                                              |
+| Try again                         | Button | Conditional | Shown after a start that may have gone through, or that Relay refused for a limit; sends the same start again without a new upload                                                                                                                                |
+| Upload progress                   | Status | Conditional | While the file uploads: a bar and its percentage. At 100 % every byte has left the browser and the page waits for the file storage's answer                                                                                                                       |
+| Cancel upload                     | Button | Conditional | While the file uploads: stops the upload. The import isn't started, the file stays chosen, and a start button starts over                                                                                                                                         |
+| sku                               | Column | Always      | Up to 100 characters. A sku already in the store updates that product                                                                                                                                                                                             |
+| name                              | Column | Always      | Up to 500 characters                                                                                                                                                                                                                                              |
+| price                             | Column | Always      | Like 19.99: up to 7 digits, then up to 2 decimals; no thousands separators, no decimal comma                                                                                                                                                                      |
+| currency                          | Column | Always      | Three letters, any case (eur reads as EUR)                                                                                                                                                                                                                        |
+| description                       | Column | Optional    | Up to 5 000 characters; empty means none                                                                                                                                                                                                                          |
+| imageUrl                          | Column | Optional    | A public http or https link, up to 2 000 characters; empty means no image                                                                                                                                                                                         |
 
 ## States & messages
 
@@ -160,6 +180,8 @@ Importing again, word for word:
 | Checking          | a file was chosen                                               | "Checking the file…"                                                                                                                                                                                                       |
 | Checked           | the file passed                                                 | "Preview", the file's name and the table; under the buttons, "File checked: {file}. Choose Import and enrich or Import only." (for a running pipeline: see Import and enrich)                                              |
 | Checked, no rows  | the file has a header and nothing under it                      | "The file has a header row but no products under it."                                                                                                                                                                      |
+| Rows may not fit  | the store's products and the file's rows pass the plan's limit  | "Rows past your plan's {limit} are skipped and listed in the error report." under the preview; both start buttons stay on                                                                                                  |
+| Plan unknown      | the plan is still loading, or can't be loaded                   | no product count and no store-limit note; no error. The import works as usual                                                                                                                                              |
 | Refused           | several files dropped                                           | "Drop one file at a time."                                                                                                                                                                                                 |
 | Refused           | the name doesn't end in .csv                                    | "Choose a CSV file: its name must end in .csv."                                                                                                                                                                            |
 | Refused           | the file is empty                                               | "This file is empty."                                                                                                                                                                                                      |
@@ -190,8 +212,12 @@ Importing again, word for word:
   uploaded. There is no separate switch for AI or images: the only choices are **Import and
   enrich** and **Import only**.
 - Relay offers no preview: the page previews the file itself, from its first 64 KB, so it shows
-  at most 10 rows and can't say how many rows the file holds or whether they are valid. Bad rows
-  show only once the import has run.
+  at most 10 rows and can't say whether they are valid. Bad rows show only once the import has
+  run. For the store-limit note it counts the rows of a file up to 64 KB, and estimates a larger
+  one's from its first 64 KB (rows much longer or shorter further on make the estimate off).
+- The store-limit note can't know which of the file's skus are already in the store: those update
+  a product and take no room, so the note may show for a file that fits. Relay decides, and the
+  error report lists any row it skipped for the limit.
 - Relay has no list of pipelines, so the page finds a running one among the account's five newest
   imports. While it looks, or if it can't ask, nothing is held: Relay then refuses a second
   pipeline when it is started, with the message above.
@@ -208,17 +234,23 @@ Importing again, word for word:
 ## For developers
 
 - **Code:** `src/_pages/new-import` — `ui/new-import.tsx` composes `StartImport`
-  (`src/features/start-import`: drop zone, preview, the two buttons, the hint, upload and submit)
-  with `useCurrentPipeline()` (`src/features/find-current-pipeline`); `ui/csv-rules.tsx` is the
-  rules section and the sample link; the copy and the sample's path are in
-  `config/new-import-copy.ts`. Route file `app/(dashboard)/imports/new/page.tsx`.
+  (`src/features/start-import`: drop zone, preview, the store-limit note, the two buttons, the
+  hint, upload and submit) with `useCurrentPipeline()` (`src/features/find-current-pipeline`) and
+  `useGetBilling()` (`src/entities/billing`); `ui/store-usage.tsx` is the product count and its
+  upgrade link; `ui/csv-rules.tsx` is the rules section and the sample link; the copy and the
+  sample's path are in `config/new-import-copy.ts`. Route file `app/(dashboard)/imports/new/page.tsx`.
 - **Data:** the lookup reads `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` for
   the newest import with a `pipelineId` (M1). The page passes the pipeline's id as
   `runningPipelineId` only while `isRunning`; loading and errors pass `null`, as the spec allows
   (`TOO_MANY_RUNNING_PIPELINES` at submit is the backstop). The start writes `POST /uploads`, the
-  S3 presigned POST, then `POST /pipelines` or `POST /jobs`.
-- **Spec:** [`docs/specs/csv-import.md`](../specs/csv-import.md) — the checks, the slip, the S3
-  upload, the submit and every failure.
+  S3 presigned POST, then `POST /pipelines` or `POST /jobs`. `GET /billing` is read on every mount
+  and refreshed live (R10 in [`realtime.md`](../specs/realtime.md)); the page passes
+  `{ products: usage.products, limit: limits.products }` as `storeCapacity`, or `null` while it
+  loads or after it fails. Pro's figure in the upgrade link is `PRO_OFFER`, since `GET /billing`
+  gives only the account's own plan.
+- **Spec:** [`docs/specs/csv-import.md`](../specs/csv-import.md) — the checks, the row estimate
+  and the store-limit note, the slip, the S3 upload, the submit and every failure;
+  [`docs/specs/billing.md`](../specs/billing.md) — the plan, its limits and usage.
 - **The sample:** `public/samples/relay-sample-products.csv`, header `SAMPLE_CSV_HEADER`
   (`sku,name,price,currency,description,imageUrl`). `config/sample-csv.test.ts` runs it through
   `checkCsvFile` and the API's row rules, and allows only the twelve Unsplash links the developer

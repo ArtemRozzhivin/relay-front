@@ -24,10 +24,10 @@ The demo built on it is a **store catalog pipeline**. A store owner:
    than half of its first 100 rows bad — is refused as "not a product file".)
 3. **Waits while it fans out.** Once imported, the products are split into **batches**:
    - **AI enrichment** — batches of up to 20 products. A language model picks a category from a
-     fixed list of 12 and up to 5 tags for each. The model is Claude when the API's operator
-     turns it on (`LLM_PROVIDER=claude` and a key in the worker); otherwise, and on the deployed
-     server for now, a built-in fake that picks a category from the sku and up to 3 tags from the
-     name's words. The fake costs nothing; the dashboard can't tell which one answered.
+     fixed list of 12 and up to 5 tags for each. The model is Claude, as on the deployed server
+     (`LLM_PROVIDER=claude` and a key in the worker), and each batch costs real money; without that
+     setting, as in CI and the e2e stack, a built-in fake picks a category from the sku and up to 3
+     tags from the name's words, and costs nothing. The dashboard can't tell which one answered.
    - **Images** — batches of up to 50. The worker downloads each product's picture from the
      seller's link and stores three sizes.
 

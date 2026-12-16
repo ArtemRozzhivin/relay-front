@@ -65,11 +65,13 @@ And in this repo's `.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3000`.
   production. The API's switch is on the `relay-api` branch `feature/hide-test-job-types`, not
   merged yet.
 
-- The AI step uses a free, built-in fake model unless the API's `.env` says `LLM_PROVIDER=claude`
-  and gives the worker an `ANTHROPIC_API_KEY`: by default the categories and tags you see are made
-  up, cost nothing, and a job's `modelUsage.estimatedCostUsd` is a nominal figure. With Claude
-  they are real and billed (about 1.3 cents per batch of 20 with Sonnet). The API doesn't
-  say which model answered, so don't label it in the UI.
+- The AI step runs Claude on the deployed server: the categories and tags are real, and every batch
+  is billed (about 1.3 cents per batch of 20 with Sonnet), which is why each plan caps its AI
+  products a month. The API's own default is a free, built-in fake (`LLM_PROVIDER=fake`), which CI
+  and the e2e stack keep: its categories and tags are made up, and a job's
+  `modelUsage.estimatedCostUsd` is a nominal figure. A local API runs Claude when its `.env` says
+  `LLM_PROVIDER=claude` and gives the worker an `ANTHROPIC_API_KEY`. The API doesn't say which
+  model answered, so don't label it in the UI.
 - Image links in a demo CSV must be **public internet** addresses: the worker refuses `localhost`
   and private networks on purpose.
 - An admin account is made by hand: register it, then run the SQL in `../relay-api/README.md`.

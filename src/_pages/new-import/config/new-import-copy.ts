@@ -3,6 +3,8 @@ import {
 	REQUIRED_CSV_COLUMNS_TEXT,
 } from '@/features/start-import';
 
+import { formatCount } from '@/shared/lib';
+
 export const SAMPLE_CSV_FILE_NAME = 'relay-sample-products.csv';
 
 export const SAMPLE_CSV_HREF = `/samples/${SAMPLE_CSV_FILE_NAME}`;
@@ -26,7 +28,7 @@ export const NEW_IMPORT_COPY = {
 		`The file can be up to ${MAX_FILE_MB} MB.`,
 		'A row with a missing or wrong value is skipped and counted as invalid, and the other rows are still imported. The import then shows some skipped rows with their reason, and offers the full list as a report to download.',
 		'A whole file is refused when more than half of its first 100 rows (of all its rows, in a shorter file) are invalid, or when a row is over 64 KB or has more than 1 000 cells.',
-		'Your store holds up to 5 000 products: rows past that count as invalid.',
+		'Your store holds as many products as your plan allows: rows past that are skipped as invalid, and the error report says why.',
 	],
 	reimportTitle: 'Importing again',
 	reimport: [
@@ -34,3 +36,11 @@ export const NEW_IMPORT_COPY = {
 		'Import and enrich skips the products already categorised and imaged as they are now. Those whose category or image failed, or whose name, description or image link changed, go through again, and when Relay uses a paid AI model, their categorising is paid for again.',
 	],
 } as const;
+
+export const storeUsageLine = (products: number, limit: number): string =>
+	`${formatCount(products)} of ${formatCount(limit)} products in your store.`;
+
+export const upgradeForProducts = (
+	planName: string,
+	products: number,
+): string => `Upgrade to ${planName} for ${formatCount(products)} products`;

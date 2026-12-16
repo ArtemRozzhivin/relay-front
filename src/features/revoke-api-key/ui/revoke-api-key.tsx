@@ -2,7 +2,12 @@
 
 import type { JSX } from 'react';
 
-import { type ApiKey, ApiKeyPrefix, isApiKeyActive } from '@/entities/api-key';
+import {
+	type ApiKey,
+	ApiKeyPrefix,
+	apiKeyStatus,
+	isApiKeyRevoked,
+} from '@/entities/api-key';
 
 import { Button, Modal, StatusAnnouncer, Text } from '@/shared/ui';
 
@@ -11,7 +16,7 @@ import { useRevokeApiKeyConfirm } from '../model';
 const REVOKING_LABEL = 'Revoking…';
 
 interface RevokeApiKeyProps {
-	apiKey: Pick<ApiKey, 'id' | 'name' | 'prefix' | 'revokedAt'>;
+	apiKey: Pick<ApiKey, 'id' | 'name' | 'prefix' | 'revokedAt' | 'disabledAt'>;
 	className?: string;
 }
 
@@ -23,7 +28,17 @@ export function RevokeApiKey({
 		apiKey.id,
 	);
 
-	if (!isApiKeyActive(apiKey)) return null;
+	if (isApiKeyRevoked(apiKey)) return null;
+
+	const isOff = apiKeyStatus(apiKey) === 'off';
+	const keyName = (
+		<>
+			<Text as="span" size="md" className="font-medium">
+				{apiKey.name}
+			</Text>{' '}
+			(<ApiKeyPrefix prefix={apiKey.prefix} className="text-body-md" />)
+		</>
+	);
 
 	return (
 		<>
@@ -43,14 +58,17 @@ export function RevokeApiKey({
 				onClose={close}
 				title="Revoke this API key?"
 				description={
-					<>
-						Anything using{' '}
-						<Text as="span" size="md" className="font-medium">
-							{apiKey.name}
-						</Text>{' '}
-						(<ApiKeyPrefix prefix={apiKey.prefix} className="text-body-md" />)
-						stops working on its very next request. You can&apos;t undo this.
-					</>
+					isOff ? (
+						<>
+							{keyName} is already off on your plan. Revoked, it stays off even
+							if you upgrade. You can&apos;t undo this.
+						</>
+					) : (
+						<>
+							Anything using {keyName} stops working on its very next request.
+							You can&apos;t undo this.
+						</>
+					)
 				}
 				align="left"
 				footer={

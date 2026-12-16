@@ -62,6 +62,19 @@ describe('ERROR_COPY', () => {
 			resolveErrorCopy('TOO_MANY_UNFINISHED_JOBS', { message: '  ' }),
 		).not.toBe('');
 	});
+
+	it('WHEN the code is TOO_MANY_API_KEYS THEN the API message, which names the plan, is shown, and its fallback when blank', () => {
+		const message =
+			'The Free plan allows one API key; revoke it to make another';
+
+		expect(resolveErrorCopy('TOO_MANY_API_KEYS', { message })).toBe(message);
+		expect(resolveErrorCopy('TOO_MANY_API_KEYS', { message: '  ' })).toBe(
+			'Revoke a key to create a new one.',
+		);
+		expect(resolveErrorCopy('TOO_MANY_API_KEYS')).toBe(
+			'Revoke a key to create a new one.',
+		);
+	});
 });
 
 describe('resolveErrorCopy', () => {
