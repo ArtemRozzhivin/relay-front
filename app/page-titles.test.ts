@@ -52,10 +52,18 @@ function namedRoutes(paths: object, titles: object): NamedRoute[] {
 	});
 }
 
-const ROUTE_FILES = readdirSync(APP_DIR, { recursive: true, encoding: 'utf8' })
-	.filter((file) => path.basename(file) === 'page.tsx')
-	.sort()
-	.map((file) => ({ file, route: routeOfFile(file) }));
+const APP_FILES = readdirSync(APP_DIR, {
+	recursive: true,
+	encoding: 'utf8',
+}).sort();
+
+const ROUTE_FILES = APP_FILES.filter(
+	(file) => path.basename(file) === 'page.tsx',
+).map((file) => ({ file, route: routeOfFile(file) }));
+
+const NOT_FOUND_FILES = APP_FILES.filter(
+	(file) => path.basename(file) === 'not-found.tsx',
+);
 
 const NAMED_ROUTES = namedRoutes(ROUTING_PATH, PAGE_TITLES);
 
@@ -87,6 +95,19 @@ describe('page titles', () => {
 		},
 	);
 
+	it.each(NOT_FOUND_FILES)(
+		"WHEN the not-found route file %s is read THEN its title is the 404's name in PAGE_TITLES",
+		async (file) => {
+			expect(PAGE_TITLES.NOT_FOUND).toContain(RENAMED);
+
+			const { metadata } = (await import(
+				/* @vite-ignore */ path.join(APP_DIR, file)
+			)) as { metadata?: Metadata };
+
+			expect(metadata?.title).toBe(PAGE_TITLES.NOT_FOUND);
+		},
+	);
+
 	it('WHEN ROUTING_PATH is read THEN every page in it has a route file', () => {
 		expect(ROUTE_FILES.map(({ route }) => route)).toEqual(
 			expect.arrayContaining(NAMED_ROUTES.map(({ route }) => route)),
@@ -94,7 +115,10 @@ describe('page titles', () => {
 	});
 
 	it('WHEN PAGE_TITLES is read THEN no two pages share a name', () => {
-		const titles = NAMED_ROUTES.map(({ title }) => title);
+		const titles = [
+			...NAMED_ROUTES.map(({ title }) => title),
+			PAGE_TITLES.NOT_FOUND,
+		];
 
 		expect(new Set(titles).size).toBe(titles.length);
 	});

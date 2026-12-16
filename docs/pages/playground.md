@@ -21,8 +21,10 @@ back here afterwards.
 
 The page exists only in a dashboard built with test jobs on, as it is for local runs, tests and
 demos. A production dashboard is built with them off, because sellers never need test jobs: there
-the navigation has no **Playground**, and its address shows "404" and "This page could not be
-found." instead. Relay itself must have test jobs on as well, or it refuses both kinds.
+the navigation has no **Playground**, and its address shows [Page not found](not-found.md)
+instead, with the browser tab reading "Page not found · Relay" (though the address still answers as
+an ordinary page, not as a missing one). Relay itself must have test jobs on as well, or it refuses
+both kinds.
 
 ## User flows
 
@@ -156,9 +158,11 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
   `app/(dashboard)/playground/page.tsx`. Nav entry: `src/widgets/app-shell/config/nav-items.ts`.
 - **Flag:** `NEXT_PUBLIC_TEST_JOB_TYPES` (`"true"` or `"false"`, default `false`), read once in
   `src/shared/config/env.ts` and exposed as `TEST_JOB_TYPES_ENABLED`. Off, the route file calls
-  `notFound()`, the nav entry (`testJobTypesOnly`) is filtered out by `visibleNavItems`, and
-  `pickableJobTypes()` (`src/entities/job`) drops `MOCK` and `CHARGE` from the Jobs and Failed jobs
-  filters. It is built into the bundle, so it is set before `next build`. The API's own switch is
+  `notFound()` and titles itself `PAGE_TITLES.NOT_FOUND` (the 404 answers `200`: see
+  [not-found.md](not-found.md#for-developers)), the nav entry (`testJobTypesOnly`) is filtered out
+  by `visibleNavItems`, and `pickableJobTypes()` (`src/entities/job`) drops `MOCK` and `CHARGE`
+  from the Jobs and Failed jobs filters. It is built into the bundle, so it is set before
+  `next build`. The API's own switch is
   `TEST_JOB_TYPES` (`relay-api` branch `feature/hide-test-job-types`, not merged yet): without it,
   `POST /jobs` answers `400 VALIDATION_FAILED` for both types. Vitest runs with the flag on
   (`vitest.config.mts`); tests of the off state mock `TEST_JOB_TYPES_ENABLED`.

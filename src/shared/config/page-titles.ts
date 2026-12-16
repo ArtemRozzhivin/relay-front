@@ -28,4 +28,5 @@ export const PAGE_TITLES = {
 	ADMIN: {
 		API_KEYS: 'Admin · API keys',
 	},
-} as const satisfies TitlesOf<typeof ROUTING_PATH>;
+	NOT_FOUND: 'Page not found',
+} as const satisfies TitlesOf<typeof ROUTING_PATH> & { NOT_FOUND: string };
