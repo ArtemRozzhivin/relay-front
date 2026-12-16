@@ -202,9 +202,14 @@ Every script is explained in `docs/SCRIPTS.md`.
 - **CI** — `.github/workflows/ci.yml` runs `npm run verify` on Node 24, for every pull request and every push to `main`, and commitlint over each pull request's commits. `.github/workflows/e2e.yml` runs the e2e suite against a Relay stack it starts (End-to-end tests → In CI).
 - **Editor** — in VS Code / Cursor, accept the recommended extensions (Prettier, ESLint, Tailwind CSS IntelliSense) for format-on-save; `.editorconfig` covers other editors.
 
-## Docker: don't rely on it yet
+## Deployment
 
-Where the dashboard will be hosted is undecided ([`docs/relay/integration.md` §5](docs/relay/integration.md#5-deployment)). The `Dockerfile` and `docker-compose.yml` are left over from the template, and nothing here builds or tests them. The image installs with `npm ci` on Node 24 (pinned by digest) and runs as the `node` user; `.env*` stays out of it, so compose passes the `NEXT_PUBLIC_*` values from `.env` as build arguments, and publishes port 3001 on 127.0.0.1 only. Run the dashboard with `npm run dev` as above until hosting is decided.
+The dashboard is live at **https://relay-front.vercel.app**, on Vercel ([ADR 0008](docs/adr/0008-host-on-vercel.md)). Vercel builds it from this repository: a push to `main` deploys to production, and every pull request gets a preview build.
+
+- **Vercel's settings.** One environment variable, `NEXT_PUBLIC_API_URL=https://relay-jobs.duckdns.org`, for Production and Preview: the build stops without it, and since it is built into the bundle, changing it takes a redeploy. Leave `NEXT_PUBLIC_TEST_JOB_TYPES` unset. Function region: Frankfurt (`fra1`), where the API runs.
+- **relay-api's server** (its `deploy/.env`, then restart the API): `CORS_ORIGINS=https://relay-front.vercel.app` and `BILLING_RETURN_URL=https://relay-front.vercel.app/settings/billing`. The prod S3 bucket's CORS rule must allow the same origin, or CSV uploads fail.
+- **Previews** have their own addresses, which the API doesn't allow: they build and show the pages, but nothing loads from the API. Test on the production address.
+- **Docker isn't used.** The `Dockerfile` and `docker-compose.yml` are left over from the template, and nothing here builds or tests them. The image installs with `npm ci` on Node 24 (pinned by digest) and runs as the `node` user; `.env*` stays out of it, so compose passes the `NEXT_PUBLIC_*` values from `.env` as build arguments, and publishes port 3001 on 127.0.0.1 only.
 
 ## Documentation
 

@@ -84,8 +84,9 @@ And in this repo's `.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3000`.
   [api.md](api.md) and the API's answers win.
 
 **Deployed**, the API answers at **`https://relay-jobs.duckdns.org`**, with its reference at
-`/docs` (`relay-api/README.md:183-184`). The dashboard's own origin, wherever it ends up, must be
-added to the API's `CORS_ORIGINS` and to the prod bucket's CORS rule:
+`/docs` (`relay-api/README.md:183-184`). The dashboard is live at
+**`https://relay-front.vercel.app`**, on Vercel; that origin is in the API's `CORS_ORIGINS` and must
+be in the prod bucket's CORS rule:
 [integration.md §5](integration.md#5-deployment).
 
 ---
@@ -176,7 +177,8 @@ Cleanup — any time, in their own commit:
 - [x] The `Dockerfile` copies `.env` into the image. Leave Docker alone until the dashboard's
       hosting is decided ([integration.md §5](integration.md#5-deployment)), but don't rely on it.
       _Since fixed: it builds in stages with `npm ci`, runs as `node`, takes `NEXT_PUBLIC_*` as
-      build args and keeps `.env*` out. Hosting is still undecided._
+      build args and keeps `.env*` out. The dashboard is hosted on Vercel, which doesn't use it
+      ([ADR 0008](../adr/0008-host-on-vercel.md))._
 
 ---
 

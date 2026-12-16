@@ -14,3 +14,4 @@ order; an ADR is never rewritten to say something else — a later one supersede
 | [0005](0005-browser-upload-via-xhr.md)            | The CSV goes from the browser straight to S3, with XMLHttpRequest for upload progress   | accepted | 2026-12-06 |
 | [0006](0006-playwright-for-e2e.md)                | Playwright replaces Cypress: e2e in Chromium, Firefox and WebKit, axe in Chromium       | accepted | 2026-12-09 |
 | [0007](0007-contract-checked-msw-answers.md)      | Every mocked Relay request and answer is checked against a committed OpenAPI snapshot   | accepted | 2026-12-09 |
+| [0008](0008-host-on-vercel.md)                    | The dashboard is hosted on Vercel, its functions in Frankfurt beside the API            | accepted | 2026-12-16 |

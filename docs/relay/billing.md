@@ -101,8 +101,8 @@ The API and the worker restart after `.env` changes. Test cards, any future date
 | `4000 0025 0000 3155` | Asks for a confirmation step, then pays |
 
 The deployed API (`https://relay-jobs.duckdns.org`) has billing on, in test mode, since
-2026-12-14. Its `BILLING_RETURN_URL` is its own `/docs` page until the dashboard is deployed; the
-user then points it at the dashboard's `/settings/billing` ([integration.md §5](integration.md#5-deployment)).
+2026-12-14. Since 2026-12-16 its `BILLING_RETURN_URL` is
+`https://relay-front.vercel.app/settings/billing` ([integration.md §5](integration.md#5-deployment)).
 
 ---
 

@@ -346,32 +346,33 @@ The API is **live at `https://relay-jobs.duckdns.org`**, with its reference at `
 with its worker, Postgres and Redis, behind **Caddy over HTTPS** with a Let's Encrypt certificate
 (`relay-api/docs/TECH_SPEC.md:2701, 2783, 2791`). Only Caddy is reachable; it passes HTTP and the
 socket's WebSocket through to the API (`relay-api/README.md:186-188`, `deploy/Caddyfile:5-11`).
-Paths, auth and answers are the same as locally. Where the dashboard itself will be hosted is
-**undecided**.
+Paths, auth and answers are the same as locally. The dashboard is hosted on **Vercel**, at
+`https://relay-front.vercel.app` ([ADR 0008](../adr/0008-host-on-vercel.md)).
 
 ### What changes
 
 | Setting                           | Locally                                           | Deployed                                                                                                                                                                           |
 | --------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The dashboard's origin            | `http://localhost:3001`                           | `https://<dashboard host>`: HTTPS is required (Web Locks and the `Secure` cookie need it)                                                                                          |
+| The dashboard's origin            | `http://localhost:3001`                           | `https://relay-front.vercel.app`: HTTPS is required (Web Locks and the `Secure` cookie need it)                                                                                    |
 | `NEXT_PUBLIC_API_URL` (this repo) | `http://localhost:3000`                           | `https://relay-jobs.duckdns.org` (no trailing slash). `NEXT_PUBLIC_` values are built into the bundle: set it before `next build`                                                  |
 | `CORS_ORIGINS` (the API's)        | `http://localhost:3001` in `../relay-api/.env`    | **The dashboard's exact origin** (scheme, host, port if any, no trailing slash) in the server's `deploy/.env`, comma-separated if several; the API restarts to read it (see below) |
 | The S3 bucket's CORS rule         | The dev bucket allows `http://localhost:3001`     | The **prod bucket is a different bucket** and needs its own rule with the dashboard's origin (same JSON as in the [README](README.md#run-both-locally))                            |
+| `BILLING_RETURN_URL` (the API's)  | `http://localhost:3001/settings/billing`          | `https://relay-front.vercel.app/settings/billing` in the server's `deploy/.env`; Stripe sends the browser back there                                                               |
 | The AI model                      | The fake, unless the API's `.env` turns Claude on | Claude (`LLM_PROVIDER=claude` in the server's `deploy/.env`, with its key and `AI_DAILY_BUDGET_USD`); each account's plan caps its AI products a month                             |
 
 - `CORS_ORIGINS` and the bucket rule are the API owner's to set, outside this repo. The deploy
   template leaves `CORS_ORIGINS` empty, which admits no browser
-  (`relay-api/deploy/.env.example:20-22`, passed on at `deploy/compose.yml:129`); the live value
-  isn't in the repo, so assume neither that it is empty nor that it names the dashboard. Ask for
-  both as soon as the dashboard's address is known, and test an upload from it: without the
-  bucket rule, everything but the upload works.
+  (`relay-api/deploy/.env.example:20-22`, passed on at `deploy/compose.yml:129`). The live value
+  names the dashboard: a preflight from `https://relay-front.vercel.app` was allowed on 2026-12-16.
+  The bucket rule is checked only by uploading a CSV from the live dashboard: without it,
+  everything but the upload works.
 - Don't work around CORS with a Next rewrite or proxy: the socket and the S3 upload can't go
   through it, and registration would then count every user against the Next server's address.
 - The session route handlers call the API server-to-server, with no `Origin`, so CORS doesn't
   touch them. But Caddy writes `X-Forwarded-For` itself and drops whatever a caller sends, so every
-  sign-in and refresh made through them counts against the dashboard server's one address: 10
-  sign-ins and 60 refreshes a minute for all users together. Fine for a demo; tell the user before
-  anything bigger.
+  sign-in and refresh made through them counts against Vercel's outgoing addresses, which every
+  user shares: 10 sign-ins and 60 refreshes a minute on each, for all users together. Accepted for
+  now ([ADR 0008](../adr/0008-host-on-vercel.md)); tell the user before anything bigger.
 - An HTTPS dashboard can't call an `http://` API (mixed content). The S3 links are HTTPS already.
 - The API runs one instance. If it ever runs two, socket.io clients will need
   `transports: ['websocket']`; this guide will say so when that happens.
