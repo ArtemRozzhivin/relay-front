@@ -55,7 +55,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **T0-13** · Optional (cleanup) · `relay/README.md` § Task 0. Add the `// plop:reducer` marker to `src/app/store/root-reducer.ts`. **Superseded:** the `redux-slice` generator and its marker were removed; Redux slices are written by hand (L11).
 - **T0-14** · Optional (cleanup; Must before writing MSW tests) · `relay/README.md` § Task 0. MSW handlers use the app's base URL (`${apiUrl}/jobs`) and return Relay's envelope.
 - **T0-15** · Optional (cleanup) · `relay/README.md` § Task 0. `.github/workflows/ci.yml` is commented out and on Node 20; the API uses Node 24.
-- **T0-16** · Must (constraint) · `relay/README.md` § Task 0. Leave the `Dockerfile` (which then copied `.env` into the image) alone until hosting is decided, and don't rely on it. **Since fixed:** it builds in stages with `npm ci`, runs as `node`, takes `NEXT_PUBLIC_*` as build args and no longer copies `.env`; hosting is still undecided (U3, U4).
+- **T0-16** · Must (constraint) · `relay/README.md` § Task 0. Leave the `Dockerfile` (which then copied `.env` into the image) alone until hosting is decided, and don't rely on it. **Since fixed:** it builds in stages with `npm ci`, runs as `node`, takes `NEXT_PUBLIC_*` as build args and no longer copies `.env`; the dashboard is hosted on Vercel, which doesn't use it (ADR 0008).
 - **T0-17** · Must · `relay/README.md` § Task 0. Until T0-05 is done, where the fsd skill, the plop templates or the code disagree with `docs/relay/` about the API, `docs/relay/` wins.
 
 ---
