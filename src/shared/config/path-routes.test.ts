@@ -17,6 +17,7 @@ describe('ROUTING_PATH', () => {
 		expect(ROUTING_PATH.PRODUCTS).toBe('/products');
 		expect(ROUTING_PATH.SETTINGS.API_KEYS).toBe('/settings/api-keys');
 		expect(ROUTING_PATH.SETTINGS.ROOT).toBe('/settings');
+		expect(ROUTING_PATH.SETTINGS.BILLING).toBe('/settings/billing');
 	});
 
 	it('WHEN an optional screen is looked up THEN it has its path too', () => {

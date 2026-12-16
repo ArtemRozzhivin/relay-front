@@ -22,6 +22,7 @@ export const PAGE_TITLES = {
 	SETTINGS: {
 		ROOT: 'Account',
 		API_KEYS: 'API keys',
+		BILLING: 'Billing',
 	},
 	PLAYGROUND: 'Playground',
 	ADMIN: {

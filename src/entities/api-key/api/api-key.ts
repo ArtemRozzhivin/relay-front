@@ -34,6 +34,8 @@ export type GetAdminApiKeysArgs = Omit<GetAdminApiKeysParams, 'cursor'>;
 
 const ADMIN_LIST_TAG = { type: 'ApiKey', id: 'ADMIN_LIST' } as const;
 const LIST_TAG = { type: 'ApiKey', id: LIST_TAG_ID } as const;
+// The plan's usage counts active keys.
+const BILLING_TAG = 'Billing' as const;
 
 // A revoke whose answer was lost may still have happened: its keys must not stay shown as active.
 const mayHaveRevoked = (
@@ -70,7 +72,7 @@ export const apiKeyApi = api.injectEndpoints({
 			// still have made a key, which the list must then show.
 			invalidatesTags: (result, error) =>
 				result !== undefined || (error !== undefined && isOutcomeUnknown(error))
-					? [LIST_TAG]
+					? [LIST_TAG, BILLING_TAG]
 					: [],
 		}),
 		revokeApiKey: build.mutation<ApiKey, RevokeApiKeyArgs>({
@@ -80,7 +82,7 @@ export const apiKeyApi = api.injectEndpoints({
 			}),
 			transformResponse: (response: RevokeApiKeyResponse) => response.data,
 			invalidatesTags: (result, _error, { id }) =>
-				result ? [{ type: 'ApiKey', id }] : [],
+				result ? [{ type: 'ApiKey', id }, BILLING_TAG] : [],
 		}),
 		getAdminApiKeys: build.infiniteQuery<
 			Page<AdminApiKey>,
@@ -116,7 +118,7 @@ export const apiKeyApi = api.injectEndpoints({
 			// The viewer's own keys are among every account's, so their list refetches too.
 			invalidatesTags: (result, error, { dryRun }) =>
 				!dryRun && mayHaveRevoked(result, error)
-					? [ADMIN_LIST_TAG, LIST_TAG]
+					? [ADMIN_LIST_TAG, LIST_TAG, BILLING_TAG]
 					: [],
 		}),
 		// plop:endpoint

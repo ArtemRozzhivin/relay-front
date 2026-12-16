@@ -1,7 +1,7 @@
 # Entities layer
 
-Relay's business objects: `job`, `pipeline`, `product`, `api-key`, `session`,
-`upload`. An entity owns its slice of the API (`api`: RTK Query
+Relay's business objects: `job`, `pipeline`, `product`, `api-key`, `billing`,
+`session`, `upload`. An entity owns its slice of the API (`api`: RTK Query
 `injectEndpoints`), its types and hooks (`model`; for `job`, `pipeline` and
 `product`, its reaction to socket events too) and its own UI (`ui`), such as the
 job status badge.

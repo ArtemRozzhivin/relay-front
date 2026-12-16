@@ -2,7 +2,13 @@ import { createApi } from '@reduxjs/toolkit/query/react';
 
 import { baseQuery } from './base-query';
 
-export const API_TAG_TYPES = ['Job', 'Pipeline', 'Product', 'ApiKey'] as const;
+export const API_TAG_TYPES = [
+	'Job',
+	'Pipeline',
+	'Product',
+	'ApiKey',
+	'Billing',
+] as const;
 
 export type ApiTagType = (typeof API_TAG_TYPES)[number];
 

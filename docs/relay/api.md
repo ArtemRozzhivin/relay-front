@@ -359,7 +359,7 @@ type SubmitJob = { maxAttempts?: number /* whole, 1–20, default 5 */ } & (
 );
 ```
 
-`payload` is required, even `{}` for `MOCK`. `pipeline.finalize` can't be submitted
+`payload` is required, even `{}` for `MOCK`. **`MOCK` and `CHARGE` are the API's test types** (since 2026-12-09): it takes them only with `TEST_JOB_TYPES=true`, which a local `.env` may set and the live API never does. There they're a `400` like any unknown type, missing from `/docs` and refused as a `?type=` filter. `pipeline.finalize` can't be submitted
 (`400`, `"type: Invalid discriminator value…"`). The stored `payload` has the defaults filled in.
 Skus are trimmed; repeating one in a batch is allowed and counted once.
 
@@ -409,8 +409,7 @@ POST /uploads"`) · `422 IDEMPOTENCY_KEY_REUSED` · `422 UPLOAD_NOT_FOUND` (`imp
 yours, or the file isn't in S3 — not uploaded yet, or removed by the bucket after 7 days) ·
 `429 TOO_MANY_UNFINISHED_JOBS`.
 
-**`MOCK` and `CHARGE` need `TEST_JOB_TYPES=true` on the API**, which is off by default (`relay-api`
-branch `feature/hide-test-job-types`, not merged yet). Off, they are refused like an unknown type,
+**`MOCK` and `CHARGE` need `TEST_JOB_TYPES=true` on the API**, which is off by default. Off, they are refused like an unknown type,
 `400 VALIDATION_FAILED` `"type: Invalid discriminator value…"`, and `/docs` leaves them out. The
 dashboard offers them only when built with `NEXT_PUBLIC_TEST_JOB_TYPES=true`; production builds
 leave it off.
@@ -657,7 +656,7 @@ type Product = {
 Query: `limit?`, `cursor?` — nothing else. Sorted by sku A→Z. Answers `Page<Product>`.
 
 There is no search, no filter, no sort choice, no total and no single-product route. A store holds
-at most 5 000 products.
+at most 500 products on Free and 5 000 on Pro.
 
 ---
 
@@ -675,21 +674,22 @@ type ApiKey = {
 	createdAt: string;
 	lastUsedAt: string | null; // updated at most once a minute
 	revokedAt: string | null;
+	disabledAt: string | null; // disabledAt: a downgrade switched it off; an upgrade turns it back on
 };
 ```
 
-| Route                       | Body                                                            | Success                                                                            | Errors                                                                                         |
-| --------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `POST /api-keys`            | `{ name: string /* 1–100 */; scopes: ApiKeyScope[] /* ≥ 1 */ }` | **201** `ApiKey & { key: string }` — `key` is the secret, **shown this once only** | `429 TOO_MANY_API_KEYS` (one unrevoked key per account) · `403 API_KEYS_DISABLED` · 10 an hour |
-| `GET /api-keys`             | —                                                               | **200** `ApiKey[]`, newest first, revoked ones included                            | —                                                                                              |
-| `POST /api-keys/:id/revoke` | —                                                               | **200** `ApiKey` (revoking twice is safe)                                          | `404 API_KEY_NOT_FOUND`                                                                        |
+| Route                       | Body                                                            | Success                                                                            | Errors                                                                                                                               |
+| --------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api-keys`            | `{ name: string /* 1–100 */; scopes: ApiKeyScope[] /* ≥ 1 */ }` | **201** `ApiKey & { key: string }` — `key` is the secret, **shown this once only** | `429 TOO_MANY_API_KEYS` (the plan's keys: 1 on Free, 5 on Pro; switched-off keys don't count) · `403 API_KEYS_DISABLED` · 10 an hour |
+| `GET /api-keys`             | —                                                               | **200** `ApiKey[]`, newest first, revoked ones included                            | —                                                                                                                                    |
+| `POST /api-keys/:id/revoke` | —                                                               | **200** `ApiKey` (revoking twice is safe)                                          | `404 API_KEY_NOT_FOUND`                                                                                                              |
 
 - `name` is trimmed, 1–100 characters; `scopes` may repeat a scope (it is kept once). The key is
   `relay_` and 43 more characters; `prefix` is its first 12.
 - A `read` key may make the `GET`s of jobs, pipelines and products; a `write` key the `POST`s of
   jobs, pipelines and uploads. Nothing else: not `/auth`, not `/api-keys`, not `/admin`
   (`403 API_KEY_NOT_ALLOWED`), and not the socket. A script sends it as
-  `Authorization: Bearer relay_…`. A revoked or unknown key is `401 UNAUTHORIZED`; a key used
+  `Authorization: Bearer relay_…`. A revoked or unknown key is `401 UNAUTHORIZED`, a switched-off one `403 API_KEY_DISABLED`; a key used
   for a method its scopes don't cover is `403 API_KEY_SCOPE_MISSING`.
 - While the operator has keys turned off (`API_KEYS_ENABLED=false`), `POST /api-keys` and every
   request made with a key answer `403 API_KEYS_DISABLED`; listing and revoking still work. The
@@ -732,7 +732,7 @@ These are optional for the dashboard; build them last, if at all.
 | `FORBIDDEN`                  | 403    | Not an admin, on `/admin/*`                                                                                                                                                                                                  |
 | `API_KEY_NOT_ALLOWED`        | 403    | A key where only a session may go                                                                                                                                                                                            |
 | `API_KEY_SCOPE_MISSING`      | 403    | A key without the scope the method needs                                                                                                                                                                                     |
-| `API_KEYS_DISABLED`          | 403    | The operator turned API keys off: `POST /api-keys`, or any request made with a key                                                                                                                                           |
+| `API_KEYS_DISABLED`          | 403    | The operator turned API keys off: `POST /api-keys`, or any request made with a key. **`API_KEY_DISABLED`** (403, no S): this one key was switched off by a downgrade                                                         |
 | `NOT_FOUND`                  | 404    | No such route                                                                                                                                                                                                                |
 | `JOB_NOT_FOUND`              | 404    | No such job on this account                                                                                                                                                                                                  |
 | `PIPELINE_NOT_FOUND`         | 404    | No such pipeline on this account                                                                                                                                                                                             |
@@ -750,7 +750,7 @@ These are optional for the dashboard; build them last, if at all.
 | `TOO_MANY_UNFINISHED_JOBS`   | 429    | Cap: too many queued or running jobs of that type                                                                                                                                                                            |
 | `TOO_MANY_RUNNING_PIPELINES` | 429    | Cap: a pipeline is already running                                                                                                                                                                                           |
 | `TOO_MANY_UPLOADS`           | 429    | Cap: 20 upload slips in 24 hours                                                                                                                                                                                             |
-| `TOO_MANY_API_KEYS`          | 429    | Cap: an unrevoked key exists                                                                                                                                                                                                 |
+| `TOO_MANY_API_KEYS`          | 429    | Cap: the plan's active keys are all in use (1 on Free, 5 on Pro)                                                                                                                                                             |
 | `INTERNAL_ERROR`             | 500    | Anything unexpected                                                                                                                                                                                                          |
 | `SERVICE_UNAVAILABLE`        | 503    | `GET /ready` while Postgres or Redis is down (§1 "The envelope"); the dashboard doesn't call it. This app's own session handlers answer it too when the API can't be reached ([integration.md §1](integration.md#1-session)) |
 
@@ -759,3 +759,87 @@ errors: they are data on the job, explained in [domain.md §2](domain.md#2-jobs)
 
 Suggested copy for each, and which ones need special handling, is in
 [domain.md §8](domain.md#8-what-to-tell-the-user).
+
+---
+
+## 10. Billing (plans: Free and Pro)
+
+Added after §1–§9, so the line numbers cited elsewhere stay put. Session only: an API key on these
+routes gets `403 API_KEY_NOT_ALLOWED`. Stripe runs in **test mode**: the card `4242 4242 4242 4242`,
+any future date and any CVC, always pays. The limits of each plan are in
+[domain.md](domain.md).
+
+```ts
+type Plan = 'FREE' | 'PRO';
+type Billing = {
+	plan: Plan;
+	billingEnabled: boolean; // false: the server has no Stripe, so hide Upgrade and Manage
+	subscription: {
+		status: string; // Stripe's: 'active', 'trialing', 'past_due', 'canceled', …
+		currentPeriodEnd: string | null; // when Pro renews, or ends if cancelAtPeriodEnd
+		cancelAtPeriodEnd: boolean; // cancelled in the Portal, still Pro until currentPeriodEnd
+	} | null; // null: never subscribed
+	limits: { aiProductsPerMonth: number; products: number; apiKeys: number };
+	usage: {
+		aiProducts: number; // products sent to the model this month (UTC)
+		aiResetsAt: string; // the 1st of next month, 00:00 UTC
+		products: number;
+		apiKeys: number; // active keys: neither revoked nor switched off
+	};
+};
+```
+
+| Route                    | Body | Success                                    | Errors                                                                              |
+| ------------------------ | ---- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `GET /billing`           | —    | **200** `Billing`                          | —                                                                                   |
+| `POST /billing/checkout` | —    | **200** `{ url: string }`: Stripe Checkout | `409 ALREADY_SUBSCRIBED` · `503 BILLING_DISABLED` · 20 an hour                      |
+| `POST /billing/portal`   | —    | **200** `{ url: string }`: Stripe's Portal | `409 NO_SUBSCRIPTION` (never opened checkout) · `503 BILLING_DISABLED` · 20 an hour |
+
+- **Upgrade:** `POST /billing/checkout`, then send the browser to `url` (a full navigation, not a
+  fetch). Stripe sends it back to the billing page with `?checkout=success` or
+  `?checkout=cancelled`.
+- **Coming back from a payment doesn't make the account Pro yet.** Only Stripe's webhook does,
+  usually within seconds. On `?checkout=success`, show "Checking your upgrade…" and refetch
+  `GET /billing` every 2 seconds until `plan` is `'PRO'`; after 30 seconds stop and say "Your
+  upgrade is taking longer than usual; refresh in a minute." Never set the plan from the URL.
+- **Manage or cancel:** `POST /billing/portal`, then the same navigation. Stripe sends the browser
+  back with `?portal=closed`; refetch `GET /billing` then. A cancellation keeps Pro until
+  `currentPeriodEnd` (`cancelAtPeriodEnd: true`): show "Pro until 14 January 2027".
+- `status: 'past_due'` is still Pro (Stripe is retrying the card): show a warning with a Manage
+  button, not a downgrade.
+- A downgrade switches surplus API keys off (`disabledAt`, §7) and refuses new products past the
+  Free limit; nothing is deleted.
+- Error codes, in addition to §9: `ALREADY_SUBSCRIBED` (409, the account is already on Pro),
+  `NO_SUBSCRIPTION` (409, the Portal for an account that never opened checkout), `BILLING_DISABLED`
+  (503, the server has no Stripe; `billingEnabled` says so before the click).
+- **Ask for the link on the click, then go straight to it.** A Portal link expires within minutes
+  (Stripe then shows "this page has expired"), a Checkout link within a day. Never make one when
+  the page loads, and never store one.
+- **"Pro until …" only while `plan` is `PRO`.** `cancelAtPeriodEnd` says the subscription ends
+  rather than renews, whichever way Stripe recorded it, and it can stay `true` on a subscription
+  that already ended or stopped paying (`canceled`, `unpaid`), when `plan` is `FREE`. Read `plan`
+  first: on Free, show Free and the Upgrade button, whatever the flag says.
+- **A sync on the same plan leaves the keys alone.** A key made on Free after revoking the one
+  that was on stays on when Stripe sends the plan again; only a change of plan switches keys on
+  or off. The ones switched off stay listed with `disabledAt`.
+- **`409 ALREADY_SUBSCRIBED` right after paying** means Stripe has the payment and the webhook has
+  not brought it in yet: say "Checking your upgrade…" and keep polling `GET /billing`,
+  rather than showing an error.
+- **`409 NO_SUBSCRIPTION` from the Portal on a Pro account** means Stripe no longer has the
+  account's customer (the sandbox's test data was deleted). The API has put the account on Free:
+  refetch `GET /billing`, and show the Upgrade button again.
+
+---
+
+## 11. Changed since this guide was written
+
+Added at the end, so the line numbers cited elsewhere stay put. Each entry overrides what the
+sections above say on the same point. On `dev` once the API's branch `feature/dashboard-gaps`
+merges; the user says when.
+
+- **2026-12-15 · `GET /auth/me`, and the user in the refresh answer.** `POST /auth/refresh` now
+  answers as login does, `Session` (`{ accessToken, refreshToken, user }`), not `Tokens`: §2's "Only
+  login returns the `user`" and integration.md §1's "without the user" no longer hold. A reload
+  learns who is signed in from the refresh it already makes. `GET /auth/me` answers `User`, read
+  from the database at that moment, so a role changed since login shows before the token carries
+  it. Session only: an API key gets `403 API_KEY_NOT_ALLOWED`; no token, `401`.

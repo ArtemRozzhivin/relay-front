@@ -20,6 +20,7 @@ const API_MD_CODES = [
 	'API_KEY_NOT_ALLOWED',
 	'API_KEY_SCOPE_MISSING',
 	'API_KEYS_DISABLED',
+	'API_KEY_DISABLED',
 	'NOT_FOUND',
 	'JOB_NOT_FOUND',
 	'PIPELINE_NOT_FOUND',
@@ -41,10 +42,16 @@ const API_MD_CODES = [
 	'INTERNAL_ERROR',
 ];
 
+const API_MD_BILLING_CODES = [
+	'ALREADY_SUBSCRIBED',
+	'NO_SUBSCRIPTION',
+	'BILLING_DISABLED',
+];
+
 describe('API_ERROR_CODES', () => {
-	it('WHEN compared with api.md §9 THEN it holds every code plus SERVICE_UNAVAILABLE, and nothing else', () => {
+	it('WHEN compared with api.md §9 and §10 THEN it holds every code plus SERVICE_UNAVAILABLE, and nothing else', () => {
 		expect(Object.values(API_ERROR_CODES).sort()).toStrictEqual(
-			[...API_MD_CODES, 'SERVICE_UNAVAILABLE'].sort(),
+			[...API_MD_CODES, ...API_MD_BILLING_CODES, 'SERVICE_UNAVAILABLE'].sort(),
 		);
 	});
 

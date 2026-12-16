@@ -2800,6 +2800,13 @@
 													"format": "date-time",
 													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
 												},
+												"disabledAt": {
+													"nullable": true,
+													"description": "When the account's plan switched the key off; an upgrade switches it back on",
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
 												"key": {
 													"type": "string",
 													"description": "The secret. In this response and nowhere else: keep it now"
@@ -2813,6 +2820,7 @@
 												"createdAt",
 												"lastUsedAt",
 												"revokedAt",
+												"disabledAt",
 												"key"
 											],
 											"additionalProperties": false
@@ -2888,6 +2896,13 @@
 														"type": "string",
 														"format": "date-time",
 														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"disabledAt": {
+														"nullable": true,
+														"description": "When the account's plan switched the key off; an upgrade switches it back on",
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
 													}
 												},
 												"required": [
@@ -2897,7 +2912,8 @@
 													"scopes",
 													"createdAt",
 													"lastUsedAt",
-													"revokedAt"
+													"revokedAt",
+													"disabledAt"
 												],
 												"additionalProperties": false
 											}
@@ -2984,6 +3000,13 @@
 													"type": "string",
 													"format": "date-time",
 													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+												},
+												"disabledAt": {
+													"nullable": true,
+													"description": "When the account's plan switched the key off; an upgrade switches it back on",
+													"type": "string",
+													"format": "date-time",
+													"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
 												}
 											},
 											"required": [
@@ -2993,7 +3016,8 @@
 												"scopes",
 												"createdAt",
 												"lastUsedAt",
-												"revokedAt"
+												"revokedAt",
+												"disabledAt"
 											],
 											"additionalProperties": false
 										},
@@ -3018,11 +3042,250 @@
 				"summary": "Revoke a key, from the next request on",
 				"tags": ["API keys"]
 			}
+		},
+		"/billing": {
+			"get": {
+				"operationId": "BillingController_overview",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "The plan as Relay last synced it",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"plan": { "type": "string", "enum": ["FREE", "PRO"] },
+												"billingEnabled": {
+													"type": "boolean",
+													"description": "Whether this server takes payments. Off, checkout and portal answer 503"
+												},
+												"subscription": {
+													"nullable": true,
+													"description": "As Stripe last showed it; null for an account never subscribed",
+													"type": "object",
+													"properties": {
+														"status": {
+															"type": "string",
+															"description": "Stripe's status: active, trialing, past_due, canceled, unpaid\u2026. Pro while active, trialing or past_due"
+														},
+														"currentPeriodEnd": {
+															"nullable": true,
+															"description": "The end of the period paid for",
+															"type": "string",
+															"format": "date-time",
+															"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+														},
+														"cancelAtPeriodEnd": {
+															"type": "boolean",
+															"description": "Ends rather than renews (Stripe's cancel_at_period_end or cancel_at). While the plan is Pro: Pro until currentPeriodEnd, then Free"
+														}
+													},
+													"required": [
+														"status",
+														"currentPeriodEnd",
+														"cancelAtPeriodEnd"
+													],
+													"additionalProperties": false
+												},
+												"limits": {
+													"type": "object",
+													"properties": {
+														"aiProductsPerMonth": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"products": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														},
+														"apiKeys": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991
+														}
+													},
+													"required": [
+														"aiProductsPerMonth",
+														"products",
+														"apiKeys"
+													],
+													"additionalProperties": false
+												},
+												"usage": {
+													"type": "object",
+													"properties": {
+														"aiProducts": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Products sent to the model this month"
+														},
+														"aiResetsAt": {
+															"type": "string",
+															"format": "date-time",
+															"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+															"description": "00:00 UTC on the 1st of next month"
+														},
+														"products": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Products in the store"
+														},
+														"apiKeys": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Keys neither revoked nor switched off"
+														}
+													},
+													"required": [
+														"aiProducts",
+														"aiResetsAt",
+														"products",
+														"apiKeys"
+													],
+													"additionalProperties": false
+												}
+											},
+											"required": [
+												"plan",
+												"billingEnabled",
+												"subscription",
+												"limits",
+												"usage"
+											],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "The account's plan, its limits and its usage",
+				"tags": ["Billing"]
+			}
+		},
+		"/billing/checkout": {
+			"post": {
+				"description": "The account becomes Pro when Stripe confirms the payment to Relay, not when the browser comes back: poll `GET /billing` for a few seconds after. 409 `ALREADY_SUBSCRIBED` on Pro, or when Stripe already holds a Pro payment Relay has not synced yet; 503 `BILLING_DISABLED` on a server without Stripe.",
+				"operationId": "BillingController_checkout",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Send the browser there",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"url": {
+													"type": "string",
+													"format": "uri",
+													"description": "A page of Stripe's to send the browser to"
+												}
+											},
+											"required": ["url"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "A link to Stripe's page to subscribe to Pro",
+				"tags": ["Billing"]
+			}
+		},
+		"/billing/portal": {
+			"post": {
+				"description": "409 `NO_SUBSCRIPTION` for an account that never opened checkout, or whose customer Stripe no longer has (the account is then on Free); 503 `BILLING_DISABLED` on a server without Stripe.",
+				"operationId": "BillingController_portal",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Send the browser there",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": { "type": "boolean", "enum": [true] },
+										"data": {
+											"type": "object",
+											"properties": {
+												"url": {
+													"type": "string",
+													"format": "uri",
+													"description": "A page of Stripe's to send the browser to"
+												}
+											},
+											"required": ["url"],
+											"additionalProperties": false
+										},
+										"requestId": { "type": "string" }
+									},
+									"required": ["success", "data", "requestId"],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }],
+				"summary": "A link to Stripe's page to cancel, change the card or read invoices",
+				"tags": ["Billing"]
+			}
 		}
 	},
 	"info": {
 		"title": "Relay API",
-		"description": "Relay runs a seller's catalog work in the background: CSV imports, product images, AI\ncategories and tags, and pipelines that chain them. A request is accepted at once and the work\nruns after it — poll `GET /jobs/{id}` or `GET /pipelines/{id}` for how it goes.\n\n## Signing in\n\nEvery route but registering, logging in and refreshing a session takes\n`Authorization: Bearer <token>`, with one of:\n\n- **A session**: the `accessToken` `POST /auth/login` returns. It lasts 15 minutes; renew it with\n  `POST /auth/refresh`. For a person.\n- **An API key**: `relay_…`, made with `POST /api-keys` while signed in. It lasts until revoked,\n  and its secret is shown once, when it is made. For a seller's own system. An account holds\n  one key at a time. A `read` key makes the `GET` requests of jobs, pipelines and products; a\n  `write` key the `POST`s of jobs, pipelines and uploads. A key is never accepted by `/auth`\n  or `/api-keys`.\n\n## Every request that starts work takes an `Idempotency-Key`\n\n`POST /jobs` and `POST /pipelines` require the header. Send the same key again — after a timeout,\nsay — and you get the job the first request made, with `replayed: true`, never a second one. The\nsame key with a different body is `422 IDEMPOTENCY_KEY_REUSED`. A key may not begin with\n`pipeline:`.\n\n## Answers\n\nA success is `{ success: true, data, requestId }`; a failure is\n`{ success: false, error: { code, message, details? }, requestId }`, `error.code` saying which.\n`details` comes with `400 VALIDATION_FAILED`, one message for each thing wrong. Quote the\n`requestId` — also in the `X-Request-Id` header — when asking about a request. Send an\n`X-Request-Id` of your own, up to 128 letters, digits and `_.:-`, and it is used instead.\n\nToo many requests is `429` with a `Retry-After` in seconds. Too much unfinished work is `429`\ntoo, without one: an account holds at most 3 imports, 50 image batches and 10 AI batches queued\nor running, and runs one pipeline at a time. A place frees when one of them finishes; a\npipeline's own batches take none. A store holds at most 5 000 products: an import reports a row\nfor a new one past that as invalid, with why, and imports the rest.\n\nLists are paged by cursor: pass the `nextCursor` a page returns as `?cursor=`, until it is\n`null`. Jobs come newest first, products by `sku`, and dead letters in the order they died,\noldest first.",
+		"description": "Relay runs a seller's catalog work in the background: CSV imports, product images, AI\ncategories and tags, and pipelines that chain them. A request is accepted at once and the work\nruns after it \u2014 poll `GET /jobs/{id}` or `GET /pipelines/{id}` for how it goes.\n\n## Signing in\n\nEvery route but registering, logging in and refreshing a session takes\n`Authorization: Bearer <token>`, with one of:\n\n- **A session**: the `accessToken` `POST /auth/login` returns. It lasts 15 minutes; renew it with\n  `POST /auth/refresh`. For a person.\n- **An API key**: `relay_\u2026`, made with `POST /api-keys` while signed in. It lasts until revoked,\n  and its secret is shown once, when it is made. For a seller's own system. An account holds\n  one key at a time. A `read` key makes the `GET` requests of jobs, pipelines and products; a\n  `write` key the `POST`s of jobs, pipelines and uploads. A key is never accepted by `/auth`\n  or `/api-keys`.\n\n## Every request that starts work takes an `Idempotency-Key`\n\n`POST /jobs` and `POST /pipelines` require the header. Send the same key again \u2014 after a timeout,\nsay \u2014 and you get the job the first request made, with `replayed: true`, never a second one. The\nsame key with a different body is `422 IDEMPOTENCY_KEY_REUSED`. A key may not begin with\n`pipeline:`.\n\n## Answers\n\nA success is `{ success: true, data, requestId }`; a failure is\n`{ success: false, error: { code, message, details? }, requestId }`, `error.code` saying which.\n`details` comes with `400 VALIDATION_FAILED`, one message for each thing wrong. Quote the\n`requestId` \u2014 also in the `X-Request-Id` header \u2014 when asking about a request. Send an\n`X-Request-Id` of your own, up to 128 letters, digits and `_.:-`, and it is used instead.\n\nToo many requests is `429` with a `Retry-After` in seconds. Too much unfinished work is `429`\ntoo, without one: an account holds at most 3 imports, 50 image batches and 10 AI batches queued\nor running, and runs one pipeline at a time. A place frees when one of them finishes; a\npipeline's own batches take none. A store holds at most 5 000 products: an import reports a row\nfor a new one past that as invalid, with why, and imports the rest.\n\nLists are paged by cursor: pass the `nextCursor` a page returns as `?cursor=`, until it is\n`null`. Jobs come newest first, products by `sku`, and dead letters in the order they died,\noldest first.",
 		"version": "1",
 		"contact": {}
 	},
@@ -3038,7 +3301,7 @@
 			},
 			"apiKey": {
 				"scheme": "bearer",
-				"bearerFormat": "relay_…",
+				"bearerFormat": "relay_\u2026",
 				"type": "http",
 				"description": "An API key, made with POST /api-keys"
 			}

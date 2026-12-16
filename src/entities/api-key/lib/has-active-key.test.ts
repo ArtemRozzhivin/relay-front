@@ -12,6 +12,7 @@ function key(overrides: Partial<ApiKey> = {}): ApiKey {
 		createdAt: '2026-12-01T10:00:00.000Z',
 		lastUsedAt: null,
 		revokedAt: null,
+		disabledAt: null,
 		...overrides,
 	};
 }

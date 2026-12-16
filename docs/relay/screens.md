@@ -133,9 +133,9 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 
 ## API keys · `/settings/api-keys` — buildable now
 
-- `GET /api-keys`: name, `prefix…`, scopes, created, last used, revoked.
+- `GET /api-keys`: name, `prefix…`, scopes, created, last used, revoked, switched off (`disabledAt`: "Off on your plan — upgrade to use it").
 - **New key** (name + scopes `read` / `write`): the secret in a dialog once, with Copy and "You won't
-  see this key again." Disabled while an unrevoked key exists.
+  see this key again." Disabled at the plan's limit of active keys.
 - **Revoke** with confirmation.
 - A short "Using your key" block: `Authorization: Bearer relay_…`, what `read` and `write` allow
   ([api.md §7](api.md#7-api-keys-for-the-sellers-own-scripts)), and a link to the API's `/docs`.
@@ -199,3 +199,17 @@ For the user to decide on; the screens above work around each one.
 | A pipeline cancel, and pipeline events on the socket                 | Stopping a whole run; a pipeline page that doesn't refetch on every job event                                 |
 | Which AI model answered, or whether API keys are on                  | Honest labels ("demo model"), and a disabled "New key" before the click                                       |
 | A per-address limit that sees the real client behind the Next server | Sign-in and refresh not shared by every user once deployed ([integration.md §5](integration.md#5-deployment)) |
+
+## Billing · `/settings/billing` — buildable now
+
+Added at the end, so the line numbers cited elsewhere stay put. The contract is in
+[api.md §10](api.md#10-billing-plans-free-and-pro).
+
+- `GET /billing`: the plan's name and, for Pro, "Renews on …" or "Pro until …" (`cancelAtPeriodEnd`).
+- Three meters from `usage` against `limits`: AI products this month ("resets on 1 January"),
+  products in the store, active API keys. At 80 % and over, a hint to upgrade.
+- **Upgrade to Pro — $19/month** on Free; **Manage billing** once `subscription` is not null. Both
+  hidden, with "Billing is off on this server", when `billingEnabled` is false.
+- After the redirect back (`?checkout=success`): poll as api.md §10 says, then a success toast; on
+  `?checkout=cancelled`: "No charge was made." Remove the query from the URL afterwards.
+- A "Test mode" badge with the 4242 card next to the Upgrade button: nobody pays real money.

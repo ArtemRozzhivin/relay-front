@@ -1,4 +1,5 @@
 import {
+	CreditCard,
 	FlaskConical,
 	History,
 	KeyRound,
@@ -53,6 +54,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
 		label: PAGE_TITLES.SETTINGS.API_KEYS,
 		href: ROUTING_PATH.SETTINGS.API_KEYS,
 		icon: KeyRound,
+	},
+	{
+		label: PAGE_TITLES.SETTINGS.BILLING,
+		href: ROUTING_PATH.SETTINGS.BILLING,
+		icon: CreditCard,
 	},
 	{
 		label: PAGE_TITLES.SETTINGS.ROOT,

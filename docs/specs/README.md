@@ -15,6 +15,7 @@ The Relay flows that need one are named in [`docs/relay/screens.md`](../relay/sc
 | [`dead-letter-redrive.md`](dead-letter-redrive.md) | Failed jobs sent back to work: counts per reason, retry one, and the Retry-all loop with its fixed window, its caps-full stop and Resume after a rate limit | SPEC-05          |
 | [`api-keys.md`](api-keys.md)                       | Creating the one API key and seeing its secret once, revoking it, one key per account; the admin bulk revoke (F9.3)                                         | SPEC-06, SPEC-08 |
 | [`realtime.md`](realtime.md)                       | One socket per tab, the connection badge, `job.updated` merged into the cache or turned into batched refetches; the tag contract and the rate budget        | SPEC-07          |
+| [`billing.md`](billing.md)                         | The plan, its limits and usage; upgrading through Stripe Checkout, coming back while the webhook catches up, managing in Stripe's Portal                    | —                |
 
 _Add a row whenever a spec is added, renamed, or removed._
 
