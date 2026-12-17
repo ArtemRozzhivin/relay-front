@@ -169,7 +169,7 @@ focus moves to the nearest control before it instead of being lost.
   account's recent failures, up to 500 of each kind since the pipeline started. If many other jobs
   failed in that time, some of this pipeline's failed batches may not be found; the page says how
   many it found and points to Failed jobs, where every failed job can be retried.
-- The AI cost is added up from the account's most recent 300 AI batches. If more than that ran
+- The AI cost is added up from the account's most recent 400 AI batches. If that many ran
   after this pipeline started (later imports, scripts), the AI cost is left out rather than shown
   too low. It is Relay's estimate, and it doesn't say which AI model answered.
 - There is no progress per product, only per batch, and no way to stop a running pipeline: Relay
@@ -210,7 +210,7 @@ focus moves to the nearest control before it instead of being lost.
   `GET /jobs/:id` (patched by job events). Failed batches and the summary step: `useDeadLetters`
   with `type`, `deadLetteredFrom` (the pipeline's `createdAt`) and `limit: 100` →
   `GET /jobs/dead-letters`, up to 5 pages per type, only for a type whose `DEAD_LETTERED` count is
-  above 0. AI cost: `useJobs` with `type: 'ai.enrich'` and `limit: 100` → `GET /jobs`, up to 3
+  above 0. AI cost: `useJobs` with `type: 'ai.enrich'` and `limit: 100` → `GET /jobs`, up to 4
   pages, only once final and when the counts hold `ai.enrich`. The dead-letter scans provide
   `{Job,'DEAD_LETTERS'}`, the AI cost list `{Job,'LIST'}`; `retryJob` invalidates both and
   `{Pipeline,id}`. The banner (`ui/ai-allowance-banner.tsx`) reads `useGetBilling()` →

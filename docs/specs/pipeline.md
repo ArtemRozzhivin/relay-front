@@ -326,7 +326,7 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
   its pipeline started, so the window starts at the pipeline's `createdAt` (the API's own instant,
   `Z` included). Rows whose `pipelineId` matches are kept.
 - **Stops** at the first of: the stage's `DEAD_LETTERED` count found; the last page
-  (`nextCursor: null`); 5 pages (500 rows of that type: a pipeline has at most 250 AI or 100
+  (`nextCursor: null`); 5 pages (500 rows of that type: a pipeline has at most 300 AI or 100
   image batches, which leaves room for other failures). A failed request stops it too; its
   **Retry** reloads the loaded pages and the scan goes on.
 - **Shown** under "Failed batches", with "Found by scanning recent failures.": one table per type
@@ -369,10 +369,11 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
 - **What:** `GET /jobs?type=ai.enrich&limit=100` (newest first), then each `cursor`, summing
   `modelUsage.estimatedCostUsd` over the rows whose `pipelineId` matches.
 - **Complete** only when a loaded page holds a job created before the pipeline (its batches were
-  all created after it, so all are loaded) or the last page is loaded. At most 3 pages (300 rows;
-  a pipeline has at most 250 AI batches).
+  all created after it, so all are loaded) or the last page is loaded. At most 4 pages (400 rows):
+  a pipeline has at most 300 AI batches (photos first: each image batch of 50 products hands on
+  20 + 20 + 10, so 5 000 products make 100 × 3), and the older job can then sit on the fourth page.
 - **Shown** in the summary's AI enrichment card as "AI cost (estimate)", to four decimals
-  (`$0.0024`), with no model name (M10); hidden when the sum is 0. Incomplete after 3 pages: **no
+  (`$0.0024`), with no model name (M10); hidden when the sum is 0. Incomplete after 4 pages: **no
   figure** (a partial sum would be a made-up number) and "The AI cost isn't shown: more AI batches
   have run since this pipeline started than the page can add up."; a failed request: "The AI cost
   isn't shown: it couldn't be loaded."
@@ -384,10 +385,10 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
   scripts) can hide some of its batches; the note then sends the user to Failed jobs.
 - The counts and the lists are read at different moments, so for about a second a table can hold
   one batch more or fewer than its stage counts.
-- More than 300 AI jobs created since the pipeline started (later pipelines, scripts) leave the AI
+- 400 or more AI jobs created since the pipeline started (later pipelines, scripts) leave the AI
   cost out. It is the API's own estimate; a retried batch keeps its usage.
 - Each page is one GET on that route's 300-a-minute counter. Opening a pipeline costs at most 5
-  per batch type with dead letters, 5 for a failed summary step and 3 for the cost; while it is on
+  per batch type with dead letters, 5 for a failed summary step and 4 for the cost; while it is on
   screen, each `{Job,'DEAD_LETTERS'}` invalidation refetches the scans' loaded pages and each
   `{Job,'LIST'}` one the cost's, each in a window that grows with its own pages loaded
   ([`realtime.md` → `windowFor`](realtime.md)).
