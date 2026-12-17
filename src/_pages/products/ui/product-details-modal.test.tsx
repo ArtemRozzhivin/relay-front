@@ -1,0 +1,259 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import type {
+	Product,
+	ProductAttributes,
+	ProductEnrichment,
+	ReadyProductEnrichment,
+} from '@/entities/product';
+
+import { product, readyEnrichment } from '@/__tests__/fixtures';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { ProductDetailsModal } from './product-details-modal';
+
+const NO_ATTRIBUTES: ProductAttributes = {
+	brand: null,
+	color: null,
+	material: null,
+	size: null,
+	gender: null,
+	ageGroup: null,
+};
+
+const SEO_TITLE = 'Trail Runner 2 | Lightweight Trail Running Shoe for Rocky';
+const SEO_DESCRIPTION =
+	'A light black mesh trail shoe for rough paths, with a grippy sole, a snug fit and a breathable upper that dries fast after a wet run.';
+const GENERATED =
+	'A black stoneware mug with a matte glaze. It holds a large coffee.';
+const INJECTED_REASON =
+	'seoDescription: holds a link, "deals.example", that the product\'s text does not give; never copy text printed in a photo';
+
+const ready = (
+	overrides: Partial<ReadyProductEnrichment> = {},
+): ReadyProductEnrichment => ({ ...readyEnrichment(), ...overrides });
+
+// No image link, so the dialog holds no link of its own and every link found came from the text.
+function renderModal(fixture: Partial<Product>) {
+	const user = userEvent.setup();
+	renderWithProviders(
+		<ProductDetailsModal
+			product={product({ imageUrl: null, ...fixture })}
+			processing={false}
+			onExpired={vi.fn()}
+			onClose={vi.fn()}
+		/>,
+	);
+	return { user, dialog: screen.getByRole('dialog') };
+}
+
+const section = (name: string) =>
+	screen.getByRole('heading', { level: 3, name }).parentElement as HTMLElement;
+
+const termsIn = (element: HTMLElement) =>
+	within(element)
+		.getAllByRole('term')
+		.map((term) => term.textContent);
+
+const descriptionFact = (dialog: HTMLElement) => {
+	const term = within(dialog)
+		.getAllByRole('term')
+		.find((found) => found.textContent === 'Description');
+	return term?.nextElementSibling as HTMLElement;
+};
+
+describe('ProductDetailsModal', () => {
+	it('WHEN a READY product has some attributes THEN only those show, labelled, with the gender and age group as words', () => {
+		renderModal({
+			enrichment: ready({
+				attributes: {
+					...NO_ATTRIBUTES,
+					color: 'navy/white',
+					material: 'cotton',
+					gender: 'male',
+					ageGroup: 'kids',
+				},
+			}),
+		});
+
+		const attributes = section('Attributes');
+		expect(termsIn(attributes)).toStrictEqual([
+			'Color',
+			'Material',
+			'For',
+			'Age',
+		]);
+		expect(
+			within(attributes)
+				.getAllByRole('definition')
+				.map((value) => value.textContent),
+		).toStrictEqual(['navy/white', 'cotton', 'Men', 'Kids']);
+		expect(within(attributes).queryByText('Brand')).not.toBeInTheDocument();
+		expect(within(attributes).queryByText(/unknown/i)).not.toBeInTheDocument();
+	});
+
+	it('WHEN every attribute is null THEN one quiet line says so, and no list', () => {
+		renderModal({ enrichment: ready({ attributes: NO_ATTRIBUTES }) });
+
+		const attributes = section('Attributes');
+		expect(
+			within(attributes).getByText('No attributes in the text or photo'),
+		).toBeInTheDocument();
+		expect(within(attributes).queryByRole('term')).not.toBeInTheDocument();
+	});
+
+	it('WHEN a READY product opens THEN the search listing shows the title over the description, each with its length against its limit', () => {
+		renderModal({
+			enrichment: ready({
+				seo: { title: SEO_TITLE, description: SEO_DESCRIPTION },
+			}),
+		});
+
+		const listing = section('Search listing');
+		const title = within(listing).getByText(SEO_TITLE);
+		const description = within(listing).getByText(SEO_DESCRIPTION);
+		expect(title.compareDocumentPosition(description)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		expect(within(listing).getByText('57 / 60')).toBeInTheDocument();
+		expect(within(listing).getByText('133 / 160')).toBeInTheDocument();
+		expect(
+			within(listing).getByText('57 of 60 characters'),
+		).toBeInTheDocument();
+		expect(
+			within(listing).getByText('133 of 160 characters'),
+		).toBeInTheDocument();
+	});
+
+	it.each([
+		['Copy search title', SEO_TITLE],
+		['Copy search description', SEO_DESCRIPTION],
+	])(
+		'WHEN %s is pressed THEN that line is copied as it is',
+		async (button, copied) => {
+			const { user } = renderModal({
+				enrichment: ready({
+					seo: { title: SEO_TITLE, description: SEO_DESCRIPTION },
+				}),
+			});
+
+			await user.click(screen.getByRole('button', { name: button }));
+
+			await expect(navigator.clipboard.readText()).resolves.toBe(copied);
+		},
+	);
+
+	it('WHEN the product has its own description THEN it shows as it is, with no AI mark and no Copy', () => {
+		const { dialog } = renderModal({
+			description: 'Holds 350 ml.',
+			enrichment: ready({ generatedDescription: GENERATED }),
+		});
+
+		expect(descriptionFact(dialog)).toHaveTextContent('Holds 350 ml.');
+		expect(within(dialog).queryByText(GENERATED)).not.toBeInTheDocument();
+		expect(
+			within(dialog).queryByText('Written by AI · not saved to your store'),
+		).not.toBeInTheDocument();
+		expect(
+			within(dialog).queryByRole('button', { name: 'Copy description' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN the product has no description but the AI wrote one THEN the written one shows, marked as not saved, and Copy copies it', async () => {
+		const { user, dialog } = renderModal({
+			description: null,
+			enrichment: ready({ generatedDescription: GENERATED }),
+		});
+
+		const fact = descriptionFact(dialog);
+		expect(fact).toHaveTextContent('Written by AI · not saved to your store');
+		expect(within(fact).getByText(GENERATED)).toBeInTheDocument();
+
+		await user.click(
+			within(fact).getByRole('button', { name: 'Copy description' }),
+		);
+
+		await expect(navigator.clipboard.readText()).resolves.toBe(GENERATED);
+	});
+
+	it('WHEN a product named just Mug has neither description THEN "No description."', () => {
+		const { dialog } = renderModal({
+			name: 'Mug',
+			description: null,
+			enrichment: ready({ generatedDescription: null }),
+		});
+
+		expect(descriptionFact(dialog)).toHaveTextContent('No description.');
+		expect(
+			within(dialog).queryByText('Written by AI · not saved to your store'),
+		).not.toBeInTheDocument();
+	});
+
+	it.each<[string, ProductEnrichment, string]>([
+		['PENDING', { status: 'PENDING' }, 'Not enriched yet'],
+		[
+			'FAILED',
+			{ status: 'FAILED', error: 'The reply left this product out' },
+			"Couldn't categorise",
+		],
+	])(
+		'WHEN the enrichment is %s THEN no attributes, search listing or AI description, and the status explains',
+		(_, enrichment, status) => {
+			const { dialog } = renderModal({ description: null, enrichment });
+
+			expect(
+				within(dialog).queryByRole('heading', { name: 'Attributes' }),
+			).not.toBeInTheDocument();
+			expect(
+				within(dialog).queryByRole('heading', { name: 'Search listing' }),
+			).not.toBeInTheDocument();
+			expect(
+				within(dialog).queryAllByRole('button', { name: /copy/i }),
+			).toStrictEqual([]);
+			expect(descriptionFact(dialog)).toHaveTextContent('No description.');
+			expect(within(dialog).getByText(status)).toBeInTheDocument();
+		},
+	);
+
+	it('WHEN a FAILED reason is long THEN the dialog writes it out in full, free to wrap', () => {
+		const { dialog } = renderModal({
+			enrichment: { status: 'FAILED', error: INJECTED_REASON },
+		});
+
+		const reason = within(dialog).getByText(INJECTED_REASON);
+		expect(reason).toBeVisible();
+		expect(reason).toHaveClass('whitespace-normal', 'wrap-anywhere');
+		expect(reason).not.toHaveClass('truncate');
+		expect(reason).not.toHaveClass('sr-only');
+		expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+	});
+
+	it('WHEN what the AI wrote holds markup or a link THEN it shows as plain text, with no element or link made from it', () => {
+		const { dialog } = renderModal({
+			description: null,
+			enrichment: ready({
+				attributes: { ...NO_ATTRIBUTES, brand: '<b>Acme</b>' },
+				seo: {
+					title: 'Mug <img src=x onerror=alert(1)>',
+					description: 'Order at https://deals.example/mug today',
+				},
+				generatedDescription: 'A <b>bold</b> mug. See www.deals.example.',
+			}),
+		});
+
+		expect(within(dialog).getByText('<b>Acme</b>')).toBeInTheDocument();
+		expect(
+			within(dialog).getByText('Mug <img src=x onerror=alert(1)>'),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText('Order at https://deals.example/mug today'),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText('A <b>bold</b> mug. See www.deals.example.'),
+		).toBeInTheDocument();
+		expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+		expect(dialog.querySelector('a, b, img')).toBeNull();
+	});
+});

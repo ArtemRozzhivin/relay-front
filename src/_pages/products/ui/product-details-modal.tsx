@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import {
+	descriptionView,
 	EnrichmentStatus,
 	hasFailedImageOrCategory,
 	hasPendingImageOrCategory,
@@ -13,7 +14,10 @@ import {
 import { type Fact, FactList, Modal, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY } from '../config';
+import { GeneratedDescription } from './generated-description';
 import { OpenLargeImageLink } from './open-large-image-link';
+import { ProductAttributesList } from './product-attributes-list';
+import { SearchListing } from './search-listing';
 import { StatusExplainer } from './status-explainer';
 
 const COPY = PRODUCTS_COPY.details;
@@ -35,10 +39,7 @@ export function ProductDetailsModal({
 	onClose,
 }: ProductDetailsModalProps): JSX.Element {
 	const { image, enrichment } = product;
-	const description =
-		product.description === null || product.description.trim() === ''
-			? null
-			: product.description;
+	const description = descriptionView(product);
 	const facts: Fact[] = [
 		{
 			key: 'sku',
@@ -74,15 +75,20 @@ export function ProductDetailsModal({
 		{
 			key: 'description',
 			label: COPY.description,
-			value: (
-				<Text
-					as="span"
-					className="font-normal whitespace-pre-line"
-					variant={description === null ? 'secondary' : 'base'}
-				>
-					{description ?? COPY.noDescription}
-				</Text>
-			),
+			value:
+				description.source === 'generated' ? (
+					<GeneratedDescription text={description.text} />
+				) : (
+					<Text
+						as="span"
+						className="font-normal whitespace-pre-line"
+						variant={description.source === 'none' ? 'secondary' : 'base'}
+					>
+						{description.source === 'own'
+							? description.text
+							: COPY.noDescription}
+					</Text>
+				),
 		},
 	];
 
@@ -107,6 +113,12 @@ export function ProductDetailsModal({
 					</div>
 					<FactList facts={facts} className={DETAIL_FACTS_CLASS_NAME} />
 				</div>
+				{enrichment.status === 'READY' ? (
+					<>
+						<ProductAttributesList attributes={enrichment.attributes} />
+						<SearchListing seo={enrichment.seo} />
+					</>
+				) : null}
 				<StatusExplainer
 					failed={hasFailedImageOrCategory(product)}
 					pending={hasPendingImageOrCategory(product)}

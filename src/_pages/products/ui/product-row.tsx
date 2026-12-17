@@ -1,6 +1,8 @@
 import { type JSX, memo, type MouseEvent } from 'react';
+import { Sparkles } from 'lucide-react';
 
 import {
+	descriptionView,
 	EnrichmentStatus,
 	ImageStatus,
 	PriceLabel,
@@ -9,6 +11,8 @@ import {
 } from '@/entities/product';
 
 import { rowActivation, TableCell, TableRow, Text } from '@/shared/ui';
+
+import { PRODUCTS_COPY } from '../config';
 
 type ProductRowProps = {
 	product: Product;
@@ -40,14 +44,27 @@ export const ProductRow = memo(function ProductRow({
 				</Text>
 			</TableCell>
 			<TableCell>
-				<button
-					type="button"
-					aria-haspopup="dialog"
-					onClick={() => onOpen(product.id)}
-					className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline"
-				>
-					{product.name}
-				</button>
+				<div className="flex flex-col items-start gap-1">
+					<button
+						type="button"
+						aria-haspopup="dialog"
+						onClick={() => onOpen(product.id)}
+						className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline"
+					>
+						{product.name}
+					</button>
+					{descriptionView(product).source === 'generated' ? (
+						<Text
+							as="span"
+							size="xs"
+							variant="secondary"
+							className="inline-flex items-center gap-1"
+						>
+							<Sparkles aria-hidden="true" className="size-3" />
+							{PRODUCTS_COPY.aiDescriptionMarker}
+						</Text>
+					) : null}
+				</div>
 			</TableCell>
 			<TableCell>
 				<PriceLabel

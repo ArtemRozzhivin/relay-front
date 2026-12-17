@@ -46,6 +46,9 @@ export const PRODUCTS_COPY = {
 		'A failed image or category is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
 	pendingExplainer:
 		'“Not processed” and “Not enriched yet” can also mean out of date: when an import changes a product’s name, description or image link, the product waits for the next import to process it again.',
+	pendingPhotoExplainer:
+		'The AI reads a product’s photo as well as its text, so an import enriches a product with an image only once its image is made, and a product whose photo is made or replaced reads “Not enriched yet” until it is enriched again.',
+	aiDescriptionMarker: 'AI description',
 	details: {
 		sku: 'SKU',
 		price: 'Price',
@@ -53,7 +56,30 @@ export const PRODUCTS_COPY = {
 		image: 'Image',
 		description: 'Description',
 		noDescription: 'No description.',
+		generatedDescription: 'Written by AI · not saved to your store',
+		copyDescription: 'Copy description',
+		attributes: 'Attributes',
+		noAttributes: 'No attributes in the text or photo',
+		attributeLabels: {
+			brand: 'Brand',
+			color: 'Color',
+			material: 'Material',
+			size: 'Size',
+			gender: 'For',
+			ageGroup: 'Age',
+		},
+		searchListing: 'Search listing',
+		copySearchTitle: 'Copy search title',
+		copySearchDescription: 'Copy search description',
 		openLarge: 'Open the large image',
 		newTab: ' (opens in a new tab)',
 	},
 } as const;
+
+export const searchListingLength = (length: number, max: number): string =>
+	`${length} / ${max}`;
+
+export const searchListingLengthSpoken = (
+	length: number,
+	max: number,
+): string => `${length} of ${max} characters`;

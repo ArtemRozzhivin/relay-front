@@ -281,11 +281,28 @@ Import ──► AI enrichment ──┐
 - **Enrichment:** `PENDING` → "Not enriched yet"; `READY` → the category as a badge and the tags as
   chips (there may be none); `FAILED` → "Couldn't categorise" with `error` (e.g.
   `category: "gadgets" is not one of the categories`, `The reply left this product out`,
-  `The model declined to answer (…)`).
+  `The model declined to answer (…)`, or a long one such as
+  `seoDescription: holds a link, "deals.example", that the product's text does not give; never copy text printed in a photo`):
+  written out and wrapping in a detail view, behind the badge in a list.
+- **A READY enrichment's other fields** (since 2026-12-17, [enrichment.md](enrichment.md)) show in
+  the product's detail view only, never as list columns:
+  - `attributes`: only the non-`null` ones, labelled Brand, Color, Material, Size, For (gender) and
+    Age (age group). `null` is normal and is left out, never "Unknown"; all six `null` → "No
+    attributes in the text or photo".
+  - `seo`: a search-result preview, title over description, each with its length against its
+    limit (60 and 160) and a Copy button.
+  - `generatedDescription`: only where the product's own `description` is empty, marked "Written by
+    AI · not saved to your store", with Copy. Never in place of the seller's description; `null`
+    (as for a product named just `Mug`) → "No description". In a list, a product with one gets a
+    small "AI description" marker.
+  - All of it is plain text from a model that read the seller's photo: render it as text, never as
+    HTML, and don't turn links into anchors. Nothing can be edited or saved back: offer Copy.
 - A `FAILED` image or enrichment is tried again by the next pipeline (or batch) that names the
   product; nothing retries it on its own.
 - `PENDING` also means "out of date": a re-import that changed a product's name, description or
-  image link sends it back to `PENDING` until the next pipeline handles it.
+  image link sends it back to `PENDING` until the next pipeline handles it. The model reads the
+  product's photo too, so a product whose image is made or replaced reads `PENDING` until it is
+  enriched again, and a pipeline enriches a product with an image only after its image batch.
 - **Categories** (fixed, 12): `apparel`, `footwear`, `accessories`, `beauty`, `home`, `kitchen`,
   `electronics`, `toys`, `sports`, `books`, `food`, `other`. Give them display labels in one
   config map.

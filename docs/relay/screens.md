@@ -126,6 +126,10 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 
 - `GET /products`, by sku, "Load more". Thumbnail, sku, name, price, category badge and tags, image
   and enrichment status with the failure reason ([domain.md §5](domain.md#5-products)).
+- A product's dialog: its facts and, for a READY enrichment, its attributes, then its search
+  listing and the AI's description (where it has none) with Copy buttons; the list marks a product
+  with an AI description ([enrichment.md](enrichment.md) E2–E4,
+  [domain.md §5](domain.md#5-products)).
 - Empty state: "No products yet — import your first CSV" → `/imports/new`.
 - Live: refetch (batched) when an import, image or AI job succeeds.
 - Gap: no search, filter, sort or total. Filtering only the rows already loaded is acceptable if it
