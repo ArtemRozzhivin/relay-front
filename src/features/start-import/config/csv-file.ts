@@ -23,3 +23,8 @@ export const PREVIEW_ROWS = 10;
 export const MAX_PREVIEW_CELLS = 256;
 
 export const PREVIEW_COLUMNS = 24;
+
+// Lowercase: the API matches header names in any case.
+export const IMAGE_URL_COLUMN = 'imageurl';
+
+export const MAX_IMAGE_URL_LENGTH = 2000;

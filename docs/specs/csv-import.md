@@ -85,14 +85,22 @@ ignored.
   `invalid` count and its error report, not a refused file. The row estimate below only feeds a
   hint; it refuses nothing.
 
-**Preview** (IMPORT-03): the same read gives the header and the first 10 data rows
-(`PREVIEW_ROWS`), parsed with standard CSV quoting: a comma or a line break inside quotes stays in
-the cell, `""` inside quotes is one `"`, rows may end in LF, CRLF or a lone CR, unquoted cells are
-trimmed, blank lines are skipped. A row cut by the 64 KiB boundary is left out. The file is never
-read past 64 KiB in the browser. Cells are shown as text, never as HTML, and only up to the
-header's last column (the API ignores cells past it). The file's name is shown above the preview,
-as text.
+**Preview** (IMPORT-03): the same read gives the header and the first 10 data rows (`PREVIEW_ROWS`),
+parsed with standard CSV quoting: a comma or a line break inside quotes stays in the cell, `""`
+inside quotes is one `"`, rows may end in LF, CRLF or a lone CR, unquoted cells are trimmed, blank
+lines are skipped. A row cut by the 64 KiB boundary is left out. The file is never read past 64 KiB
+in the browser. Cells are shown as text, never as HTML (image links aside, below), and only up to
+the header's last column (the API ignores cells past it). The file's name is shown above the
+preview, as text.
 
+- **Image links show as pictures.** In a column whose header is `imageUrl` in any case, as the
+  API matches it, a cell that parses as an http or https URL of up to 2 000 characters (the API's
+  limit) shows as a 48 px picture linking to it in a new tab (`rel="noreferrer"`); every other
+  value stays text, so a `javascript:` or `data:` link is never a link or a picture. The picture
+  loads with `referrerPolicy="no-referrer"`, so the link's site doesn't learn the page's address.
+  One that fails to load shows a broken-image mark and the link's text. A picture that shows proves
+  nothing about the import: the API's image worker follows no redirect and takes only an image
+  answer.
 - **Wide files stay cheap.** 64 KiB of commas is a header of 65 000 empty columns, which the check
   accepts when the four required names come first. The parser keeps the first 256 cells of a
   record (`MAX_PREVIEW_CELLS`) and only counts the rest (`header.columns`), so a required column

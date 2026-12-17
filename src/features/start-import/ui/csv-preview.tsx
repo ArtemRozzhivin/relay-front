@@ -18,7 +18,8 @@ import {
 	previewCaption,
 	START_IMPORT_COPY,
 } from '../config';
-import type { CheckedCsv } from '../lib';
+import { type CheckedCsv, isImageUrlColumn, previewImageUrl } from '../lib';
+import { CsvImageCell } from './csv-image-cell';
 
 // Wrapped, not cut: a tooltip is out of reach of the keyboard and touch, and the table scrolls anyway.
 const WRAPPED_CELL = 'max-w-60 whitespace-normal wrap-break-word';
@@ -36,6 +37,7 @@ export const CsvPreview = memo(function CsvPreview({
 	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
 	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
+	const isImageColumn = columns.map(isImageUrlColumn);
 
 	return (
 		// Not a landmark itself: the table's scroll region is the one named Preview.
@@ -63,11 +65,22 @@ export const CsvPreview = memo(function CsvPreview({
 					{rows.map((row, index) => (
 						<TableRow key={index}>
 							{/* The API ignores cells past the header's last column, so the preview does too. */}
-							{columns.map((_, column) => (
-								<TableCell key={column} className={WRAPPED_CELL}>
-									{row[column] ?? ''}
-								</TableCell>
-							))}
+							{columns.map((_, column) => {
+								const cell = row[column] ?? '';
+								const imageUrl = isImageColumn[column]
+									? previewImageUrl(cell)
+									: null;
+
+								return (
+									<TableCell key={column} className={WRAPPED_CELL}>
+										{imageUrl === null ? (
+											cell
+										) : (
+											<CsvImageCell url={imageUrl} text={cell} />
+										)}
+									</TableCell>
+								);
+							})}
 						</TableRow>
 					))}
 				</TableBody>

@@ -41,12 +41,15 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 - **Steps:** drop one file on the drop zone, or click it (or reach it with Tab and press Enter or
   Space) and pick a file.
 - **Result:** "Checking the file…", then either the preview with "File checked: {file}. Choose
-  Import and enrich or Import only." under the buttons, or a message under the drop zone saying
-  why the file was refused (below). The preview shows the file's name, the header row and up to
-  the first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. Screen readers
-  also hear the drop zone described as "Chosen file: {file}.", and the table's caption: "The
-  header and the first {n} rows of the file." ("…the first row…" for one row, "The header row of
-  the file." for none). Nothing is sent to Relay for a refused file, so it doesn't use an upload.
+  Import and enrich or Import only." under the buttons, or a message under the drop zone saying why
+  the file was refused (below). The preview shows the file's name, the header row and up to the
+  first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. An http or https
+  link in the imageUrl column (its header in any case) shows as the picture instead, 48 px square,
+  opening the link in a new tab; a picture that doesn't load shows a broken-image mark and the
+  link's text. Screen readers hear each picture as its link followed by "(opens in a new tab)". They
+  also hear the drop zone described as "Chosen file: {file}.", and the table's caption: "The header
+  and the first {n} rows of the file." ("…the first row…" for one row, "The header row of the file."
+  for none). Nothing is sent to Relay for a refused file, so it doesn't use an upload.
 - **Next:** start the import, or choose another file.
 - **Blocked when:** an import is being started (the drop zone is off until it ends).
 
@@ -215,6 +218,10 @@ Importing again, word for word:
   at most 10 rows and can't say whether they are valid. Bad rows show only once the import has
   run. For the store-limit note it counts the rows of a file up to 64 KB, and estimates a larger
   one's from its first 64 KB (rows much longer or shorter further on make the estimate off).
+- A picture in the preview is the browser's own fetch: one that shows may still fail in Relay, which
+  follows no redirect and takes only an image answer, and a link Relay would take may not show (a
+  site that refuses pictures shown on other sites). The browser asks each link's site for the
+  picture as soon as the file is checked, without the page's address.
 - The store-limit note can't know which of the file's skus are already in the store: those update
   a product and take no room, so the note may show for a file that fits. Relay decides, and the
   error report lists any row it skipped for the limit.
