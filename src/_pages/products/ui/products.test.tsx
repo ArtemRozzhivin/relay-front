@@ -13,7 +13,14 @@ import type { Pipeline } from '@/entities/pipeline';
 import type { Product, ProductImage } from '@/entities/product';
 
 import { api } from '@/shared/api';
-import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
+import {
+	apiUrl,
+	fail,
+	ok,
+	page,
+	pageWithTotal,
+	server,
+} from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { deferred } from '@/__tests__/async';
@@ -54,7 +61,7 @@ function serveProducts(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async ({ request }) => {
 			searches.push(new URL(request.url).search);
 			const { items, next = null } = await answer(searches.length);
-			return ok(page(items, next));
+			return ok(pageWithTotal(items, next));
 		}),
 	);
 	return searches;
@@ -290,10 +297,10 @@ describe('ProductsPage', () => {
 		let isImported = false;
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
-				if (!isImported) return ok(page([first, opened], 'cursor-2'));
+				if (!isImported) return ok(pageWithTotal([first, opened], 'cursor-2'));
 				return new URL(request.url).searchParams.has('cursor')
-					? ok(page([opened]))
-					: ok(page([imported, first], 'cursor-2'));
+					? ok(pageWithTotal([opened]))
+					: ok(pageWithTotal([imported, first], 'cursor-2'));
 			}),
 		);
 		const { user, store } = renderPage();
@@ -491,7 +498,7 @@ describe('ProductsPage', () => {
 		let failed = false;
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () => {
-				if (failed) return ok(page([product()]));
+				if (failed) return ok(pageWithTotal([product()]));
 				failed = true;
 				return new Response(null, { status: 503 });
 			}),
@@ -536,7 +543,7 @@ describe('ProductsPage', () => {
 					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 							headers: { 'Retry-After': '50' },
 						})
-					: ok(page([product()], 'next')),
+					: ok(pageWithTotal([product()], 'next')),
 			),
 		);
 		renderPage();
@@ -589,7 +596,7 @@ describe('ProductsPage expired image links', () => {
 				const request = requestedAt.length;
 				await hold(request);
 				return ok(
-					page(
+					pageWithTotal(
 						ids.map((id) =>
 							product({ id, image: signedImage(id, `sig-${request}`) }),
 						),

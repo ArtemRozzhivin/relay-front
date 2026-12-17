@@ -37,7 +37,15 @@ import {
 	subscribeAccessToken,
 	waitForRefresh,
 } from '@/shared/api';
-import { apiUrl, fail, ok, page, server, sessionUrl } from '@/shared/api/msw';
+import {
+	apiUrl,
+	fail,
+	ok,
+	page,
+	pageWithTotal,
+	server,
+	sessionUrl,
+} from '@/shared/api/msw';
 import {
 	API_ROUTES,
 	INVALIDATION_BATCH_MS,
@@ -196,7 +204,11 @@ function servePages<TItem>(route: string, pages: TItem[][]): string[] {
 			const cursor = new URL(request.url).searchParams.get('cursor');
 			const index = cursor === null ? 0 : Number(cursor);
 			const next = index + 1 < pages.length ? String(index + 1) : null;
-			return ok(page(pages[index], next));
+			return ok(
+				route === API_ROUTES.PRODUCTS.LIST
+					? pageWithTotal(pages[index], next)
+					: page(pages[index], next),
+			);
 		}),
 	);
 	return reads;
@@ -229,7 +241,11 @@ async function cacheProductList(store: AppStore, pageCount: number) {
 			{},
 			{
 				...loaded,
-				pages: loaded.pages.map((one) => ({ ...one, receivedAt: Date.now() })),
+				pages: loaded.pages.map((one) => ({
+					...one,
+					total: one.items.length,
+					receivedAt: Date.now(),
+				})),
 			},
 		),
 	);

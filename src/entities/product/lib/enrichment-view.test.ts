@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { readyEnrichment } from '@/__tests__/fixtures';
+
 import type { ProductEnrichment } from '../model/product';
 import { enrichmentView } from './enrichment-view';
 
@@ -19,7 +21,7 @@ describe('enrichmentView — PROD-05', () => {
 
 	it('WHEN the enrichment is READY THEN the category’s label as the badge and the tags as chips', () => {
 		expect(
-			view({ status: 'READY', category: 'kitchen', tags: ['ceramic', 'mug'] }),
+			view({ ...readyEnrichment('kitchen'), tags: ['ceramic', 'mug'] }),
 		).toStrictEqual({
 			state: 'ready',
 			label: 'Kitchen',
@@ -31,7 +33,7 @@ describe('enrichmentView — PROD-05', () => {
 	});
 
 	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
-		const result = view({ status: 'READY', category: 'other', tags: [] });
+		const result = view({ ...readyEnrichment('other'), tags: [] });
 
 		expect(result.label).toBe('Other');
 		expect(result.tags).toStrictEqual([]);

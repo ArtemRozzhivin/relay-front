@@ -51,7 +51,11 @@ async function cacheProductPages(store: AppStore, count: number) {
 			'getProducts',
 			{},
 			{
-				pages: pages.map((loaded) => ({ ...loaded, receivedAt: Date.now() })),
+				pages: pages.map((loaded) => ({
+					...loaded,
+					total: loaded.items.length,
+					receivedAt: Date.now(),
+				})),
 				pageParams,
 			},
 		),

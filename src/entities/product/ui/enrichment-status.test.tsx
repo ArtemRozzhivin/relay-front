@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { readyEnrichment } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import type { ProductEnrichment } from '../model/product';
@@ -29,8 +30,7 @@ describe('EnrichmentStatus', () => {
 		renderWithProviders(
 			<EnrichmentStatus
 				enrichment={{
-					status: 'READY',
-					category: 'kitchen',
+					...readyEnrichment('kitchen'),
 					tags: ['stoneware', 'mug', 'handmade'],
 				}}
 			/>,
@@ -43,7 +43,7 @@ describe('EnrichmentStatus', () => {
 	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
 		renderWithProviders(
 			<EnrichmentStatus
-				enrichment={{ status: 'READY', category: 'other', tags: [] }}
+				enrichment={{ ...readyEnrichment('other'), tags: [] }}
 			/>,
 		);
 

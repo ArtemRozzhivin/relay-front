@@ -14,7 +14,11 @@ import {
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiErrorResponse } from '@/shared/types';
 
-import { fakeAccessToken, FIXTURE_USER_ID } from '@/__tests__/fixtures';
+import {
+	fakeAccessToken,
+	FIXTURE_USER_ID,
+	relayUser,
+} from '@/__tests__/fixtures';
 
 import { handleRefresh } from './handle-refresh';
 
@@ -78,7 +82,7 @@ describe('handleRefresh', () => {
 			role: 'ADMIN',
 		});
 		const calls = answerRefresh(() =>
-			ok({ accessToken, refreshToken: NEW_TOKEN }),
+			ok({ accessToken, refreshToken: NEW_TOKEN, user: relayUser() }),
 		);
 
 		const response = await handleRefresh(refreshRequest());
@@ -113,7 +117,11 @@ describe('handleRefresh', () => {
 		'WHEN the relay_rt cookie is %s THEN 401 INVALID_REFRESH_TOKEN without calling the API, and no cookie is written',
 		async (_label, cookie) => {
 			const calls = answerRefresh(() =>
-				ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+				ok({
+					accessToken: fakeAccessToken(),
+					refreshToken: NEW_TOKEN,
+					user: relayUser(),
+				}),
 			);
 
 			const response = await handleRefresh(refreshRequest({ cookie }));
@@ -134,7 +142,11 @@ describe('handleRefresh', () => {
 		'WHEN the Origin is %s THEN 403 FORBIDDEN, the API is never called and the cookie is kept',
 		async (_label, origin) => {
 			const calls = answerRefresh(() =>
-				ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+				ok({
+					accessToken: fakeAccessToken(),
+					refreshToken: NEW_TOKEN,
+					user: relayUser(),
+				}),
 			);
 
 			const response = await handleRefresh(refreshRequest({ origin }));
@@ -188,7 +200,11 @@ describe('handleRefresh', () => {
 	it('WHEN in production THEN the token is read from __Host-relay_rt and the new one is stored there, Secure', async () => {
 		vi.stubEnv('NODE_ENV', 'production');
 		const calls = answerRefresh(() =>
-			ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+			ok({
+				accessToken: fakeAccessToken(),
+				refreshToken: NEW_TOKEN,
+				user: relayUser(),
+			}),
 		);
 
 		const response = await handleRefresh(
@@ -208,7 +224,11 @@ describe('handleRefresh', () => {
 	it('WHEN in production a sibling subdomain has planted a later relay_rt beside __Host-relay_rt THEN only the __Host- token reaches the API', async () => {
 		vi.stubEnv('NODE_ENV', 'production');
 		const calls = answerRefresh(() =>
-			ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+			ok({
+				accessToken: fakeAccessToken(),
+				refreshToken: NEW_TOKEN,
+				user: relayUser(),
+			}),
 		);
 
 		await handleRefresh(
@@ -224,7 +244,11 @@ describe('handleRefresh', () => {
 	it('WHEN in production only a bare relay_rt is sent THEN it counts as no cookie: 401 INVALID_REFRESH_TOKEN, no API call, nothing written', async () => {
 		vi.stubEnv('NODE_ENV', 'production');
 		const calls = answerRefresh(() =>
-			ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+			ok({
+				accessToken: fakeAccessToken(),
+				refreshToken: NEW_TOKEN,
+				user: relayUser(),
+			}),
 		);
 
 		const response = await handleRefresh(
@@ -345,7 +369,11 @@ describe('handleRefresh', () => {
 
 	it('WHEN the API renews the session THEN nothing is logged, so neither token can reach a log', async () => {
 		answerRefresh(() =>
-			ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN }),
+			ok({
+				accessToken: fakeAccessToken(),
+				refreshToken: NEW_TOKEN,
+				user: relayUser(),
+			}),
 		);
 
 		await handleRefresh(refreshRequest());
@@ -360,7 +388,11 @@ describe('handleRefresh', () => {
 			.mockImplementation(() => realTimeout(20));
 		answerRefresh(async () => {
 			await delay('infinite');
-			return ok({ accessToken: fakeAccessToken(), refreshToken: NEW_TOKEN });
+			return ok({
+				accessToken: fakeAccessToken(),
+				refreshToken: NEW_TOKEN,
+				user: relayUser(),
+			});
 		});
 
 		const response = await handleRefresh(refreshRequest());
@@ -382,7 +414,9 @@ describe('handleRefresh', () => {
 		'WHEN the new access token %s THEN the new refresh token is still stored and the answer is 503 saying no user could be read',
 		async (_label, accessToken, offContract) => {
 			if (offContract !== null) expectOffContractAnswer(offContract);
-			answerRefresh(() => ok({ accessToken, refreshToken: NEW_TOKEN }));
+			answerRefresh(() =>
+				ok({ accessToken, refreshToken: NEW_TOKEN, user: relayUser() }),
+			);
 
 			const response = await handleRefresh(refreshRequest());
 

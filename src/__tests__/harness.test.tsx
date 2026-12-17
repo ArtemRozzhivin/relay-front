@@ -40,6 +40,7 @@ import {
 	fail,
 	ok,
 	page,
+	pageWithTotal,
 	server,
 	sessionUrl,
 	takeUnhandledRequests,
@@ -198,7 +199,7 @@ describe('MSW envelope helpers through the real base query (jsdom)', () => {
 		expect(answers).toStrictEqual([
 			{ success: true, data: page([]), requestId: TEST_REQUEST_ID },
 			{ success: true, data: page([]), requestId: TEST_REQUEST_ID },
-			{ success: true, data: page([]), requestId: TEST_REQUEST_ID },
+			{ success: true, data: pageWithTotal([]), requestId: TEST_REQUEST_ID },
 			{ success: true, data: [], requestId: TEST_REQUEST_ID },
 		]);
 	});

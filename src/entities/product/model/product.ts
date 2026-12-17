@@ -16,10 +16,28 @@ export type ProductImage =
 
 export type PendingProductEnrichment = { status: 'PENDING' };
 
+export type Gender = 'male' | 'female' | 'unisex';
+
+export type AgeGroup = 'adult' | 'kids' | 'toddler' | 'infant' | 'newborn';
+
+export type ProductAttributes = {
+	brand: string | null;
+	color: string | null;
+	material: string | null;
+	size: string | null;
+	gender: Gender | null;
+	ageGroup: AgeGroup | null;
+};
+
+export type ProductSeo = { title: string; description: string };
+
 export type ReadyProductEnrichment = {
 	status: 'READY';
 	category: Category;
 	tags: string[];
+	attributes: ProductAttributes;
+	seo: ProductSeo;
+	generatedDescription: string | null;
 };
 
 export type FailedProductEnrichment = {

@@ -1,6 +1,7 @@
 import type { BadgeTone } from '@/shared/ui';
 
 import type { Category } from '../model/category';
+import type { AgeGroup, Gender } from '../model/product';
 
 export const CATEGORY_LABELS: Record<Category, string> = {
 	apparel: 'Apparel',
@@ -15,6 +16,20 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 	books: 'Books',
 	food: 'Food',
 	other: 'Other',
+};
+
+export const GENDER_LABELS: Record<Gender, string> = {
+	male: 'Men',
+	female: 'Women',
+	unisex: 'Unisex',
+};
+
+export const AGE_GROUP_LABELS: Record<AgeGroup, string> = {
+	adult: 'Adults',
+	kids: 'Kids',
+	toddler: 'Toddlers',
+	infant: 'Infants',
+	newborn: 'Newborns',
 };
 
 export const PRODUCT_IMAGE_STATES = [

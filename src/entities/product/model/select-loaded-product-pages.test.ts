@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
+import { apiUrl, fail, ok, pageWithTotal, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import { product } from '@/__tests__/fixtures';
@@ -25,7 +25,10 @@ function answerOneProductPerPage() {
 					: CATALOGUE.findIndex(({ sku }) => btoa(sku) === cursor) + 1;
 			const isLast = index === CATALOGUE.length - 1;
 			return ok(
-				page([CATALOGUE[index]], isLast ? null : btoa(CATALOGUE[index].sku)),
+				pageWithTotal(
+					[CATALOGUE[index]],
+					isLast ? null : btoa(CATALOGUE[index].sku),
+				),
 			);
 		}),
 	);
@@ -104,7 +107,7 @@ describe('selectLoadedProductPages', () => {
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async () => {
 				await held;
-				return ok(page([CATALOGUE[0]], null));
+				return ok(pageWithTotal([CATALOGUE[0]], null));
 			}),
 		);
 		const { store } = renderStore();

@@ -19,7 +19,14 @@ import {
 	expectOffContractRequest,
 	takeContractFailure,
 } from './contract';
-import { apiUrl, appUrl, fail, ok, page } from './relay-envelope';
+import {
+	apiUrl,
+	appUrl,
+	fail,
+	ok,
+	page,
+	pageWithTotal,
+} from './relay-envelope';
 import { server, takeUnhandledRequests } from './server';
 
 type Method = 'get' | 'post' | 'delete';
@@ -92,7 +99,7 @@ describe('the Relay contract check', () => {
 
 	it('WHEN a product has no image THEN its null image passes, though the document marks it nullable beside a oneOf', async () => {
 		await answer('get', `${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
-			ok(page([product({ imageUrl: null })])),
+			ok(pageWithTotal([product({ imageUrl: null })])),
 		);
 
 		await expect(takeContractFailure()).resolves.toBeNull();

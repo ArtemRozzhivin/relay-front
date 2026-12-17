@@ -9,7 +9,7 @@ import {
 	apiUrl,
 	fail,
 	ok,
-	page,
+	pageWithTotal,
 	server,
 	TEST_REQUEST_ID,
 } from '@/shared/api/msw';
@@ -46,7 +46,7 @@ function answerCatalogue(
 			if (cursor !== null) await holdLaterPages;
 			const index = cursor === null ? 0 : cursors.indexOf(cursor) + 1;
 			const isLast = index === pages.length - 1;
-			return ok(page(pages[index], isLast ? null : cursors[index]));
+			return ok(pageWithTotal(pages[index], isLast ? null : cursors[index]));
 		}),
 	);
 	return searches;

@@ -7,6 +7,8 @@ export type GetProductsParams = {
 	cursor?: string;
 };
 
-export type GetProductsResponse = ApiSuccessResponse<Page<Product>>;
+export type ProductsAnswer = Page<Product> & { total: number };
 
-export type ProductPage = Page<Product> & { receivedAt: number };
+export type GetProductsResponse = ApiSuccessResponse<ProductsAnswer>;
+
+export type ProductPage = ProductsAnswer & { receivedAt: number };

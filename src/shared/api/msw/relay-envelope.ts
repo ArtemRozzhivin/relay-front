@@ -85,3 +85,11 @@ export function page<TItem>(
 ): Page<TItem> {
 	return { items, nextCursor };
 }
+
+export function pageWithTotal<TItem>(
+	items: TItem[],
+	nextCursor: string | null = null,
+	total: number = items.length,
+): Page<TItem> & { total: number } {
+	return { items, nextCursor, total };
+}

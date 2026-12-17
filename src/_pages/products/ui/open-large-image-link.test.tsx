@@ -5,7 +5,7 @@ import { makeStore } from '@/app/store';
 
 import { type Product, productApi } from '@/entities/product';
 
-import { page } from '@/shared/api/msw';
+import { pageWithTotal } from '@/shared/api/msw';
 
 import { product, productImage } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
@@ -29,7 +29,10 @@ async function renderLink(item: Product, receivedAt: number | null) {
 				productApi.util.upsertQueryData(
 					'getProducts',
 					{},
-					{ pages: [{ ...page([next]), receivedAt: at }], pageParams: [null] },
+					{
+						pages: [{ ...pageWithTotal([next]), receivedAt: at }],
+						pageParams: [null],
+					},
 				),
 			);
 			// RTK tells subscribers about a cache write on the next frame.
