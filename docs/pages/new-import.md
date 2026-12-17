@@ -114,8 +114,9 @@ The title "New import" and a line saying what the page is for. On the left (on t
 screens): once the plan has loaded, "{used} of {limit} products in your store." (on Free, with
 **Upgrade to Pro for 5,000 products**), then the drop zone ("One .csv file with a header row, up to
 50 MB."), the preview once a file is checked, the store-limit note when the file may not fit, the
-two start buttons with "Import and enrich imports the products, then categorises
-and tags them with AI and stores their images. Import only imports them." under them (while a
+two start buttons with "Import and enrich imports the products and stores their images, then AI
+categorises, tags and describes each one from its text and photo. Import only imports them." under
+them (while a
 pipeline runs, the running-pipeline hint shows over that line, which keeps its space, so the page
 doesn't move when the lookup answers), the status line, and, while a start is under way, the upload's progress and
 any failure. On the right: "What the file needs", with the sample download and the
@@ -150,9 +151,9 @@ Importing again, word for word:
 
 - "A product whose sku is already in your store is updated, not added twice. When a sku appears
   twice in one file, its last row wins. Products missing from the file are never deleted."
-- "Import and enrich skips the products already categorised and imaged as they are now. Those whose
-  category or image failed, or whose name, description or image link changed, go through again,
-  and when Relay uses a paid AI model, their categorising is paid for again."
+- "Import and enrich skips the products already enriched and imaged as they are now. Those whose
+  enrichment or image failed, or whose name, description or image link changed, go through again,
+  and when Relay uses a paid AI model, their enrichment is paid for again."
 
 ## Fields, filters & statuses
 

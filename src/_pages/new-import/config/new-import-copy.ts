@@ -33,7 +33,7 @@ export const NEW_IMPORT_COPY = {
 	reimportTitle: 'Importing again',
 	reimport: [
 		'A product whose sku is already in your store is updated, not added twice. When a sku appears twice in one file, its last row wins. Products missing from the file are never deleted.',
-		'Import and enrich skips the products already categorised and imaged as they are now. Those whose category or image failed, or whose name, description or image link changed, go through again, and when Relay uses a paid AI model, their categorising is paid for again.',
+		'Import and enrich skips the products already enriched and imaged as they are now. Those whose enrichment or image failed, or whose name, description or image link changed, go through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
 	],
 } as const;
 
