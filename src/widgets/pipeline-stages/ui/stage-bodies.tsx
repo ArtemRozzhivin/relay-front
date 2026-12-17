@@ -129,7 +129,8 @@ export function BatchProgress({
 }: {
 	stage: BatchStage;
 }): JSX.Element | null {
-	if (stage.percent === null) return null;
+	// A running stage without a percent has no total yet: its bar sweeps rather than disappearing.
+	if (stage.percent === null && stage.state !== 'running') return null;
 
 	return (
 		<Progress
@@ -145,6 +146,11 @@ export function BatchStageBody({ stage }: { stage: BatchStage }): JSX.Element {
 		<>
 			<BatchProgress stage={stage} />
 			<StageDetail detail={stage.detail} />
+			{stage.note === null ? null : (
+				<Text size="xs" variant="secondary">
+					{stage.note}
+				</Text>
+			)}
 			{stage.retriedAfterFinish ? (
 				<Text size="xs" variant="secondary">
 					{COPY.retriedAfterFinish}

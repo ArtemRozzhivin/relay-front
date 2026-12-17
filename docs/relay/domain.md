@@ -262,6 +262,14 @@ Import ──► AI enrichment ──┐
   pipeline is `FAILED`: an import retried after its pipeline failed imports the rows but hands out
   no batches (`relay-api/src/jobs/engine/job-transition.service.ts` `fanOut`), so its keys stay
   absent and the stages never ran.
+- **Photos first (since 2026-12-17):** that one write holds every image batch, but not every AI
+  batch. A product whose image is still to be made goes to an image batch only, and that batch
+  hands it on to an AI batch just before it reads `SUCCEEDED`, so the model sees the photo. So
+  `ai.enrich` can be absent at first and keeps growing while any `image.process` batch is `QUEUED`
+  or `RUNNING`: show AI enrichment as waiting, then as a running count with no total, until none
+  is. A dead-lettered or cancelled image batch, or a retry of one, hands nothing on: its products
+  aren't enriched by this pipeline. On a final pipeline, an image batch still going is such a
+  retry.
 - **Summary:** `pipeline.summary`, once the status is final.
 - If the summary job itself dead-letters (`pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED`), the
   pipeline stays `RUNNING` and blocks new ones until it is retried. Show "The summary step failed —

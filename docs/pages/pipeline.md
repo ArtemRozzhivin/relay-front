@@ -31,7 +31,12 @@ right after **Import and enrich** starts one. There is no list of pipelines.
   then **Summary**. Nothing needs pressing: the page updates by itself while the pipeline runs.
 - **Result:** the import shows the rows read so far, then what it imported; the two batch stages
   show "{done} of {total} batches done" (", {n} failed" when some failed) with a bar; the summary
-  stage shows "Writing the summary" once the last batch is done, then the final status.
+  stage shows "Writing the summary" once the last batch is done, then the final status. Photos
+  come first: a product with an image link is enriched only once its image is made, so while
+  image batches run, AI enrichment reads "Waiting for images. Products with a photo are enriched
+  once it is made." until its first batch, then "{done} batches done so far" with a bar that
+  sweeps instead of filling, since more batches are still to come. Once the images are done it
+  reads "{done} of {total} batches done" like the other stage.
 - **Next:** read the summary, or retry failed batches.
 - **Blocked when:** —
 
@@ -109,7 +114,7 @@ The browser tab reads "Pipeline · Relay".
 | Import              | Field  | Always      | **View import job**: the import's own page                                                                                                                                                                                                                                                                     |
 | Reference           | Field  | Always      | The pipeline's reference, to quote when asking for help; the copy button copies it                                                                                                                                                                                                                             |
 | Import stage        | Status | Always      | Waiting, Retrying, Running (rows read, then "Finishing import…" when it goes quiet), Done (rows read, imported, invalid rows; when some were bad, a closed **Sample bad rows** disclosure and **Download error report**), Failed (why), Stopping… (a stop was asked, the import hasn't stopped), Cancelled     |
-| AI enrichment stage | Status | Always      | Waiting, Running, Done, Done with errors, Failed, Nothing to do ("No products needed enriching"), Not started (on a failed pipeline). "{done} of {total} batches done", per batch, never per product                                                                                                           |
+| AI enrichment stage | Status | Always      | Waiting, Running, Done, Done with errors, Failed, Nothing to do ("No products needed enriching"), Not started (on a failed pipeline). "{done} of {total} batches done", per batch, never per product; while images are made, "Waiting for images. …", then "{done} batches done so far", never Done            |
 | Images stage        | Status | Always      | As AI enrichment; "No products needed images" when there was nothing to do                                                                                                                                                                                                                                     |
 | Summary stage       | Status | Always      | Waiting, Running ("Writing the summary"), **Summary step failed** with **Retry**, then the final status                                                                                                                                                                                                        |
 | Summary             | Field  | Conditional | Once finished: the import's rows read, imported and invalid rows ("The import didn't succeed, so nothing was imported." when it didn't); for AI enrichment and Images, batches, failed batches, products enriched or processed, products failed                                                                |
@@ -126,6 +131,9 @@ The browser tab reads "Pipeline · Relay".
 | Not found              | the address isn't a pipeline id, the pipeline doesn't exist, or it belongs to another account | "Pipeline not found" — "This pipeline doesn't exist, or isn't yours." Nothing is asked of Relay for an address that can't be an id                                                                                                                                                                                                                                                                  |
 | Error                  | the pipeline can't be loaded                                                                  | the error ("Something went wrong. Please try again.", "Can't reach Relay. Check your connection." or "Too many requests — try again in {N} s.", counting down, then "Too many requests — try again shortly."), "Reference: {reference}" with a copy button when Relay answered, and **Retry**, which can't be pressed until that wait ends; a pipeline already shown stays under it                 |
 | Error                  | the import job can't be read                                                                  | "Couldn't load the import job." under the stages, with the error, its reference and **Retry** (after too many requests, the wait counts down and **Retry** can't be pressed until it ends); meanwhile the Import stage shows only its status                                                                                                                                                        |
+| Waiting for images     | image batches are being made and none has handed on an AI batch yet                           | AI enrichment reads Waiting: "Waiting for images. Products with a photo are enriched once it is made."                                                                                                                                                                                                                                                                                              |
+| Enrichment growing     | image batches are still being made and some AI batches have come                              | AI enrichment reads Running with "{done} batches done so far" and a bar that sweeps instead of filling; never Done or a share done                                                                                                                                                                                                                                                                  |
+| Failed image batch     | an image batch of this pipeline failed or was cancelled                                       | AI enrichment adds "Products from a failed image batch weren’t enriched."; when it had no batch, that line replaces "No products needed enriching"                                                                                                                                                                                                                                                  |
 | Failed                 | the pipeline's status is Failed                                                               | "This pipeline failed" — "Its import didn't finish, so no products were enriched or imaged. Retrying the import would save the products but start no batches." and **Start a new import**; no retry anywhere                                                                                                                                                                                        |
 | Failed at once         | the import failed before the start was confirmed (a file with no valid row, on an idle Relay) | **Running** at first, then "This pipeline failed" once the page has read the pipeline again                                                                                                                                                                                                                                                                                                         |
 | Loading failed batches | a batch failed for good and the page is looking for it                                        | placeholder rows; screen readers hear "Loading failed jobs…"                                                                                                                                                                                                                                                                                                                                        |
@@ -167,6 +175,13 @@ focus moves to the nearest control before it instead of being lost.
 - There is no progress per product, only per batch, and no way to stop a running pipeline: Relay
   has no pipeline cancel, and stopping its import would fail the whole pipeline, so the page offers
   neither.
+- While image batches run, AI enrichment has no total or share done: each image batch adds AI
+  batches for its products as it finishes, and Relay doesn't say how many are still to come.
+- The products of a failed or cancelled image batch aren't enriched by this pipeline, not even
+  when that batch is retried: their next import, or an AI enrichment job for them, does. Once a
+  retry of it succeeds, the stages no longer show it failed, so the "weren’t enriched" note goes.
+  A failed image batch retried while the pipeline still runs keeps AI enrichment reading Running
+  until it ends, though it adds no AI batch.
 - A batch retried after the pipeline finished changes its products and its stage, not the
   pipeline's status or summary: they are a record of the first run.
 - A batch retried from another tab or a script while this page shows a finished pipeline doesn't
@@ -222,3 +237,7 @@ focus moves to the nearest control before it instead of being lost.
     loaded.").
   - `COMPLETED_WITH_ERRORS` may come with no failed batch to show (a batch retried to success
     before the end, or a cancelled one): the section shows only for `DEAD_LETTERED` counts.
+  - Photos first: `jobs['ai.enrich']` keeps growing while any `image.process` count is `QUEUED`
+    or `RUNNING` in a `RUNNING` pipeline (each image batch hands its products on before it
+    succeeds), so the stage reads Waiting or Running with `percent: null` until none is left
+    ([spec](../specs/pipeline.md#photos-first)).

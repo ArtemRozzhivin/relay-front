@@ -4,6 +4,10 @@ export const PIPELINE_STAGES_COPY = {
 	nothingToDo: 'Nothing to do',
 	notStarted: 'Not started',
 	waitingForImport: 'Waiting for the import',
+	waitingForImages:
+		'Waiting for images. Products with a photo are enriched once it is made.',
+	failedImagesNotEnriched:
+		'Products from a failed image batch weren’t enriched.',
 	notStartedDetail: 'The import didn’t finish, so no batches were handed out.',
 	nothingToDoDetail: {
 		enrich: 'No products needed enriching',

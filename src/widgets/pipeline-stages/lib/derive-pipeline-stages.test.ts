@@ -79,7 +79,7 @@ describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/do
 				},
 				'image.process': { SUCCEEDED: 17, CANCELLED: 1, RUNNING: 2 },
 			},
-			enrich: ['running', 'Running', '12 of 50 batches done, 1 failed'],
+			enrich: ['running', 'Running', '12 batches done so far, 1 failed'],
 			images: ['running', 'Running', '18 of 20 batches done, 1 failed'],
 		},
 		{
@@ -262,6 +262,208 @@ describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/do
 		expect(stages.import.state).toBe('done');
 		expect(stages.enrich.state).toBe('waiting');
 		expect(stages.images.state).toBe('waiting');
+	});
+});
+
+describe('derivePipelineStages: photos first, AI batches handed on by image batches', () => {
+	const WAITING_FOR_IMAGES =
+		'Waiting for images. Products with a photo are enriched once it is made.';
+	const FAILED_IMAGES_NOTE =
+		'Products from a failed image batch weren’t enriched.';
+
+	it.each<[string, PipelineJobCounts]>([
+		[
+			'the import is done',
+			{
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { SUCCEEDED: 1, RUNNING: 2, QUEUED: 3 },
+			},
+		],
+		[
+			'the import fanned out but is still running',
+			{
+				'import.csv': { RUNNING: 1 },
+				'image.process': { QUEUED: 6 },
+			},
+		],
+	])(
+		'WHEN every product has an image, image batches are going and %s, with no AI batch yet THEN AI enrichment waits for the images, never "Nothing to do"',
+		(_name, jobs) => {
+			const { enrich } = derivePipelineStages(pipelineWith('RUNNING', jobs));
+
+			expect(enrich).toMatchObject({
+				state: 'waiting',
+				label: 'Waiting',
+				tone: 'waiting',
+				detail: WAITING_FOR_IMAGES,
+				counts: null,
+				percent: null,
+				note: null,
+			});
+		},
+	);
+
+	it('WHEN every AI batch so far succeeded but an image batch is still going THEN AI enrichment is running, with a running count and no percent', () => {
+		const { enrich } = derivePipelineStages(
+			pipelineWith('RUNNING', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 4 },
+				'image.process': { SUCCEEDED: 1, RUNNING: 1 },
+			}),
+		);
+
+		expect(enrich).toMatchObject({
+			state: 'running',
+			label: 'Running',
+			tone: 'running',
+			detail: '4 batches done so far',
+			percent: null,
+			note: null,
+			retriedAfterFinish: false,
+		});
+		expect(enrich.counts).toMatchObject({ total: 4, done: 4 });
+	});
+
+	it.each<[string, PipelineJobCounts['ai.enrich'], string]>([
+		['none is done', { QUEUED: 2 }, '0 batches done so far'],
+		['one is done', { SUCCEEDED: 1, RUNNING: 1 }, '1 batch done so far'],
+		[
+			'four are done, one of them failed',
+			{ SUCCEEDED: 3, DEAD_LETTERED: 1, RUNNING: 1, QUEUED: 1 },
+			'4 batches done so far, 1 failed',
+		],
+	])(
+		'WHEN an image batch is queued and %s of the AI batches so far THEN the running count reads "%s"',
+		(_name, aiBatches, detail) => {
+			const { enrich } = derivePipelineStages(
+				pipelineWith('RUNNING', {
+					'import.csv': { SUCCEEDED: 1 },
+					'ai.enrich': aiBatches,
+					'image.process': { QUEUED: 1 },
+				}),
+			);
+
+			expect(enrich).toMatchObject({ state: 'running', detail, percent: null });
+		},
+	);
+
+	it.each<{
+		name: string;
+		status: PipelineStatus;
+		jobs: PipelineJobCounts;
+		enrich: [state: string, detail: string, percent: number | null];
+	}>([
+		{
+			name: 'the pipeline has no image batch',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 3, RUNNING: 1 },
+			},
+			enrich: ['running', '3 of 4 batches done', 75],
+		},
+		{
+			name: 'every image batch has finished',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 7 },
+				'image.process': { SUCCEEDED: 2 },
+			},
+			enrich: ['done', '7 of 7 batches done', 100],
+		},
+		{
+			name: 'every image batch has finished and handed on nothing',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { SUCCEEDED: 2 },
+			},
+			enrich: ['nothing-to-do', 'No products needed enriching', null],
+		},
+		{
+			name: 'the pipeline is final and an image batch retried after it is going',
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'image.process': { SUCCEEDED: 2, RUNNING: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			enrich: ['done', '6 of 6 batches done', 100],
+		},
+	])(
+		'WHEN $name THEN AI enrichment follows its own counts, with their total',
+		({ status, jobs, enrich }) => {
+			const stage = derivePipelineStages(pipelineWith(status, jobs)).enrich;
+
+			expect([stage.state, stage.detail, stage.percent]).toStrictEqual(enrich);
+			expect(stage.note).toBeNull();
+		},
+	);
+
+	it.each<{
+		name: string;
+		status: PipelineStatus;
+		jobs: PipelineJobCounts;
+		enrich: [state: string, detail: string];
+	}>([
+		{
+			name: 'one dead-lettered and the pipeline finished',
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 3 },
+				'image.process': { SUCCEEDED: 1, DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			enrich: ['done', '3 of 3 batches done'],
+		},
+		{
+			name: 'one was cancelled and another is going',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 2 },
+				'image.process': { CANCELLED: 1, RUNNING: 1 },
+			},
+			enrich: ['running', '2 batches done so far'],
+		},
+		{
+			name: 'one dead-lettered and another is going, with no AI batch yet',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { DEAD_LETTERED: 1, RUNNING: 1 },
+			},
+			enrich: ['waiting', WAITING_FOR_IMAGES],
+		},
+	])(
+		'WHEN an image batch failed: $name THEN AI enrichment adds that its products weren’t enriched',
+		({ status, jobs, enrich }) => {
+			const stages = derivePipelineStages(pipelineWith(status, jobs));
+
+			expect([stages.enrich.state, stages.enrich.detail]).toStrictEqual(enrich);
+			expect(stages.enrich.note).toBe(FAILED_IMAGES_NOTE);
+			expect(stages.images.note).toBeNull();
+		},
+	);
+
+	it('WHEN every image batch failed and no AI batch was handed on THEN the line says their products weren’t enriched, not that none needed it', () => {
+		const { enrich } = derivePipelineStages(
+			pipelineWith('COMPLETED_WITH_ERRORS', {
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { DEAD_LETTERED: 2, CANCELLED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			}),
+		);
+
+		expect(enrich).toMatchObject({
+			state: 'nothing-to-do',
+			label: 'Nothing to do',
+			detail: FAILED_IMAGES_NOTE,
+			note: null,
+		});
 	});
 });
 

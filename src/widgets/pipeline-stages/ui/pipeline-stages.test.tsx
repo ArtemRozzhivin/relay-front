@@ -253,6 +253,83 @@ describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIP
 		).toStrictEqual(['Import', 'AI enrichment', 'Images', 'Summary']);
 	});
 
+	it('WHEN image batches are still going and hand on AI batches THEN AI enrichment shows an indeterminate bar with the running count, and no percent', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'ai.enrich': { SUCCEEDED: 4 },
+					'image.process': { SUCCEEDED: 1, RUNNING: 1 },
+				})}
+			/>,
+		);
+
+		const enrich = stageItem('AI enrichment');
+		const bar = within(enrich).getByRole('progressbar', {
+			name: 'AI enrichment progress',
+		});
+		expect(bar).not.toHaveAttribute('aria-valuenow');
+		expect(bar).toHaveAttribute('data-state', 'indeterminate');
+		expect(bar).toHaveAttribute('aria-valuetext', '4 batches done so far');
+		expect(enrich).toHaveTextContent(
+			/^AI enrichmentRunning4 batches done so far$/,
+		);
+		expect(
+			within(stageItem('Images')).getByRole('progressbar', {
+				name: 'Images progress',
+			}),
+		).toHaveAttribute('aria-valuenow', '50');
+	});
+
+	it('WHEN every product has an image and no AI batch exists yet THEN AI enrichment waits for the images, with no bar', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'image.process': { RUNNING: 2 },
+				})}
+			/>,
+		);
+
+		const enrich = stageItem('AI enrichment');
+		expect(within(enrich).getByText('Waiting')).toBeInTheDocument();
+		expect(
+			within(enrich).getByText(
+				'Waiting for images. Products with a photo are enriched once it is made.',
+			),
+		).toBeInTheDocument();
+		expect(within(enrich).queryByRole('progressbar')).not.toBeInTheDocument();
+		expect(within(enrich).queryByText('Nothing to do')).not.toBeInTheDocument();
+	});
+
+	it('WHEN an image batch failed THEN AI enrichment notes that its products weren’t enriched, outside the bar’s text', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={pipeline({
+					status: 'COMPLETED_WITH_ERRORS',
+					jobs: {
+						'import.csv': { SUCCEEDED: 1 },
+						'ai.enrich': { SUCCEEDED: 3 },
+						'image.process': { SUCCEEDED: 1, DEAD_LETTERED: 1 },
+						'pipeline.finalize': { SUCCEEDED: 1 },
+					},
+				})}
+			/>,
+		);
+
+		const enrich = stageItem('AI enrichment');
+		expect(
+			within(enrich).getByText(
+				'Products from a failed image batch weren’t enriched.',
+			),
+		).toBeInTheDocument();
+		expect(
+			within(enrich).getByRole('progressbar', {
+				name: 'AI enrichment progress',
+			}),
+		).toHaveAttribute('aria-valuetext', '3 of 3 batches done');
+	});
+
 	it('WHEN a batch is retried after the pipeline finished THEN its stage says the status and summary stay (PIPE-14)', () => {
 		renderWithProviders(
 			<PipelineStages
@@ -328,6 +405,28 @@ describe('PipelineStages: compact — OVER-01', () => {
 		expect(screen.queryByRole('heading')).not.toBeInTheDocument();
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
+	});
+
+	it('WHEN compact and image batches are still going THEN the AI enrichment row has an indeterminate bar and the running count', () => {
+		renderWithProviders(
+			<PipelineStages
+				variant="compact"
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'ai.enrich': { SUCCEEDED: 2, RUNNING: 1 },
+					'image.process': { QUEUED: 1 },
+				})}
+			/>,
+		);
+
+		const bar = screen.getByRole('progressbar', {
+			name: 'AI enrichment progress',
+		});
+		expect(bar).not.toHaveAttribute('aria-valuenow');
+		expect(bar).toHaveAttribute('aria-valuetext', '2 batches done so far');
+		expect(bar.closest('li')).toHaveTextContent(
+			/^AI enrichmentRunning2 batches done so far$/,
+		);
 	});
 
 	it('WHEN compact and the import goes quiet THEN the row reads "Finishing import…", with no Cancel', () => {

@@ -85,6 +85,12 @@ bar is `floor(done / total × 100)`: progress is **per batch**, never per produc
 | Absent                    | `RUNNING`                            | `DEAD_LETTERED` or `CANCELLED`, no batch key present | Not started      | As above                                                                                  |
 | Absent                    | `RUNNING`                            | `QUEUED` or `RUNNING`, no batch key present          | Waiting          | "Waiting for the import"                                                                  |
 
+The table holds for Images always, and for AI enrichment once no `image.process` batch is
+`QUEUED` or `RUNNING`, or once the pipeline is final. While one is, AI enrichment follows
+[Photos first](#photos-first). Either way, when `jobs['image.process']` counts a failed batch
+(`DEAD_LETTERED` or `CANCELLED`), AI enrichment adds the note "Products from a failed image batch
+weren’t enriched.", or, where its line would be "No products needed enriching", says that instead.
+
 **Summary** — from the pipeline's status and `pipeline.jobs['pipeline.finalize']`.
 
 | Pipeline  | `pipeline.finalize` counts | Badge                                                  | Line                                                                                                                                 |
@@ -100,20 +106,59 @@ The page shows the summary's figures itself (PIPE-06, F4.8); the stage shows onl
 
 A batch key is absent until the import fans out. The import fans out **while still `RUNNING`**,
 as its last step after writing the error report
-(`relay-api/src/jobs/handlers/import-csv/import-csv.handler.ts:255-275`), in **one transaction**
-that writes every batch and marks the pipeline fanned out, even when it writes none
-(`relay-api/src/jobs/engine/job-transition.service.ts:532-603`). So:
+(`relay-api/src/jobs/handlers/import-csv/import-csv.handler.ts:276-287`), in **one transaction**
+that writes every batch it plans and marks the pipeline fanned out, even when it writes none
+(`relay-api/src/jobs/engine/job-transition.service.ts:595-702`). So:
 
-- Once either batch key shows, every batch exists, and an absent key had nothing to do, even
-  before the import reads Done.
+- Once either batch key shows, every image batch exists, and so does every AI batch the import
+  writes; an absent key had nothing to do, even before the import reads Done. The AI batches
+  image batches hand on later are [Photos first](#photos-first)'s, checked before this rule.
 - "Nothing to do" is decided from the **pipeline's own counts**, never from the import job. The
   counts come from one query, so they agree with each other; the import job comes from the socket
   and is often newer. A `SUCCEEDED` import next to a snapshot taken before the fan-out would
   otherwise read "Nothing to do" for the second before the refetch brings the batches. Instead
   the stage keeps "Waiting for the import" until the pipeline catches up.
 - A `FAILED` pipeline never fanned out. Retrying its import imports the rows but writes no batch
-  (its place in the pipeline is gone: `job-transition.service.ts:548-549`), so its stages stay
+  (its place in the pipeline is gone: `job-transition.service.ts:618-620`), so its stages stay
   "Not started" even after the import reads Done.
+
+#### Photos first
+
+The import sends a product whose image is still to be made to an image batch only
+(`relay-api/src/jobs/handlers/import-csv/import-csv.fan-out.ts:32-39`); a product without one goes
+to an AI batch at once, as before. Each image batch, once every image of it is concluded and
+before it reads `SUCCEEDED`, writes the AI batches for its products in one transaction, through
+the same fan-out the import uses (`image-process.handler.ts:167-172`), so the model sees the
+photo. So `jobs['ai.enrich']` can be absent at first and keeps growing while image batches run,
+and its counts can read "all done" before the next image batch adds more
+([`api.md` §11](../relay/api.md), 2026-12-17).
+
+While the pipeline is `RUNNING` and any `image.process` batch is `QUEUED` or `RUNNING`, AI
+enrichment's total isn't known yet:
+
+| `jobs['ai.enrich']` | Badge   | Line                                                                        | Bar                                                             |
+| ------------------- | ------- | --------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Absent, or all zero | Waiting | "Waiting for images. Products with a photo are enriched once it is made."   | None                                                            |
+| Present, in any mix | Running | "{done} batches done so far" (+ ", {failed} failed"; "1 batch done so far") | Indeterminate: no `aria-valuenow`, the line as `aria-valuetext` |
+
+`percent` is `null` in both: a share of a total still growing would go back as image batches
+finish. The rule is exact: an image batch writes its AI batches before it reads `SUCCEEDED`, so a
+snapshot with no image batch `QUEUED` or `RUNNING` holds all of them, and the
+[table above](#1-the-stages) takes over.
+
+- **A failed or cancelled image batch hands nothing on.** Its products aren't enriched by this
+  pipeline, and the pipeline ends `COMPLETED_WITH_ERRORS`. Neither does a retry of it: a job hands
+  on only while it still holds its place in the pipeline, which its first finish gives up
+  (`job-transition.service.ts:618-620`). So while `jobs['image.process']` counts one, AI enrichment
+  notes "Products from a failed image batch weren’t enriched." under its line (the full card only,
+  like the PIPE-14 note), or says it in place of "No products needed enriching" when it had no
+  batch (the compact card too). The bar's `aria-valuetext` stays the batches line.
+- **On a final pipeline**, an image batch still `QUEUED` or `RUNNING` is a retry, which hands
+  nothing on: the stage follows its own counts, with their total.
+- **The counts can't tell a retry apart.** An image batch dead-lettered and retried while the
+  pipeline still runs keeps AI enrichment Running until it ends, though it adds no AI batch; and
+  once its retry succeeds, the counts show no failed image batch, so the note goes although its
+  products weren't enriched. The stages follow the counts; they never read the summary for it.
 
 #### Final statuses
 
@@ -193,6 +238,9 @@ counts; it never derives or "corrects" one from another.
 | Import Waiting            | The import starts and reports rows          | Import Running, "{n} rows read"                                      | `getJob` patched by events; the pipeline refetched (R8)      |
 | Import Running            | No progress for 10 s                        | + "Finishing import…"                                                | —                                                            |
 | Import Running            | It fans out (no event of its own)           | Batch stages Running, or Nothing to do                               | Seen at the next refetch: the batches' own events trigger it |
+| Import Running            | It fans out image batches only              | Images Running; AI enrichment Waiting, "Waiting for images. …"       | As above                                                     |
+| AI enrichment Waiting     | An image batch hands its products on        | AI enrichment Running, "{n} batches done so far", no percent         | —                                                            |
+| AI enrichment Running     | The last image batch finishes               | From its counts: "{done} of {total} batches done", with its bar      | —                                                            |
 | Import Running            | It succeeds                                 | Import Done with its counts and report                               | —                                                            |
 | Import Running or Waiting | It fails or is cancelled before fanning out | Import Failed or Cancelled; batch stages Not started; then `FAILED`  | The summary job runs at once                                 |
 | Batch stages Running      | The last batch finishes                     | Summary Running, "Writing the summary"                               | —                                                            |
@@ -207,7 +255,12 @@ counts; it never derives or "corrects" one from another.
 - An absent key is never shown as "0 of 0 batches"; a running import shows rows read, never a
   made-up total or percentage.
 - "Nothing to do" only once the pipeline's own counts show the import succeeded or the fan-out
-  happened.
+  happened, and, for AI enrichment, no image batch of a `RUNNING` pipeline is `QUEUED` or
+  `RUNNING`.
+- **Never:** show AI enrichment as Done, Nothing to do or with a percent while the pipeline is
+  `RUNNING` and an image batch is `QUEUED` or `RUNNING`: its total is still growing.
+- **Never:** say the products of a failed or cancelled image batch were enriched, or that they
+  needed nothing.
 - **Never:** offer a pipeline cancel, including a Cancel on the import stage (U13, PIPE-13, M9).
 - **Never:** derive or correct the pipeline's status from its summary, or the summary from the
   counts.
@@ -237,6 +290,10 @@ counts; it never derives or "corrects" one from another.
 | AI batches handed back while the provider is busy (R15)                                                    | Counts move between `RUNNING` and `QUEUED`                                                                              | AI enrichment stays Running; done doesn't move                 |
 | A worker is killed mid-run (R16)                                                                           | Its jobs stay `RUNNING` ~30 s, then resume                                                                              | Stages keep reading Running; no stuck state                    |
 | A batch retried from another tab or a script while this tab holds a final pipeline with nothing unfinished | R8 doesn't fire; the counts catch up at the next reconnect or reload ([`realtime.md`](realtime.md#failure--edge-cases)) | Stale counts until then (a known limit)                        |
+| Every product has an image to make                                                                         | The import writes image batches only; AI batches appear as each image batch finishes                                    | "Waiting for images. …", then "{n} batches done so far"        |
+| The text-only products' AI batches all finish while image batches run                                      | AI enrichment's total is still growing                                                                                  | Running, "{n} batches done so far", never Done at 100 %        |
+| An image batch dead-letters or is cancelled                                                                | It hands nothing on; the pipeline ends `COMPLETED_WITH_ERRORS`                                                          | "Products from a failed image batch weren’t enriched."         |
+| A failed image batch is retried while the pipeline runs                                                    | It counts as an image batch going, though it hands nothing on                                                           | AI enrichment Running with no percent until it ends            |
 | A job status or pipeline status the build doesn't know                                                     | Shown as the API names it, neutral; not counted as running, since the API refuses a start only on `RUNNING`             | The raw status                                                 |
 | The error report has expired                                                                               | [`job-actions.md`](job-actions.md)                                                                                      | "The error report has expired (they're kept 7 days)."          |
 

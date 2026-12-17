@@ -56,6 +56,7 @@ export type BatchStage = StageView & {
 	key: BatchStageKey;
 	counts: BatchStageCounts | null;
 	percent: number | null;
+	note: string | null;
 	retriedAfterFinish: boolean;
 };
 
@@ -184,7 +185,8 @@ function deriveImportStage(
 	};
 }
 
-// Relay creates all of a pipeline's batches at once: once any shows, an absent key had nothing to do.
+// The import writes all of its batches at once: once any shows, an absent key had nothing to do.
+// AI batches that image batches hand on later are deriveEnrichStage's to wait for.
 function absentBatchState(
 	pipeline: Pipeline,
 ): 'waiting' | 'nothing-to-do' | 'not-started' {
@@ -210,18 +212,32 @@ const ABSENT_DETAILS = {
 	'not-started': () => COPY.notStartedDetail,
 } as const;
 
-function batchesLine({ done, total, failed }: BatchStageCounts): string {
-	const noun = total === 1 ? 'batch' : 'batches';
-	const line = `${formatCount(done)} of ${formatCount(total)} ${noun} done`;
+function withFailed(line: string, failed: number): string {
 	return failed > 0 ? `${line}, ${formatCount(failed)} failed` : line;
 }
+
+function batchesLine({ done, total, failed }: BatchStageCounts): string {
+	const noun = total === 1 ? 'batch' : 'batches';
+	return withFailed(
+		`${formatCount(done)} of ${formatCount(total)} ${noun} done`,
+		failed,
+	);
+}
+
+function batchesSoFarLine({ done, failed }: BatchStageCounts): string {
+	const noun = done === 1 ? 'batch' : 'batches';
+	return withFailed(`${formatCount(done)} ${noun} done so far`, failed);
+}
+
+const hasBatches = (counts: BatchStageCounts): boolean =>
+	counts.present && counts.total > 0;
 
 function deriveBatchStage(pipeline: Pipeline, key: BatchStageKey): BatchStage {
 	const type = BATCH_TYPES[key];
 	const title = JOB_TYPE_LABELS[type];
 	const counts = countBatchStage(pipeline.jobs, type);
 
-	if (!counts.present || counts.total === 0) {
+	if (!hasBatches(counts)) {
 		const state = absentBatchState(pipeline);
 		return {
 			key,
@@ -231,6 +247,7 @@ function deriveBatchStage(pipeline: Pipeline, key: BatchStageKey): BatchStage {
 			detail: ABSENT_DETAILS[state](key),
 			counts: null,
 			percent: null,
+			note: null,
 			retriedAfterFinish: false,
 		};
 	}
@@ -252,8 +269,60 @@ function deriveBatchStage(pipeline: Pipeline, key: BatchStageKey): BatchStage {
 		detail: batchesLine(counts),
 		counts,
 		percent: Math.floor((counts.done / counts.total) * 100),
+		note: null,
 		retriedAfterFinish: unfinished && isPipelineFinal(pipeline.status),
 	};
+}
+
+// An image batch hands its products on to AI batches before it succeeds; on a final pipeline,
+// one still going is a retry, and a retry hands nothing on.
+function imagesHandingOn({ status, jobs }: Pipeline): boolean {
+	if (isPipelineFinal(status)) return false;
+	const { running, waiting } = countBatchStage(jobs, BATCH_TYPES.images);
+	return running + waiting > 0;
+}
+
+function enrichWhileImagesRun(pipeline: Pipeline): BatchStage {
+	const counts = countBatchStage(pipeline.jobs, BATCH_TYPES.enrich);
+	const stage = {
+		key: 'enrich',
+		title: JOB_TYPE_LABELS[BATCH_TYPES.enrich],
+		percent: null,
+		note: null,
+		retriedAfterFinish: false,
+	} as const;
+
+	if (!hasBatches(counts)) {
+		return {
+			...stage,
+			state: 'waiting',
+			...BATCH_VIEWS.waiting,
+			detail: COPY.waitingForImages,
+			counts: null,
+		};
+	}
+
+	return {
+		...stage,
+		state: 'running',
+		...BATCH_VIEWS.running,
+		detail: batchesSoFarLine(counts),
+		counts,
+	};
+}
+
+function deriveEnrichStage(pipeline: Pipeline): BatchStage {
+	const stage = imagesHandingOn(pipeline)
+		? enrichWhileImagesRun(pipeline)
+		: deriveBatchStage(pipeline, 'enrich');
+
+	if (countBatchStage(pipeline.jobs, BATCH_TYPES.images).failed === 0) {
+		return stage;
+	}
+	// "No products needed enriching" would be wrong: the failed image batch's products did.
+	return stage.state === 'nothing-to-do'
+		? { ...stage, detail: COPY.failedImagesNotEnriched }
+		: { ...stage, note: COPY.failedImagesNotEnriched };
 }
 
 function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
@@ -308,7 +377,7 @@ export function derivePipelineStages(
 ): DerivedPipelineStages {
 	return {
 		import: deriveImportStage(pipeline, importJob),
-		enrich: deriveBatchStage(pipeline, 'enrich'),
+		enrich: deriveEnrichStage(pipeline),
 		images: deriveBatchStage(pipeline, 'images'),
 		summary: deriveSummaryStage(pipeline),
 	};
