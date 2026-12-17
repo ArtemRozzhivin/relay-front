@@ -23,13 +23,20 @@ The demo built on it is a **store catalog pipeline**. A store owner:
    counted and listed in a downloadable error report. (Only a file that is mostly wrong — more
    than half of its first 100 rows bad — is refused as "not a product file".)
 3. **Waits while it fans out.** Once imported, the products are split into **batches**:
-   - **AI enrichment** — batches of up to 20 products. A language model picks a category from a
-     fixed list of 12 and up to 5 tags for each. The model is Claude, as on the deployed server
-     (`LLM_PROVIDER=claude` and a key in the worker), and each batch costs real money; without that
-     setting, as in CI and the e2e stack, a built-in fake picks a category from the sku and up to 3
-     tags from the name's words, and costs nothing. The dashboard can't tell which one answered.
+   - **AI enrichment** — batches of up to 20 products. A language model reads each product's text
+     and photo and gives a category from a fixed list of 12, up to 5 tags, the attributes the text
+     or photo shows (brand, color, material, size, gender, age group), a title and description for
+     search results, and a description when the product has none. The model is Claude, as on the
+     deployed server (`LLM_PROVIDER=claude` and a key in the worker), and each batch costs real
+     money; without that setting, as in CI and the e2e stack, a built-in fake answers the same
+     shape from the sku and the name's words, and costs nothing. The dashboard can't tell which one
+     answered.
    - **Images** — batches of up to 50. The worker downloads each product's picture from the
      seller's link and stores three sizes.
+
+   Photos come first: a product with an image link goes to an image batch, and to an AI batch only
+   once its image is made, so the model sees the photo. AI batches keep appearing while image
+   batches run. A product without an image link goes straight to an AI batch.
 
    Only products that need it get a batch: one already enriched for its current name and
    description, or already imaged from its current link, is skipped. So importing the same catalog
