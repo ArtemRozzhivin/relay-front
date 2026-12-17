@@ -201,3 +201,14 @@ The API now has two plans, Free and Pro, paid through Stripe in test mode. Build
 or anything that depends on the plan's limits? Read [billing.md](billing.md): what the API offers,
 how to run it locally, the tasks in order (B1–B6) and how to check them. Add a `Billing` tag type
 to `@/shared/api` beside the four above.
+
+---
+
+## Richer AI enrichment (added 2026-12-17)
+
+An enriched product now has attributes, a search-result title and description, and a description
+the model wrote when the product has none; the model also sees the product's photo, and a pipeline
+makes photos before it enriches. Building the product details, the products list or the pipeline
+screen? Read [enrichment.md](enrichment.md): what changed, how to run it locally, the tasks in
+order (E1–E6) and how to check them. It also points to five API changes from 2026-12-15 that this
+guide had missed ([api.md §11](api.md#11-changed-since-this-guide-was-written)).
