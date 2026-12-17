@@ -1,11 +1,10 @@
 'use client';
 
-import { type JSX, useDeferredValue, useMemo, useState } from 'react';
+import { type JSX, useRef } from 'react';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
 import {
-	type GetProductsArgs,
 	hasFailedImageOrCategory,
 	hasPendingImageOrCategory,
 	useProducts,
@@ -24,19 +23,23 @@ import {
 	PRODUCTS_PAGE_SIZE,
 	PRODUCTS_TABLE_COLUMNS,
 } from '../config';
-import { areProductsProcessing, filterProducts } from '../lib';
-import { useOpenProduct, useRefetchOnExpiry } from '../model';
+import { areProductsProcessing } from '../lib';
+import {
+	useOpenProduct,
+	useProductsSearch,
+	useRefetchOnExpiry,
+} from '../model';
 import { ProductDetailsModal } from './product-details-modal';
 import { NoMatchingProducts, NoProductsYet } from './products-empty-state';
-import { ProductsFilter } from './products-filter';
+import { ProductsSearch } from './products-search';
 import { ProductsTable } from './products-table';
 import { StatusExplainer } from './status-explainer';
 
-const PRODUCTS_QUERY: GetProductsArgs = { limit: PRODUCTS_PAGE_SIZE };
-
 export function ProductsPage(): JSX.Element {
+	const { input, search, change, submit, clear } = useProductsSearch();
 	const {
 		products,
+		total,
 		hasMore,
 		loadMore,
 		isLoading,
@@ -44,18 +47,18 @@ export function ProductsPage(): JSX.Element {
 		isRefreshing,
 		error,
 		refetch,
-	} = useProducts(PRODUCTS_QUERY);
+	} = useProducts({ limit: PRODUCTS_PAGE_SIZE, q: search ?? undefined });
 	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
-	const [query, setQuery] = useState('');
-	const appliedQuery = useDeferredValue(query);
-
-	const shown = useMemo(
-		() => filterProducts(products, appliedQuery),
-		[products, appliedQuery],
-	);
-	const isFiltering = appliedQuery.trim() !== '';
 	const { opened, open, close } = useOpenProduct(products);
+	const searchInput = useRef<HTMLInputElement>(null);
+	// An empty catalogue offers an import, not a search; a search typed or applied keeps its field.
+	const isCatalogueEmpty = search === null && input === '' && total === 0;
+
+	const clearSearch = (): void => {
+		clear();
+		searchInput.current?.focus();
+	};
 
 	const renderList = (): JSX.Element => {
 		if (isLoading) {
@@ -68,39 +71,31 @@ export function ProductsPage(): JSX.Element {
 		}
 
 		if (products.length === 0) {
-			return error ? (
-				<ErrorState
-					message={error.message}
-					requestId={error.requestId}
-					retryAfterSeconds={rateLimitWait(error)}
-					onRetry={refetch}
-				/>
-			) : (
+			if (error) {
+				return (
+					<ErrorState
+						message={error.message}
+						requestId={error.requestId}
+						retryAfterSeconds={rateLimitWait(error)}
+						onRetry={refetch}
+					/>
+				);
+			}
+			return search === null ? (
 				<NoProductsYet />
+			) : (
+				<NoMatchingProducts search={search} onClearSearch={clearSearch} />
 			);
 		}
 
 		return (
 			<div className="flex flex-col gap-4">
-				<ProductsFilter
-					query={query}
-					loaded={products.length}
-					matches={isFiltering ? shown.length : null}
-					onQueryChange={setQuery}
+				<ProductsTable
+					products={products}
+					processing={processing}
+					onOpen={open}
+					onExpired={onExpired}
 				/>
-				{shown.length === 0 ? (
-					<NoMatchingProducts
-						query={appliedQuery}
-						onClearFilter={() => setQuery('')}
-					/>
-				) : (
-					<ProductsTable
-						products={shown}
-						processing={processing}
-						onOpen={open}
-						onExpired={onExpired}
-					/>
-				)}
 				{error ? (
 					<ErrorState
 						message={error.message}
@@ -125,7 +120,19 @@ export function ProductsPage(): JSX.Element {
 
 	return (
 		<PageShell title={PRODUCTS_COPY.title} className="gap-6">
-			{renderList()}
+			<div className="flex flex-col gap-4">
+				{isCatalogueEmpty ? null : (
+					<ProductsSearch
+						input={input}
+						search={search}
+						total={total}
+						inputRef={searchInput}
+						onChange={change}
+						onSubmit={submit}
+					/>
+				)}
+				{renderList()}
+			</div>
 			{/* Live data shows and hides it: above the list, it would move the rows under the pointer. */}
 			<StatusExplainer
 				failed={products.some(hasFailedImageOrCategory)}

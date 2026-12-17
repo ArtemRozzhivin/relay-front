@@ -7,7 +7,16 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	type Mock,
+	vi,
+} from 'vitest';
 
 import type { Pipeline } from '@/entities/pipeline';
 import type { Product, ProductImage } from '@/entities/product';
@@ -49,23 +58,28 @@ const signedImage = (productId: string, signature: string): ProductImage => {
 	};
 };
 
-type Answer = { items: Product[]; next?: string | null };
+type Answer = { items: Product[]; next?: string | null; total?: number };
 
 function serveProducts(
-	answer: (request: number) => Answer | Promise<Answer> = () => ({
+	answer: (request: number, url: URL) => Answer | Promise<Answer> = () => ({
 		items: [product()],
 	}),
 ): string[] {
 	const searches: string[] = [];
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async ({ request }) => {
-			searches.push(new URL(request.url).search);
-			const { items, next = null } = await answer(searches.length);
-			return ok(pageWithTotal(items, next));
+			const url = new URL(request.url);
+			searches.push(url.search);
+			const { items, next = null, total } = await answer(searches.length, url);
+			return ok(pageWithTotal(items, next, total));
 		}),
 	);
 	return searches;
 }
+
+const MUG = product({ sku: 'MUG-01', name: 'Stoneware mug' });
+const SHOE = product({ sku: 'SHOE-07', name: 'Trail Runner 2' });
+const LAMP = product({ sku: 'LAMP-3', name: 'Desk lamp' });
 
 function serveCurrentPipeline(current: Pipeline): void {
 	server.use(
@@ -86,12 +100,23 @@ function serveCurrentPipeline(current: Pipeline): void {
 	);
 }
 
-function renderPage() {
+function renderPage(searchParams?: string) {
 	const user = userEvent.setup();
-	return { ...renderWithProviders(<ProductsPage />), user };
+	const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+	return {
+		...renderWithProviders(<ProductsPage />, { searchParams, onUrlUpdate }),
+		user,
+		onUrlUpdate,
+	};
 }
 
+const lastUrl = (onUrlUpdate: Mock<OnUrlUpdateFunction>): URLSearchParams =>
+	onUrlUpdate.mock.lastCall?.[0].searchParams ?? new URLSearchParams();
+
 const table = () => screen.findByRole('table', { name: 'Products' });
+
+const searchBox = () =>
+	screen.getByRole('searchbox', { name: 'Search by SKU or name' });
 
 const rowsOf = (found: HTMLElement) =>
 	within(found).getAllByRole('row').slice(1);
@@ -201,50 +226,199 @@ describe('ProductsPage', () => {
 		expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the filter is typed in THEN it is labelled with the loaded count, narrows the loaded rows and sends no request (PROD-12, M4)', async () => {
-		const searches = serveProducts(() => ({
-			items: [
-				product({ sku: 'MUG-01', name: 'Stoneware mug' }),
-				product({ sku: 'SHOE-07', name: 'Trail Runner 2' }),
-				product({ sku: 'LAMP-3', name: 'Desk lamp' }),
-			],
+	it('WHEN the list loads THEN the catalogue’s total shows under the search (PROD-12)', async () => {
+		serveProducts(() => ({
+			items: [MUG, SHOE],
 			next: 'cursor-2',
+			total: 1240,
 		}));
-		const { user } = renderPage();
+
+		renderPage();
+
+		await table();
+		expect(screen.getByText('1,240 products')).toHaveAttribute(
+			'role',
+			'status',
+		);
+		expect(searchBox()).toHaveValue('');
+	});
+
+	it('WHEN a search is typed THEN one request asks for it as q once typing pauses, the address keeps it, and the rows and count are its matches (PROD-12)', async () => {
+		const searches = serveProducts((_, url) =>
+			url.searchParams.has('q')
+				? { items: [MUG], next: 'cursor-2', total: 12 }
+				: { items: [LAMP, MUG, SHOE], next: 'cursor-2', total: 1240 },
+		);
+		const { user, onUrlUpdate } = renderPage();
 		await table();
 
-		const filter = screen.getByRole('searchbox', {
-			name: 'Filter the 3 loaded products',
-		});
-		await user.type(filter, 'mug');
+		await user.type(searchBox(), 'mug');
 
+		expect(await screen.findByText('12 match')).toHaveAttribute(
+			'role',
+			'status',
+		);
 		const rows = rowsOf(await table());
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toHaveTextContent('Stoneware mug');
+		expect(searches).toStrictEqual(['?limit=100', '?limit=100&q=mug']);
+		await waitFor(() => expect(lastUrl(onUrlUpdate).get('q')).toBe('mug'));
+	});
+
+	it('WHEN one product matches THEN the count reads in the singular', async () => {
+		serveProducts(() => ({ items: [MUG], total: 1 }));
+
+		renderPage('?q=mug');
+
+		expect(await screen.findByText('1 matches')).toBeInTheDocument();
+	});
+
+	it('WHEN Load more is pressed during a search THEN the next page asks with the same q and the cursor (PROD-01)', async () => {
+		const searches = serveProducts((request) =>
+			request === 1
+				? { items: [MUG], next: 'cursor-2', total: 2 }
+				: { items: [product({ sku: 'MUG-02', name: 'Glass mug' })], total: 2 },
+		);
+		const { user } = renderPage('?q=mug');
+		await table();
+
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(2));
+		expect(searches).toStrictEqual([
+			'?limit=100&q=mug',
+			'?limit=100&q=mug&cursor=cursor-2',
+		]);
+	});
+
+	it('WHEN no product matches the search THEN it says so, and Clear search empties the field, puts focus in it and shows the full list again (PROD-12)', async () => {
+		serveProducts((_, url) =>
+			url.searchParams.has('q')
+				? { items: [], total: 0 }
+				: { items: [MUG, SHOE], total: 2 },
+		);
+		const { user, onUrlUpdate } = renderPage();
+		await table();
+
+		await user.type(searchBox(), 'teapot');
+
 		expect(
-			screen.getByText('1 of the 3 loaded products matches.'),
+			await screen.findByText('No product matches “teapot”'),
 		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'The search looks at SKUs and names, not categories or tags.',
+			),
+		).toBeInTheDocument();
+		expect(screen.getByText('None match')).toBeInTheDocument();
+		expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Clear search' }));
+
+		expect(rowsOf(await table())).toHaveLength(2);
+		expect(searchBox()).toHaveValue('');
+		expect(searchBox()).toHaveFocus();
+		expect(screen.getByText('2 products')).toBeInTheDocument();
+		await waitFor(() => expect(lastUrl(onUrlUpdate).has('q')).toBe(false));
+	});
+
+	it('WHEN the search is emptied by typing THEN the full list and its total show again, and q is never sent empty or blank', async () => {
+		const searches = serveProducts((_, url) =>
+			url.searchParams.has('q')
+				? { items: [MUG], total: 1 }
+				: { items: [LAMP, MUG, SHOE], total: 3 },
+		);
+		const { user } = renderPage();
+		await table();
+		await user.type(searchBox(), 'mug');
+		await screen.findByText('1 matches');
+
+		await user.clear(searchBox());
+		await user.type(searchBox(), '   ');
+
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(3));
+		expect(screen.getByText('3 products')).toBeInTheDocument();
+		expect(searchBox()).toHaveValue('   ');
+		expect(searches.filter((search) => search.includes('q='))).toStrictEqual([
+			'?limit=100&q=mug',
+		]);
+	});
+
+	it('WHEN the address holds a search THEN the field shows it and the first request asks with it, trimmed', async () => {
+		const searches = serveProducts(() => ({ items: [MUG] }));
+
+		renderPage('?q=%20mug%20');
+
+		await table();
+		expect(searchBox()).toHaveValue('mug');
+		expect(searches).toStrictEqual(['?limit=100&q=mug']);
+	});
+
+	it('WHEN the address’ search is blank THEN the field is empty and no q is sent', async () => {
+		const searches = serveProducts();
+
+		renderPage('?q=%20%20');
+
+		await table();
+		expect(searchBox()).toHaveValue('');
 		expect(searches).toStrictEqual(['?limit=100']);
 	});
 
-	it('WHEN no loaded product matches the filter THEN it says so and Clear filter shows every row again (PROD-12)', async () => {
-		serveProducts(() => ({
-			items: [product({ sku: 'MUG-01' }), product({ sku: 'SHOE-07' })],
-		}));
+	it('WHEN more than 100 characters are pasted THEN the field keeps the first 100, and q asks with those', async () => {
+		const searches = serveProducts();
 		const { user } = renderPage();
 		await table();
 
-		await user.type(screen.getByRole('searchbox'), 'teapot');
+		await user.click(searchBox());
+		await user.paste(`${'x'.repeat(100)}yz`);
+
+		expect(searchBox()).toHaveValue('x'.repeat(100));
+		await waitFor(() => expect(searches).toHaveLength(2));
+		expect(new URLSearchParams(searches[1]).get('q')).toBe('x'.repeat(100));
+	});
+
+	it('WHEN a live update comes during a search THEN every loaded page of the search is asked again with its q (PROD-11)', async () => {
+		const searches = serveProducts((_, url) =>
+			url.searchParams.has('cursor')
+				? { items: [product({ sku: 'MUG-02', name: 'Glass mug' })] }
+				: { items: [MUG], next: 'cursor-2' },
+		);
+		const { user, store } = renderPage('?q=mug');
+		await table();
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(2));
+
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
+
+		await waitFor(() => expect(searches).toHaveLength(4));
+		expect(searches.slice(2)).toStrictEqual([
+			'?limit=100&q=mug',
+			'?limit=100&q=mug&cursor=cursor-2',
+		]);
+	});
+
+	it('WHEN a product found by a search is open and a live update changes it THEN its dialog follows the searched list', async () => {
+		let name = 'Stoneware mug';
+		serveProducts(() => ({ items: [{ ...MUG, name }] }));
+		const { user, store } = renderPage('?q=mug');
+		await table();
+		await user.click(screen.getByRole('button', { name: 'Stoneware mug' }));
+		await screen.findByRole('dialog', { name: 'Stoneware mug' });
+
+		name = 'Stoneware mug, large';
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
 
 		expect(
-			screen.getByText('No loaded product matches “teapot”'),
+			await screen.findByRole('dialog', { name: 'Stoneware mug, large' }),
 		).toBeInTheDocument();
-		expect(screen.queryByRole('table')).not.toBeInTheDocument();
-
-		await user.click(screen.getByRole('button', { name: 'Clear filter' }));
-
-		expect(rowsOf(await table())).toHaveLength(2);
-		expect(screen.getByRole('searchbox')).toHaveValue('');
 	});
 
 	it('WHEN a row is opened THEN a dialog shows the medium image, a link to the large one, the description and the reasons as text (PROD-13, PROD-04)', async () => {
@@ -562,6 +736,7 @@ describe('ProductsPage', () => {
 
 describe('ProductsPage expired image links', () => {
 	const START = new Date('2026-12-08T10:00:00.000Z').getTime();
+	const MINUTE = 60_000;
 
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -587,18 +762,20 @@ describe('ProductsPage expired image links', () => {
 	function serveSignedProducts(
 		count: number,
 		hold: (request: number) => Promise<void> = async () => {},
+		searches: string[] = [],
 	): number[] {
 		const ids = Array.from({ length: count }, () => fakeUuid());
 		const requestedAt: number[] = [];
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async () => {
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async ({ request }) => {
+				searches.push(new URL(request.url).search);
 				requestedAt.push(Date.now() - START);
-				const request = requestedAt.length;
-				await hold(request);
+				const answer = requestedAt.length;
+				await hold(answer);
 				return ok(
 					pageWithTotal(
 						ids.map((id) =>
-							product({ id, image: signedImage(id, `sig-${request}`) }),
+							product({ id, image: signedImage(id, `sig-${answer}`) }),
 						),
 					),
 				);
@@ -634,6 +811,47 @@ describe('ProductsPage expired image links', () => {
 		await waitUntil(() => expect(requestedAt).toHaveLength(3));
 		expect(requestedAt[2]).toBeGreaterThanOrEqual(gapEnd);
 		await waitUntil(() => expect(thumbnails()[0].src).toContain('sig-3'));
+	});
+
+	it('WHEN thumbnails fail during a search THEN the refetch asks for the search again, with its q (PROD-09)', async () => {
+		const searches: string[] = [];
+		serveSignedProducts(3, undefined, searches);
+		renderWithProviders(<ProductsPage />, { searchParams: '?q=mug' });
+		await waitUntil(() => expect(thumbnails()).toHaveLength(3));
+
+		failToLoad(thumbnails());
+
+		await waitUntil(() => expect(thumbnails()[0].src).toContain('sig-2'));
+		expect(searches).toStrictEqual(['?limit=100&q=mug', '?limit=100&q=mug']);
+	});
+
+	it('WHEN a search brings a product the full list signed 55 minutes ago THEN its dialog dates the large image link by the search’s answer, shows it and asks no refetch', async () => {
+		const requestedAt = serveSignedProducts(1);
+		renderWithProviders(<ProductsPage />);
+		await waitUntil(() => expect(thumbnails()).toHaveLength(1));
+
+		vi.setSystemTime(START + 55 * MINUTE + 1_000);
+		fireEvent.change(
+			screen.getByRole('searchbox', { name: 'Search by SKU or name' }),
+			{ target: { value: 'trail' } },
+		);
+		await advance(300);
+		await waitUntil(() => expect(thumbnails()[0].src).toContain('sig-2'));
+		fireEvent.click(screen.getByRole('button', { name: 'Trail Runner 2' }));
+
+		await waitUntil(() =>
+			expect(
+				screen.getByRole('dialog', { name: 'Trail Runner 2' }),
+			).toBeInTheDocument(),
+		);
+		const dialog = screen.getByRole('dialog', { name: 'Trail Runner 2' });
+		expect(
+			within(dialog).getByRole('link', {
+				name: 'Open the large image (opens in a new tab)',
+			}),
+		).toHaveAttribute('href', expect.stringContaining('sig-2'));
+		await advance(1_000);
+		expect(requestedAt).toHaveLength(2);
 	});
 
 	it('WHEN a READY image keeps failing after every refetch THEN the list is refetched at most once per 60 s', async () => {

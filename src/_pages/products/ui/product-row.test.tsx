@@ -50,12 +50,12 @@ const rows = () =>
 		.slice(1);
 
 describe('ProductRow', () => {
-	it('WHEN the filter is typed in THEN the rows still shown do not render again', async () => {
+	it('WHEN a search is typed THEN the rows on screen do not render again before it is asked', async () => {
 		const { user } = await renderLoadedPage();
 
 		await user.type(screen.getByRole('searchbox'), 'mug');
 
-		await waitFor(() => expect(rows()).toHaveLength(2));
+		expect(rows()).toHaveLength(3);
 		expect(pricesRendered()).toStrictEqual([]);
 	});
 

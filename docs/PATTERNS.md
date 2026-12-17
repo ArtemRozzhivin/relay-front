@@ -402,7 +402,8 @@ is a plain array and a plain query. Scaffold one with
   `{ items, hasMore, loadMore, isLoading, isLoadingMore, isRefreshing, error, refetch }`.
   The UI shows "Load more" with `LoadMoreButton`, which takes `hasMore`,
   `isLoadingMore`, `isRefreshing` and `onLoadMore={loadMore}` (hidden when
-  there is no next page). No totals, page numbers or "showing 20 of N".
+  there is no next page). No page numbers or "showing 20 of N", and no total
+  unless the API answers one (`GET /products` does: `total`).
 - `isRefreshing` (`isFetching && !isFetchingNextPage`) is required: RTK drops
   a `fetchNextPage()` while the loaded pages are being asked again (a socket
   invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
@@ -1060,10 +1061,10 @@ export function CreateXForm() {
 ## URL state
 
 Filters a user can share or reload (`/jobs`: status, type; `/failed`: type,
-error code, dates) are URL state, read and written with **nuqs**
-(`useQueryState(s)` with a parser such as `parseAsStringLiteral`). A value the
-parser doesn't know is dropped, never sent: the API's strict query would answer
-`400`. Keep the hook in the page's `model/` (for example
+error code, dates; `/products`: the search) are URL state, read and written
+with **nuqs** (`useQueryState(s)` with a parser such as
+`parseAsStringLiteral`). A value the parser doesn't know is dropped, never
+sent: the API's strict query would answer `400`. Keep the hook in the page's `model/` (for example
 `_pages/jobs/model/use-jobs-filters.ts`).
 
 A component that reads nuqs or `useSearchParams` must render below

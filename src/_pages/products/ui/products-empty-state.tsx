@@ -27,29 +27,29 @@ export function NoProductsYet(): JSX.Element {
 }
 
 type NoMatchingProductsProps = {
-	query: string;
-	onClearFilter: () => void;
+	search: string;
+	onClearSearch: () => void;
 };
 
 export function NoMatchingProducts({
-	query,
-	onClearFilter,
+	search,
+	onClearSearch,
 }: NoMatchingProductsProps): JSX.Element {
 	const rescueFocus = useFocusRescue<HTMLButtonElement>();
 
 	return (
 		<EmptyState
 			icon={SearchX}
-			title={noMatchingProducts(query.trim())}
+			title={noMatchingProducts(search)}
 			description={PRODUCTS_COPY.noMatchingProductsDescription}
 			action={
 				<Button
 					ref={rescueFocus}
 					type="button"
 					variant="outline"
-					onClick={onClearFilter}
+					onClick={onClearSearch}
 				>
-					{PRODUCTS_COPY.clearFilter}
+					{PRODUCTS_COPY.clearSearch}
 				</Button>
 			}
 		/>

@@ -1,2 +1,3 @@
 export * from './use-open-product';
+export * from './use-products-search';
 export * from './use-refetch-on-expiry';

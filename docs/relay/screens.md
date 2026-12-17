@@ -126,10 +126,14 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 
 - `GET /products`, by sku, "Load more". Thumbnail, sku, name, price, category badge and tags, image
   and enrichment status with the failure reason ([domain.md §5](domain.md#5-products)).
-- Empty state: "No products yet — import your first CSV" → `/imports/new`.
+- Search with `?q=` (sku or name, any case; api.md §11, 2026-12-15): debounce typing, send the same
+  `q` with every cursor, and show `total` ("1,240 products", or "12 match"). Never page through all
+  5 000 automatically.
+- Empty state: "No products yet — import your first CSV" → `/imports/new`; a search with no match
+  says so and offers to clear it.
 - Live: refetch (batched) when an import, image or AI job succeeds.
-- Gap: no search, filter, sort or total. Filtering only the rows already loaded is acceptable if it
-  says so ("filtering the 100 loaded products"); never page through all 5 000 automatically.
+- Gap: no filter by category, tag or status, and no sort choice. Don't filter the loaded rows
+  instead: the search covers the whole catalogue.
 
 ## API keys · `/settings/api-keys` — buildable now
 
@@ -191,7 +195,7 @@ For the user to decide on; the screens above work around each one.
 | `GET /pipelines` (a list)                                            | Import history without N+1 calls                                                                              |
 | `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters`          | A pipeline's failed batches and AI cost in one call                                                           |
 | Statistics: jobs over time, success rate, durations, AI spend        | The overview's KPI cards and charts                                                                           |
-| Product search, filters and a total                                  | A usable catalog over 100 products                                                                            |
+| Product search and a total — **done 2026-12-15**; still no filters   | A usable catalog over 100 products                                                                            |
 | Per-attempt history                                                  | An attempts timeline on job details                                                                           |
 | Lower-cased emails — **done 2026-12-07**                             | `Bob@x.com` and `bob@x.com` are one account; the client still lower-cases, harmlessly                         |
 | `GET /auth/me`, and the user in the refresh answer                   | `createdAt` and a fresh role without decoding the token                                                       |

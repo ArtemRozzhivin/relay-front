@@ -2387,6 +2387,10 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md`).
 | —   | Upload preview on the API                                 | Parsed in the browser                                                                                                         | F4.3             |
 | —   | `type` and `pipelineId` on `job.updated`                  | Typed optional; the type read from the cache                                                                                  | F1.4, F3.3       |
 
+- **2026-12-17 · M4:** relay-api answers `GET /products?q=` (sku or name) with a `total` since
+  2026-12-15 (relay-api `0517f74`); the products page now searches with it and shows the count, in
+  place of the loaded-rows filter. Filters by category, tag or status and a sort are still missing.
+
 ---
 
 # Risks

@@ -44,11 +44,11 @@ async function loadPages(
 	store: ReturnType<typeof renderStore>['store'],
 	pages: number,
 	limit?: number,
+	q?: string,
 ) {
-	const rendered = renderHookWithProviders(
-		() => useProducts(limit === undefined ? undefined : { limit }),
-		{ store },
-	);
+	const rendered = renderHookWithProviders(() => useProducts({ limit, q }), {
+		store,
+	});
 	await waitFor(() => expect(rendered.result.current.products).toHaveLength(1));
 	for (let loaded = 1; loaded < pages; loaded += 1) {
 		act(() => rendered.result.current.loadMore());
@@ -87,6 +87,16 @@ describe('selectLoadedProductPages', () => {
 		await loadPages(store, 3, 50);
 
 		expect(selectLoadedProductPages(store.getState())).toBe(5);
+	});
+
+	it('WHEN the full list and a search are both cached THEN their loaded pages add up', async () => {
+		answerOneProductPerPage();
+		const { store } = renderStore();
+
+		await loadPages(store, 2);
+		await loadPages(store, 1, undefined, 'mug');
+
+		expect(selectLoadedProductPages(store.getState())).toBe(3);
 	});
 
 	it('WHEN the list is unmounted but still cached THEN its pages still count', async () => {

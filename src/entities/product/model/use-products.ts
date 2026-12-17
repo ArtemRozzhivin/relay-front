@@ -13,6 +13,7 @@ import type { Product } from './product';
 
 interface UseProductsReturn {
 	products: Product[];
+	total: number | null;
 	hasMore: boolean;
 	loadMore: () => void;
 	isLoading: boolean;
@@ -39,6 +40,9 @@ export function useProducts(args: GetProductsArgs = {}): UseProductsReturn {
 		[currentData],
 	);
 
+	// The last page is the newest answer: an import may have changed the count since the first.
+	const total = currentData?.pages.at(-1)?.total ?? null;
+
 	const loadMore = useCallback(() => {
 		void fetchNextPage();
 	}, [fetchNextPage]);
@@ -56,6 +60,7 @@ export function useProducts(args: GetProductsArgs = {}): UseProductsReturn {
 
 	return {
 		products,
+		total,
 		hasMore: hasNextPage,
 		loadMore,
 		isLoading: currentData === undefined && isFetching,

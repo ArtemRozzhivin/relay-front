@@ -252,5 +252,5 @@ This is on the same screen, and was missing from this guide. `GET /products` tak
       doesn't say its products were enriched.
 - [ ] `[llm:injected]`, `[llm:overlong]` and `[llm:off-taxonomy]` show as `FAILED` with their
       reasons, wrapped in the modal.
-- [ ] The products list searches with `?q=`, shows `total`, and keeps `q` on "Load more".
+- [x] The products list searches with `?q=`, shows `total`, and keeps `q` on "Load more".
 - [ ] `relay-openapi.json` is refreshed, and the unit tests pass.

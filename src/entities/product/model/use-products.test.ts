@@ -78,6 +78,13 @@ function renderProducts(limit?: number) {
 	);
 }
 
+function renderSearch(q: string) {
+	return renderHookWithProviders(
+		({ q: current }: { q: string }) => useProducts({ q: current }),
+		{ preloadedState: signedInState(), initialProps: { q } },
+	);
+}
+
 async function renderTwoLoadedPages() {
 	const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
 	const rendered = renderProducts();
@@ -267,6 +274,58 @@ describe('useProducts', () => {
 		expect(searches).toStrictEqual(['?limit=20', '?limit=50']);
 	});
 
+	it('WHEN a search is given THEN the first page asks with it as q, and Load more with the same q and the cursor', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result } = renderSearch('Mug 50%');
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		expect(searches).toStrictEqual([
+			'?q=Mug+50%25',
+			`?q=Mug+50%25&${SECOND_PAGE_SEARCH.slice(1)}`,
+		]);
+	});
+
+	it('WHEN the search changes THEN the previous search’s products never show while the new one loads, and its own total comes with them', async () => {
+		const searches = answerCatalogue([FIRST_PAGE]);
+		const { result, rerender } = renderSearch('mug');
+		await waitFor(() =>
+			expect(result.current.products).toStrictEqual(FIRST_PAGE),
+		);
+
+		rerender({ q: 'tote' });
+
+		expect(result.current).toMatchObject({
+			products: [],
+			total: null,
+			isLoading: true,
+		});
+		await waitFor(() => expect(result.current.isLoading).toBe(false));
+		expect(result.current.total).toBe(FIRST_PAGE.length);
+		expect(searches).toStrictEqual(['?q=mug', '?q=tote']);
+	});
+
+	it('WHEN pages arrive THEN total is the newest page’s, and null before the first', async () => {
+		const cursor = cursorAfter(FIRST_PAGE[1]);
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) =>
+				new URL(request.url).searchParams.has('cursor')
+					? ok(pageWithTotal(SECOND_PAGE, null, 4))
+					: ok(pageWithTotal(FIRST_PAGE, cursor, 3)),
+			),
+		);
+		const { result } = renderProducts();
+		expect(result.current.total).toBeNull();
+		await waitFor(() => expect(result.current.total).toBe(3));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		expect(result.current.total).toBe(4);
+	});
+
 	it('WHEN loadMore is called THEN it returns nothing, so no promise reaches a click handler', async () => {
 		answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
 		const { result } = renderProducts();
@@ -352,5 +411,22 @@ describe('useProducts', () => {
 		await waitFor(() => expect(searches).toHaveLength(4));
 		await act(settle);
 		expect(searches.slice(2)).toStrictEqual(['', SECOND_PAGE_SEARCH]);
+	});
+
+	it('WHEN {Product,LIST} is invalidated while a search is mounted THEN every loaded page is asked again with its q', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result, store } = renderSearch('mug');
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+		act(() => result.current.loadMore());
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+
+		store.dispatch(api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]));
+
+		await waitFor(() => expect(searches).toHaveLength(4));
+		await act(settle);
+		expect(searches.slice(2)).toStrictEqual([
+			'?q=mug',
+			`?q=mug&${SECOND_PAGE_SEARCH.slice(1)}`,
+		]);
 	});
 });
