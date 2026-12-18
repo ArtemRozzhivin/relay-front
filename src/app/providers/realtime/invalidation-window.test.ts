@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
 
@@ -87,14 +87,31 @@ describe('invalidationWindowFor', () => {
 		expect(windowFor(DEAD_LETTERS_TAG)).toBe(3 * LIST_MS_PER_LOADED_PAGE);
 	});
 
-	it('WHEN product pages are loaded THEN { Product, LIST_TAG_ID } waits LIST_MS_PER_LOADED_PAGE per page', async () => {
+	it('WHEN a products list on screen has loaded pages THEN { Product, LIST_TAG_ID } waits LIST_MS_PER_LOADED_PAGE per page', async () => {
+		const store = makeStore();
+		await cacheProductPages(store, 3);
+		store.dispatch(productApi.endpoints.getProducts.initiate({}));
+
+		const windowFor = invalidationWindowFor(store.getState);
+
+		// RTK copies its subscriptions into the store every 500 ms.
+		await vi.waitFor(
+			() =>
+				expect(windowFor({ type: 'Product', id: LIST_TAG_ID })).toBe(
+					3 * LIST_MS_PER_LOADED_PAGE,
+				),
+			{ timeout: 3_000 },
+		);
+	});
+
+	it('WHEN product pages are cached but no list on screen shows them THEN { Product, LIST_TAG_ID } waits INVALIDATION_BATCH_MS, as RTK drops them', async () => {
 		const store = makeStore();
 		await cacheProductPages(store, 3);
 
 		const windowFor = invalidationWindowFor(store.getState);
 
 		expect(windowFor({ type: 'Product', id: LIST_TAG_ID })).toBe(
-			3 * LIST_MS_PER_LOADED_PAGE,
+			INVALIDATION_BATCH_MS,
 		);
 	});
 

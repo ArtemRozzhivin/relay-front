@@ -21,7 +21,7 @@ export function OpenLargeImageLink({
 	href,
 	onExpired,
 }: OpenLargeImageLinkProps): JSX.Element | null {
-	const fresh = useProductLinksFresh(productId);
+	const fresh = useProductLinksFresh(productId, href);
 
 	// A cached medium image never fails, so nothing else would notice that this link expired.
 	useEffect(() => {

@@ -31,31 +31,35 @@ this page after signing in.
 - **Result:** the next products are added under the ones already shown. **Load more** disappears
   once the last product is shown. Screen readers hear how many came ("Loaded 100 more.", or "Loaded
   {n} more. Nothing more to load." once the last came); when it disappears, focus moves to the last
-  row shown (its name), or to **Clear filter** when nothing matches the filter.
-- **Next:** filter the loaded products, or open one.
+  row shown (its name).
+- **Next:** search the catalogue, or open a product.
 - **Blocked when:** —
 
-### Filter the loaded products
+### Search the catalogue
 
-- **Starts from:** the filter above the list, labelled "Filter the {n} loaded products", with "Only
-  the products loaded on this page are filtered. Load more to filter further." under it.
-- **Goal:** find a product among the ones already on the page.
-- **Steps:** type part of a SKU, a name, a category or a tag. Upper and lower case don't matter.
-- **Result:** only the loaded products that match stay in the list, and "{m} of the {n} loaded
-  products match." shows under the filter. Nothing is asked of Relay: the filter never looks at
-  products that aren't loaded yet. **Load more** stays under the list, and the products it adds are
-  filtered too.
-- **Next:** open a product, change the filter, or empty it.
+- **Starts from:** the search above the list, labelled "Search by SKU or name".
+- **Goal:** find products anywhere in the catalogue, loaded or not.
+- **Steps:** type part of a SKU or a name. Upper and lower case don't matter, nor spaces before or
+  after the text; `%` and `_` are plain characters. The field takes up to 100 characters.
+- **Result:** once typing pauses for a moment, or at once on Enter, Relay is asked for the products
+  that match, sorted by SKU, 100 at a time. Until they come, the products shown stay, dimmed, and
+  the count under the search is empty. Then they replace the list, and the count says how many
+  match in the whole catalogue ("12 match", "1 matches"). **Load more** brings the next matches. A
+  search asked within the last minute shows at once. When keyboard focus was on a product the
+  matches don't include, it moves to the nearest control left: the nearest product still shown,
+  or the search field. The search is kept in the address, so a reload or a shared link opens the same
+  search; following a link or going Back while a search is still being typed drops what was typed.
+- **Next:** open a product, change the search, or empty it to see the whole catalogue again.
 - **Blocked when:** —
 
-### Clear the filter when nothing matches
+### Clear a search that finds nothing
 
-- **Starts from:** the "No loaded product matches “{text}”" message.
-- **Goal:** get back to every loaded product, or look further.
-- **Steps:** press **Clear filter**, or **Load more** to filter more products.
-- **Result:** the filter empties and every loaded product shows again, with keyboard focus back in
-  the filter; or more products are loaded and filtered.
-- **Next:** browse or filter again.
+- **Starts from:** the "No product matches “{text}”" message.
+- **Goal:** get back to the whole catalogue.
+- **Steps:** press **Clear search**, or empty the field.
+- **Result:** the search empties and the whole catalogue shows again, with its count; **Clear
+  search** puts keyboard focus back in the field.
+- **Next:** browse or search again.
 - **Blocked when:** —
 
 ### Open a product
@@ -99,17 +103,19 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, the filter, and the list of products: each row shows the thumbnail,
-the SKU, the name, the price, the category with its tags, and the image's status. **Load more** sits
-under the list while more products remain. Under all of them, when a loaded product's image or
-category failed, or is waiting, a short note explains when Relay tries it again (below): it comes
-and goes as the products change, so it sits where it can't move the rows. The list never says how
-many products there are in total.
+The title "Products". Under it, the search, with how many products the catalogue holds ("1,240
+products") or, during a search, how many match ("12 match"), and the list of products: each row
+shows the thumbnail, the SKU, the name, the price, the category with its tags, and the image's
+status. **Load more** sits under the list while more products remain. Under all of them, when a
+loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
+again (below): it comes and goes as the products change, so it sits where it can't move the rows.
+An account with no products sees no search.
 
-While the page is open, the list reloads by itself after an import, an image batch or an AI batch
-finishes successfully. It waits a second for each 100 products loaded first: a second with the
-first 100, up to 50 seconds with all 5 000. Batches that finish during that wait share its reload,
-so it never reloads more often than that.
+While the page is open, the list, a searched one included, reloads by itself after an import, an
+image batch or an AI batch finishes successfully, and so does its count. It waits a second for each
+100 products the list on screen has loaded first: a second with the first 100, up to 50 seconds
+with all 5 000. A search counts only its own matches loaded, not the lists shown before it. Batches
+that finish during that wait share its reload, so it never reloads more often than that.
 Thumbnails already on screen don't reload when the list does.
 
 A product with no description of its own, for which the AI wrote one, shows a small "AI
@@ -165,7 +171,8 @@ it, so they are neither shown, counted nor copied.
 
 | Name              | Type   | Required    | Rules / meaning                                                                                                                                                                                                                       |
 | ----------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Filter            | Filter | Optional    | Free text matched against the SKU, the name, the category and the tags of the **loaded** products only. Empty by default; not kept in the address. Shown once there is at least one product                                           |
+| Search            | Filter | Optional    | Part of a SKU or a name, in any case, up to 100 characters, searched across the whole catalogue; not the category or the tags. Empty by default; kept in the address. Hidden only when the account has no products                    |
+| Count             | Text   | Conditional | Under the search: the catalogue's size ("1,240 products"), or during a search how many match ("12 match", "1 matches", "None match"). Read out to screen readers as it changes                                                        |
 | Image             | Column | Always      | The thumbnail, in a small square. A placeholder when there is no image yet; a broken-image placeholder when the image failed, whose reason shows when hovered. The seller's own image link is never shown                             |
 | SKU               | Column | Always      | The product's SKU, as imported. The list is sorted by it                                                                                                                                                                              |
 | Name              | Column | Always      | The product's name; opens its dialog                                                                                                                                                                                                  |
@@ -186,11 +193,12 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 | State         | When                                            | What the user sees                                                                                                                                                                                                                                                  |
 | ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading       | the page opens                                  | placeholder rows in the shape of the list; screen readers hear "Loading products…"                                                                                                                                                                                  |
+| Loading       | the page opens                                  | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                |
+| Searching     | a search changes                                | the products shown stay, dimmed and marked busy, and the count under the search is empty until the matches come; screen readers hear "Loading products…". After a search that found nothing or failed, placeholder rows instead                                     |
 | Loading more  | **Load more** is pressed                        | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                     |
 | Refreshing    | an import changes them, so they are asked again | **Load more** shows a spinner; a press meanwhile loads more products as soon as the list is in                                                                                                                                                                      |
 | Empty         | the account has no products                     | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                            |
-| Empty         | no loaded product matches the filter            | "No loaded product matches “{text}”" — "Only the loaded products are filtered. Load more, or clear the filter." and the **Clear filter** button                                                                                                                     |
+| Empty         | no product matches the search                   | "No product matches “{text}”" — "The search looks at SKUs and names, not categories or tags." and the **Clear search** button                                                                                                                                       |
 | Error         | Relay answers with an unexpected error          | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                                                                                                          |
 | Error         | too many requests                               | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
 | Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
@@ -205,10 +213,9 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 ## Known limitations
 
-- Relay has no search, filter, sort or total for products: the filter looks only at the products
-  already loaded, and says so; the page never loads every product by itself. A catalogue holds at
-  most 5 000 products, so finding one far down the list can take many presses of **Load more**.
-- No other order than by SKU, and no product count.
+- The search looks at the SKU and the name only: a product can't be found by its category or a tag,
+  and Relay has no filter by category, tag or status.
+- No other order than by SKU.
 - There is no page per product: the dialog shows what the list already holds. It isn't kept in the
   address, so it can't be bookmarked or shared.
 - "Processing" depends on finding the account's newest import that started a pipeline, among its
@@ -236,8 +243,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 ## For developers
 
 - **Code:** `src/_pages/products` — `ui/products.tsx` composes the page's own table
-  (`products-table.tsx`, `product-row.tsx`), filter, empty states, `StatusExplainer` and
-  `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
+  (`products-table.tsx`, `product-row.tsx`), search (`products-search.tsx`), empty states,
+  `StatusExplainer` and `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
   entity's pieces: `ProductThumbnail` (`size="medium"` in the dialog), `ImageStatus`,
   `EnrichmentStatus` (READY renders the category and tags, so they share one column), `PriceLabel`.
   The statuses render through `StatusBadge` (`@/shared/ui`), as the job status does:
@@ -247,12 +254,32 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the jobs table's
   rule: clicks on the name button or that end a text selection are left alone. Route file
   `app/(dashboard)/products/page.tsx`.
-- **Data:** `useProducts({ limit: 100 })` (`src/entities/product`) → the `getProducts` infinite
-  query, `GET /products?limit=100&cursor=…`, providing `{Product,'LIST'}`. Nothing is written. The
-  filter is `lib/filter-products.ts`, over the loaded rows (M4), run on `useDeferredValue(query)`
-  so the input answers each keystroke before the list. `ProductRow` is memoised: a keystroke, the
-  dialog or a refetch renders again only the rows whose product changed (RTK keeps an unchanged
-  product's object).
+- **Data:** `useProducts({ limit: 100, q })` (`src/entities/product`) → the `getProducts` infinite
+  query, `GET /products?limit=100&q=…&cursor=…`, providing `{Product,'LIST'}`, and `total` from
+  the newest page. Nothing is written. Each search is its own cache entry, so its cursors never
+  cross into another search and **Load more** keeps `q`. Relay refuses an empty or blank `q`, or
+  one over 100 characters (`400`), and NUL (`400` too), so `toProductSearch` (product entity)
+  drops control characters (`\p{Cc}`) and, through `withoutHiddenCharacters` (`@/shared/lib`),
+  bidi, tag and zero-width ones, then trims it, cuts it to 100 characters and drops a blank
+  result. A crafted `?q=` link can't make the no-match message show text a reader can't see or
+  reorder it. The field also has `maxLength` 100, but a `?q=` link reaches only the cut.
+  `ProductRow` is memoised: a keystroke, the dialog or a refetch renders again only the rows whose
+  product changed (RTK keeps an unchanged product's object).
+- **Search state:** `model/use-products-search.ts` keeps `q` in the address with nuqs, as the jobs
+  and failed-jobs filters do, and the typed text in state, applied `PRODUCTS_SEARCH_DELAY_MS`
+  (300 ms, `config/products-copy.ts`) after the last key or on Enter. It remembers the `q` it last
+  wrote, so applying "mug" while "mug " is typed keeps the space; only an address changed elsewhere
+  (a link to the page, Back) rewrites the field, and drops a search still waiting to apply. It
+  returns `filters: { q }` and `hasSearch` for the list through `useDeferredValue`, so a long
+  cached list renders without holding up a key or a click; the field's `input` stays urgent. Don't
+  wrap the nuqs setter in `startTransition` instead: the `q` it last wrote and the address would
+  then change in different renders, and the field would be rewritten under the user's typing.
+- **While a search loads:** `useProducts` keeps the previous search's rows (`isReplacing`, the
+  named exception in `docs/PATTERNS.md`), and the page dims them, marks them `aria-busy` and renders
+  a `LoadingAnnouncer` outside them; the count line keeps its height (`min-h-5`). Not `inert`: it
+  would drop the focus it is there to keep. Each `ProductRow` and the search form carry
+  `useFocusRescue`, so a row a search or refetch removes, or the field an empty account loses,
+  leaves focus by a control or the region around it rather than on the body.
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went
@@ -263,8 +290,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   link once it has loaded and shows it until it fails, even after a refetch. It holds loaded links
   across remounts too, in a module-level map by image path
   (`src/entities/product/lib/held-image-links.ts`, at most 5 000 paths, the least recently loaded
-  dropped first), so a row the filter brings back or a
-  reopened dialog uses the browser's copy instead of downloading a re-signed link. A link that
+  dropped first), so a row a search brings back or a reopened dialog uses the browser's copy instead of downloading a re-signed link. A link that
   hasn't loaded yet gives way to a newer one, which may outlast it. A new picture always has a new
   path, so the same path is always the same picture.
 - **Expired image links (PROD-09, R17):** when the shown link fails and the list holds a newer one
@@ -280,19 +306,26 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   after it. Unmounting cancels a pending trailing refetch.
 - **The large image link:** nothing would notice it expire, since the dialog's medium image may
   come from the browser's cache and never fail. Each page of the list carries `receivedAt`, when
-  it arrived (`getProducts`' `transformResponse`); `useProductLinksFresh(productId)` (product
-  entity, over `selectProductLinksReceivedAt`) is true while the product's page is under 55
-  minutes old, checked once a minute. `ui/open-large-image-link.tsx` renders the link only then;
-  otherwise it renders nothing and calls `onExpired`, and the link comes back with the refetched
-  page. A product in no loaded page gets no link.
+  it arrived (`getProducts`' `transformResponse`); `useProductLinksFresh(productId, link)`
+  (product entity, over `selectProductLinksReceivedAt`) is true while the page that signed this
+  link is under 55 minutes old, checked once a minute. It looks the page up by the link, not only
+  by the product: for a minute after a search changes, the cache still holds the previous list,
+  whose copy of the product was signed at another time. `ui/open-large-image-link.tsx` renders the
+  link only then; otherwise it renders nothing and calls `onExpired`, and the link comes back with
+  the refetched page. A product in no loaded page gets no link.
 - **Live refresh (PROD-11).** This page has no socket code: the realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
-  may write products (any type but Mock job, Charge or Summary, or one the cache doesn't know). That
-  tag's window is one second per loaded page of every cached product list (each `getProducts`
-  entry, added up), and at least one second (`src/app/providers/realtime/invalidation-window.ts`,
-  `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
-  Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+  may write products (any type but Mock job, Charge or Summary, or one the cache doesn't know).
+  Every `getProducts` entry provides that tag whatever its `q`, so the list on screen, searched or
+  not, refetches every loaded page with its own `q`. That tag's window is one second per loaded page
+  of the product lists on screen, and at least one second
+  (`src/app/providers/realtime/invalidation-window.ts`, `src/shared/config/realtime.ts`): the first
+  event starts it, later ones don't push it back. `selectLoadedProductPages` adds up only the
+  `getProducts` entries a component subscribes to: a search left behind stays cached for a minute,
+  but RTK drops it on invalidation instead of refetching it, so it adds no wait. It reads the
+  subscriptions RTK copies into the store every 500 ms. Rules:
+  [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Enrichment in the dialog and the row:** `descriptionView` (product entity) picks the
   description shown, own, generated or none, for the dialog and for the row's "AI description"
   marker; `attributeValues` gives the non-null attributes in a fixed order, gender and age group as
@@ -312,8 +345,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each
     refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.
-  - The dialog looks its product up by id in the loaded rows on every render, so it follows live
-    refetches and stays open while the filter hides its row. When a refetch pushes it off the
+  - The dialog looks its product up by id in the loaded rows of the list on screen, searched or
+    not, on every render, so it follows live refetches. When a refetch pushes it off the
     loaded pages (an import adds SKUs that sort before it), it stays open with its last copy
     (`model/use-open-product.ts`); closing it forgets the id, so **Load more** never reopens it.
   - Never render `imageUrl`: the seller's raw link (PROD-07). Every `<img>` uses `image.*`.

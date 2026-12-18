@@ -12,9 +12,9 @@ const CLOCK_TICK_MS = 60_000;
 
 type ProductCacheState = Parameters<typeof selectProductLinksReceivedAt>[0];
 
-export function useProductLinksFresh(productId: string): boolean {
+export function useProductLinksFresh(productId: string, link: string): boolean {
 	const receivedAt = useSelector((state: ProductCacheState) =>
-		selectProductLinksReceivedAt(state, productId),
+		selectProductLinksReceivedAt(state, productId, link),
 	);
 	const now = useNow(CLOCK_TICK_MS);
 
