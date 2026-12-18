@@ -35,6 +35,15 @@ describe('descriptionView', () => {
 		).toStrictEqual({ source: 'generated', text: GENERATED });
 	});
 
+	it('WHEN a description has blank lines around it THEN they are left out', () => {
+		expect(
+			descriptionView({
+				description: '\n Holds 350 ml.\n\n',
+				enrichment: readyEnrichment(),
+			}),
+		).toStrictEqual({ source: 'own', text: 'Holds 350 ml.' });
+	});
+
 	it.each<[string, ProductEnrichment]>([
 		['READY wrote nothing', readyEnrichment({ generatedDescription: null })],
 		['PENDING', { status: 'PENDING' }],

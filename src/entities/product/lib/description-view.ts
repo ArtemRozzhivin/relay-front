@@ -1,3 +1,5 @@
+import { trimmedText } from '@/shared/lib';
+
 import type { Product } from '../model/product';
 
 export type DescriptionView =
@@ -5,19 +7,16 @@ export type DescriptionView =
 	| { source: 'generated'; text: string }
 	| { source: 'none' };
 
-const filled = (text: string | null): string | null =>
-	text === null || text.trim() === '' ? null : text;
-
 export function descriptionView(
 	product: Pick<Product, 'description' | 'enrichment'>,
 ): DescriptionView {
-	const own = filled(product.description);
+	const own = trimmedText(product.description);
 	if (own !== null) return { source: 'own', text: own };
 
 	const { enrichment } = product;
 	const generated =
 		enrichment.status === 'READY'
-			? filled(enrichment.generatedDescription)
+			? trimmedText(enrichment.generatedDescription)
 			: null;
 
 	return generated === null

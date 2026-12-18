@@ -1,47 +1,39 @@
-import { AGE_GROUP_LABELS, GENDER_LABELS } from '../config/product-labels';
 import type { ProductAttributes } from '../model/product';
+import { ageGroupLabel, genderLabel } from './value-label';
+
+type AttributeKey = keyof ProductAttributes;
 
 export type AttributeValue = {
-	key: keyof ProductAttributes;
+	key: AttributeKey;
 	value: string;
 };
 
-const ATTRIBUTE_ORDER = [
-	'brand',
-	'color',
-	'material',
-	'size',
-	'gender',
-	'ageGroup',
-] as const satisfies readonly (keyof ProductAttributes)[];
+const asIs = (value: string): string => value;
 
-// A value the API adds after this build has no label yet, so it shows as the API names it.
-const labelled = (labels: Record<string, string>, value: string): string =>
-	Object.hasOwn(labels, value) ? labels[value] : value;
+// Its key order is the order the attributes show in.
+const ATTRIBUTE_TEXT: {
+	[K in AttributeKey]: (value: NonNullable<ProductAttributes[K]>) => string;
+} = {
+	brand: asIs,
+	color: asIs,
+	material: asIs,
+	size: asIs,
+	gender: genderLabel,
+	ageGroup: ageGroupLabel,
+};
 
-function attributeText(
+function attributeValue<K extends AttributeKey>(
 	attributes: ProductAttributes,
-	key: keyof ProductAttributes,
-): string | null {
-	switch (key) {
-		case 'gender':
-			return attributes.gender === null
-				? null
-				: labelled(GENDER_LABELS, attributes.gender);
-		case 'ageGroup':
-			return attributes.ageGroup === null
-				? null
-				: labelled(AGE_GROUP_LABELS, attributes.ageGroup);
-		default:
-			return attributes[key];
-	}
+	key: K,
+): AttributeValue[] {
+	const value = attributes[key];
+	return value === null ? [] : [{ key, value: ATTRIBUTE_TEXT[key](value) }];
 }
 
 export function attributeValues(
 	attributes: ProductAttributes,
 ): AttributeValue[] {
-	return ATTRIBUTE_ORDER.flatMap((key) => {
-		const value = attributeText(attributes, key);
-		return value === null ? [] : [{ key, value }];
-	});
+	return (Object.keys(ATTRIBUTE_TEXT) as AttributeKey[]).flatMap((key) =>
+		attributeValue(attributes, key),
+	);
 }
