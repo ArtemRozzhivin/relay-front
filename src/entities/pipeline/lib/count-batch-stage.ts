@@ -33,6 +33,10 @@ export function countBatchStage(
 	};
 }
 
+export function isUnfinished({ running, waiting }: BatchStageCounts): boolean {
+	return running + waiting > 0;
+}
+
 // Not countBatchStage's failed: that adds CANCELLED jobs, which no dead-letter list holds.
 export function deadLetteredCount(
 	jobs: PipelineJobCounts,

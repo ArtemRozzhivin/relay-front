@@ -17,12 +17,13 @@ import {
 	type FinalPipelineStatus,
 	isPipelineFinal,
 	isSummaryStepFailed,
+	isUnfinished,
 	type Pipeline,
 	type PipelineJobCounts,
 	pipelineStatusView,
 } from '@/entities/pipeline';
 
-import { formatCount } from '@/shared/lib';
+import { formatCount, nounFor } from '@/shared/lib';
 import type { BadgeTone } from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config/pipeline-stages-copy';
@@ -56,8 +57,7 @@ export type BatchStage = StageView & {
 	key: BatchStageKey;
 	counts: BatchStageCounts | null;
 	percent: number | null;
-	note: string | null;
-	retriedAfterFinish: boolean;
+	notes: readonly string[];
 };
 
 export type SummaryStage = StageView & {
@@ -217,16 +217,17 @@ function withFailed(line: string, failed: number): string {
 }
 
 function batchesLine({ done, total, failed }: BatchStageCounts): string {
-	const noun = total === 1 ? 'batch' : 'batches';
 	return withFailed(
-		`${formatCount(done)} of ${formatCount(total)} ${noun} done`,
+		`${formatCount(done)} of ${formatCount(total)} ${nounFor(total, COPY.batchNoun)} done`,
 		failed,
 	);
 }
 
 function batchesSoFarLine({ done, failed }: BatchStageCounts): string {
-	const noun = done === 1 ? 'batch' : 'batches';
-	return withFailed(`${formatCount(done)} ${noun} done so far`, failed);
+	return withFailed(
+		`${formatCount(done)} ${nounFor(done, COPY.batchNoun)} done so far`,
+		failed,
+	);
 }
 
 const hasBatches = (counts: BatchStageCounts): boolean =>
@@ -247,12 +248,11 @@ function deriveBatchStage(pipeline: Pipeline, key: BatchStageKey): BatchStage {
 			detail: ABSENT_DETAILS[state](key),
 			counts: null,
 			percent: null,
-			note: null,
-			retriedAfterFinish: false,
+			notes: [],
 		};
 	}
 
-	const unfinished = counts.running + counts.waiting > 0;
+	const unfinished = isUnfinished(counts);
 	const state = unfinished
 		? 'running'
 		: counts.failed === 0
@@ -269,38 +269,32 @@ function deriveBatchStage(pipeline: Pipeline, key: BatchStageKey): BatchStage {
 		detail: batchesLine(counts),
 		counts,
 		percent: Math.floor((counts.done / counts.total) * 100),
-		note: null,
-		retriedAfterFinish: unfinished && isPipelineFinal(pipeline.status),
+		notes:
+			unfinished && isPipelineFinal(pipeline.status)
+				? [COPY.retriedAfterFinish]
+				: [],
 	};
 }
 
 // An image batch hands its products on before it succeeds. Once the pipeline is final or its
 // summary job exists, no job holds its place to hand on: an image batch still going is a retry.
-function imagesHandingOn({ status, jobs }: Pipeline): boolean {
+function imagesHandingOn(
+	{ status, jobs }: Pipeline,
+	images: BatchStageCounts,
+): boolean {
 	if (isPipelineFinal(status) || jobs['pipeline.finalize'] !== undefined) {
 		return false;
 	}
-	const { running, waiting } = countBatchStage(jobs, BATCH_TYPES.images);
-	return running + waiting > 0;
+	return isUnfinished(images);
 }
 
-function enrichWhileImagesRun(pipeline: Pipeline): BatchStage {
-	const counts = countBatchStage(pipeline.jobs, BATCH_TYPES.enrich);
-	const stage = {
-		key: 'enrich',
-		title: JOB_TYPE_LABELS[BATCH_TYPES.enrich],
-		percent: null,
-		note: null,
-		retriedAfterFinish: false,
-	} as const;
-
-	if (!hasBatches(counts)) {
+function enrichWhileImagesRun(stage: BatchStage): BatchStage {
+	if (stage.counts === null) {
 		return {
 			...stage,
 			state: 'waiting',
 			...BATCH_VIEWS.waiting,
 			detail: COPY.waitingForImages,
-			counts: null,
 		};
 	}
 
@@ -308,19 +302,19 @@ function enrichWhileImagesRun(pipeline: Pipeline): BatchStage {
 		...stage,
 		state: 'running',
 		...BATCH_VIEWS.running,
-		detail: batchesSoFarLine(counts),
-		counts,
+		detail: batchesSoFarLine(stage.counts),
+		percent: null,
 	};
 }
 
 function deriveEnrichStage(pipeline: Pipeline): BatchStage {
-	const stage = imagesHandingOn(pipeline)
-		? enrichWhileImagesRun(pipeline)
-		: deriveBatchStage(pipeline, 'enrich');
+	const images = countBatchStage(pipeline.jobs, BATCH_TYPES.images);
+	const derived = deriveBatchStage(pipeline, 'enrich');
+	const stage = imagesHandingOn(pipeline, images)
+		? enrichWhileImagesRun(derived)
+		: derived;
 
-	if (countBatchStage(pipeline.jobs, BATCH_TYPES.images).failed === 0) {
-		return stage;
-	}
+	if (images.failed === 0) return stage;
 	// A failed image batch's products needed enriching: "Nothing to do" would say none did.
 	return stage.state === 'nothing-to-do'
 		? {
@@ -329,7 +323,7 @@ function deriveEnrichStage(pipeline: Pipeline): BatchStage {
 				...BATCH_VIEWS['not-started'],
 				detail: COPY.failedImagesNotEnriched,
 			}
-		: { ...stage, note: COPY.failedImagesNotEnriched };
+		: { ...stage, notes: [COPY.failedImagesNotEnriched, ...stage.notes] };
 }
 
 function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
@@ -359,7 +353,7 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 		};
 	}
 
-	if (finalize.running + finalize.waiting > 0) {
+	if (isUnfinished(finalize)) {
 		return {
 			key: 'summary',
 			title,

@@ -145,16 +145,11 @@ export function BatchStageBody({ stage }: { stage: BatchStage }): JSX.Element {
 		<>
 			<BatchProgress stage={stage} />
 			<StageDetail detail={stage.detail} />
-			{stage.note === null ? null : (
-				<Text size="xs" variant="secondary">
-					{stage.note}
+			{stage.notes.map((note) => (
+				<Text key={note} size="xs" variant="secondary">
+					{note}
 				</Text>
-			)}
-			{stage.retriedAfterFinish ? (
-				<Text size="xs" variant="secondary">
-					{COPY.retriedAfterFinish}
-				</Text>
-			) : null}
+			))}
 		</>
 	);
 }

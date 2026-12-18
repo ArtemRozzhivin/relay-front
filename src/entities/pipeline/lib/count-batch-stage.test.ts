@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PipelineJobCounts } from '../model/pipeline';
-import { countBatchStage } from './count-batch-stage';
+import { countBatchStage, isUnfinished } from './count-batch-stage';
 
 const RUNNING_JOBS: PipelineJobCounts = {
 	'import.csv': { SUCCEEDED: 1 },
@@ -58,5 +58,23 @@ describe('countBatchStage — PIPE-04, docs/relay/domain.md:250-254', () => {
 				'pipeline.finalize',
 			),
 		).toMatchObject({ present: true, failed: 1 });
+	});
+});
+
+describe('isUnfinished', () => {
+	it.each<[string, PipelineJobCounts['ai.enrich'], boolean]>([
+		['one is running', { SUCCEEDED: 2, RUNNING: 1 }, true],
+		['one is queued', { DEAD_LETTERED: 1, QUEUED: 1 }, true],
+		[
+			'every one is final',
+			{ SUCCEEDED: 2, DEAD_LETTERED: 1, CANCELLED: 1 },
+			false,
+		],
+		['the key is missing', undefined, false],
+	])('WHEN %s THEN unfinished is %s', (_name, byStatus, unfinished) => {
+		const jobs: PipelineJobCounts =
+			byStatus === undefined ? {} : { 'ai.enrich': byStatus };
+
+		expect(isUnfinished(countBatchStage(jobs, 'ai.enrich'))).toBe(unfinished);
 	});
 });

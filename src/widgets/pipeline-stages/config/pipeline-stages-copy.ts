@@ -15,6 +15,7 @@ export const PIPELINE_STAGES_COPY = {
 	},
 	retriedAfterFinish:
 		'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
+	batchNoun: { one: 'batch', other: 'batches' },
 	writingSummary: 'Writing the summary',
 	summaryFailed: 'Summary step failed',
 	summaryFailedDetail:

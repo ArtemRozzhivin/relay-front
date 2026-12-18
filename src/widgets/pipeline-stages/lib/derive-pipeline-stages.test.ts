@@ -298,7 +298,7 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 				detail: WAITING_FOR_IMAGES,
 				counts: null,
 				percent: null,
-				note: null,
+				notes: [],
 			});
 		},
 	);
@@ -318,8 +318,7 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 			tone: 'running',
 			detail: '4 batches done so far',
 			percent: null,
-			note: null,
-			retriedAfterFinish: false,
+			notes: [],
 		});
 		expect(enrich.counts).toMatchObject({ total: 4, done: 4 });
 	});
@@ -420,7 +419,7 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 			const stage = derivePipelineStages(pipelineWith(status, jobs)).enrich;
 
 			expect([stage.state, stage.detail, stage.percent]).toStrictEqual(enrich);
-			expect(stage.note).toBeNull();
+			expect(stage.notes).toStrictEqual([]);
 		},
 	);
 
@@ -466,8 +465,8 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 			const stages = derivePipelineStages(pipelineWith(status, jobs));
 
 			expect([stages.enrich.state, stages.enrich.detail]).toStrictEqual(enrich);
-			expect(stages.enrich.note).toBe(FAILED_IMAGES_NOTE);
-			expect(stages.images.note).toBeNull();
+			expect(stages.enrich.notes).toStrictEqual([FAILED_IMAGES_NOTE]);
+			expect(stages.images.notes).toStrictEqual([]);
 		},
 	);
 
@@ -509,10 +508,26 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 				detail: FAILED_IMAGES_NOTE,
 				counts: null,
 				percent: null,
-				note: null,
+				notes: [],
 			});
 		},
 	);
+
+	it('WHEN an image batch failed and an AI batch is retried after the pipeline finished THEN AI enrichment carries both notes', () => {
+		const { enrich } = derivePipelineStages(
+			pipelineWith('COMPLETED_WITH_ERRORS', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 2, RUNNING: 1 },
+				'image.process': { SUCCEEDED: 1, DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			}),
+		);
+
+		expect(enrich.notes).toStrictEqual([
+			FAILED_IMAGES_NOTE,
+			'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
+		]);
+	});
 });
 
 describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE-14', () => {
@@ -576,8 +591,10 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 
 		expect(stages.enrich).toMatchObject({
 			state: 'running',
-			retriedAfterFinish: true,
 			detail: '5 of 6 batches done',
+			notes: [
+				'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
+			],
 		});
 		expect(stages.summary.label).toBe('Completed with errors');
 	});
@@ -590,7 +607,7 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 			}),
 		);
 
-		expect(stages.enrich.retriedAfterFinish).toBe(false);
+		expect(stages.enrich.notes).toStrictEqual([]);
 	});
 
 	it.each<[PipelineStatus, string, string, string]>([
