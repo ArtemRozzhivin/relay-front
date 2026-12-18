@@ -122,7 +122,7 @@ network, and Redis has no password. On a Linux host keep the default.
 - **Next.js 16** (App Router, Turbopack) · **React 19** · **TypeScript** (strict)
 - **Feature-Sliced Design** layering, enforced by **ESLint boundaries** + **Steiger** (the official FSD linter)
 - **Redux Toolkit + RTK Query**: one shared `api` instance that entities extend; **socket.io-client** for live job updates
-- **react-hook-form + zod** forms, **Tailwind v4** (CSS-first tokens) + **shadcn/Radix** UI kit in `src/shared/ui`, **Geist** font via `next/font`
+- **react-hook-form + zod** forms, **Tailwind v4** (CSS-first tokens) + **shadcn/Radix** UI kit in `src/shared/ui`, **Instrument Sans** and **Geist Mono** via `next/font` (the identity: [ADR 0009](docs/adr/0009-visual-identity.md))
 - **Typed env** (`@t3-oss/env-nextjs`), **conventional commits** (commitlint), **Husky** hooks, **Vitest** + Testing Library + **MSW**, **Playwright** e2e (Chromium, Firefox, WebKit) with **axe**
 - **Generators** (`npm run g`) for FSD slices, RTK Query endpoints, shared hooks, `@x` APIs and tests, with public-API barrels wired up
 

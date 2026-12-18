@@ -103,10 +103,12 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, the search, with how many products the catalogue holds ("1,240
-products") or, during a search, how many match ("12 match"), and the list of products: each row
-shows the thumbnail, the SKU, the name, the price, the category with its tags, and the image's
-status. **Load more** sits under the list while more products remain. Under all of them, when a
+The title "Products", with "Your catalogue by SKU, with the category, tags and image each product
+has so far.", and **New import** on the right. Under it, one panel: the search at its top, with how
+many products the catalogue holds ("1,240 products") or, during a search, how many match ("12
+match"), then the list of products: each row shows the thumbnail, the SKU, the name, the price, the
+category with its tags, and the image's status. **Load more** sits at the foot of the panel while
+more products remain. Under all of them, when a
 loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
 again (below): it comes and goes as the products change, so it sits where it can't move the rows.
 An account with no products sees no search.

@@ -15,8 +15,8 @@ request exactly once. Useful in a demo; it isn't part of the store catalog story
 
 ## Access
 
-Any signed-in user, whatever their role, from **Playground** in the navigation (right after
-Products). Each person's test jobs are their own. Signed-out visitors are sent to Sign in, and come
+Any signed-in user, whatever their role, from **Playground** in the navigation (under
+Developers, before API keys). Each person's test jobs are their own. Signed-out visitors are sent to Sign in, and come
 back here afterwards.
 
 The page exists only in a dashboard built with test jobs on, as it is for local runs, tests and
@@ -82,9 +82,9 @@ both kinds.
 
 ## What's on the page
 
-The title "Playground", with "Start test jobs to see how Relay runs work: retries, progress,
-cancelling, and requests that take effect exactly once. Relay accepts up to 60 job requests a
-minute from your account, resends and refused ones included." Below it, a note: **Test jobs share
+The title "Playground", with "Start test jobs to watch retries, progress and cancelling. Relay
+accepts up to 60 job requests a minute from your account, resends and refused ones included." Below
+it, a note: **Test jobs share
 the queue with real work** — "Mock jobs and charges wait in the same queue, for the same workers,
 as imports, image batches and pipeline summaries. While a long test job runs it holds a worker, so
 real work may start later." Then two cards side by side (stacked on narrow screens): **Mock job**

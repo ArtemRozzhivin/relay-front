@@ -87,7 +87,8 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 - **Goal:** reach another screen.
 - **Steps:** pick a screen's entry in the navigation; administrators also see Admin · API keys,
   and a dashboard built with test jobs on also lists Playground. The entry for the screen being
-  shown is highlighted, also on a page below it (a single job highlights Jobs).
+  shown is highlighted, also on a page below it (a single job highlights Jobs). On a page below
+  another (a job, a pipeline, Billing, API keys), the trail at the top of the page leads back up.
 - **Result:** that screen opens.
 - **Next:** —
 - **Blocked when:** —
@@ -114,7 +115,8 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 ## What's on the page
 
-Under the "Overview" heading come five cards. **Current pipeline** shows the latest import with
+Under the "Overview" heading, with "What is moving through your catalogue right now, and what
+needs a look.", come five cards. **Current pipeline** shows the latest import with
 enrichment: when it was created, its four stages in a compact list, and **View pipeline**.
 **Failed jobs** shows how many jobs failed for good, up to "100+", with "Jobs that failed for
 good. Retry them from Failed jobs." under it, and **View failed jobs**.
@@ -133,29 +135,40 @@ Every dashboard page sits in the same frame:
 
 - **Skip to content** — the first thing the keyboard reaches; hidden until focused, it jumps past
   the navigation and the header to the page itself.
-- **Navigation** — on the left: the "Relay" name, which leads to the overview, then one entry per
-  screen, starting with Overview, Jobs and New import. Entries meant for administrators appear only
-  for an account with the Admin role. **Playground** appears only in a dashboard built with test
-  jobs on, never in production. On a screen too short for every entry, the entries scroll on their
-  own under the "Relay" name. On a narrow screen (under 768 px) the navigation is a bar across the
-  top: the "Relay" name and a **Menu** button, which shows the entries in a list below it; the list
-  closes once an entry is chosen or the page changes.
-- **Connection badge** — at the top right, how the live updates are doing: **Live**,
-  **Reconnecting…** or **Offline**. It shows nothing before the live updates have connected for the
-  first time. When the header row doesn't fit (a phone, or a page zoomed in a lot), it wraps onto a
-  second line rather than pushing the badge off the screen.
+- **Navigation** — on the left: the Relay logo, which leads to the overview, then the entries in
+  groups. First, with no label, Overview, Jobs and **Failed jobs**, which shows how many jobs failed
+  for good (up to "100+"; nothing when there are none). Then **Catalogue** (Products, Imports, New
+  import), **Developers** (Playground, API keys), **Settings** (Billing, Account) and, for an account
+  with the Admin role only, **Admin** (Admin · API keys). **Playground** appears only in a dashboard
+  built with test jobs on, never in production. On a screen too short for every entry, the entries
+  scroll on their own under the logo. On a narrow screen (under 768 px) the navigation is a bar
+  across the top: the logo and a **Menu** button, which shows the groups in a list below it; the
+  list closes once an entry is chosen or the page changes.
+- **Plan meter** — at the foot of the navigation (not on a narrow screen): the plan ("Free plan" or
+  "Pro plan"), "{used} of {limit}" and a bar for "AI products this month", red once over the limit.
+  It leads to Billing, and shows nothing until the plan has loaded.
+- **Trail** — at the top left, on a page below another only: **Jobs** / Job on a job, **Imports** /
+  Pipeline on a pipeline, and the navigation group then the page on Billing (Settings / Billing)
+  and API keys (Developers / API keys). The parent is a link when it is a page of its own.
+- **Connection badge** — at the top right, how the live updates are doing: **Live** with an amber
+  dot, **Reconnecting…** with a grey one that pulses (still, when the system asks for less motion)
+  or **Offline** in red. It shows nothing before the live updates have connected for the first
+  time. When the header row doesn't fit (a phone, or a page zoomed in a lot), it wraps onto a second
+  line rather than pushing the badge off the screen.
 - **Theme toggle** — switches between the light and the dark look; screen readers hear it as "Dark
   theme", pressed or not.
-- **User menu** — the account's email (on a phone-sized screen only an icon, which screen readers
-  still name with the email); when opened, the email again with the role (User or Admin),
+- **User menu** — the first letter of the account's email in a circle, then the email (on a
+  phone-sized screen only the letter, which screen readers still name with the email); when opened, the email again with the role (User or Admin),
   **Account**, and **Sign out (all devices)** with its explanation.
 - **Sign-out warning** — at the top of the page area, above the page, only when a sign-out in this
   tab couldn't finish and the tab came back signed in (for example, reloaded once the dashboard's
   server was reachable again): "We couldn't finish signing you out on this device. Reconnect and
   sign out again.", or the warning about the other devices. It shows once: if Sign in already
   showed it, it doesn't show here, and the next visit doesn't show it again.
-- **Page area** — every page leaves the same space above its title and below its end, and its
-  title is the same size.
+- **Page area** — every page starts the same way: its title, a line on what the page is for and,
+  on the right, the page's main action (New import on Products and Imports). The content keeps to
+  the left, at most 1,200 px wide, so a wide screen leaves its spare room on the right. Lists sit in
+  a framed panel, their filters at its top and **Load more** at its foot.
 
 ## Fields, filters & statuses
 
@@ -176,6 +189,8 @@ Every dashboard page sits in the same frame:
 | Connection: (nothing)    | Status | —           | Live updates haven't connected yet, or aren't running                                                                                                                                                                                                                                                                                                                              |
 | Role                     | Status | —           | User or Admin, as the account had it when this browser last renewed its session (at most 15 minutes ago)                                                                                                                                                                                                                                                                           |
 | Navigation entry         | —      | —           | Highlighted when its screen, or a page below it, is shown. When two entries fit (API keys under Account), the closer one is lit                                                                                                                                                                                                                                                    |
+| Failed jobs (navigation) | Status | Conditional | Beside the Failed jobs entry: how many jobs failed for good, or "100+". Not shown when there are none                                                                                                                                                                                                                                                                              |
+| Plan meter               | Status | Conditional | At the foot of the navigation: "Free plan" or "Pro plan", "{used} of {limit}" and a bar for AI products this month, red once over the limit. A link to Billing; not on a narrow screen                                                                                                                                                                                             |
 
 ## States & messages
 
@@ -257,15 +272,22 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   of the pipeline that job events overtook, and that is still unfinished, is read again, up to 3
   times ([`realtime.md`](../specs/realtime.md#what-an-answer-or-a-first-read-can-miss)).
   A remount within a minute reads the cache.
-- **App shell:** `AppNav` reads `config/nav-items.ts` (`ROUTING_PATH`, and `PAGE_TITLES` for the
-  labels, the same names the route files' `metadata.title` and the user menu's Account entry use),
-  filters entries by `roles` against the viewer's role, drops the `testJobTypesOnly` one
-  (Playground) unless `TEST_JOB_TYPES_ENABLED` (`visibleNavItems`), and marks the active one with
+- **App shell:** `AppNav` reads `NAV_GROUPS` in `config/nav-items.ts` (`ROUTING_PATH`, and
+  `PAGE_TITLES` for the labels, the same names the route files' `metadata.title` and the user menu's
+  Account entry use; each group is a `ul` named by its label), filters entries by `roles` against
+  the viewer's role, drops the `testJobTypesOnly` one (Playground) unless `TEST_JOB_TYPES_ENABLED`
+  and any group left empty (`visibleNavGroups`), and marks the active one with
   `aria-current` (`page` on its own route, `true` below it; the longest matching `href` wins). Below
   `md` its **Menu** button (inside the `nav` landmark, `aria-expanded`/`aria-controls`) shows or
   hides the list; the open state holds the path it was opened on, so a link click or any change of
   path closes it. From `md` up the button is hidden, the list always shows, and it scrolls inside
-  the sticky aside (`min-h-0 flex-1 overflow-y-auto`) under the logo row. `ConnectionBadge` reads
+  the sticky aside (`min-h-0 flex-1 overflow-y-auto`) under the logo row. The Failed jobs count
+  (`useFailedJobsCount`) asks for the same first page of dead letters as the overview's Failed jobs
+  card, so the two share one cached request. `PlanMeter` reads `useGetBilling` and renders nothing
+  until it has an answer. `Breadcrumbs` reads `breadcrumbsFor(pathname, NAV_GROUPS)`: a job and a
+  pipeline have fixed parents (`config/breadcrumbs.ts`; a pipeline's is Imports until a list of
+  pipelines exists), a page one level under `/settings` takes its nav group's label, anything else
+  has no trail. `ConnectionBadge` reads
   `selectSocketStatus` inside a `role="status"` region that stays mounted while empty. `UserMenu`
   reads `selectViewer` and signs out with `useSignOut` from `src/features/sign-out`, the same hook
   as `SignOutButton` (the account page). The hook's in-flight flag is module-level, read through
