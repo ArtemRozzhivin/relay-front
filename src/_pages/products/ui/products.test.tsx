@@ -446,14 +446,33 @@ describe('ProductsPage', () => {
 		expect(searches).toStrictEqual(['?limit=100&q=mug']);
 	});
 
-	it('WHEN the address’ search is blank THEN the field is empty and no q is sent', async () => {
-		const searches = serveProducts();
+	it.each([
+		['blank', '%20%20'],
+		['only NUL', '%00'],
+		['only a bidi override and a zero-width space', '%E2%80%AE%E2%80%8B'],
+	])(
+		'WHEN the address’ search is %s THEN the field is empty and no q is sent',
+		async (_, q) => {
+			const searches = serveProducts();
 
-		renderPage('?q=%20%20');
+			renderPage(`?q=${q}`);
 
-		await table();
-		expect(searchBox()).toHaveValue('');
-		expect(searches).toStrictEqual(['?limit=100']);
+			await table();
+			expect(searchBox()).toHaveValue('');
+			expect(searches).toStrictEqual(['?limit=100']);
+		},
+	);
+
+	it('WHEN the address’ search holds NUL or a bidi override THEN they are dropped from the request, the field and the no-match message', async () => {
+		const searches = serveProducts(() => ({ items: [], total: 0 }));
+
+		renderPage('?q=%E2%80%AEmug%00');
+
+		expect(
+			await screen.findByText('No product matches “mug”'),
+		).toBeInTheDocument();
+		expect(searchBox()).toHaveValue('mug');
+		expect(searches).toStrictEqual(['?limit=100&q=mug']);
 	});
 
 	it('WHEN more than 100 characters are pasted THEN the field keeps the first 100, and q asks with those', async () => {

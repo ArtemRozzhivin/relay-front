@@ -189,10 +189,13 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   query, `GET /products?limit=100&q=…&cursor=…`, providing `{Product,'LIST'}`, and `total` from
   the newest page. Nothing is written. Each search is its own cache entry, so its cursors never
   cross into another search and **Load more** keeps `q`. Relay refuses an empty or blank `q`, or
-  one over 100 characters (`400`), so `toProductSearch` (product entity) trims it, cuts it to 100
-  characters and drops a blank one; the field also has `maxLength` 100, but a `?q=` link reaches
-  only the cut. `ProductRow` is memoised: a keystroke, the dialog or a refetch renders again only
-  the rows whose product changed (RTK keeps an unchanged product's object).
+  one over 100 characters (`400`), and NUL (`400` too), so `toProductSearch` (product entity)
+  drops control characters (`\p{Cc}`) and, through `withoutHiddenCharacters` (`@/shared/lib`),
+  bidi, tag and zero-width ones, then trims it, cuts it to 100 characters and drops a blank
+  result. A crafted `?q=` link can't make the no-match message show text a reader can't see or
+  reorder it. The field also has `maxLength` 100, but a `?q=` link reaches only the cut.
+  `ProductRow` is memoised: a keystroke, the dialog or a refetch renders again only the rows whose
+  product changed (RTK keeps an unchanged product's object).
 - **Search state:** `model/use-products-search.ts` keeps `q` in the address with nuqs, as the jobs
   and failed-jobs filters do, and the typed text in state, applied `PRODUCTS_SEARCH_DELAY_MS`
   (300 ms, `config/products-copy.ts`) after the last key or on Enter. It remembers the `q` it last
