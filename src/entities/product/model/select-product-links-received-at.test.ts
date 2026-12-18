@@ -39,8 +39,8 @@ function answerTwoPages() {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) =>
 			new URL(request.url).searchParams.has('cursor')
-				? ok(pageWithTotal([SECOND], null))
-				: ok(pageWithTotal([FIRST], cursor)),
+				? ok(pageWithTotal([SECOND], null, 2))
+				: ok(pageWithTotal([FIRST], cursor, 2)),
 		),
 	);
 }

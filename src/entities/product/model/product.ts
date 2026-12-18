@@ -16,9 +16,19 @@ export type ProductImage =
 
 export type PendingProductEnrichment = { status: 'PENDING' };
 
-export type Gender = 'male' | 'female' | 'unisex';
+export const PRODUCT_GENDERS = ['male', 'female', 'unisex'] as const;
 
-export type AgeGroup = 'adult' | 'kids' | 'toddler' | 'infant' | 'newborn';
+export type Gender = (typeof PRODUCT_GENDERS)[number];
+
+export const PRODUCT_AGE_GROUPS = [
+	'adult',
+	'kids',
+	'toddler',
+	'infant',
+	'newborn',
+] as const;
+
+export type AgeGroup = (typeof PRODUCT_AGE_GROUPS)[number];
 
 export type ProductAttributes = {
 	brand: string | null;

@@ -3,6 +3,7 @@ export type {
 	ApiErrorResponse,
 	ApiSuccessResponse,
 	Page,
+	PageWithTotal,
 } from './api-response';
 export { AUTH_ROLES } from './auth';
 export type { AuthRole, AuthUser, SignedIn } from './auth';

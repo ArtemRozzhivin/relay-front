@@ -13,7 +13,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ERROR_CODES, API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 
-import { fakeAccessToken, relayUser } from '@/__tests__/fixtures';
+import { fakeAccessToken, refreshAnswer } from '@/__tests__/fixtures';
 
 import { handleLogout } from './handle-logout';
 
@@ -61,6 +61,9 @@ function answer(url: string, resolver: Resolver) {
 
 const noContent = () => new HttpResponse(null, { status: 204 });
 
+const refreshed = () =>
+	ok(refreshAnswer({ accessToken: FRESH_ACCESS, refreshToken: MINTED_TOKEN }));
+
 function expectCookieCleared(response: Response, cookieName: string) {
 	const setCookie = response.headers.get('set-cookie') ?? '';
 	expect(setCookie.startsWith(`${cookieName}=;`)).toBe(true);
@@ -98,13 +101,7 @@ afterEach(() => {
 describe('handleLogout', () => {
 	it("WHEN the API logs out THEN the browser's Authorization is forwarded, the cookie is cleared and the answer is 204", async () => {
 		const logouts = answer(LOGOUT_URL, noContent);
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(logoutRequest());
 
@@ -121,13 +118,7 @@ describe('handleLogout', () => {
 				? fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized')
 				: noContent(),
 		);
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(logoutRequest());
 
@@ -150,13 +141,7 @@ describe('handleLogout', () => {
 				? fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized')
 				: noContent(),
 		);
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(
 			logoutRequest({ cookieName: '__Host-relay_rt' }),
@@ -171,13 +156,7 @@ describe('handleLogout', () => {
 
 	it('WHEN no Authorization header is sent THEN it refreshes with the cookie and logs out with the new token', async () => {
 		const logouts = answer(LOGOUT_URL, noContent);
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(logoutRequest({ authorization: null }));
 
@@ -193,13 +172,7 @@ describe('handleLogout', () => {
 		answer(LOGOUT_URL, () =>
 			fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized'),
 		);
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(logoutRequest({ cookie: null }));
 
@@ -209,13 +182,7 @@ describe('handleLogout', () => {
 
 	it('WHEN neither an Authorization header nor a cookie is sent THEN the API is never called and the answer is 200 { revoked: false }', async () => {
 		const logouts = answer(LOGOUT_URL, noContent);
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(
 			logoutRequest({ authorization: null, cookie: null }),
@@ -289,13 +256,7 @@ describe('handleLogout', () => {
 					? fail(401, API_ERROR_CODES.UNAUTHORIZED, 'Unauthorized')
 					: retriedLogout(),
 			);
-			answer(REFRESH_URL, () =>
-				ok({
-					accessToken: FRESH_ACCESS,
-					refreshToken: MINTED_TOKEN,
-					user: relayUser(),
-				}),
-			);
+			answer(REFRESH_URL, refreshed);
 
 			const response = await handleLogout(logoutRequest());
 
@@ -338,13 +299,7 @@ describe('handleLogout', () => {
 		'WHEN the API logout %s THEN nothing is refreshed, the cookie is cleared and the answer is 200 { revoked: false }',
 		async (_label, logout) => {
 			answer(LOGOUT_URL, logout);
-			const refreshes = answer(REFRESH_URL, () =>
-				ok({
-					accessToken: FRESH_ACCESS,
-					refreshToken: MINTED_TOKEN,
-					user: relayUser(),
-				}),
-			);
+			const refreshes = answer(REFRESH_URL, refreshed);
 
 			const response = await handleLogout(logoutRequest());
 
@@ -389,13 +344,7 @@ describe('handleLogout', () => {
 			await delay('infinite');
 			return noContent();
 		});
-		const refreshes = answer(REFRESH_URL, () =>
-			ok({
-				accessToken: FRESH_ACCESS,
-				refreshToken: MINTED_TOKEN,
-				user: relayUser(),
-			}),
-		);
+		const refreshes = answer(REFRESH_URL, refreshed);
 
 		const response = await handleLogout(logoutRequest());
 
@@ -425,13 +374,7 @@ describe('handleLogout', () => {
 		'WHEN the Origin is %s THEN 403 FORBIDDEN, the API is never called and the cookie is untouched',
 		async (_label, origin) => {
 			const logouts = answer(LOGOUT_URL, noContent);
-			const refreshes = answer(REFRESH_URL, () =>
-				ok({
-					accessToken: FRESH_ACCESS,
-					refreshToken: MINTED_TOKEN,
-					user: relayUser(),
-				}),
-			);
+			const refreshes = answer(REFRESH_URL, refreshed);
 
 			const response = await handleLogout(logoutRequest({ origin }));
 
