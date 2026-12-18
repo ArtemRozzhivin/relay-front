@@ -5,7 +5,7 @@ export const PIPELINE_STAGES_COPY = {
 	notStarted: 'Not started',
 	waitingForImport: 'Waiting for the import',
 	waitingForImages:
-		'Waiting for images. Products with a photo are enriched once it is made.',
+		'Waiting for images. A product with a photo is enriched once its image is tried.',
 	failedImagesNotEnriched:
 		'Products from a failed image batch weren’t enriched.',
 	notStartedDetail: 'The import didn’t finish, so no batches were handed out.',

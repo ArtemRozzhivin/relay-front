@@ -893,14 +893,14 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		}
 	});
 
-	it('WHEN the pipeline’s 300 AI batches fill 3 pages and the older job is on a short fourth THEN the cost of all 300 shows', async () => {
+	it('WHEN the pipeline’s 301 AI batches fill 3 pages and the last one and the older job are on a short fourth THEN the cost of all 301 shows', async () => {
 		const subject = finished();
 		const aiSearches = answerAiJobs(
 			[
 				...Array.from({ length: 3 }, () =>
 					filled(100, () => aiBatch(subject.id, NEWER, 0.0012)),
 				),
-				[aiBatch(null, OLDER, 0.25)],
+				[aiBatch(subject.id, NEWER, 0.0012), aiBatch(null, OLDER, 0.25)],
 			],
 			{ endless: true },
 		);
@@ -908,7 +908,7 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		await renderLoaded(subject);
 
 		const summary = await screen.findByRole('region', { name: 'Summary' });
-		expect(await within(summary).findByText('$0.36')).toBeInTheDocument();
+		expect(await within(summary).findByText('$0.3612')).toBeInTheDocument();
 		await act(settle);
 		expect(aiSearches).toHaveLength(4);
 		expect(within(summary).queryByText(/The AI cost isn't shown/)).toBeNull();

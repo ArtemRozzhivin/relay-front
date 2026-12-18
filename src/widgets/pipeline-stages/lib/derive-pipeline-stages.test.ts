@@ -267,7 +267,7 @@ describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/do
 
 describe('derivePipelineStages: photos first, AI batches handed on by image batches', () => {
 	const WAITING_FOR_IMAGES =
-		'Waiting for images. Products with a photo are enriched once it is made.';
+		'Waiting for images. A product with a photo is enriched once its image is tried.';
 	const FAILED_IMAGES_NOTE =
 		'Products from a failed image batch weren’t enriched.';
 
@@ -392,6 +392,28 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 			},
 			enrich: ['done', '6 of 6 batches done', 100],
 		},
+		{
+			name: 'the summary step dead-lettered and a failed image batch’s retry is going',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 3 },
+				'image.process': { SUCCEEDED: 1, RUNNING: 1 },
+				'pipeline.finalize': { DEAD_LETTERED: 1 },
+			},
+			enrich: ['done', '3 of 3 batches done', 100],
+		},
+		{
+			name: 'the summary job is queued before the status is written, with an image batch going',
+			status: 'RUNNING',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 2, DEAD_LETTERED: 1 },
+				'image.process': { SUCCEEDED: 1, QUEUED: 1 },
+				'pipeline.finalize': { QUEUED: 1 },
+			},
+			enrich: ['done-with-errors', '3 of 3 batches done, 1 failed', 100],
+		},
 	])(
 		'WHEN $name THEN AI enrichment follows its own counts, with their total',
 		({ status, jobs, enrich }) => {
@@ -449,22 +471,48 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 		},
 	);
 
-	it('WHEN every image batch failed and no AI batch was handed on THEN the line says their products weren’t enriched, not that none needed it', () => {
-		const { enrich } = derivePipelineStages(
-			pipelineWith('COMPLETED_WITH_ERRORS', {
+	it.each<[string, PipelineStatus, PipelineJobCounts]>([
+		[
+			'the pipeline finished',
+			'COMPLETED_WITH_ERRORS',
+			{
 				'import.csv': { SUCCEEDED: 1 },
 				'image.process': { DEAD_LETTERED: 2, CANCELLED: 1 },
 				'pipeline.finalize': { SUCCEEDED: 1 },
-			}),
-		);
+			},
+		],
+		[
+			'the summary is still to come',
+			'RUNNING',
+			{
+				'import.csv': { SUCCEEDED: 1 },
+				'image.process': { DEAD_LETTERED: 1 },
+			},
+		],
+		[
+			'the import is still running',
+			'RUNNING',
+			{
+				'import.csv': { RUNNING: 1 },
+				'image.process': { CANCELLED: 1 },
+			},
+		],
+	])(
+		'WHEN every image batch failed, none handed on an AI batch and %s THEN AI enrichment reads Not started, with their products not enriched, never "Nothing to do"',
+		(_name, status, jobs) => {
+			const { enrich } = derivePipelineStages(pipelineWith(status, jobs));
 
-		expect(enrich).toMatchObject({
-			state: 'nothing-to-do',
-			label: 'Nothing to do',
-			detail: FAILED_IMAGES_NOTE,
-			note: null,
-		});
-	});
+			expect(enrich).toMatchObject({
+				state: 'not-started',
+				label: 'Not started',
+				tone: 'neutral',
+				detail: FAILED_IMAGES_NOTE,
+				counts: null,
+				percent: null,
+				note: null,
+			});
+		},
+	);
 });
 
 describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE-14', () => {

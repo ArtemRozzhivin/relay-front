@@ -274,10 +274,12 @@ function deriveBatchStage(pipeline: Pipeline, key: BatchStageKey): BatchStage {
 	};
 }
 
-// An image batch hands its products on to AI batches before it succeeds; on a final pipeline,
-// one still going is a retry, and a retry hands nothing on.
+// An image batch hands its products on before it succeeds. Once the pipeline is final or its
+// summary job exists, no job holds its place to hand on: an image batch still going is a retry.
 function imagesHandingOn({ status, jobs }: Pipeline): boolean {
-	if (isPipelineFinal(status)) return false;
+	if (isPipelineFinal(status) || jobs['pipeline.finalize'] !== undefined) {
+		return false;
+	}
 	const { running, waiting } = countBatchStage(jobs, BATCH_TYPES.images);
 	return running + waiting > 0;
 }
@@ -319,9 +321,14 @@ function deriveEnrichStage(pipeline: Pipeline): BatchStage {
 	if (countBatchStage(pipeline.jobs, BATCH_TYPES.images).failed === 0) {
 		return stage;
 	}
-	// "No products needed enriching" would be wrong: the failed image batch's products did.
+	// A failed image batch's products needed enriching: "Nothing to do" would say none did.
 	return stage.state === 'nothing-to-do'
-		? { ...stage, detail: COPY.failedImagesNotEnriched }
+		? {
+				...stage,
+				state: 'not-started',
+				...BATCH_VIEWS['not-started'],
+				detail: COPY.failedImagesNotEnriched,
+			}
 		: { ...stage, note: COPY.failedImagesNotEnriched };
 }
 
