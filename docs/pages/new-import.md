@@ -10,9 +10,9 @@ status: real
 ## Purpose
 
 Turns a CSV file of products on the user's computer into an import: the file is checked and
-previewed in the browser, uploaded, and then either imported alone or imported and enriched (AI
-categories and tags, plus stored images). It also explains what a file needs, and offers a sample
-file to start from.
+previewed in the browser, uploaded, and then either imported alone or imported and enriched (the
+images stored, then each product categorised, tagged and described by AI from its text and photo).
+It also explains what a file needs, and offers a sample file to start from.
 
 ## Access
 
@@ -70,7 +70,8 @@ import** quick action, and **Import your first CSV** on an empty Products page.
 ### Import and enrich
 
 - **Starts from:** **Import and enrich**, once a file passed the check.
-- **Goal:** import the products, then have AI categorise and tag them and their images stored.
+- **Goal:** import the products and store their images, then have AI categorise, tag and describe
+  each one from its text and photo.
 - **Steps:** press **Import and enrich**. The page shows "Getting an upload link…", then
   "Uploading the file…" with a progress bar and **Cancel upload**, then "Starting the import…"
   and "Import started. Opening it…". **Cancel upload** stops a slow or stuck upload: the import

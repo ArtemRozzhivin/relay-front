@@ -225,8 +225,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - An enriched product can't be sent to the AI again from here, and Relay asks again only about a
   product that isn't enriched yet or failed. A new name, description or photo from an import is what
   makes it ask again.
-- Attributes show only in the dialog: there is no attribute column, no filter by category,
-  attribute or status, and no export of what the AI wrote.
+- Attributes show only in the dialog: there is no attribute column. Relay can't filter products
+  by category, attribute or status, and there is no export of what the AI wrote.
 - The page can't say which AI model answered: Relay doesn't tell.
 - Products enriched before Relay's richer enrichment (17 December 2026) read "Not enriched yet"
   until their next import: Relay asks the AI again for their attributes and search listing.
