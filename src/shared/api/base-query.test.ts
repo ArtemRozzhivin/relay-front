@@ -296,6 +296,55 @@ describe('baseQuery — headers', () => {
 	});
 });
 
+describe('baseQuery — query parameters', () => {
+	function answerProducts(): string[] {
+		const searches: string[] = [];
+		server.use(
+			http.get(`${API_URL}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
+				searches.push(new URL(request.url).search);
+				return ok({ items: [], nextCursor: null, total: 0 });
+			}),
+		);
+		return searches;
+	}
+
+	it('WHEN a parameter holds an array THEN it is repeated once per value, never joined with commas', async () => {
+		const searches = answerProducts();
+
+		await baseQuery(
+			{
+				url: API_ROUTES.PRODUCTS.LIST,
+				params: {
+					enrichment: ['READY', 'FAILED'],
+					category: ['kitchen'],
+					limit: 100,
+				},
+			},
+			fakeApi(),
+			{},
+		);
+
+		expect(searches).toStrictEqual([
+			'?enrichment=READY&enrichment=FAILED&category=kitchen&limit=100',
+		]);
+	});
+
+	it('WHEN the parameters are single values THEN they are encoded as before, undefined left out', async () => {
+		const searches = answerProducts();
+
+		await baseQuery(
+			{
+				url: API_ROUTES.PRODUCTS.LIST,
+				params: { q: 'Mug 50% & more', priceMin: 0, cursor: undefined },
+			},
+			fakeApi(),
+			{},
+		);
+
+		expect(searches).toStrictEqual(['?q=Mug+50%25+%26+more&priceMin=0']);
+	});
+});
+
 describe('baseQuery — errors', () => {
 	it('WHEN the body carries a requestId THEN it wins over the header', async () => {
 		server.use(

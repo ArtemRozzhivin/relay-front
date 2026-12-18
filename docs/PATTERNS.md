@@ -62,6 +62,11 @@ src/entities/<entity>/api/index.ts   ← re-exports
   drops `undefined`, `null` and `''`. `fetchBaseQuery` drops only `undefined`
   and would send `cursor=null`, and the API's strict schemas refuse an empty or
   unknown parameter with a `400`. No cache-busters.
+- **Several values for one parameter** are an array in `params`: the base
+  query's `paramsSerializer` (`serializeParams`, `@/shared/lib`) repeats the
+  parameter once per value (`enrichment=READY&enrichment=FAILED`), which is how
+  Relay takes them; it refuses the comma list `URLSearchParams` makes of an
+  array. Never build the query string by hand in an endpoint.
 - **`Idempotency-Key`** goes only on `POST /jobs` and `POST /pipelines`; nothing
   else takes it. The endpoint receives the key in its argument and sets the
   header; the caller makes the key with `useIdempotencyKey` (see Forms).
@@ -1072,7 +1077,8 @@ export function CreateXForm() {
 ## URL state
 
 Filters a user can share or reload (`/jobs`: status, type; `/failed`: type,
-error code, dates; `/products`: the search) are URL state, read and written
+error code, dates; `/products`: the search, AI enrichment, category, prices)
+are URL state, read and written
 with **nuqs** (`useQueryState(s)` with a parser such as
 `parseAsStringLiteral`). A value the parser doesn't know is dropped, never
 sent: the API's strict query would answer `400`. Keep the hook in the page's `model/` (for example
@@ -1294,7 +1300,8 @@ Every Relay API request MSW answers, and every answer it gives, is also checked 
 OpenAPI document, kept in `src/shared/api/msw/relay-openapi.json`, in jsdom and node tests alike:
 
 - the request: the route and method must be published, the path and query parameters must match
-  their schemas (a query parameter the route doesn't declare fails: Relay's are strict), a JSON body
+  their schemas (a query parameter the route doesn't declare fails: Relay's are strict; one sent
+  several times is checked as an array, and fails unless its schema takes one), a JSON body
   must match the route's body schema (a body where the route takes none fails too), and a required
   header such as `Idempotency-Key` must be there and not blank;
 - the answer: a success must have the documented status, and a JSON body must match that status's

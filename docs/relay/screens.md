@@ -131,15 +131,19 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 - Search with `?q=` (sku or name, any case; api.md §11, 2026-12-15): debounce typing, send the same
   `q` with every cursor, and show `total` ("1,240 products", or "12 match"). Never page through all
   5 000 automatically.
+- Filter by `priceMin`/`priceMax` (cents), `enrichment` and `category` (api.md §11, 2026-12-18),
+  and-ed with `q`; several values repeat the parameter. A category implies READY, so don't offer a
+  category beside PENDING or FAILED. Drop the cursor when a filter changes.
 - A product's dialog: its facts and, for a READY enrichment, its attributes, then its search
   listing and the AI's description (where it has none) with Copy buttons; the list marks a product
   with an AI description ([enrichment.md](enrichment.md) E2–E4,
   [domain.md §5](domain.md#5-products)).
-- Empty state: "No products yet — import your first CSV" → `/imports/new`; a search with no match
-  says so and offers to clear it.
+- Empty state: "No products yet — import your first CSV" → `/imports/new`; a search or filters with
+  no match say so and offer to clear them.
 - Live: refetch (batched) when an import, image or AI job succeeds.
-- Gap: no filter by category, tag or status, and no sort choice. Don't filter the loaded rows
-  instead: the search covers the whole catalogue.
+- Gap: no filter by tag, attribute or image status, and no sort choice. A price range compares
+  amounts as stored, whatever the currency; `currency` narrows it to one. Don't filter the loaded
+  rows instead: the search and filters cover the whole catalogue.
 
 ## API keys · `/settings/api-keys` — buildable now
 
@@ -201,7 +205,7 @@ For the user to decide on; the screens above work around each one.
 | `GET /pipelines` (a list) — **done 2026-12-15**                      | The Pipelines list below; Import history keeps one `GET /pipelines/:id` per import                            |
 | `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters`          | A pipeline's failed batches and AI cost in one call                                                           |
 | Statistics: jobs over time, success rate, durations, AI spend        | The overview's KPI cards and charts                                                                           |
-| Product search and a total — **done 2026-12-15**; still no filters   | A usable catalog over 100 products                                                                            |
+| Product search, total, filters — **done 2026-12-15, 2026-12-18**     | A usable catalog over 100 products                                                                            |
 | Per-attempt history                                                  | An attempts timeline on job details                                                                           |
 | Lower-cased emails — **done 2026-12-07**                             | `Bob@x.com` and `bob@x.com` are one account; the client still lower-cases, harmlessly                         |
 | `GET /auth/me`, and the user in the refresh answer                   | `createdAt` and a fresh role without decoding the token                                                       |

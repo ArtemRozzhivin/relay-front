@@ -653,9 +653,10 @@ type Product = {
 
 ### `GET /products`
 
-Query: `limit?`, `cursor?` — nothing else. Sorted by sku A→Z. Answers `Page<Product>`.
+Query: `q?`, `priceMin?`, `priceMax?`, `currency?`, `enrichment?`, `category?`, `limit?`,
+`cursor?` (§11: 2026-12-15, 2026-12-18). Sorted by sku A→Z. Answers `Page<Product>` with `total`.
 
-There is no search, no filter, no sort choice, no total and no single-product route. A store holds
+No sort choice, no filter by tag, attribute or image, and no single-product route. A store holds
 at most 500 products on Free and 5 000 on Pro.
 
 ---
@@ -909,3 +910,22 @@ sections above say on the same point. Every entry below is on the API's `dev` an
   `… its API refused Relay's key (401)`, `… Relay's usage limit with it is reached (429)`, or
   `The AI model gave no reply within 60000 ms`, with code `ATTEMPTS_EXHAUSTED`. domain.md's
   "Internal error" row no longer covers the AI provider. Show the message as it is.
+- **2026-12-18 · Filters on `GET /products`: price, currency, enrichment state, category.** On the
+  API's `dev` since 2026-12-18 (relay-api #33); the live server has it once `dev` is merged into
+  `main` and deployed. All optional, and-ed with each other and with `q`:
+
+  | Parameter              | Values                       | Matches                                                                                                                   |
+  | ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+  | `priceMin`, `priceMax` | whole cents, 0–999 999 999   | `priceCents` within the bounds, inclusive, **whatever the currency**                                                      |
+  | `currency`             | three letters, any case      | `currency`, such as `EUR`                                                                                                 |
+  | `enrichment`           | `PENDING`, `READY`, `FAILED` | the `enrichment.status` the list reports: a product enriched from text or a photo it has since replaced matches `PENDING` |
+  | `category`             | the 12 categories of §6      | a READY enrichment's category, so it implies `READY`: `enrichment=PENDING&category=kitchen` matches nothing               |
+  - **More than one value: repeat the parameter**, `enrichment=READY&enrichment=FAILED`. A comma
+    list (`READY,FAILED`) is refused. `new URLSearchParams({ enrichment: [...] })`, which
+    RTK Query's `params` uses, joins an array with commas: `append` each value instead.
+  - **Currency:** prices are compared as stored. In a catalog that mixes currencies, send
+    `currency` with a price range.
+  - `total` counts what matches every filter, the same on every page. A cursor is a sku, so one
+    taken under some filters goes on from that sku under others: drop it when the filters change.
+  - `400 VALIDATION_FAILED` for `priceMin > priceMax`, a negative, fractional or empty price, an
+    unknown or empty `enrichment` or `category`, and any parameter the route doesn't take.

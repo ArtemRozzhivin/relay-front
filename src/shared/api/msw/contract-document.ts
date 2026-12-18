@@ -139,6 +139,23 @@ export function parameterProblems(
 	return validate(value) ? [] : describeErrors(validate.errors ?? [], root);
 }
 
+export type QueryForms = { single?: Schema; repeated?: Schema };
+
+// Relay reads a query parameter sent once as one value, and one sent again as an array of them.
+export function queryForms(schema: Schema): QueryForms {
+	const target = resolveRef(schema);
+	const branches = [target.anyOf, target.oneOf].find(Array.isArray) as
+		Schema[] | undefined;
+	const forms = (branches ?? [target]).map(resolveRef);
+	return {
+		single: forms.find(
+			({ type }) =>
+				typeof type === 'string' && type !== 'array' && type !== 'object',
+		),
+		repeated: forms.find(({ type }) => type === 'array'),
+	};
+}
+
 export function resolveRef(schema: Schema): Schema {
 	if (typeof schema.$ref !== 'string') return schema;
 
@@ -197,11 +214,9 @@ export function truncate(text: string | undefined): string {
 
 // Relay's query schemas are strict, so the check reads every query key as a named parameter.
 function assertReadable(operation: string, parameter: Parameter): void {
-	const type =
-		parameter.schema === undefined
-			? undefined
-			: resolveRef(parameter.schema).type;
-	if (parameter.in === 'query' && (type === 'object' || type === undefined)) {
+	if (parameter.in !== 'query') return;
+	const { single, repeated } = queryForms(parameter.schema ?? {});
+	if (single === undefined && repeated === undefined) {
 		throw new Error(
 			`${operation} takes a free-form query parameter ${parameter.name}, which the contract check doesn't read.`,
 		);

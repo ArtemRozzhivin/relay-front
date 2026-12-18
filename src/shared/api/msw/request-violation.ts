@@ -5,6 +5,7 @@ import {
 	type Operation,
 	parameterProblems,
 	pathParamProblems,
+	queryForms,
 	resolveRef,
 	type Schema,
 	truncate,
@@ -46,21 +47,25 @@ function queryProblems(
 			return parameter.required === true ? [`${root} is required`] : [];
 		}
 
-		const schema = resolveRef(parameter.schema ?? {});
-		if (schema.type === 'array') {
-			const items = resolveRef((schema.items as Schema | undefined) ?? {});
+		const { single, repeated } = queryForms(parameter.schema ?? {});
+		if (single !== undefined && values.length === 1) {
 			return parameterProblems(
-				parameter,
-				values.map((value) => fromText(value, items)),
+				{ ...parameter, schema: single },
+				fromText(values[0], single),
 				root,
 			);
 		}
-		if (values.length > 1) {
+		if (repeated === undefined) {
 			return [
 				`${root} is sent ${values.length} times; ${operation.name} takes one`,
 			];
 		}
-		return parameterProblems(parameter, fromText(values[0], schema), root);
+		const items = resolveRef((repeated.items as Schema | undefined) ?? {});
+		return parameterProblems(
+			{ ...parameter, schema: repeated },
+			values.map((value) => fromText(value, items)),
+			root,
+		);
 	});
 
 	const unknown = [...new Set(search.keys())]

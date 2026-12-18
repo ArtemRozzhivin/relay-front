@@ -1,9 +1,14 @@
 import type { ApiSuccessResponse, PageWithTotal } from '@/shared/types';
 
-import type { Product } from './product';
+import type { Category } from './category';
+import type { Product, ProductEnrichmentStatus } from './product';
 
 export type GetProductsFilters = {
 	q?: string;
+	priceMin?: number;
+	priceMax?: number;
+	enrichment?: readonly ProductEnrichmentStatus[];
+	category?: readonly Category[];
 };
 
 export type GetProductsParams = GetProductsFilters & {

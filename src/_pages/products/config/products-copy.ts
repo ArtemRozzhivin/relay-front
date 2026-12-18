@@ -1,3 +1,9 @@
+import {
+	ENRICHMENT_STATE_LABELS,
+	PRODUCT_PRICE_MAX_CENTS,
+	type ProductEnrichmentStatus,
+} from '@/entities/product';
+
 import { API_MAX_PAGE_LIMIT } from '@/shared/config';
 import { type CountNoun, formatCount, nounFor } from '@/shared/lib';
 
@@ -6,6 +12,8 @@ export const PRODUCTS_PAGE_SIZE = API_MAX_PAGE_LIMIT;
 
 // About the pause between two keys of one word: a word typed at speed asks the list once.
 export const PRODUCTS_SEARCH_DELAY_MS = 300;
+
+export const PRODUCTS_PRICE_DELAY_MS = PRODUCTS_SEARCH_DELAY_MS;
 
 // Links last an hour, so one that fails again within a minute is broken; the gap caps the refetch loop it causes.
 export const IMAGE_EXPIRY_REFETCH_GAP_MS = 60_000;
@@ -22,6 +30,25 @@ export const searchMatches = (matches: number): string =>
 
 export const noMatchingProducts = (search: string): string =>
 	`No product matches “${search}”`;
+
+export const noMatchingFilteredProducts = (search: string): string =>
+	`No product matches “${search}” with these filters`;
+
+export const priceFormat = (label: string): string =>
+	`“${label}” needs an amount with at most two decimals, like 49.99.`;
+
+export const priceNegative = (label: string): string =>
+	`“${label}” can’t be below 0.`;
+
+export const priceTooHigh = (label: string): string =>
+	`“${label}” can’t be above ${formatCount(PRODUCT_PRICE_MAX_CENTS / 100)}.`;
+
+export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
+	{
+		PENDING: ENRICHMENT_STATE_LABELS.pending,
+		READY: 'Enriched',
+		FAILED: ENRICHMENT_STATE_LABELS.failed,
+	};
 
 export const PRODUCTS_TABLE_COLUMNS = [
 	'Image',
@@ -43,6 +70,21 @@ export const PRODUCTS_COPY = {
 	noMatchingProductsDescription:
 		'The search looks at SKUs and names, not categories or tags.',
 	clearSearch: 'Clear search',
+	filters: 'Filters',
+	enrichment: 'AI enrichment',
+	anyEnrichment: 'Any',
+	category: 'Category',
+	anyCategory: 'Any category',
+	priceMin: 'Min price',
+	priceMax: 'Max price',
+	priceInverted: '“Min price” can’t be above “Max price”.',
+	noMatchingFilters: 'No products match these filters',
+	noMatchingFiltersDescription:
+		'Try another price, AI enrichment or category, or clear the filters.',
+	noMatchingFilteredDescription:
+		'Try another search or other filters, or clear them both.',
+	clearFilters: 'Clear filters',
+	clearSearchAndFilters: 'Clear search and filters',
 	noProducts: 'No products yet',
 	noProductsDescription:
 		'Products show up here, by SKU, once an import saves them.',

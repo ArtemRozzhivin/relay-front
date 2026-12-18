@@ -329,6 +329,59 @@ describe('useProducts', () => {
 		expect(searches).toStrictEqual(['?q=mug', '?q=tote']);
 	});
 
+	it('WHEN filters are given THEN every page asks with each, several values as the parameter repeated, and Load more keeps them beside the cursor', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result } = renderHookWithProviders(
+			() =>
+				useProducts({
+					limit: 100,
+					q: 'mug',
+					priceMin: 0,
+					priceMax: 4999,
+					enrichment: ['READY', 'FAILED'],
+					category: ['kitchen', 'home'],
+				}),
+			{ preloadedState: signedInState() },
+		);
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		const filters =
+			'?limit=100&q=mug&priceMin=0&priceMax=4999&enrichment=READY&enrichment=FAILED&category=kitchen&category=home';
+		expect(searches).toStrictEqual([
+			filters,
+			`${filters}&${SECOND_PAGE_SEARCH.slice(1)}`,
+		]);
+	});
+
+	it('WHEN a filter changes THEN the previous list stays, marked as being replaced, and the new one starts with no cursor', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result, rerender } = renderHookWithProviders(
+			({ category }: { category: 'kitchen' | 'home' }) =>
+				useProducts({ category: [category] }),
+			{
+				preloadedState: signedInState(),
+				initialProps: { category: 'kitchen' as 'kitchen' | 'home' },
+			},
+		);
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+		act(() => result.current.loadMore());
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+
+		rerender({ category: 'home' });
+
+		expect(result.current).toMatchObject({
+			products: [...FIRST_PAGE, ...SECOND_PAGE],
+			total: null,
+			isReplacing: true,
+		});
+		await waitFor(() => expect(result.current.isReplacing).toBe(false));
+		expect(result.current.products).toStrictEqual(FIRST_PAGE);
+		expect(searches.at(-1)).toBe('?category=home');
+	});
+
 	it('WHEN the new search fails THEN no products show beside its error, and the search after it loads from nothing', async () => {
 		answerSearches({ mug: [MUG] });
 		const { result, rerender } = renderSearch('mug');

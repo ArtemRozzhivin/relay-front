@@ -2879,6 +2879,110 @@
 						"schema": { "type": "string", "minLength": 1, "maxLength": 100 }
 					},
 					{
+						"name": "priceMin",
+						"required": false,
+						"in": "query",
+						"description": "Products priced at this many cents or more, in their own currency",
+						"schema": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 999999999,
+							"description": "Products priced at this many cents or more, in their own currency"
+						}
+					},
+					{
+						"name": "priceMax",
+						"required": false,
+						"in": "query",
+						"description": "Products priced at this many cents or less, in their own currency",
+						"schema": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 999999999,
+							"description": "Products priced at this many cents or less, in their own currency"
+						}
+					},
+					{
+						"name": "currency",
+						"required": false,
+						"in": "query",
+						"description": "Products priced in this ISO 4217 currency",
+						"schema": {
+							"description": "Products priced in this ISO 4217 currency",
+							"type": "string",
+							"pattern": "^[A-Za-z]{3}$"
+						}
+					},
+					{
+						"name": "enrichment",
+						"required": false,
+						"in": "query",
+						"description": "Products whose enrichment the list reports in one of these states: `PENDING` includes one made from text or a photo the product has since replaced. Repeat it to give more than one",
+						"schema": {
+							"description": "Products whose enrichment the list reports in one of these states: `PENDING` includes one made from text or a photo the product has since replaced. Repeat it to give more than one",
+							"anyOf": [
+								{ "type": "string", "enum": ["PENDING", "READY", "FAILED"] },
+								{
+									"minItems": 1,
+									"type": "array",
+									"items": {
+										"type": "string",
+										"enum": ["PENDING", "READY", "FAILED"]
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "category",
+						"required": false,
+						"in": "query",
+						"description": "Products enriched, for what they have now, into one of these categories. Repeat it to give more than one",
+						"schema": {
+							"description": "Products enriched, for what they have now, into one of these categories. Repeat it to give more than one",
+							"anyOf": [
+								{
+									"type": "string",
+									"enum": [
+										"apparel",
+										"footwear",
+										"accessories",
+										"beauty",
+										"home",
+										"kitchen",
+										"electronics",
+										"toys",
+										"sports",
+										"books",
+										"food",
+										"other"
+									]
+								},
+								{
+									"minItems": 1,
+									"type": "array",
+									"items": {
+										"type": "string",
+										"enum": [
+											"apparel",
+											"footwear",
+											"accessories",
+											"beauty",
+											"home",
+											"kitchen",
+											"electronics",
+											"toys",
+											"sports",
+											"books",
+											"food",
+											"other"
+										]
+									}
+								}
+							]
+						}
+					},
+					{
 						"name": "limit",
 						"required": false,
 						"in": "query",
