@@ -49,4 +49,35 @@ describe('StatusBadge', () => {
 			await screen.findByRole('tooltip', { name: 'The server answered 404' }),
 		).toBeInTheDocument();
 	});
+
+	it('WHEN a long detail holds a word wider than its box THEN the text and the tooltip may break inside it, so neither overflows', async () => {
+		const user = userEvent.setup();
+		const detail =
+			'seoDescription: holds a link, "https://deals.example/a-very-long-path-with-no-space", that the product’s text does not give';
+		render(
+			<>
+				<StatusBadge label="Couldn't enrich" tone="failed" detail={detail} />
+				<StatusBadge
+					label="Image failed"
+					tone="failed"
+					detail={detail}
+					detailAs="tooltip"
+				/>
+			</>,
+		);
+
+		expect(screen.getByText(detail)).toHaveClass(
+			'whitespace-normal',
+			'wrap-anywhere',
+		);
+
+		await user.hover(screen.getByText('Image failed'));
+
+		expect(
+			await screen.findByRole('tooltip', { name: detail }),
+		).toBeInTheDocument();
+		expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveClass(
+			'wrap-anywhere',
+		);
+	});
 });

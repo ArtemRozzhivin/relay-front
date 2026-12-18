@@ -3,6 +3,7 @@
 import { type JSX, memo, type MouseEvent } from 'react';
 
 import {
+	descriptionView,
 	EnrichmentStatus,
 	ImageStatus,
 	PriceLabel,
@@ -12,6 +13,9 @@ import {
 
 import { useFocusRescue } from '@/shared/lib/hooks';
 import { rowActivation, TableCell, TableRow, Text } from '@/shared/ui';
+
+import { PRODUCTS_COPY } from '../config';
+import { AiMark } from './ai-mark';
 
 type ProductRowProps = {
 	product: Product;
@@ -49,14 +53,19 @@ export const ProductRow = memo(function ProductRow({
 				</Text>
 			</TableCell>
 			<TableCell>
-				<button
-					type="button"
-					aria-haspopup="dialog"
-					onClick={() => onOpen(product.id)}
-					className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline"
-				>
-					{product.name}
-				</button>
+				<div className="flex flex-col items-start gap-1">
+					<button
+						type="button"
+						aria-haspopup="dialog"
+						onClick={() => onOpen(product.id)}
+						className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline"
+					>
+						{product.name}
+					</button>
+					{descriptionView(product).source === 'generated' ? (
+						<AiMark>{PRODUCTS_COPY.generatedDescriptionMarker}</AiMark>
+					) : null}
+				</div>
 			</TableCell>
 			<TableCell>
 				<PriceLabel

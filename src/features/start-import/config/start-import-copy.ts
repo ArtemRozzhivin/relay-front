@@ -15,7 +15,7 @@ export const START_IMPORT_COPY = {
 	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,
 	importOnly: IMPORT_CHOICE_LABELS['import-only'],
 	choices:
-		'Import and enrich imports the products, then categorises and tags them with AI and stores their images. Import only imports them.',
+		'Import and enrich imports the products and stores their images, then AI categorises, tags and describes each one from its text and photo. Import only imports them.',
 	pipelineRunning:
 		'A pipeline is already running: Import and enrich waits until it finishes. Import only still works.',
 	openRunningPipeline: 'Open the running pipeline',

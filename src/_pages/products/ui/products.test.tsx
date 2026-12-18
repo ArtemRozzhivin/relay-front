@@ -561,13 +561,7 @@ describe('ProductsPage', () => {
 			within(dialog)
 				.getAllByRole('term')
 				.map((term) => term.textContent),
-		).toStrictEqual([
-			'SKU',
-			'Price',
-			'Category and tags',
-			'Image',
-			'Description',
-		]);
+		).toStrictEqual(['SKU', 'Price', 'AI enrichment', 'Image', 'Description']);
 		expect(within(dialog).getByText('Holds 350 ml.')).toBeInTheDocument();
 		expect(
 			within(dialog).getByText('The reply left this product out'),

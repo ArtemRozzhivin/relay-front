@@ -9,10 +9,11 @@ import { api } from '@/shared/api';
 import { apiUrl, ok, pageWithTotal, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
-import { product } from '@/__tests__/fixtures';
+import { product, readyEnrichment } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { ProductsPage } from './products';
+import { ProductsTable } from './products-table';
 
 vi.mock('@/entities/product', async (importOriginal) => {
 	const original = await importOriginal<typeof import('@/entities/product')>();
@@ -96,5 +97,71 @@ describe('ProductRow', () => {
 			).not.toHaveAttribute('aria-busy', 'true'),
 		);
 		expect(pricesRendered()).toStrictEqual([]);
+	});
+});
+
+describe('ProductRow enrichment', () => {
+	const MARKER = 'AI description';
+
+	function renderRows(items: Product[]) {
+		renderWithProviders(
+			<ProductsTable
+				products={items}
+				processing={false}
+				onOpen={vi.fn()}
+				onExpired={vi.fn()}
+			/>,
+		);
+	}
+
+	it('WHEN a product has no description but the AI wrote one THEN its row carries the AI description marker, outside the name', () => {
+		renderRows([
+			product({
+				name: 'Linen shirt',
+				description: null,
+				enrichment: readyEnrichment({
+					category: 'apparel',
+					generatedDescription: 'A loose shirt in washed linen.',
+				}),
+			}),
+		]);
+
+		expect(
+			within(screen.getByRole('row', { name: /Linen shirt/ })).getByText(
+				MARKER,
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('button', { name: 'Linen shirt' }),
+		).not.toHaveTextContent(MARKER);
+		expect(screen.queryByText('A loose shirt in washed linen.')).toBeNull();
+	});
+
+	it('WHEN a product has its own description, or neither (a Mug), or is not enriched THEN no marker', () => {
+		renderRows([
+			product({
+				name: 'Desk lamp',
+				description: 'A brass lamp.',
+				enrichment: readyEnrichment({
+					category: 'home',
+					generatedDescription: 'A lamp for a desk.',
+				}),
+			}),
+			product({
+				name: 'Mug',
+				description: null,
+				enrichment: readyEnrichment({
+					category: 'kitchen',
+					generatedDescription: null,
+				}),
+			}),
+			product({
+				name: 'Glass cup',
+				description: null,
+				enrichment: { status: 'PENDING' },
+			}),
+		]);
+
+		expect(screen.queryByText(MARKER)).not.toBeInTheDocument();
 	});
 });

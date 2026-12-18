@@ -4,7 +4,7 @@ import { progressView } from './progress-view';
 
 type Input = Parameters<typeof progressView>[0];
 
-describe('progressView — X-PROG-01, docs/relay/domain.md:167-178', () => {
+describe('progressView — X-PROG-01, docs/relay/domain.md § Progress', () => {
 	it('WHEN there is no report yet THEN no bar', () => {
 		expect(
 			progressView({ type: 'ai.enrich', status: 'RUNNING', progress: null }),

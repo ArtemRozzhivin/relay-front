@@ -25,7 +25,7 @@ const ATTEMPT_FAILED: JobError = {
 	attempt: 2,
 };
 
-describe('jobStatusView — docs/relay/domain.md:70-84', () => {
+describe('jobStatusView — docs/relay/domain.md § Statuses', () => {
 	it.each<[string, Partial<Input>, string, string]>([
 		['QUEUED', { status: 'QUEUED' }, 'Waiting', 'waiting'],
 		['RUNNING', { status: 'RUNNING', attempts: 1 }, 'Running', 'running'],

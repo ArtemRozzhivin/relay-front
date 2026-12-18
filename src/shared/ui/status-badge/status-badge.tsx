@@ -39,7 +39,7 @@ export function StatusBadge({
 					as="span"
 					size="xs"
 					variant="secondary"
-					className="break-words whitespace-normal"
+					className="whitespace-normal wrap-anywhere"
 				>
 					{detail}
 				</Text>
@@ -56,7 +56,7 @@ export function StatusBadge({
 					<span className="sr-only">{`: ${detail}`}</span>
 				</Badge>
 			</TooltipTrigger>
-			<TooltipContent>{detail}</TooltipContent>
+			<TooltipContent className="wrap-anywhere">{detail}</TooltipContent>
 		</Tooltip>
 	);
 }

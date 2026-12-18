@@ -23,9 +23,14 @@ export function StatusExplainer({
 				</Text>
 			) : null}
 			{pending ? (
-				<Text size="sm" variant="secondary">
-					{PRODUCTS_COPY.pendingExplainer}
-				</Text>
+				<>
+					<Text size="sm" variant="secondary">
+						{PRODUCTS_COPY.pendingExplainer}
+					</Text>
+					<Text size="sm" variant="secondary">
+						{PRODUCTS_COPY.pendingPhotoExplainer}
+					</Text>
+				</>
 			) : null}
 		</div>
 	);

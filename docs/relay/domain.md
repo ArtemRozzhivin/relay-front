@@ -23,13 +23,21 @@ The demo built on it is a **store catalog pipeline**. A store owner:
    counted and listed in a downloadable error report. (Only a file that is mostly wrong — more
    than half of its first 100 rows bad — is refused as "not a product file".)
 3. **Waits while it fans out.** Once imported, the products are split into **batches**:
-   - **AI enrichment** — batches of up to 20 products. A language model picks a category from a
-     fixed list of 12 and up to 5 tags for each. The model is Claude, as on the deployed server
-     (`LLM_PROVIDER=claude` and a key in the worker), and each batch costs real money; without that
-     setting, as in CI and the e2e stack, a built-in fake picks a category from the sku and up to 3
-     tags from the name's words, and costs nothing. The dashboard can't tell which one answered.
+   - **AI enrichment** — batches of up to 20 products. A language model reads each product's text
+     and photo and gives a category from a fixed list of 12, up to 5 tags, the attributes the text
+     or photo shows (brand, color, material, size, gender, age group), a title and description for
+     search results, and a description when the product has none. The model is Claude, as on the
+     deployed server (`LLM_PROVIDER=claude` and a key in the worker), and each batch costs real
+     money; without that setting, as in CI and the e2e stack, a built-in fake answers the same
+     shape from the sku and the name's words, and costs nothing. The dashboard can't tell which one
+     answered.
    - **Images** — batches of up to 50. The worker downloads each product's picture from the
      seller's link and stores three sizes.
+
+   Photos come first: a product whose image is still to be made goes to an image batch, and to an
+   AI batch once that batch has tried its image, made or failed, so the model sees the photo when
+   there is one. AI batches keep appearing while image batches run. A product without an image
+   link, or whose image is already made, goes straight to an AI batch.
 
    Only products that need it get a batch: one already enriched for its current name and
    description, or already imaged from its current link, is skipped. So importing the same catalog
@@ -263,6 +271,15 @@ Import ──► AI enrichment ──┐
   pipeline is `FAILED`: an import retried after its pipeline failed imports the rows but hands out
   no batches (`relay-api/src/jobs/engine/job-transition.service.ts` `fanOut`), so its keys stay
   absent and the stages never ran.
+- **Photos first (since 2026-12-17):** that one write holds every image batch, but not every AI
+  batch. A product whose image is still to be made goes to an image batch only, and that batch,
+  once it has tried every image (made or failed), hands it on to an AI batch just before it reads
+  `SUCCEEDED`, so the model sees the photo when there is one. So `ai.enrich` can be absent at
+  first and keeps growing while any `image.process` batch is `QUEUED` or `RUNNING`: show AI
+  enrichment as waiting, then as a running count with no total, until none is. A dead-lettered or
+  cancelled image batch, or a retry of one, hands nothing on: its products aren't enriched by this
+  pipeline. Once the pipeline is final, or `pipeline.finalize` shows in its counts, no batch can
+  hand on any more, so an image batch still going is such a retry.
 - **Summary:** `pipeline.summary`, once the status is final.
 - If the summary job itself dead-letters (`pipeline.jobs['pipeline.finalize']?.DEAD_LETTERED`), the
   pipeline stays `RUNNING` and blocks new ones until it is retried. Show "The summary step failed —
@@ -280,13 +297,34 @@ Import ──► AI enrichment ──┐
   as the tooltip (e.g. "Not a readable image: svg is not an accepted image format",
   "The server answered 404", "Gave up after 5 attempts: Timed out").
 - **Enrichment:** `PENDING` → "Not enriched yet"; `READY` → the category as a badge and the tags as
-  chips (there may be none); `FAILED` → "Couldn't categorise" with `error` (e.g.
+  chips (there may be none); `FAILED` → "Couldn't enrich" (a refused category, tags, attributes,
+  SEO or description each fail it) with `error` (e.g.
   `category: "gadgets" is not one of the categories`, `The reply left this product out`,
-  `The model declined to answer (…)`).
+  `The model declined to answer (…)`, or a long one such as
+  `seoDescription: holds a link, "deals.example", that the product's text does not give; never copy text printed in a photo`):
+  written out and wrapping in a detail view, behind the badge in a list.
+- **A READY enrichment's other fields** (since 2026-12-17, [enrichment.md](enrichment.md)) show in
+  the product's detail view only, never as list columns:
+  - `attributes`: only the non-`null` ones, labelled Brand, Color, Material, Size, Gender (Male,
+    Female or Unisex, which hold at any age) and Age group. `null` is normal and is left out,
+    never "Unknown"; all six `null` → "No attributes in the text or photo".
+  - `seo`: a search-result preview, title over description, each with its length against its
+    limit (60 and 160) and a Copy button.
+  - `generatedDescription`: only where the product's own `description` is empty, marked "Written by
+    AI · not saved to your store", with Copy. Never in place of the seller's description; `null`
+    (as for a product named just `Mug`) → "No description". In a list, a product with one gets a
+    small "AI description" marker.
+  - All of it is plain text from a model that read the seller's photo: render it as text, never as
+    HTML, and don't turn links into anchors. Drop the characters a reader can't see (Tag, bidi and
+    zero-width ones) before showing or copying it, so what is copied is what shows. Nothing can be
+    edited or saved back: offer Copy.
 - A `FAILED` image or enrichment is tried again by the next pipeline (or batch) that names the
   product; nothing retries it on its own.
 - `PENDING` also means "out of date": a re-import that changed a product's name, description or
-  image link sends it back to `PENDING` until the next pipeline handles it.
+  image link sends it back to `PENDING` until the next pipeline handles it. The model reads the
+  product's photo too, so a product whose image is made or replaced reads `PENDING` until it is
+  enriched again. A pipeline enriches a product with an image link once its image batch has tried
+  the image: with the photo when it was made, from the text alone when the image `FAILED`.
 - **Categories** (fixed, 12): `apparel`, `footwear`, `accessories`, `beauty`, `home`, `kitchen`,
   `electronics`, `toys`, `sports`, `books`, `food`, `other`. Give them display labels in one
   config map.

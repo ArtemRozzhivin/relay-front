@@ -1,5 +1,9 @@
 import { PIPELINE_BATCH_TYPES } from '@/entities/job';
-import { countBatchStage, type Pipeline } from '@/entities/pipeline';
+import {
+	countBatchStage,
+	isUnfinished,
+	type Pipeline,
+} from '@/entities/pipeline';
 
 type CurrentPipeline = {
 	pipeline: Pipeline | null;
@@ -14,8 +18,7 @@ export function areProductsProcessing({
 	if (isRunning) return true;
 	if (pipeline === null) return false;
 
-	return PIPELINE_BATCH_TYPES.some((type) => {
-		const { running, waiting } = countBatchStage(pipeline.jobs, type);
-		return running + waiting > 0;
-	});
+	return PIPELINE_BATCH_TYPES.some((type) =>
+		isUnfinished(countBatchStage(pipeline.jobs, type)),
+	);
 }
