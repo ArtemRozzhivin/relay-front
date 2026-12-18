@@ -17,11 +17,11 @@ describe('breadcrumbsFor', () => {
 		]);
 	});
 
-	it('WHEN on a pipeline THEN the trail is Imports, linked, then the pipeline', () => {
+	it('WHEN on a pipeline THEN the trail is Pipelines, linked, then the pipeline', () => {
 		expect(
 			breadcrumbsFor(ROUTING_PATH.PIPELINE_DETAILS(fakeUuid()), NAV_GROUPS),
 		).toStrictEqual([
-			{ label: 'Imports', href: ROUTING_PATH.IMPORTS.ROOT },
+			{ label: 'Pipelines', href: ROUTING_PATH.PIPELINES },
 			{ label: 'Pipeline' },
 		]);
 	});

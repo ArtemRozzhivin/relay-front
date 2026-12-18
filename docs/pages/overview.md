@@ -136,7 +136,7 @@ Every dashboard page sits in the same frame:
 - **Skip to content** — the first thing the keyboard reaches; hidden until focused, it jumps past
   the navigation and the header to the page itself.
 - **Navigation** — on the left: the Relay logo, which leads to the overview, then the entries in
-  groups. First, with no label, Overview, Jobs and **Failed jobs**, which shows how many jobs failed
+  groups. First, with no label, Overview, Pipelines, Jobs and **Failed jobs**, which shows how many jobs failed
   for good (up to "100+"; nothing when there are none). Then **Catalogue** (Products, Imports, New
   import), **Developers** (Playground, API keys), **Settings** (Billing, Account) and, for an account
   with the Admin role only, **Admin** (Admin · API keys). **Playground** appears only in a dashboard
@@ -225,8 +225,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
 - Relay has no statistics, so the overview never shows jobs in the last 24 hours, a success rate,
   average durations, AI spend, a throughput chart or queue depth. That is why the page is
   `partial`.
-- Relay can't list pipelines. "Current pipeline" is the newest one among the account's five
-  newest imports: after five imports with **Import only** in a row, the card says "No pipeline
+- "Current pipeline" is the newest one among the account's five newest imports, not a read of
+  Relay's list of pipelines: after five imports with **Import only** in a row, the card says "No pipeline
   yet" even though an older pipeline exists. Its page is still reachable from that import's job.
 - The failed count stops at 100: past that it reads "100+". The Failed jobs page has the counts by
   reason.
@@ -285,8 +285,7 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
   (`useFailedJobsCount`) asks for the same first page of dead letters as the overview's Failed jobs
   card, so the two share one cached request. `PlanMeter` reads `useGetBilling` and renders nothing
   until it has an answer. `Breadcrumbs` reads `breadcrumbsFor(pathname, NAV_GROUPS)`: a job and a
-  pipeline have fixed parents (`config/breadcrumbs.ts`; a pipeline's is Imports until a list of
-  pipelines exists), a page one level under `/settings` takes its nav group's label, anything else
+  pipeline have fixed parents (`config/breadcrumbs.ts`: Jobs and Pipelines), a page one level under `/settings` takes its nav group's label, anything else
   has no trail. `ConnectionBadge` reads
   `selectSocketStatus` inside a `role="status"` region that stays mounted while empty. `UserMenu`
   reads `selectViewer` and signs out with `useSignOut` from `src/features/sign-out`, the same hook

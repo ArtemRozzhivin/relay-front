@@ -5,10 +5,9 @@ export type Crumb = {
 	href?: string;
 };
 
-// Until a list of pipelines exists, a pipeline is reached from the imports that started it.
 export const PIPELINE_PARENT: Crumb = {
-	label: PAGE_TITLES.IMPORTS.ROOT,
-	href: ROUTING_PATH.IMPORTS.ROOT,
+	label: PAGE_TITLES.PIPELINES,
+	href: ROUTING_PATH.PIPELINES,
 };
 
 export const JOB_PARENT: Crumb = {

@@ -48,6 +48,7 @@ describe('page names, renamed in PAGE_TITLES alone', () => {
 			.map((link) => [link.getAttribute('href'), link.textContent]);
 		expect(entries).toStrictEqual([
 			[ROUTING_PATH.HOME, PAGE_TITLES.HOME],
+			[ROUTING_PATH.PIPELINES, PAGE_TITLES.PIPELINES],
 			[ROUTING_PATH.JOBS, PAGE_TITLES.JOBS],
 			[ROUTING_PATH.FAILED_JOBS, PAGE_TITLES.FAILED_JOBS],
 			[ROUTING_PATH.PRODUCTS, PAGE_TITLES.PRODUCTS],

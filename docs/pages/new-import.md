@@ -227,8 +227,8 @@ Importing again, word for word:
 - The store-limit note can't know which of the file's skus are already in the store: those update
   a product and take no room, so the note may show for a file that fits. Relay decides, and the
   error report lists any row it skipped for the limit.
-- Relay has no list of pipelines, so the page finds a running one among the account's five newest
-  imports. While it looks, or if it can't ask, nothing is held: Relay then refuses a second
+- The page finds a running pipeline among the account's five newest imports, not in Relay's list
+  of pipelines. While it looks, or if it can't ask, nothing is held: Relay then refuses a second
   pipeline when it is started, with the message above.
 - Every upload uses one of the account's 20 a day, whether or not the import then starts.
 - If the file storage doesn't accept uploads from this site yet (its operator sets that once),

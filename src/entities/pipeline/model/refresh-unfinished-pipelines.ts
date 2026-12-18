@@ -18,7 +18,7 @@ export type RefreshUnfinishedPipelinesThunk = ThunkAction<
 	UnknownAction
 >;
 
-// The event names no pipeline, so every event refreshes each unfinished one in the cache.
+// Every event refreshes each unfinished one in the cache, as an API without pipelineId names none.
 export const refreshUnfinishedPipelines =
 	(_event: JobUpdatedEvent): RefreshUnfinishedPipelinesThunk =>
 	(_dispatch, getState) => {

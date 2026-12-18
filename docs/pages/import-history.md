@@ -110,8 +110,8 @@ names its import for them ("View pipeline for products.csv, started 3 minutes ag
 
 ## Known limitations
 
-- Relay has no list of pipelines, so the page reads the imports and then asks for each Import and
-  enrich pipeline on its own. A page of 20 imports therefore costs up to 21 requests: one for the
+- The page reads the imports and then asks for each Import and enrich pipeline on its own: Relay's
+  list of pipelines doesn't line up with the imports page by page. A page of 20 imports therefore costs up to 21 requests: one for the
   imports and one per pipeline. Each **Load more** costs up to 21 more, and only for the new
   imports: pipelines already shown are never asked for again. These requests come out of the
   account's 300 a minute, shared by every open tab; that is why older imports load only on **Load
@@ -132,9 +132,11 @@ names its import for them ("View pipeline for products.csv, started 3 minutes ag
 - **Code:** `src/_pages/import-history`. `ImportHistoryPage` (`ui/import-history.tsx`) lists the
   imports; each `ImportRow` (`ui/import-row.tsx`) with a `pipelineId` mounts
   `ImportPipelineStatus` (`ui/import-pipeline-status.tsx`), the M1 workaround, marked
-  `TODO(M1)`. The file name and counts come from `lib/import-row-view.ts`; copy and the page size
-  from `config/`. Route file `app/(dashboard)/imports/page.tsx`. The navigation entry "Imports" sits in
-  the Catalogue group, before New import, in `src/widgets/app-shell/config/nav-items.ts`; `activeNavHref`'s
+  `TODO(M1)`: `GET /pipelines` exists now, but its pages don't line up with the imports', so each
+  row still reads its own pipeline. The file name and counts come from `lib/import-row-view.ts`; copy
+  and the page size from `config/`. Route file `app/(dashboard)/imports/page.tsx`. The navigation
+  entry "Imports" sits in the Catalogue group, before New import, in
+  `src/widgets/app-shell/config/nav-items.ts`; `activeNavHref`'s
   longest-match rule keeps `/imports/new` on New import alone.
 - **Data:** `useJobs({ type: 'import.csv' }, { limit: 20 })` (`@/entities/job`) → the `getJobs`
   infinite query, `GET /jobs?type=import.csv&limit=20`, providing `{Job,'LIST'}`. It is its own cache

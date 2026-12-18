@@ -129,6 +129,22 @@ afterEach(() => {
 });
 
 describe('ImportHistoryPage', () => {
+	it('WHEN the page opens THEN it is titled Imports, with a note on what it lists', async () => {
+		answerImports([standaloneImport()]);
+
+		renderPage();
+
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Imports' }),
+		).toBeVisible();
+		expect(
+			screen.getByText(
+				'Every CSV you’ve imported, newest first, with how each run went.',
+			),
+		).toBeVisible();
+		expect(await screen.findByText('Import only')).toBeVisible();
+	});
+
 	it('WHEN the page opens THEN it asks for one page of 20 imports and GETs only the pipelines of its k imports that have one (HIST-01, M1)', async () => {
 		const first = importsPage(20, (index) => index % 3 === 0);
 		const searches = answerImports(first.jobs);

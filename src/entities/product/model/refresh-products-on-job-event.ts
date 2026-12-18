@@ -9,7 +9,7 @@ const TYPES_THAT_WRITE_NO_PRODUCT: readonly JobType[] = [
 	'pipeline.finalize',
 ];
 
-// The event carries no type today, so a type the cache doesn't know counts as one that writes products.
+// A type neither the event nor the cache gives counts as one that writes products.
 export function refreshProductsOnJobEvent(
 	event: JobUpdatedEvent,
 	cachedType: JobType | undefined,
