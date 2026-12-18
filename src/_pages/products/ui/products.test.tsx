@@ -127,6 +127,9 @@ const table = () => screen.findByRole('table', { name: 'Products' });
 const searchBox = () =>
 	screen.getByRole('searchbox', { name: 'Search by SKU or name' });
 
+const selectAllBox = () =>
+	screen.getByRole('checkbox', { name: 'Select all products shown' });
+
 const priceBox = (name: 'Min price' | 'Max price') =>
 	screen.getByRole('textbox', { name });
 
@@ -158,6 +161,7 @@ describe('ProductsPage', () => {
 				.getAllByRole('columnheader')
 				.map((header) => header.textContent),
 		).toStrictEqual([
+			'',
 			'Image',
 			'SKU',
 			'Name',
@@ -333,7 +337,7 @@ describe('ProductsPage', () => {
 			act(() => screen.getByRole('button', { name: 'Desk lamp' }).focus());
 
 			await screen.findByRole('button', { name: 'Espresso cup' });
-			await waitFor(() => expect(priceBox('Max price')).toHaveFocus());
+			await waitFor(() => expect(selectAllBox()).toHaveFocus());
 		},
 	);
 
@@ -651,7 +655,7 @@ describe('ProductsPage', () => {
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it('WHEN a status with a reason is tapped THEN the dialog opens, and the name is the row’s only control', async () => {
+	it('WHEN a status with a reason is tapped THEN the dialog opens, and the box and the name are the row’s only controls', async () => {
 		serveProducts(() => ({
 			items: [
 				product({
@@ -666,7 +670,10 @@ describe('ProductsPage', () => {
 
 		expect(
 			Array.from(row.querySelectorAll('a, button, [tabindex]')),
-		).toStrictEqual([within(row).getByRole('button', { name: 'Desk lamp' })]);
+		).toStrictEqual([
+			within(row).getByRole('checkbox', { name: 'Select SKU-001' }),
+			within(row).getByRole('button', { name: 'Desk lamp' }),
+		]);
 
 		await user.click(within(row).getByText('Image failed'));
 
@@ -1114,9 +1121,7 @@ describe('ProductsPage filters', () => {
 			).not.toBeInTheDocument(),
 		);
 		await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-		expect(document.activeElement).toBe(
-			screen.getByRole('button', { name: 'Clear filters' }),
-		);
+		expect(document.activeElement).toBe(selectAllBox());
 	});
 
 	it('WHEN Load more is pressed under filters THEN the next page asks with the same filters and the cursor', async () => {

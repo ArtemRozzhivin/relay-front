@@ -24,6 +24,7 @@ import {
 	Panel,
 	PanelFooter,
 	PanelToolbar,
+	StatusAnnouncer,
 	TableSkeleton,
 } from '@/shared/ui';
 
@@ -31,11 +32,13 @@ import {
 	PRODUCTS_COPY,
 	PRODUCTS_PAGE_SIZE,
 	PRODUCTS_TABLE_COLUMNS,
+	selectedAnnouncement,
 } from '../config';
 import { areProductsProcessing } from '../lib';
 import {
 	useOpenProduct,
 	usePriceRangeDraft,
+	useProductSelection,
 	useProductsFilters,
 	useProductsSearch,
 	useRefetchOnExpiry,
@@ -46,6 +49,7 @@ import { ProductsFilterBar } from './products-filter-bar';
 import { ProductsSearch } from './products-search';
 import { ProductsTable } from './products-table';
 import { ProductsToolbar } from './products-toolbar';
+import { SelectionBar } from './selection-bar';
 import { StatusExplainer } from './status-explainer';
 
 export function ProductsPage(): JSX.Element {
@@ -53,6 +57,7 @@ export function ProductsPage(): JSX.Element {
 	const filters = useProductsFilters();
 	const price = usePriceRangeDraft(filters.price, filters.setPrice);
 	const isFiltered = search.hasSearch || filters.hasFilters;
+	const listFilters = { ...search.filters, ...filters.filters };
 	const {
 		products,
 		total,
@@ -64,11 +69,10 @@ export function ProductsPage(): JSX.Element {
 		isRefreshing,
 		error,
 		refetch,
-	} = useProducts({
-		limit: PRODUCTS_PAGE_SIZE,
-		...search.filters,
-		...filters.filters,
-	});
+	} = useProducts({ limit: PRODUCTS_PAGE_SIZE, ...listFilters });
+	const selection = useProductSelection(products, JSON.stringify(listFilters));
+	const selectAll = useRef<HTMLButtonElement>(null);
+	const hasSelection = selection.selected.length > 0;
 	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const { opened, open, close } = useOpenProduct(products);
@@ -139,7 +143,12 @@ export function ProductsPage(): JSX.Element {
 				>
 					<ProductsTable
 						products={products}
+						selectedSkus={selection.selectedSkus}
+						allState={selection.allState}
+						selectAllRef={selectAll}
 						processing={processing}
+						onSelect={selection.select}
+						onSelectAll={selection.selectAll}
 						onOpen={open}
 						onExpired={onExpired}
 					/>
@@ -183,31 +192,55 @@ export function ProductsPage(): JSX.Element {
 		>
 			<Panel>
 				{isCatalogueEmpty ? null : (
-					// A wrapping column sizes the toolbar at its narrower max-content width, where the filters
-					// drop to a second line, and keeps that height once stretched to the panel.
-					<PanelToolbar className="flex-col flex-nowrap items-stretch">
-						<ProductsToolbar
-							total={total}
-							isFiltered={isFiltered}
-							search={
-								<ProductsSearch
-									input={search.input}
-									inputRef={searchInput}
-									onChange={search.change}
-									onSubmit={search.submit}
-									className="w-full max-w-sm"
-								/>
-							}
-							filters={
-								<ProductsFilterBar
-									enrichment={filters.enrichment}
-									category={filters.category}
-									price={price}
-									canClear={canClearFilters}
-									onEnrichmentChange={filters.setEnrichment}
-									onCategoryChange={filters.setCategory}
-									onClear={clearFilters}
-								/>
+					// One grid cell holds both, so the bar takes the toolbar's place without moving the rows.
+					// Not a wrapping flex column: it would size the toolbar at a narrower max-content width,
+					// where the filters drop to a second line, and keep that height once stretched.
+					<PanelToolbar className="grid items-stretch">
+						<div
+							inert={hasSelection}
+							className={cn(
+								'col-start-1 row-start-1',
+								hasSelection && 'invisible',
+							)}
+						>
+							<ProductsToolbar
+								total={total}
+								isFiltered={isFiltered}
+								search={
+									<ProductsSearch
+										input={search.input}
+										inputRef={searchInput}
+										onChange={search.change}
+										onSubmit={search.submit}
+										className="w-full max-w-sm"
+									/>
+								}
+								filters={
+									<ProductsFilterBar
+										enrichment={filters.enrichment}
+										category={filters.category}
+										price={price}
+										canClear={canClearFilters}
+										onEnrichmentChange={filters.setEnrichment}
+										onCategoryChange={filters.setCategory}
+										onClear={clearFilters}
+									/>
+								}
+							/>
+						</div>
+						{hasSelection ? (
+							<SelectionBar
+								count={selection.selected.length}
+								returnFocusTo={selectAll}
+								onClear={selection.clear}
+								className="col-start-1 row-start-1 self-center"
+							/>
+						) : null}
+						<StatusAnnouncer
+							message={
+								hasSelection
+									? selectedAnnouncement(selection.selected.length)
+									: ''
 							}
 						/>
 					</PanelToolbar>
