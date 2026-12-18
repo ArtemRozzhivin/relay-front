@@ -183,7 +183,9 @@ export function ProductsPage(): JSX.Element {
 		>
 			<Panel>
 				{isCatalogueEmpty ? null : (
-					<PanelToolbar className="flex-col items-stretch">
+					// A wrapping column sizes the toolbar at its narrower max-content width, where the filters
+					// drop to a second line, and keeps that height once stretched to the panel.
+					<PanelToolbar className="flex-col flex-nowrap items-stretch">
 						<ProductsToolbar
 							total={total}
 							isFiltered={isFiltered}
