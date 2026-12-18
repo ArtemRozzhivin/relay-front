@@ -135,7 +135,8 @@ The notes, word for word:
 
 Beside the image: the SKU, the price, the category and tags (or the enrichment's status), the
 image's status, and the description. A failure reason is written out under its status in full,
-however long, and wraps.
+however long, and wraps. What the AI wrote wraps too, even a long link or code with no spaces, so
+it never widens the dialog.
 
 The description shows in one of three ways:
 
@@ -301,7 +302,9 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   Relay counts it, against `PRODUCT_SEO_MAX_LENGTH` (product entity config). Copying is
   `CopyButton` (`@/shared/ui`). A long failure reason wraps
   in the dialog because `StatusBadge`'s text and tooltip may break inside a word (`wrap-anywhere`);
-  the row keeps the badge, as for every reason.
+  the row keeps the badge, as for every reason. The description and the listing lines break the
+  same way: `wrap-break-word` still sizes a box to its longest word, so a long unbroken token
+  would widen the dialog at 320 px.
 - **Spec:** none; the page writes nothing.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each

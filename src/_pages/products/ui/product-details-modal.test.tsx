@@ -212,6 +212,26 @@ describe('ProductDetailsModal', () => {
 		expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
 	});
 
+	it('WHEN what the AI wrote holds a long unbroken token THEN every line of it may break inside the token, so the dialog never widens', () => {
+		const title =
+			'TrailRunner2LightweightTrailRunningShoeForRockyMountainPaths';
+		const description = `https://deals.example/${'trail-runner-'.repeat(8)}`;
+		const generated = `SKU${'0123456789'.repeat(10)}`;
+		const { dialog } = renderModal({
+			description: null,
+			enrichment: readyEnrichment({
+				seo: { title, description },
+				generatedDescription: generated,
+			}),
+		});
+
+		for (const token of [title, description, generated]) {
+			expect(
+				within(dialog).getByText(token).closest('.wrap-anywhere'),
+			).not.toBeNull();
+		}
+	});
+
 	it('WHEN what the AI wrote holds markup or a link THEN it shows as plain text, with no element or link made from it', () => {
 		const { dialog } = renderModal({
 			description: null,

@@ -52,7 +52,7 @@ function SeoListingLine({ field, text }: SeoListingLineProps): JSX.Element {
 		<div className="flex items-start gap-2">
 			<Text
 				{...textStyle}
-				className={cn('min-w-0 flex-1 wrap-break-word', className)}
+				className={cn('min-w-0 flex-1 wrap-anywhere', className)}
 			>
 				<span ref={textRef}>{text}</span>
 			</Text>

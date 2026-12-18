@@ -29,7 +29,7 @@ export function ProductDescription({
 	}
 
 	const text = (
-		<Text as="span" className="whitespace-pre-line">
+		<Text as="span" className="whitespace-pre-line wrap-anywhere">
 			<span ref={textRef}>{view.text}</span>
 		</Text>
 	);
@@ -37,7 +37,7 @@ export function ProductDescription({
 	if (view.source === 'own') return text;
 
 	return (
-		<div className="flex flex-col items-start gap-1">
+		<div className="flex flex-col gap-1">
 			<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 				<AiMark>{COPY.generatedDescriptionNote}</AiMark>
 				<CopyButton
