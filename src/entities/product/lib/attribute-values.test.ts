@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AgeGroup, Gender, ProductAttributes } from '../model/product';
-import { attributeValues } from './attribute-values';
+import { noAttributes } from '@/__tests__/fixtures';
 
-const NONE: ProductAttributes = {
-	brand: null,
-	color: null,
-	material: null,
-	size: null,
-	gender: null,
-	ageGroup: null,
-};
+import type { AgeGroup, Gender } from '../model/product';
+import { attributeValues } from './attribute-values';
 
 describe('attributeValues', () => {
 	it('WHEN every attribute is set THEN all six, in a fixed order, gender and age group by their labels', () => {
@@ -35,7 +28,7 @@ describe('attributeValues', () => {
 
 	it('WHEN some attributes are null THEN only the others', () => {
 		expect(
-			attributeValues({ ...NONE, color: 'black', gender: 'unisex' }),
+			attributeValues({ ...noAttributes(), color: 'black', gender: 'unisex' }),
 		).toStrictEqual([
 			{ key: 'color', value: 'black' },
 			{ key: 'gender', value: 'Unisex' },
@@ -43,13 +36,13 @@ describe('attributeValues', () => {
 	});
 
 	it('WHEN every attribute is null THEN none', () => {
-		expect(attributeValues(NONE)).toStrictEqual([]);
+		expect(attributeValues(noAttributes())).toStrictEqual([]);
 	});
 
 	it('WHEN the API sends a gender or age group this build doesn’t know THEN it is shown as it is', () => {
 		expect(
 			attributeValues({
-				...NONE,
+				...noAttributes(),
 				gender: 'other' as Gender,
 				ageGroup: 'teen' as AgeGroup,
 			}),

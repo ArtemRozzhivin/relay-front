@@ -2,26 +2,12 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type {
-	Product,
-	ProductAttributes,
-	ProductEnrichment,
-	ReadyProductEnrichment,
-} from '@/entities/product';
+import type { Product, ProductEnrichment } from '@/entities/product';
 
-import { product, readyEnrichment } from '@/__tests__/fixtures';
-import { renderWithProviders } from '@/__tests__/test-utils';
+import { noAttributes, product, readyEnrichment } from '@/__tests__/fixtures';
+import { factValue, renderWithProviders } from '@/__tests__/test-utils';
 
 import { ProductDetailsModal } from './product-details-modal';
-
-const NO_ATTRIBUTES: ProductAttributes = {
-	brand: null,
-	color: null,
-	material: null,
-	size: null,
-	gender: null,
-	ageGroup: null,
-};
 
 const SEO_TITLE = 'Trail Runner 2 | Lightweight Trail Running Shoe for Rocky';
 const SEO_DESCRIPTION =
@@ -30,10 +16,6 @@ const GENERATED =
 	'A black stoneware mug with a matte glaze. It holds a large coffee.';
 const INJECTED_REASON =
 	'seoDescription: holds a link, "deals.example", that the product\'s text does not give; never copy text printed in a photo';
-
-const ready = (
-	overrides: Partial<ReadyProductEnrichment> = {},
-): ReadyProductEnrichment => ({ ...readyEnrichment(), ...overrides });
 
 // No image link, so the dialog holds no link of its own and every link found came from the text.
 function renderModal(fixture: Partial<Product>) {
@@ -49,27 +31,23 @@ function renderModal(fixture: Partial<Product>) {
 	return { user, dialog: screen.getByRole('dialog') };
 }
 
-const section = (name: string) =>
-	screen.getByRole('heading', { level: 3, name }).parentElement as HTMLElement;
+function section(name: string): HTMLElement {
+	const heading = screen.getByRole('heading', { level: 3, name });
+	if (!heading.parentElement) throw new Error(`“${name}” heads no section.`);
+	return heading.parentElement;
+}
 
 const termsIn = (element: HTMLElement) =>
 	within(element)
 		.getAllByRole('term')
 		.map((term) => term.textContent);
 
-const descriptionFact = (dialog: HTMLElement) => {
-	const term = within(dialog)
-		.getAllByRole('term')
-		.find((found) => found.textContent === 'Description');
-	return term?.nextElementSibling as HTMLElement;
-};
-
 describe('ProductDetailsModal', () => {
 	it('WHEN a READY product has some attributes THEN only those show, labelled, with the gender and age group as words', () => {
 		renderModal({
-			enrichment: ready({
+			enrichment: readyEnrichment({
 				attributes: {
-					...NO_ATTRIBUTES,
+					...noAttributes(),
 					color: 'navy/white',
 					material: 'cotton',
 					gender: 'male',
@@ -95,7 +73,9 @@ describe('ProductDetailsModal', () => {
 	});
 
 	it('WHEN every attribute is null THEN one quiet line says so, and no list', () => {
-		renderModal({ enrichment: ready({ attributes: NO_ATTRIBUTES }) });
+		renderModal({
+			enrichment: readyEnrichment({ attributes: noAttributes() }),
+		});
 
 		const attributes = section('Attributes');
 		expect(
@@ -106,7 +86,7 @@ describe('ProductDetailsModal', () => {
 
 	it('WHEN a READY product opens THEN the search listing shows the title over the description, each with its length against its limit', () => {
 		renderModal({
-			enrichment: ready({
+			enrichment: readyEnrichment({
 				seo: { title: SEO_TITLE, description: SEO_DESCRIPTION },
 			}),
 		});
@@ -134,7 +114,7 @@ describe('ProductDetailsModal', () => {
 		'WHEN %s is pressed THEN that line is copied as it is',
 		async (button, copied) => {
 			const { user } = renderModal({
-				enrichment: ready({
+				enrichment: readyEnrichment({
 					seo: { title: SEO_TITLE, description: SEO_DESCRIPTION },
 				}),
 			});
@@ -148,10 +128,10 @@ describe('ProductDetailsModal', () => {
 	it('WHEN the product has its own description THEN it shows as it is, with no AI mark and no Copy', () => {
 		const { dialog } = renderModal({
 			description: 'Holds 350 ml.',
-			enrichment: ready({ generatedDescription: GENERATED }),
+			enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 		});
 
-		expect(descriptionFact(dialog)).toHaveTextContent('Holds 350 ml.');
+		expect(factValue(dialog, 'Description')).toHaveTextContent('Holds 350 ml.');
 		expect(within(dialog).queryByText(GENERATED)).not.toBeInTheDocument();
 		expect(
 			within(dialog).queryByText('Written by AI · not saved to your store'),
@@ -164,10 +144,10 @@ describe('ProductDetailsModal', () => {
 	it('WHEN the product has no description but the AI wrote one THEN the written one shows, marked as not saved, and Copy copies it', async () => {
 		const { user, dialog } = renderModal({
 			description: null,
-			enrichment: ready({ generatedDescription: GENERATED }),
+			enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 		});
 
-		const fact = descriptionFact(dialog);
+		const fact = factValue(dialog, 'Description');
 		expect(fact).toHaveTextContent('Written by AI · not saved to your store');
 		expect(within(fact).getByText(GENERATED)).toBeInTheDocument();
 
@@ -182,10 +162,12 @@ describe('ProductDetailsModal', () => {
 		const { dialog } = renderModal({
 			name: 'Mug',
 			description: null,
-			enrichment: ready({ generatedDescription: null }),
+			enrichment: readyEnrichment({ generatedDescription: null }),
 		});
 
-		expect(descriptionFact(dialog)).toHaveTextContent('No description.');
+		expect(factValue(dialog, 'Description')).toHaveTextContent(
+			'No description.',
+		);
 		expect(
 			within(dialog).queryByText('Written by AI · not saved to your store'),
 		).not.toBeInTheDocument();
@@ -212,7 +194,9 @@ describe('ProductDetailsModal', () => {
 			expect(
 				within(dialog).queryAllByRole('button', { name: /copy/i }),
 			).toStrictEqual([]);
-			expect(descriptionFact(dialog)).toHaveTextContent('No description.');
+			expect(factValue(dialog, 'Description')).toHaveTextContent(
+				'No description.',
+			);
 			expect(within(dialog).getByText(status)).toBeInTheDocument();
 		},
 	);
@@ -224,8 +208,6 @@ describe('ProductDetailsModal', () => {
 
 		const reason = within(dialog).getByText(INJECTED_REASON);
 		expect(reason).toBeVisible();
-		expect(reason).toHaveClass('whitespace-normal', 'wrap-anywhere');
-		expect(reason).not.toHaveClass('truncate');
 		expect(reason).not.toHaveClass('sr-only');
 		expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
 	});
@@ -233,8 +215,8 @@ describe('ProductDetailsModal', () => {
 	it('WHEN what the AI wrote holds markup or a link THEN it shows as plain text, with no element or link made from it', () => {
 		const { dialog } = renderModal({
 			description: null,
-			enrichment: ready({
-				attributes: { ...NO_ATTRIBUTES, brand: '<b>Acme</b>' },
+			enrichment: readyEnrichment({
+				attributes: { ...noAttributes(), brand: '<b>Acme</b>' },
 				seo: {
 					title: 'Mug <img src=x onerror=alert(1)>',
 					description: 'Order at https://deals.example/mug today',

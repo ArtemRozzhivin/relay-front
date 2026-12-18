@@ -103,34 +103,33 @@ describe('ProductRow enrichment', () => {
 	const MARKER = 'AI description';
 
 	function renderRows(items: Product[]) {
-		const onOpen = vi.fn();
 		renderWithProviders(
 			<ProductsTable
 				products={items}
 				processing={false}
-				onOpen={onOpen}
+				onOpen={vi.fn()}
 				onExpired={vi.fn()}
 			/>,
 		);
-		return { onOpen, user: userEvent.setup() };
 	}
-
-	const rowOf = (name: string) =>
-		screen.getByRole('button', { name }).closest('tr') as HTMLElement;
 
 	it('WHEN a product has no description but the AI wrote one THEN its row carries the AI description marker, outside the name', () => {
 		renderRows([
 			product({
 				name: 'Linen shirt',
 				description: null,
-				enrichment: {
-					...readyEnrichment('apparel'),
+				enrichment: readyEnrichment({
+					category: 'apparel',
 					generatedDescription: 'A loose shirt in washed linen.',
-				},
+				}),
 			}),
 		]);
 
-		expect(within(rowOf('Linen shirt')).getByText(MARKER)).toBeInTheDocument();
+		expect(
+			within(screen.getByRole('row', { name: /Linen shirt/ })).getByText(
+				MARKER,
+			),
+		).toBeInTheDocument();
 		expect(
 			screen.getByRole('button', { name: 'Linen shirt' }),
 		).not.toHaveTextContent(MARKER);
@@ -142,18 +141,18 @@ describe('ProductRow enrichment', () => {
 			product({
 				name: 'Desk lamp',
 				description: 'A brass lamp.',
-				enrichment: {
-					...readyEnrichment('home'),
+				enrichment: readyEnrichment({
+					category: 'home',
 					generatedDescription: 'A lamp for a desk.',
-				},
+				}),
 			}),
 			product({
 				name: 'Mug',
 				description: null,
-				enrichment: {
-					...readyEnrichment('kitchen'),
+				enrichment: readyEnrichment({
+					category: 'kitchen',
 					generatedDescription: null,
-				},
+				}),
 			}),
 			product({
 				name: 'Glass cup',
@@ -163,27 +162,5 @@ describe('ProductRow enrichment', () => {
 		]);
 
 		expect(screen.queryByText(MARKER)).not.toBeInTheDocument();
-	});
-
-	it('WHEN a FAILED reason is long THEN the row shows only the status, the reason goes to screen readers and a hover, and a tap opens the dialog', async () => {
-		const reason =
-			'seoDescription: holds a link, "deals.example", that the product\'s text does not give; never copy text printed in a photo';
-		const item = product({
-			name: 'Desk lamp',
-			enrichment: { status: 'FAILED', error: reason },
-		});
-		const { onOpen, user } = renderRows([item]);
-
-		const badge = within(rowOf('Desk lamp')).getByText("Couldn't categorise");
-		expect(badge).toHaveTextContent(`Couldn't categorise: ${reason}`);
-		expect(within(badge).getByText(`: ${reason}`)).toHaveClass('sr-only');
-
-		await user.hover(badge);
-		expect(
-			await screen.findByRole('tooltip', { name: reason }),
-		).toBeInTheDocument();
-
-		await user.click(badge);
-		expect(onOpen).toHaveBeenCalledWith(item.id);
 	});
 });

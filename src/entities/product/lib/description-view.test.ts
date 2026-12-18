@@ -7,16 +7,12 @@ import { descriptionView } from './description-view';
 
 const GENERATED = 'A light black trail shoe with a grippy sole.';
 
-const withGenerated = (
-	generatedDescription: string | null,
-): ProductEnrichment => ({ ...readyEnrichment(), generatedDescription });
-
 describe('descriptionView', () => {
 	it('WHEN the product has its own description THEN it is shown, even beside a generated one', () => {
 		expect(
 			descriptionView({
 				description: 'Holds 350 ml.',
-				enrichment: withGenerated(GENERATED),
+				enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 			}),
 		).toStrictEqual({ source: 'own', text: 'Holds 350 ml.' });
 	});
@@ -25,7 +21,7 @@ describe('descriptionView', () => {
 		expect(
 			descriptionView({
 				description: null,
-				enrichment: withGenerated(GENERATED),
+				enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 			}),
 		).toStrictEqual({ source: 'generated', text: GENERATED });
 	});
@@ -34,13 +30,13 @@ describe('descriptionView', () => {
 		expect(
 			descriptionView({
 				description: '  \n ',
-				enrichment: withGenerated(GENERATED),
+				enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 			}),
 		).toStrictEqual({ source: 'generated', text: GENERATED });
 	});
 
 	it.each<[string, ProductEnrichment]>([
-		['READY wrote nothing', withGenerated(null)],
+		['READY wrote nothing', readyEnrichment({ generatedDescription: null })],
 		['PENDING', { status: 'PENDING' }],
 		['FAILED', { status: 'FAILED', error: 'The reply left this product out' }],
 	])(

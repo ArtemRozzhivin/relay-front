@@ -29,10 +29,10 @@ describe('EnrichmentStatus', () => {
 	it('WHEN the enrichment is READY THEN the category’s label as a badge and the tags as chips, in the API’s order', () => {
 		renderWithProviders(
 			<EnrichmentStatus
-				enrichment={{
-					...readyEnrichment('kitchen'),
+				enrichment={readyEnrichment({
+					category: 'kitchen',
 					tags: ['stoneware', 'mug', 'handmade'],
-				}}
+				})}
 			/>,
 		);
 
@@ -43,7 +43,7 @@ describe('EnrichmentStatus', () => {
 	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
 		renderWithProviders(
 			<EnrichmentStatus
-				enrichment={{ ...readyEnrichment('other'), tags: [] }}
+				enrichment={readyEnrichment({ category: 'other', tags: [] })}
 			/>,
 		);
 

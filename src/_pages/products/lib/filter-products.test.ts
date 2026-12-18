@@ -11,10 +11,7 @@ import { filterProducts } from './filter-products';
 const mug = product({
 	sku: 'MUG-01',
 	name: 'Stoneware mug',
-	enrichment: {
-		...readyEnrichment('kitchen'),
-		tags: ['ceramic'],
-	},
+	enrichment: readyEnrichment({ category: 'kitchen', tags: ['ceramic'] }),
 });
 const shoe = product({
 	sku: 'SHOE-07',

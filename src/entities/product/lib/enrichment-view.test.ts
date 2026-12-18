@@ -21,7 +21,7 @@ describe('enrichmentView — PROD-05', () => {
 
 	it('WHEN the enrichment is READY THEN the category’s label as the badge and the tags as chips', () => {
 		expect(
-			view({ ...readyEnrichment('kitchen'), tags: ['ceramic', 'mug'] }),
+			view(readyEnrichment({ category: 'kitchen', tags: ['ceramic', 'mug'] })),
 		).toStrictEqual({
 			state: 'ready',
 			label: 'Kitchen',
@@ -33,7 +33,7 @@ describe('enrichmentView — PROD-05', () => {
 	});
 
 	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
-		const result = view({ ...readyEnrichment('other'), tags: [] });
+		const result = view(readyEnrichment({ category: 'other', tags: [] }));
 
 		expect(result.label).toBe('Other');
 		expect(result.tags).toStrictEqual([]);
