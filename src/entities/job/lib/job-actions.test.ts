@@ -55,7 +55,7 @@ const IMPORT_RESULT = {
 	invalidSamples: [{ line: 3, reason: 'price: Invalid' }],
 };
 
-describe('canCancel — docs/relay/domain.md:131-134 + DC12', () => {
+describe('canCancel — docs/relay/domain.md § Cancelling + DC12', () => {
 	it.each<JobStatus>(['QUEUED', 'RUNNING'])(
 		'WHEN a %s job has no cancel request and no committed effect THEN Cancel is offered',
 		(status) => {

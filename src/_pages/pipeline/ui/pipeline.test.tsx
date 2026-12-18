@@ -893,10 +893,31 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 		}
 	});
 
-	it('WHEN 3 full pages are all newer than the pipeline THEN it stops after 3 pages and no cost is rendered', async () => {
+	it('WHEN the pipeline’s 301 AI batches fill 3 pages and the last one and the older job are on a short fourth THEN the cost of all 301 shows', async () => {
 		const subject = finished();
 		const aiSearches = answerAiJobs(
-			Array.from({ length: 4 }, () =>
+			[
+				...Array.from({ length: 3 }, () =>
+					filled(100, () => aiBatch(subject.id, NEWER, 0.0012)),
+				),
+				[aiBatch(subject.id, NEWER, 0.0012), aiBatch(null, OLDER, 0.25)],
+			],
+			{ endless: true },
+		);
+
+		await renderLoaded(subject);
+
+		const summary = await screen.findByRole('region', { name: 'Summary' });
+		expect(await within(summary).findByText('$0.3612')).toBeInTheDocument();
+		await act(settle);
+		expect(aiSearches).toHaveLength(4);
+		expect(within(summary).queryByText(/The AI cost isn't shown/)).toBeNull();
+	});
+
+	it('WHEN 4 full pages are all newer than the pipeline THEN it stops after 4 pages and no cost is rendered', async () => {
+		const subject = finished();
+		const aiSearches = answerAiJobs(
+			Array.from({ length: 5 }, () =>
 				filled(100, () => aiBatch(subject.id, NEWER, 0.0012)),
 			),
 			{ endless: true },
@@ -909,7 +930,7 @@ describe('PipelinePage: AI cost — PIPE-10, M2', () => {
 			await within(summary).findByText(/The AI cost isn't shown/),
 		).toBeInTheDocument();
 		await act(settle);
-		expect(aiSearches).toHaveLength(3);
+		expect(aiSearches).toHaveLength(4);
 		expect(within(summary).queryByText('AI cost (estimate)')).toBeNull();
 		expect(within(summary).queryByText(/\$/)).toBeNull();
 	});

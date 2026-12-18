@@ -4,6 +4,10 @@ export const PIPELINE_STAGES_COPY = {
 	nothingToDo: 'Nothing to do',
 	notStarted: 'Not started',
 	waitingForImport: 'Waiting for the import',
+	waitingForImages:
+		'Waiting for images. A product with a photo is enriched once its image is tried.',
+	failedImagesNotEnriched:
+		'Products from a failed image batch weren’t enriched.',
 	notStartedDetail: 'The import didn’t finish, so no batches were handed out.',
 	nothingToDoDetail: {
 		enrich: 'No products needed enriching',
@@ -11,6 +15,7 @@ export const PIPELINE_STAGES_COPY = {
 	},
 	retriedAfterFinish:
 		'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
+	batchNoun: { one: 'batch', other: 'batches' },
 	writingSummary: 'Writing the summary',
 	summaryFailed: 'Summary step failed',
 	summaryFailedDetail:

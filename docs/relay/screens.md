@@ -100,7 +100,9 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   handful; label it "Failed batches".
 - **AI cost** (a workaround): once the pipeline is final, page through `GET /jobs?type=ai.enrich`
   (limit 100) until you pass the pipeline's `createdAt`, summing `modelUsage.estimatedCostUsd` where
-  `pipelineId` matches. At most 250 batches.
+  `pipelineId` matches. At most 301 batches: each image batch of 50 hands on up to 20 + 20 + 10
+  AI batches, and the import cuts the rest into batches of 20 across the file, so 4 951 products
+  with photos and 49 without make 99 × 3 + 1 + 3 (5 000 all with photos make 300).
 - If the summary job failed: "The summary step failed — Retry" (the pipeline stays `RUNNING` and
   blocks new ones until then). Find that job in `GET /jobs/dead-letters?type=pipeline.finalize` by
   `pipelineId` ([domain.md §4](domain.md#4-pipelines)).
