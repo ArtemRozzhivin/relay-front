@@ -11,8 +11,10 @@ import {
 } from '@/entities/product';
 
 import { rateLimitWait } from '@/shared/api';
+import { cn } from '@/shared/lib';
 import {
 	ErrorState,
+	LoadingAnnouncer,
 	LoadMoreButton,
 	PageShell,
 	TableSkeleton,
@@ -43,6 +45,7 @@ export function ProductsPage(): JSX.Element {
 		hasMore,
 		loadMore,
 		isLoading,
+		isReplacing,
 		isLoadingMore,
 		isRefreshing,
 		error,
@@ -89,32 +92,44 @@ export function ProductsPage(): JSX.Element {
 		}
 
 		return (
-			<div className="flex flex-col gap-4">
-				<ProductsTable
-					products={products}
-					processing={processing}
-					onOpen={open}
-					onExpired={onExpired}
-				/>
-				{error ? (
-					<ErrorState
-						message={error.message}
-						requestId={error.requestId}
-						retryAfterSeconds={rateLimitWait(error)}
-						onRetry={refetch}
-					/>
+			<>
+				{/* Outside the busy list: a live region inside one may not be read until it is done. */}
+				{isReplacing ? (
+					<LoadingAnnouncer label={PRODUCTS_COPY.loading} />
 				) : null}
-				<LoadMoreButton
-					hasMore={hasMore}
-					isLoadingMore={isLoadingMore}
-					isRefreshing={isRefreshing}
-					onLoadMore={loadMore}
-					loadedCount={products.length}
-					retryAfterSeconds={rateLimitWait(error)}
-					requestId={error?.requestId}
-					className="self-center"
-				/>
-			</div>
+				<div
+					aria-busy={isReplacing}
+					className={cn(
+						'flex flex-col gap-4 motion-safe:transition-opacity',
+						isReplacing && 'opacity-60',
+					)}
+				>
+					<ProductsTable
+						products={products}
+						processing={processing}
+						onOpen={open}
+						onExpired={onExpired}
+					/>
+					{error ? (
+						<ErrorState
+							message={error.message}
+							requestId={error.requestId}
+							retryAfterSeconds={rateLimitWait(error)}
+							onRetry={refetch}
+						/>
+					) : null}
+					<LoadMoreButton
+						hasMore={hasMore}
+						isLoadingMore={isLoadingMore}
+						isRefreshing={isRefreshing}
+						onLoadMore={loadMore}
+						loadedCount={products.length}
+						retryAfterSeconds={rateLimitWait(error)}
+						requestId={error?.requestId}
+						className="self-center"
+					/>
+				</div>
+			</>
 		);
 	};
 

@@ -1,3 +1,5 @@
+'use client';
+
 import { type JSX, memo, type MouseEvent } from 'react';
 
 import {
@@ -8,6 +10,7 @@ import {
 	ProductThumbnail,
 } from '@/entities/product';
 
+import { useFocusRescue } from '@/shared/lib/hooks';
 import { rowActivation, TableCell, TableRow, Text } from '@/shared/ui';
 
 type ProductRowProps = {
@@ -23,13 +26,19 @@ export const ProductRow = memo(function ProductRow({
 	onOpen,
 	onExpired,
 }: ProductRowProps): JSX.Element {
+	// A search or a refetch can take the row away while its name holds focus.
+	const rescueFocus = useFocusRescue<HTMLTableRowElement>();
 	// A dialog has no new tab to open, so a modified click opens it here too.
 	const openFromRow = (event: MouseEvent<HTMLTableRowElement>): void => {
 		if (rowActivation(event) !== 'none') onOpen(product.id);
 	};
 
 	return (
-		<TableRow className="cursor-pointer" onClick={openFromRow}>
+		<TableRow
+			ref={rescueFocus}
+			className="cursor-pointer"
+			onClick={openFromRow}
+		>
 			<TableCell>
 				{/* Decorative here: the product's name is in the same row. */}
 				<ProductThumbnail image={product.image} alt="" onExpired={onExpired} />

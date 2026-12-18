@@ -233,6 +233,17 @@ src/entities/<entity>/model/index.ts           ← re-exports
   The one exception: a caller that must know when a refetch has finished (the
   products page spacing its image-expiry refetches) gets `refetch: () =>
 Promise<void>` that awaits RTK's refetch and never rejects (`useProducts`).
+- **Named exception to "currentData, not data": the products search.**
+  `useProducts` keeps the previous search's rows on screen while the next
+  search's first page loads, and says so with `isReplacing`; the page dims
+  them, marks the list `aria-busy` and reads out "Loading products…". A
+  skeleton would remove the row a keyboard user has just tabbed to, dropping
+  focus to the body, and blink the list on every search. It keeps them only
+  under the same `limit`, only while the next search is being fetched (a
+  failed one shows no rows) and only when they hold a product; `total` still
+  comes from `currentData`. It keeps its own copy rather than RTK's `data`,
+  which carries an older list across a failed search. Every other hook follows
+  the rule.
 - **Mutation hooks** take `{ handledCodes }`, `.unwrap()` inside a `try/catch`,
   wrap the call in `useCallback`, and return `Promise<Result<T>>`. They toast
   failures outside `handledCodes`; success copy belongs to the caller (the

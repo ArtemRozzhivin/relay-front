@@ -265,6 +265,89 @@ describe('ProductsPage', () => {
 		await waitFor(() => expect(lastUrl(onUrlUpdate).get('q')).toBe('mug'));
 	});
 
+	it('WHEN a search is on its way THEN the rows shown stay, dimmed and marked busy, screen readers hear it load, and the count is empty until its matches come', async () => {
+		const answer = deferred();
+		serveProducts(async (_, url) => {
+			if (!url.searchParams.has('q')) return { items: [LAMP, MUG], total: 2 };
+			await answer.promise;
+			return { items: [MUG], total: 1 };
+		});
+		const { user } = renderPage();
+		await table();
+
+		await user.type(searchBox(), 'mug');
+
+		expect(await screen.findByText('Loading products…')).toHaveAttribute(
+			'role',
+			'status',
+		);
+		const shown = await table();
+		expect(rowsOf(shown)).toHaveLength(2);
+		expect(shown.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+		expect(
+			within(screen.getByRole('search')).getByRole('status'),
+		).toBeEmptyDOMElement();
+
+		answer.resolve();
+
+		expect(await screen.findByText('1 matches')).toBeInTheDocument();
+		const found = await table();
+		expect(rowsOf(found)).toHaveLength(1);
+		expect(found.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
+		expect(screen.queryByText('Loading products…')).not.toBeInTheDocument();
+	});
+
+	it.each([
+		['its answer comes', false],
+		['it was asked before, so its rows show at once', true],
+	])(
+		'WHEN a row is focused and the search applies, as %s, THEN focus lands on a control, not the body',
+		async (_, isCached) => {
+			const CUP = product({ sku: 'CUP-01', name: 'Espresso cup' });
+			serveProducts((_request, url) =>
+				url.searchParams.has('q')
+					? { items: [CUP], total: 1 }
+					: { items: [LAMP, MUG], total: 2 },
+			);
+			const { user } = renderPage();
+			await table();
+			if (isCached) {
+				await user.type(searchBox(), 'cup');
+				await screen.findByRole('button', { name: 'Espresso cup' });
+				await user.clear(searchBox());
+				await screen.findByRole('button', { name: 'Desk lamp' });
+			}
+
+			await user.type(searchBox(), 'cup');
+			await user.tab();
+			expect(screen.getByRole('button', { name: 'Desk lamp' })).toHaveFocus();
+
+			await screen.findByRole('button', { name: 'Espresso cup' });
+			await waitFor(() => expect(searchBox()).toHaveFocus());
+		},
+	);
+
+	it('WHEN the field holds focus and the account turns out to have no products THEN focus stays where the field was, and Tab reaches the import', async () => {
+		const answer = deferred();
+		serveProducts(async () => {
+			await answer.promise;
+			return { items: [], total: 0 };
+		});
+		const { user } = renderPage();
+		await user.click(searchBox());
+
+		answer.resolve();
+
+		await screen.findByText('No products yet');
+		const importLink = screen.getByRole('link', {
+			name: 'Import your first CSV',
+		});
+		await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+		expect(document.activeElement).toContainElement(importLink);
+		await user.tab();
+		expect(importLink).toHaveFocus();
+	});
+
 	it('WHEN one product matches THEN the count reads in the singular', async () => {
 		serveProducts(() => ({ items: [MUG], total: 1 }));
 

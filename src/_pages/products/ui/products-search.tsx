@@ -4,6 +4,7 @@ import { type JSX, type Ref, useId } from 'react';
 
 import { PRODUCT_SEARCH_MAX_LENGTH } from '@/entities/product';
 
+import { useFocusRescue } from '@/shared/lib/hooks';
 import { Input, Label, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY, productsTotal, searchMatches } from '../config';
@@ -26,6 +27,8 @@ export function ProductsSearch({
 	onSubmit,
 }: ProductsSearchProps): JSX.Element {
 	const inputId = useId();
+	// An account that turns out to have no products loses the field: the import offer is next to its spot.
+	const rescueFocus = useFocusRescue<HTMLFormElement>('region');
 
 	const count = (): string | null => {
 		if (total === null) return null;
@@ -34,6 +37,7 @@ export function ProductsSearch({
 
 	return (
 		<form
+			ref={rescueFocus}
 			role="search"
 			noValidate
 			onSubmit={(event) => {
@@ -53,7 +57,8 @@ export function ProductsSearch({
 				onChange={(event) => onChange(event.target.value)}
 				className="max-w-sm"
 			/>
-			<Text role="status" size="sm" variant="secondary">
+			{/* Its line stays while a search loads, so the list under it doesn't move. */}
+			<Text role="status" size="sm" variant="secondary" className="min-h-5">
 				{count()}
 			</Text>
 		</form>

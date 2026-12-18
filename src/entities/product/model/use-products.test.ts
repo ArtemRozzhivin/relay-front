@@ -52,6 +52,25 @@ function answerCatalogue(
 	return searches;
 }
 
+const MUG = FIRST_PAGE[1];
+const TOTE = product({ sku: 'TOTE-002', name: 'Linen tote' });
+
+// A search the map doesn't hold fails, as an unexpected error would.
+function answerSearches(found: Record<string, Product[]>) {
+	const searches: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
+			const url = new URL(request.url);
+			searches.push(url.search);
+			const items = found[url.searchParams.get('q') ?? ''];
+			return items === undefined
+				? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+				: ok(pageWithTotal(items, null));
+		}),
+	);
+	return searches;
+}
+
 function refuseCatalogue() {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
@@ -288,23 +307,61 @@ describe('useProducts', () => {
 		]);
 	});
 
-	it('WHEN the search changes THEN the previous search’s products never show while the new one loads, and its own total comes with them', async () => {
-		const searches = answerCatalogue([FIRST_PAGE]);
+	it('WHEN the search changes THEN the previous search’s products stay, marked as being replaced, until the new one’s come with their own total', async () => {
+		const searches = answerSearches({ mug: [MUG], tote: [TOTE] });
 		const { result, rerender } = renderSearch('mug');
-		await waitFor(() =>
-			expect(result.current.products).toStrictEqual(FIRST_PAGE),
-		);
+		await waitFor(() => expect(result.current.products).toStrictEqual([MUG]));
 
 		rerender({ q: 'tote' });
 
 		expect(result.current).toMatchObject({
-			products: [],
+			products: [MUG],
 			total: null,
-			isLoading: true,
+			hasMore: false,
+			isLoading: false,
+			isReplacing: true,
 		});
-		await waitFor(() => expect(result.current.isLoading).toBe(false));
-		expect(result.current.total).toBe(FIRST_PAGE.length);
+		await waitFor(() => expect(result.current.isReplacing).toBe(false));
+		expect(result.current).toMatchObject({ products: [TOTE], total: 1 });
 		expect(searches).toStrictEqual(['?q=mug', '?q=tote']);
+	});
+
+	it('WHEN the new search fails THEN no products show beside its error, and the search after it loads from nothing', async () => {
+		answerSearches({ mug: [MUG] });
+		const { result, rerender } = renderSearch('mug');
+		await waitFor(() => expect(result.current.products).toStrictEqual([MUG]));
+
+		rerender({ q: 'tote' });
+
+		await waitFor(() => expect(result.current.error).not.toBeNull());
+		expect(result.current).toMatchObject({
+			products: [],
+			isLoading: false,
+			isReplacing: false,
+		});
+
+		rerender({ q: 'cup' });
+
+		expect(result.current).toMatchObject({
+			products: [],
+			isLoading: true,
+			isReplacing: false,
+		});
+	});
+
+	it('WHEN the previous search found nothing THEN the next one loads from nothing', async () => {
+		answerSearches({ mug: [MUG], teapot: [] });
+		const { result, rerender } = renderSearch('teapot');
+		await waitFor(() => expect(result.current.total).toBe(0));
+
+		rerender({ q: 'mug' });
+
+		expect(result.current).toMatchObject({
+			products: [],
+			isLoading: true,
+			isReplacing: false,
+		});
+		await waitFor(() => expect(result.current.products).toStrictEqual([MUG]));
 	});
 
 	it('WHEN pages arrive THEN total is the newest page’s, and null before the first', async () => {
