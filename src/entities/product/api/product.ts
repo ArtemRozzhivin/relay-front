@@ -21,7 +21,10 @@ export const productApi = api.injectEndpoints({
 				initialPageParam: null,
 				getNextPageParam: (lastPage) => lastPage.nextCursor,
 			},
-			query: ({ queryArg: { q, limit }, pageParam }) => ({
+			query: ({
+				queryArg: { q, priceMin, priceMax, enrichment, category, limit },
+				pageParam,
+			}) => ({
 				url: API_ROUTES.PRODUCTS.LIST,
 				method: HTTP_METHODS.GET,
 				// compactParams drops the first page's null cursor, which fetchBaseQuery would send as `cursor=null`.
@@ -31,6 +34,10 @@ export const productApi = api.injectEndpoints({
 							? undefined
 							: Math.min(limit, API_MAX_PAGE_LIMIT),
 					q,
+					priceMin,
+					priceMax,
+					enrichment,
+					category,
 					cursor: pageParam,
 				}),
 			}),

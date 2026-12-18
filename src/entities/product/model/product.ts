@@ -58,6 +58,15 @@ export type FailedProductEnrichment = {
 export type ProductEnrichment =
 	PendingProductEnrichment | ReadyProductEnrichment | FailedProductEnrichment;
 
+export const PRODUCT_ENRICHMENT_STATUSES = [
+	'PENDING',
+	'READY',
+	'FAILED',
+] as const satisfies readonly ProductEnrichment['status'][];
+
+export type ProductEnrichmentStatus =
+	(typeof PRODUCT_ENRICHMENT_STATUSES)[number];
+
 export type Product = {
 	id: string;
 	userId: string;
