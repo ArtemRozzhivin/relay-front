@@ -17,8 +17,8 @@ export const IMPORT_HISTORY_COLUMNS = [
 
 export const IMPORT_HISTORY_COPY = {
 	title: 'Imports',
-	intro:
-		'Your imports, newest first. Relay can’t list pipelines, so the status of each Import and enrich run is looked up one by one, and older imports load only when you press Load more.',
+	intro: 'Every CSV you’ve imported, newest first, with how each run went.',
+	newImport: 'New import',
 	tableLabel: 'Imports',
 	loading: 'Loading imports…',
 	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,

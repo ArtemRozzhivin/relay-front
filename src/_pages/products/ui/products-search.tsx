@@ -44,7 +44,7 @@ export function ProductsSearch({
 				event.preventDefault();
 				onSubmit();
 			}}
-			className="flex flex-col gap-2"
+			className="flex w-full flex-col gap-2"
 		>
 			<Label htmlFor={inputId}>{PRODUCTS_COPY.searchLabel}</Label>
 			<Input

@@ -50,8 +50,8 @@ export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 	return (
 		<TableRow className="cursor-pointer" onClick={openJob} onAuxClick={openJob}>
 			<TableCell>
-				<TextLink ref={jobLinkRef} href={href} underline="hover">
-					<JobTypeLabel type={job.type} className="text-primary-text" />
+				<TextLink ref={jobLinkRef} href={href} underline="hover" tone="ink">
+					<JobTypeLabel type={job.type} className="font-medium" />
 					<span className="sr-only">
 						{`, ${jobStatusView(job).label}, created ${formatRelativeTime(job.createdAt)}`}
 					</span>

@@ -17,7 +17,7 @@ import { ImportRetryWarning } from '@/features/retry-job';
 import { isPipelineImport, type Job, useDeadLetters } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import { ErrorState, ResultsAnnouncer } from '@/shared/ui';
+import { ErrorState, Panel, ResultsAnnouncer } from '@/shared/ui';
 
 import { failedJobsShown } from '../config';
 
@@ -82,25 +82,27 @@ export function ReasonPanel({
 				onFinished={onRedriveFinished}
 				onRunningChange={onRedriveRunningChange}
 			/>
-			{isLoading ? (
-				<DeadLettersTableSkeleton />
-			) : jobs.length === 0 && errorState ? (
-				errorState
-			) : (
-				<>
-					<DeadLettersTable
-						items={jobs}
-						emptyState={emptyState}
-						hasMore={hasMore}
-						error={error}
-						isLoadingMore={isLoadingMore}
-						isRefreshing={isRefreshing}
-						onLoadMore={loadMore}
-						retryWarning={importRetryWarning}
-					/>
-					{errorState}
-				</>
-			)}
+			<Panel>
+				{isLoading ? (
+					<DeadLettersTableSkeleton />
+				) : jobs.length === 0 && errorState ? (
+					errorState
+				) : (
+					<>
+						<DeadLettersTable
+							items={jobs}
+							emptyState={emptyState}
+							hasMore={hasMore}
+							error={error}
+							isLoadingMore={isLoadingMore}
+							isRefreshing={isRefreshing}
+							onLoadMore={loadMore}
+							retryWarning={importRetryWarning}
+						/>
+						{errorState}
+					</>
+				)}
+			</Panel>
 		</div>
 	);
 }

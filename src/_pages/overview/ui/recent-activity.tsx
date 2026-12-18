@@ -18,6 +18,7 @@ export function RecentActivity(): JSX.Element {
 			action={
 				<SectionLink href={ROUTING_PATH.JOBS}>{COPY.viewAllJobs}</SectionLink>
 			}
+			contentClassName="p-0"
 		>
 			<JobsTable
 				limit={RECENT_ACTIVITY_LIMIT}

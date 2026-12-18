@@ -11,7 +11,7 @@ import { RecentActivity } from './recent-activity';
 
 export function OverviewPage(): JSX.Element {
 	return (
-		<PageShell title={COPY.title}>
+		<PageShell title={COPY.title} description={COPY.description}>
 			<div className="grid gap-6 lg:grid-cols-3">
 				<CurrentPipelineCard className="lg:col-span-2" />
 				<div className="flex flex-col gap-6">

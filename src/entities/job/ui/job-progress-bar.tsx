@@ -23,24 +23,33 @@ export function JobProgressBar({
 
 	return (
 		<div className={cn('flex min-w-0 flex-col gap-1', className)}>
-			{view.kind === 'determinate' ? (
-				<Progress
-					value={view.value}
-					tone={tone}
-					aria-label={JOB_PROGRESS_LABEL}
-					aria-valuetext={view.label}
-				/>
-			) : null}
-			{view.kind === 'indeterminate' ? (
-				<Progress
-					tone={tone}
-					aria-label={JOB_PROGRESS_LABEL}
-					aria-valuetext={view.label}
-				/>
-			) : null}
-			<Text as="span" size="xs" variant="secondary" className="tabular-nums">
-				{view.label}
-			</Text>
+			<div className="flex min-w-0 items-center gap-3">
+				{view.kind === 'determinate' ? (
+					<Progress
+						value={view.value}
+						tone={tone}
+						aria-label={JOB_PROGRESS_LABEL}
+						aria-valuetext={view.label}
+						className="flex-1"
+					/>
+				) : null}
+				{view.kind === 'indeterminate' ? (
+					<Progress
+						tone={tone}
+						aria-label={JOB_PROGRESS_LABEL}
+						aria-valuetext={view.label}
+						className="flex-1"
+					/>
+				) : null}
+				<Text
+					as="span"
+					size="xs"
+					variant="secondary"
+					className="shrink-0 tabular-nums"
+				>
+					{view.label}
+				</Text>
+			</div>
 			{view.message !== null ? (
 				<Text
 					as="span"

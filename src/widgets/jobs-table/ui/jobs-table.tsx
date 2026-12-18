@@ -9,6 +9,7 @@ import { cn, formatShownCount } from '@/shared/lib';
 import {
 	ErrorState,
 	LoadMoreButton,
+	PanelFooter,
 	ResultsAnnouncer,
 	Table,
 	TableBody,
@@ -108,7 +109,7 @@ export function JobsTable({
 	return (
 		<>
 			{announcer}
-			<div className={cn('flex flex-col gap-4', className)}>
+			<div className={cn('flex flex-col', className)}>
 				<Table aria-label={TABLE_LABEL}>
 					<TableColumnsHeader columns={JOBS_TABLE_COLUMNS} />
 					<TableBody>
@@ -126,16 +127,18 @@ export function JobsTable({
 					/>
 				) : null}
 				{showLoadMore ? (
-					<LoadMoreButton
-						hasMore={hasMore}
-						isLoadingMore={isLoadingMore}
-						isRefreshing={isRefreshing}
-						onLoadMore={loadMore}
-						loadedCount={jobs.length}
-						retryAfterSeconds={rateLimitWait(error)}
-						requestId={error?.requestId}
-						className="self-center"
-					/>
+					<PanelFooter>
+						<LoadMoreButton
+							hasMore={hasMore}
+							isLoadingMore={isLoadingMore}
+							isRefreshing={isRefreshing}
+							onLoadMore={loadMore}
+							loadedCount={jobs.length}
+							retryAfterSeconds={rateLimitWait(error)}
+							requestId={error?.requestId}
+							size="sm"
+						/>
+					</PanelFooter>
 				) : null}
 			</div>
 		</>

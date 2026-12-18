@@ -10,7 +10,7 @@ export function PipelineFailedNotice(): JSX.Element {
 	return (
 		<Card size="sm">
 			<CardContent className="flex flex-col items-start gap-3">
-				<H2 className="text-lg">{COPY.failedTitle}</H2>
+				<H2>{COPY.failedTitle}</H2>
 				<Text>{COPY.failedBody}</Text>
 				<Button asChild>
 					<Link href={ROUTING_PATH.IMPORTS.NEW}>{COPY.startNewImport}</Link>

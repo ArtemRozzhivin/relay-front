@@ -13,7 +13,7 @@ import {
 	resultSummary,
 } from '@/entities/job';
 
-import { H1, H2 } from '@/shared/ui';
+import { PageHeader, SectionCard } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY } from '../config';
 import { JobActions } from './job-actions';
@@ -33,10 +33,9 @@ type SectionProps = {
 
 function Section({ id, title, children }: SectionProps): JSX.Element {
 	return (
-		<section aria-labelledby={id} className="flex flex-col gap-3">
-			<H2 id={id}>{title}</H2>
+		<SectionCard headingId={id} title={title}>
 			{children}
-		</section>
+		</SectionCard>
 	);
 }
 
@@ -47,15 +46,19 @@ type JobDetailsViewProps = {
 export function JobDetailsView({ job }: JobDetailsViewProps): JSX.Element {
 	return (
 		<>
-			<header className="flex flex-col gap-4">
-				<div className="flex flex-wrap items-center gap-3">
-					<H1>{jobTypeLabel(job.type)}</H1>
-					<JobStatusBadge job={job} showDetail={false} />
-					<JobStatusAnnouncer key={job.id} job={job} />
-				</div>
+			<header className="flex flex-col gap-3">
+				<PageHeader
+					title={jobTypeLabel(job.type)}
+					status={
+						<>
+							<JobStatusBadge job={job} showDetail={false} />
+							<JobStatusAnnouncer key={job.id} job={job} />
+						</>
+					}
+					action={<JobActions job={job} />}
+				/>
 				<JobProgressBar job={job} className="max-w-md" />
 				<JobErrorMessage job={job} className="max-w-prose" />
-				<JobActions job={job} />
 			</header>
 			<Section id={SECTION_IDS.details} title={JOB_DETAILS_COPY.details}>
 				<JobFacts job={job} />

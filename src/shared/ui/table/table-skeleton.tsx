@@ -2,7 +2,6 @@ import type { JSX } from 'react';
 
 import { Skeleton } from '../skeleton';
 import { LoadingAnnouncer } from '../status-announcer';
-import { Text } from '../text';
 import {
 	Table,
 	TableBody,
@@ -25,11 +24,7 @@ export function TableColumnsHeader({
 		<TableHeader>
 			<TableRow>
 				{columns.map((column) => (
-					<TableHead key={column}>
-						<Text as="span" className="font-medium">
-							{column}
-						</Text>
-					</TableHead>
+					<TableHead key={column}>{column}</TableHead>
 				))}
 			</TableRow>
 		</TableHeader>

@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 
 import { JobsTable } from '@/widgets/jobs-table';
 
-import { PageShell } from '@/shared/ui';
+import { PageShell, Panel, PanelToolbar } from '@/shared/ui';
 
 import { JOBS_COPY } from '../config';
 import { useJobsFilters } from '../model';
@@ -16,23 +16,27 @@ export function JobsPage(): JSX.Element {
 		useJobsFilters();
 
 	return (
-		<PageShell title={JOBS_COPY.title} className="gap-6">
-			<JobsFilterBar
-				status={filters.status}
-				type={filters.type}
-				onStatusChange={setStatus}
-				onTypeChange={setType}
-			/>
-			<JobsTable
-				filters={filters}
-				emptyState={
-					hasFilters ? (
-						<NoMatchingJobs onClearFilters={clearFilters} />
-					) : (
-						<NoJobsYet />
-					)
-				}
-			/>
+		<PageShell title={JOBS_COPY.title} description={JOBS_COPY.description}>
+			<Panel>
+				<PanelToolbar>
+					<JobsFilterBar
+						status={filters.status}
+						type={filters.type}
+						onStatusChange={setStatus}
+						onTypeChange={setType}
+					/>
+				</PanelToolbar>
+				<JobsTable
+					filters={filters}
+					emptyState={
+						hasFilters ? (
+							<NoMatchingJobs onClearFilters={clearFilters} />
+						) : (
+							<NoJobsYet />
+						)
+					}
+				/>
+			</Panel>
 		</PageShell>
 	);
 }

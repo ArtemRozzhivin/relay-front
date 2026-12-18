@@ -8,6 +8,8 @@ export const dateIncomplete = (label: string): string =>
 
 export const FAILED_JOBS_COPY = {
 	title: 'Failed jobs',
+	description:
+		'Jobs that ran out of attempts, grouped by why they failed. Retry them once the cause is fixed.',
 	filters: 'Filters',
 	type: 'Type',
 	anyType: 'Any type',
