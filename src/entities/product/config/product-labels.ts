@@ -19,8 +19,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 };
 
 export const GENDER_LABELS: Record<Gender, string> = {
-	male: 'Men',
-	female: 'Women',
+	male: 'Male',
+	female: 'Female',
 	unisex: 'Unisex',
 };
 
