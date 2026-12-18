@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { StatusExplainer } from './status-explainer';
 
 const PHOTO_NOTE =
-	'The AI reads a product’s photo as well as its text, so an import enriches a product with an image only once its image is made, and a product whose photo is made or replaced reads “Not enriched yet” until it is enriched again.';
+	'An import enriches a product with an image link only after trying its image: from its photo once it’s made, or from its text if the image failed.';
 
 describe('StatusExplainer', () => {
-	it('WHEN a product is pending THEN it says that a new photo sends it back to “Not enriched yet” and that an import enriches it after its image', () => {
+	it('WHEN a product is pending THEN it says an import enriches it only after trying its image, from its text if the image failed', () => {
 		render(<StatusExplainer failed={false} pending />);
 
 		expect(screen.getByText(/can also mean out of date/)).toBeInTheDocument();

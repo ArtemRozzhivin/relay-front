@@ -127,9 +127,8 @@ The notes, word for word:
 - "“Not processed” and “Not enriched yet” can also mean out of date: when an import changes a
   product's name, description or image link, the product waits for the next import to process it
   again."
-- "The AI reads a product's photo as well as its text, so an import enriches a product with an
-  image only once its image is made, and a product whose photo is made or replaced reads “Not
-  enriched yet” until it is enriched again." (shown with the note above)
+- "An import enriches a product with an image link only after trying its image: from its photo
+  once it's made, or from its text if the image failed." (shown with the note above)
 
 ### The product dialog
 

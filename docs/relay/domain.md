@@ -302,7 +302,8 @@ Import ──► AI enrichment ──┐
 - `PENDING` also means "out of date": a re-import that changed a product's name, description or
   image link sends it back to `PENDING` until the next pipeline handles it. The model reads the
   product's photo too, so a product whose image is made or replaced reads `PENDING` until it is
-  enriched again, and a pipeline enriches a product with an image only after its image batch.
+  enriched again. A pipeline enriches a product with an image link once its image batch has tried
+  the image: with the photo when it was made, from the text alone when the image `FAILED`.
 - **Categories** (fixed, 12): `apparel`, `footwear`, `accessories`, `beauty`, `home`, `kitchen`,
   `electronics`, `toys`, `sports`, `books`, `food`, `other`. Give them display labels in one
   config map.
