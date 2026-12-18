@@ -1,5 +1,7 @@
 import type { ProductSeo } from '../model/product';
 
+export const PRODUCT_SEARCH_MAX_LENGTH = 100;
+
 export const PRODUCT_SEO_MAX_LENGTH = {
 	title: 60,
 	description: 160,

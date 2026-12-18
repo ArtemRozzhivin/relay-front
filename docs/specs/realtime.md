@@ -491,13 +491,18 @@ end later than scheduled, never earlier.
 | `{Job,'LIST'}`         | `max(INVALIDATION_BATCH_MS, pages × LIST_MS_PER_LOADED_PAGE)`, `pages` = `selectLoadedJobListPages(state)`: the loaded pages of every cached `getJobs` entry, added up |
 | `{Job,'DEAD_LETTERS'}` | the same, with `pages` = `selectLoadedDeadLetterPages(state)`: the loaded pages of every cached `getDeadLetters` entry, added up                                       |
 | `{Pipeline,'LIST'}`    | the same, with `pages` = `selectLoadedPipelineListPages(state)`: the loaded pages of every cached `getPipelines` entry, added up                                       |
-| `{Product,'LIST'}`     | `max(INVALIDATION_BATCH_MS, pages × LIST_MS_PER_LOADED_PAGE)`, `pages` = `selectLoadedProductPages(state)` (F6.1)                                                      |
+| `{Product,'LIST'}`     | the same, with `pages` = `selectLoadedProductPages(state)`: the loaded pages of every `getProducts` entry a component subscribes to, added up (F6.1)                   |
 | anything else          | `INVALIDATION_BATCH_MS` (1 s), `'Billing'` included                                                                                                                    |
 
 _Why per loaded page: one invalidation refetches every loaded page of every mounted list that
 provides the tag (ADR 0004), so a window of one second per page keeps the lists at about 60 GETs a
-minute per tab. Counting a cached entry nobody is subscribed to only lengthens the window, which is
-safe: RTK drops it instead of refetching it._
+minute per tab. A cached entry nobody is subscribed to costs nothing: RTK drops it instead of
+refetching it (`removeQueryResult` when its subscriptions are empty,
+`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2484-2509`). The job lists still
+count it, which only lengthens their window. The products list doesn't: each search is its own
+entry, kept 60 s after the next search replaces it, so counting them would make a search's live
+update wait for every list typed in the last minute. It reads the subscriptions RTK copies into the
+store every 500 ms, so a list mounted or left in that time counts late._
 
 Worked through: three loaded pages of jobs give a 3 s window, at most 20 invalidations a minute of 3
 requests each: 60 GETs a minute. The dead letters count apart: the overview's two job lists keep

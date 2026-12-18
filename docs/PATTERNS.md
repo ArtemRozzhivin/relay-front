@@ -233,6 +233,17 @@ src/entities/<entity>/model/index.ts           ← re-exports
   The one exception: a caller that must know when a refetch has finished (the
   products page spacing its image-expiry refetches) gets `refetch: () =>
 Promise<void>` that awaits RTK's refetch and never rejects (`useProducts`).
+- **Named exception to "currentData, not data": the products search.**
+  `useProducts` keeps the previous search's rows on screen while the next
+  search's first page loads, and says so with `isReplacing`; the page dims
+  them, marks the list `aria-busy` and reads out "Loading products…". A
+  skeleton would remove the row a keyboard user has just tabbed to, dropping
+  focus to the body, and blink the list on every search. It keeps them only
+  under the same `limit`, only while the next search is being fetched (a
+  failed one shows no rows) and only when they hold a product; `total` still
+  comes from `currentData`. It keeps its own copy rather than RTK's `data`,
+  which carries an older list across a failed search. Every other hook follows
+  the rule.
 - **Mutation hooks** take `{ handledCodes }`, `.unwrap()` inside a `try/catch`,
   wrap the call in `useCallback`, and return `Promise<Result<T>>`. They toast
   failures outside `handledCodes`; success copy belongs to the caller (the
@@ -402,7 +413,8 @@ is a plain array and a plain query. Scaffold one with
   `{ items, hasMore, loadMore, isLoading, isLoadingMore, isRefreshing, error, refetch }`.
   The UI shows "Load more" with `LoadMoreButton`, which takes `hasMore`,
   `isLoadingMore`, `isRefreshing` and `onLoadMore={loadMore}` (hidden when
-  there is no next page). No totals, page numbers or "showing 20 of N".
+  there is no next page). No page numbers or "showing 20 of N", and no total
+  unless the API answers one (`GET /products` does: `total`).
 - `isRefreshing` (`isFetching && !isFetchingNextPage`) is required: RTK drops
   a `fetchNextPage()` while the loaded pages are being asked again (a socket
   invalidation), so `LoadMoreButton` shows busy meanwhile and sends a press
@@ -1060,10 +1072,10 @@ export function CreateXForm() {
 ## URL state
 
 Filters a user can share or reload (`/jobs`: status, type; `/failed`: type,
-error code, dates) are URL state, read and written with **nuqs**
-(`useQueryState(s)` with a parser such as `parseAsStringLiteral`). A value the
-parser doesn't know is dropped, never sent: the API's strict query would answer
-`400`. Keep the hook in the page's `model/` (for example
+error code, dates; `/products`: the search) are URL state, read and written
+with **nuqs** (`useQueryState(s)` with a parser such as
+`parseAsStringLiteral`). A value the parser doesn't know is dropped, never
+sent: the API's strict query would answer `400`. Keep the hook in the page's `model/` (for example
 `_pages/jobs/model/use-jobs-filters.ts`).
 
 A component that reads nuqs or `useSearchParams` must render below

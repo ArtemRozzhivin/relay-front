@@ -1295,7 +1295,10 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 		const { dispatch } = await renderRealtime({ store });
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
-		await cacheProductList(store, 5);
+		await mountProductList(store, 5);
+		await vi.waitFor(() =>
+			expect(selectLoadedProductPages(store.getState())).toBe(5),
+		);
 		dispatch.mockClear();
 
 		socket.serverEmit('job.updated', unknownJobEvent({ status: 'SUCCEEDED' }));
@@ -1393,7 +1396,9 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 		const socket = lastFakeSocket();
 		socket.simulateConnect();
 		await vi.waitFor(() => expect(reads).toHaveLength(5));
-		expect(selectLoadedProductPages(store.getState())).toBe(5);
+		await vi.waitFor(() =>
+			expect(selectLoadedProductPages(store.getState())).toBe(5),
+		);
 		reads.length = 0;
 		dispatch.mockClear();
 

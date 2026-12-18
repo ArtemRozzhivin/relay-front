@@ -55,6 +55,25 @@ function answerCatalogue(
 	return searches;
 }
 
+const MUG = FIRST_PAGE[1];
+const TOTE = product({ sku: 'TOTE-002', name: 'Linen tote' });
+
+// A search the map doesn't hold fails, as an unexpected error would.
+function answerSearches(found: Record<string, Product[]>) {
+	const searches: string[] = [];
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
+			const url = new URL(request.url);
+			searches.push(url.search);
+			const items = found[url.searchParams.get('q') ?? ''];
+			return items === undefined
+				? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+				: ok(pageWithTotal(items));
+		}),
+	);
+	return searches;
+}
+
 function refuseCatalogue() {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
@@ -78,6 +97,13 @@ function renderProducts(limit?: number) {
 		({ limit: current }: { limit?: number }) =>
 			useProducts(current === undefined ? undefined : { limit: current }),
 		{ preloadedState: signedInState(), initialProps: { limit } },
+	);
+}
+
+function renderSearch(q: string) {
+	return renderHookWithProviders(
+		({ q: current }: { q: string }) => useProducts({ q: current }),
+		{ preloadedState: signedInState(), initialProps: { q } },
 	);
 }
 
@@ -270,6 +296,96 @@ describe('useProducts', () => {
 		expect(searches).toStrictEqual(['?limit=20', '?limit=50']);
 	});
 
+	it('WHEN a search is given THEN the first page asks with it as q, and Load more with the same q and the cursor', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result } = renderSearch('Mug 50%');
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		expect(searches).toStrictEqual([
+			'?q=Mug+50%25',
+			`?q=Mug+50%25&${SECOND_PAGE_SEARCH.slice(1)}`,
+		]);
+	});
+
+	it('WHEN the search changes THEN the previous search’s products stay, marked as being replaced, until the new one’s come with their own total', async () => {
+		const searches = answerSearches({ mug: [MUG], tote: [TOTE] });
+		const { result, rerender } = renderSearch('mug');
+		await waitFor(() => expect(result.current.products).toStrictEqual([MUG]));
+
+		rerender({ q: 'tote' });
+
+		expect(result.current).toMatchObject({
+			products: [MUG],
+			total: null,
+			hasMore: false,
+			isLoading: false,
+			isReplacing: true,
+		});
+		await waitFor(() => expect(result.current.isReplacing).toBe(false));
+		expect(result.current).toMatchObject({ products: [TOTE], total: 1 });
+		expect(searches).toStrictEqual(['?q=mug', '?q=tote']);
+	});
+
+	it('WHEN the new search fails THEN no products show beside its error, and the search after it loads from nothing', async () => {
+		answerSearches({ mug: [MUG] });
+		const { result, rerender } = renderSearch('mug');
+		await waitFor(() => expect(result.current.products).toStrictEqual([MUG]));
+
+		rerender({ q: 'tote' });
+
+		await waitFor(() => expect(result.current.error).not.toBeNull());
+		expect(result.current).toMatchObject({
+			products: [],
+			isLoading: false,
+			isReplacing: false,
+		});
+
+		rerender({ q: 'cup' });
+
+		expect(result.current).toMatchObject({
+			products: [],
+			isLoading: true,
+			isReplacing: false,
+		});
+	});
+
+	it('WHEN the previous search found nothing THEN the next one loads from nothing', async () => {
+		answerSearches({ mug: [MUG], teapot: [] });
+		const { result, rerender } = renderSearch('teapot');
+		await waitFor(() => expect(result.current.total).toBe(0));
+
+		rerender({ q: 'mug' });
+
+		expect(result.current).toMatchObject({
+			products: [],
+			isLoading: true,
+			isReplacing: false,
+		});
+		await waitFor(() => expect(result.current.products).toStrictEqual([MUG]));
+	});
+
+	it('WHEN pages arrive THEN total is the newest page’s, and null before the first', async () => {
+		const cursor = cursorAfter(FIRST_PAGE[1]);
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) =>
+				new URL(request.url).searchParams.has('cursor')
+					? ok(pageWithTotal(SECOND_PAGE, null, 4))
+					: ok(pageWithTotal(FIRST_PAGE, cursor, 3)),
+			),
+		);
+		const { result } = renderProducts();
+		expect(result.current.total).toBeNull();
+		await waitFor(() => expect(result.current.total).toBe(3));
+
+		act(() => result.current.loadMore());
+
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+		expect(result.current.total).toBe(4);
+	});
+
 	it('WHEN loadMore is called THEN it returns nothing, so no promise reaches a click handler', async () => {
 		answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
 		const { result } = renderProducts();
@@ -355,5 +471,22 @@ describe('useProducts', () => {
 		await waitFor(() => expect(searches).toHaveLength(4));
 		await act(settle);
 		expect(searches.slice(2)).toStrictEqual(['', SECOND_PAGE_SEARCH]);
+	});
+
+	it('WHEN {Product,LIST} is invalidated while a search is mounted THEN every loaded page is asked again with its q', async () => {
+		const searches = answerCatalogue([FIRST_PAGE, SECOND_PAGE]);
+		const { result, store } = renderSearch('mug');
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+		act(() => result.current.loadMore());
+		await waitFor(() => expect(result.current.products).toHaveLength(3));
+
+		store.dispatch(api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]));
+
+		await waitFor(() => expect(searches).toHaveLength(4));
+		await act(settle);
+		expect(searches.slice(2)).toStrictEqual([
+			'?q=mug',
+			`?q=mug&${SECOND_PAGE_SEARCH.slice(1)}`,
+		]);
 	});
 });

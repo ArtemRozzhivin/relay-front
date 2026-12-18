@@ -49,6 +49,14 @@ describe('ClearFiltersButton', () => {
 		);
 	});
 
+	it('WHEN given a label THEN it reads that instead', () => {
+		render(<ClearFiltersButton onClick={() => {}} label="Clear search" />);
+
+		expect(
+			screen.getByRole('button', { name: 'Clear search' }),
+		).toBeInTheDocument();
+	});
+
 	it('WHEN disabled THEN it can’t be pressed', () => {
 		render(<ClearFiltersButton onClick={() => {}} disabled />);
 
