@@ -34,7 +34,7 @@ function pipelineWith(
 	return pipeline({ status, jobs, ...rest });
 }
 
-describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/domain.md:241-259', () => {
+describe('derivePipelineStages: batch stages — PIPE-04, PIPE-05, docs/relay/domain.md § Its stages', () => {
 	it.each<{
 		name: string;
 		status: PipelineStatus;

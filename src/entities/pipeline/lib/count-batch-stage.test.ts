@@ -15,7 +15,7 @@ const RUNNING_JOBS: PipelineJobCounts = {
 	},
 };
 
-describe('countBatchStage — PIPE-04, docs/relay/domain.md:250-254', () => {
+describe('countBatchStage — PIPE-04, docs/relay/domain.md § Its stages', () => {
 	it('WHEN the stage’s key is missing THEN every count is 0 and it is not present', () => {
 		expect(
 			countBatchStage({ 'import.csv': { RUNNING: 1 } }, 'ai.enrich'),
