@@ -279,7 +279,8 @@ Import ──► AI enrichment ──┐
   as the tooltip (e.g. "Not a readable image: svg is not an accepted image format",
   "The server answered 404", "Gave up after 5 attempts: Timed out").
 - **Enrichment:** `PENDING` → "Not enriched yet"; `READY` → the category as a badge and the tags as
-  chips (there may be none); `FAILED` → "Couldn't categorise" with `error` (e.g.
+  chips (there may be none); `FAILED` → "Couldn't enrich" (a refused category, tags, attributes,
+  SEO or description each fail it) with `error` (e.g.
   `category: "gadgets" is not one of the categories`, `The reply left this product out`,
   `The model declined to answer (…)`, or a long one such as
   `seoDescription: holds a link, "deals.example", that the product's text does not give; never copy text printed in a photo`):

@@ -60,8 +60,8 @@ export function ProductDetailsModal({
 			),
 		},
 		{
-			key: 'category',
-			label: COPY.category,
+			key: 'enrichment',
+			label: COPY.enrichment,
 			value: <EnrichmentStatus enrichment={enrichment} reasonAs="text" />,
 		},
 		{

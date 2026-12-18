@@ -178,7 +178,7 @@ describe('ProductDetailsModal', () => {
 		[
 			'FAILED',
 			{ status: 'FAILED', error: 'The reply left this product out' },
-			"Couldn't categorise",
+			"Couldn't enrich",
 		],
 	])(
 		'WHEN the enrichment is %s THEN no attributes, search listing or AI description, and the status explains',
@@ -197,7 +197,7 @@ describe('ProductDetailsModal', () => {
 			expect(factValue(dialog, 'Description')).toHaveTextContent(
 				'No description.',
 			);
-			expect(within(dialog).getByText(status)).toBeInTheDocument();
+			expect(factValue(dialog, 'AI enrichment')).toHaveTextContent(status);
 		},
 	);
 

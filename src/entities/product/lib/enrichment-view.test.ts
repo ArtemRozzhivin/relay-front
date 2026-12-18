@@ -39,7 +39,7 @@ describe('enrichmentView — PROD-05', () => {
 		expect(result.tags).toStrictEqual([]);
 	});
 
-	it('WHEN the enrichment FAILED THEN "Couldn’t categorise" with the API’s error', () => {
+	it('WHEN the enrichment FAILED THEN "Couldn’t enrich" with the API’s error', () => {
 		expect(
 			view({
 				status: 'FAILED',
@@ -47,7 +47,7 @@ describe('enrichmentView — PROD-05', () => {
 			}),
 		).toStrictEqual({
 			state: 'failed',
-			label: "Couldn't categorise",
+			label: "Couldn't enrich",
 			tone: 'failed',
 			category: null,
 			tags: [],

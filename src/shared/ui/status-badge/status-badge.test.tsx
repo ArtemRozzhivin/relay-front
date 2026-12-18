@@ -56,11 +56,7 @@ describe('StatusBadge', () => {
 			'seoDescription: holds a link, "https://deals.example/a-very-long-path-with-no-space", that the product’s text does not give';
 		render(
 			<>
-				<StatusBadge
-					label="Couldn't categorise"
-					tone="failed"
-					detail={detail}
-				/>
+				<StatusBadge label="Couldn't enrich" tone="failed" detail={detail} />
 				<StatusBadge
 					label="Image failed"
 					tone="failed"

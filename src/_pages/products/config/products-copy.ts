@@ -43,7 +43,7 @@ export const PRODUCTS_COPY = {
 		'Products show up here, by SKU, once an import saves them.',
 	importFirstCsv: 'Import your first CSV',
 	failedExplainer:
-		'A failed image or category is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
+		'A failed image or enrichment is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
 	pendingExplainer:
 		'“Not processed” and “Not enriched yet” can also mean out of date: when an import changes a product’s name, description or image link, the product waits for the next import to process it again.',
 	pendingPhotoExplainer:
@@ -52,7 +52,7 @@ export const PRODUCTS_COPY = {
 	details: {
 		sku: 'SKU',
 		price: 'Price',
-		category: 'Category and tags',
+		enrichment: 'AI enrichment',
 		image: 'Image',
 		description: 'Description',
 		noDescription: 'No description.',

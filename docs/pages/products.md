@@ -120,7 +120,7 @@ The browser tab reads "Products · Relay".
 
 The notes, word for word:
 
-- "A failed image or category is tried again only by the next import, or retried batch, that
+- "A failed image or enrichment is tried again only by the next import, or retried batch, that
   includes the product: nothing retries it on its own. Importing the same catalogue again skips the
   products already done but sends the failed ones through again, and when Relay uses a paid AI
   model, their enrichment is paid for again."
@@ -132,10 +132,10 @@ The notes, word for word:
 
 ### The product dialog
 
-Beside the image: the SKU, the price, the category and tags (or the enrichment's status), the
-image's status, and the description. A failure reason is written out under its status in full,
-however long, and wraps. What the AI wrote wraps too, even a long link or code with no spaces, so
-it never widens the dialog.
+Beside the image: the SKU, the price, the AI enrichment (its category and tags, "Not enriched yet",
+or "Couldn't enrich"), the image's status, and the description. A failure reason is written out
+under its status in full, however long, and wraps. What the AI wrote wraps too, even a long link or
+code with no spaces, so it never widens the dialog.
 
 The description shows in one of three ways:
 
@@ -168,7 +168,7 @@ explains why. Everything the AI wrote shows as plain text: a link in it is never
 | SKU               | Column | Always      | The product's SKU, as imported. The list is sorted by it                                                                                                                                                                              |
 | Name              | Column | Always      | The product's name; opens its dialog                                                                                                                                                                                                  |
 | Price             | Column | Always      | The price in the product's currency ("€89.99")                                                                                                                                                                                        |
-| Category and tags | Column | Always      | The category (one of Apparel, Footwear, Accessories, Beauty, Home, Kitchen, Electronics, Toys, Sports, Books, Food, Other) and up to 5 tags, once AI enrichment is done · "Not enriched yet" · "Couldn't categorise", with its reason |
+| Category and tags | Column | Always      | The category (one of Apparel, Footwear, Accessories, Beauty, Home, Kitchen, Electronics, Toys, Sports, Books, Food, Other) and up to 5 tags, once AI enrichment is done · "Not enriched yet" · "Couldn't enrich", with the reason why |
 | Image status      | Column | Always      | Ready · "No image" (the product has no image link) · Processing · Not processed · "Image failed", with its reason                                                                                                                     |
 | Processing        | Status | Conditional | A waiting image while the account's newest import is running, or while a batch of its images or categories, retried after it finished, still waits or runs                                                                            |
 | Not processed     | Status | Conditional | A waiting image at any other time                                                                                                                                                                                                     |

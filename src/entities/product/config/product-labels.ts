@@ -67,7 +67,7 @@ export const ENRICHMENT_STATE_LABELS: Record<
 	string
 > = {
 	pending: 'Not enriched yet',
-	failed: "Couldn't categorise",
+	failed: "Couldn't enrich",
 };
 
 export const ENRICHMENT_STATE_TONES: Record<EnrichmentState, BadgeTone> = {
