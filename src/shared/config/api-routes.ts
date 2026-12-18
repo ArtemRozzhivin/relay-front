@@ -17,6 +17,7 @@ export const API_ROUTES = {
 		BULK_RETRY: '/jobs/retry',
 	},
 	PIPELINES: {
+		LIST: '/pipelines',
 		CREATE: '/pipelines',
 		BY_ID: (id: string) => `/pipelines/${encodeURIComponent(id)}`,
 	},

@@ -11,6 +11,7 @@ import {
 	TriangleAlert,
 	Upload,
 	UserRound,
+	Workflow,
 } from 'lucide-react';
 
 import type { Role } from '@/entities/session';
@@ -37,6 +38,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
 		label: PAGE_TITLES.IMPORTS.ROOT,
 		href: ROUTING_PATH.IMPORTS.ROOT,
 		icon: History,
+	},
+	{
+		label: PAGE_TITLES.PIPELINES,
+		href: ROUTING_PATH.PIPELINES,
+		icon: Workflow,
 	},
 	{
 		label: PAGE_TITLES.FAILED_JOBS,

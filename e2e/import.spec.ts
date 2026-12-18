@@ -49,7 +49,7 @@ test.describe('Import', () => {
 	);
 	test.describe.configure({ timeout: 300_000 });
 
-	test('WHEN the sample CSV is imported with "Import and enrich" THEN its stages reach Completed live, its products show with thumbnails, and Imports and the overview list it', async ({
+	test('WHEN the sample CSV is imported with "Import and enrich" THEN its stages reach Completed live, its products show with thumbnails, and Imports, Pipelines and the overview list it', async ({
 		page,
 		account,
 		browserName,
@@ -117,6 +117,19 @@ test.describe('Import', () => {
 		await expect(imported).toContainText('Completed');
 		await expect(
 			imported.getByRole('link', { name: 'View pipeline' }),
+		).toHaveAttribute('href', pipelineUrl);
+
+		await mainNav(page).getByRole('link', { name: 'Pipelines' }).click();
+		const viewRun = page.getByRole('link', { name: /^View pipeline/ });
+		const runs = page
+			.getByRole('table', { name: 'Pipelines' })
+			.getByRole('row')
+			.filter({ has: viewRun });
+		await expect(runs).toHaveCount(1);
+		await expect(runs.getByRole('cell').nth(1)).toHaveText('Completed');
+		await expect(runs.getByRole('cell').nth(4)).toHaveText(`${SAMPLE_SKUS}`);
+		await expect(
+			runs.getByRole('link', { name: /^View pipeline/ }),
 		).toHaveAttribute('href', pipelineUrl);
 
 		await mainNav(page).getByRole('link', { name: 'Overview' }).click();

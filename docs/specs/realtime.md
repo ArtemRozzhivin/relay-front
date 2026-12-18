@@ -5,14 +5,15 @@
 How each tab keeps what is on screen current from the API's socket: one connection per tab while
 signed in, a connection badge in the header, and one event, `job.updated`, merged into the RTK
 Query cache or turned into batched refetches. It is complex because delivery is best-effort and out
-of order, the event says neither which type of job it is nor which pipeline it belongs to, and
-every refetch spends a per-route rate limit that all of the account's tabs share.
+of order, the event can't be trusted to say which type of job it is or which pipeline it belongs to
+(the API added both on 2026-12-15; the dashboard still works without them), and every refetch
+spends a per-route rate limit that all of the account's tabs share.
 
 The socket is a hint and `GET` is the truth (rule 8 of
 [`docs/relay/README.md`](../relay/README.md#rules-that-hold-everywhere)). What the API sends is in
 [`integration.md` §2](../relay/integration.md#2-realtime); this spec is the contract four lanes
 code against (L23): the transport (F1.8), the job merge (F3.3), the pipeline, product and billing
-reactions (F4.1, F6.1, R10) and the provider (F3.4). Why the socket is treated as a cache hint:
+reactions (F4.1, F6.1, R10, R11) and the provider (F3.4). Why the socket is treated as a cache hint:
 [ADR 0003](../adr/0003-socket-as-cache-hint.md); why lists are infinite queries:
 [ADR 0004](../adr/0004-infinite-queries-for-cursor-lists.md). The session's side (when the socket
 exists, re-auth) is in [`session.md`](session.md).
@@ -154,10 +155,12 @@ server runs 4.8 too, `relay-api/package.json:66`,
 
 ### 5. An event arrives
 
-The payload (`relay-api/src/jobs/events/job-events.ts:5-14, 23-35`; typed `JobUpdatedEvent`, F1.4):
-`{ id, status, attempts, result?, error?, progress?, cancelRequested?, updatedAt }`. A field left out
-means `null` (or `false` for `cancelRequested`). It has no `type`, no `pipelineId`, no `startedAt`,
-`finishedAt` or `modelUsage` (RT-16). It fires on every status change, on a cancel request, and on
+The payload (`relay-api/src/jobs/events/job-events.ts:5-18, 27-41`; typed `JobUpdatedEvent`, F1.4):
+`{ id, type, pipelineId, status, attempts, result?, error?, progress?, cancelRequested?, updatedAt }`.
+A field left out means `null` (or `false` for `cancelRequested`). `type` and `pipelineId` (`null`
+outside a pipeline) are sent on every event since relay-api `297c598`; `JobUpdatedEvent` keeps them
+optional, so R9 and R10 read `event.type` before the cached type and R11 takes a missing
+`pipelineId` as none. It has no `startedAt`, `finishedAt` or `modelUsage` (RT-16). It fires on every status change, on a cancel request, and on
 progress at most twice a second per job (`relay-api/src/jobs/engine/job-context.factory.ts:14-20`);
 a bulk retry fires one per re-driven job (`relay-api/src/jobs/api/jobs.service.ts:365-367`). A
 pipeline's batches are written without an event (`relay-api/src/jobs/engine/job-transition.service.ts:532-603`):
@@ -171,9 +174,10 @@ For each event the provider:
 
 1. reads the job's type from the cache, before anything is patched: `selectCachedJobType(state, id)`
    (F3.3; `undefined` when no cached copy says);
-2. runs the four reactions in this order, each returning the tags it wants refetched:
+2. runs the five reactions in this order, each returning the tags it wants refetched:
    `applyJobEvent(event)` (R1–R7, `@/entities/job`, F3.3), `refreshUnfinishedPipelines(event)`
-   (R8, `@/entities/pipeline`, F4.1), `refreshProductsOnJobEvent(event, cachedType)` (R9,
+   (R8, `@/entities/pipeline`, F4.1), `refreshPipelineListOnJobEvent(event)` (R11,
+   `@/entities/pipeline`), `refreshProductsOnJobEvent(event, cachedType)` (R9,
    `@/entities/product`, F6.1), `refreshBillingOnJobEvent(event, cachedType)` (R10,
    `@/entities/billing`);
 3. hands the union of their tags to `batcher.schedule(tags)`.
@@ -189,10 +193,12 @@ flowchart LR
   E[job.updated] --> T[selectCachedJobType]
   T --> J[applyJobEvent<br/>patch R1-R4, tags R5-R7]
   T --> P[refreshUnfinishedPipelines<br/>tags R8]
+  T --> PL[refreshPipelineListOnJobEvent<br/>tags R11]
   T --> R[refreshProductsOnJobEvent<br/>tags R9]
   T --> L[refreshBillingOnJobEvent<br/>tags R10]
   J --> B[batcher.schedule]
   P --> B
+  PL --> B
   R --> B
   L --> B
   B -->|one invalidateTags per window| Q[(RTK Query cache)]
@@ -218,7 +224,7 @@ The connection status ([§2](#2-connection-states--the-badge) for the labels):
 
 ## Rules & invariants
 
-### Cache rules R1–R9
+### Cache rules R1–R11
 
 **R1–R7 are `applyJobEvent`** (F3.3). A "cached copy" of a job is its `getJob(id)` entry, or a row in
 any cached page of any `getJobs` or `getDeadLetters` entry; one job can have several.
@@ -334,8 +340,8 @@ still show at once._
 
 **R8 · Pipelines** (`refreshUnfinishedPipelines(event)`, F4.1). On **any** event, for each cached
 `getPipeline(id)` whose `status` is `RUNNING`, or whose `jobs` map holds a `QUEUED` or `RUNNING`
-count under any type → `{Pipeline,id}` (RT-11, PIPE-08, M9). _Why any event: the event names no
-pipeline, and an account runs one pipeline at a time (a start counts the `RUNNING` pipelines after
+count under any type → `{Pipeline,id}` (RT-11, PIPE-08, M9). _Why any event: R8 doesn't read the
+event's `pipelineId` (an API without it names none), and an account runs one pipeline at a time (a start counts the `RUNNING` pipelines after
 creating its own, `RUNNING` by default, and refuses more than one:
 `relay-api/src/jobs/api/pipelines.service.ts:84-93`, `relay-api/prisma/schema.prisma:137`;
 [`domain.md` §4](../relay/domain.md#4-pipelines)). Why the counts: a batch retried after its
@@ -345,8 +351,8 @@ job's first finish moves its pipeline on (`relay-api/src/jobs/engine/job-transit
 the API counts them live from the jobs on every `GET`
 (`relay-api/src/jobs/api/pipelines.service.ts:193-206`)._
 
-R8 refreshes copies, and events name no pipeline, so the ones that land while a pipeline has no
-copy yet refresh nothing: see
+R8 refreshes copies, whichever pipeline an event names, so the events that land while a pipeline
+has no copy yet refresh nothing: see
 [What an answer or a first read can miss](#what-an-answer-or-a-first-read-can-miss).
 
 **R9 · Products** (`refreshProductsOnJobEvent(event, cachedType)`, F6.1). An event with status
@@ -364,6 +370,12 @@ page. An import moves `usage.products`, an AI batch `usage.aiProducts`; no other
 cache. _Why every final status, unlike R9: a cancelled or dead-lettered import can have committed
 some of its 500-row batches, and an AI batch takes its allowance before it asks the model
 (`relay-api/src/billing/ai-allowance.service.ts`, `take`), so their usage moved too._
+
+**R11 · The pipelines list** (`refreshPipelineListOnJobEvent(event)`). An event whose `pipelineId`
+is a string → `{Pipeline,'LIST'}`, whatever its status or type: an event of a pipeline's job can move
+that pipeline's counts, stages, status or summary, which every `getPipelines` row shows. A `null` or
+missing `pipelineId` → nothing, as no row moves. Never `{Pipeline,id}` for the list: rows carry no
+per-item tags, and R8 refreshes the single copies.
 
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
 it turns final again, so `finishedAt` and "Took" are shown only for a final status
@@ -423,8 +435,9 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `retryDeadLetters`                                        | —                                           | nothing on a dry run; otherwise `{Job,'LIST'}`, `{Job,'DEAD_LETTERS'}` and `'Pipeline'`             |
 | `countDeadLetters(filter)` (a query that POSTs a dry run) | none; `keepUnusedDataFor: 60`               | —                                                                                                   |
 | `getErrorReport(id)`                                      | none; `keepUnusedDataFor: 0`                | —                                                                                                   |
+| `getPipelines` (infinite)                                 | `{Pipeline,'LIST'}`, no per-item tags       | —                                                                                                   |
 | `getPipeline(id)`                                         | `{Pipeline,id}`                             | a first read, or a final copy's refetch, the counts moved during reads again, at most 3 times       |
-| `startPipeline`                                           | —                                           | `{Job,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts, rereads as getPipeline does          |
+| `startPipeline`                                           | —                                           | `{Job,'LIST'}` and `{Pipeline,'LIST'}`, also on `TOO_MANY_RUNNING_PIPELINES`; upserts, rereads      |
 | `getProducts` (infinite)                                  | `{Product,'LIST'}`                          | —                                                                                                   |
 | `getApiKeys`                                              | `{ApiKey,id}` per key and `{ApiKey,'LIST'}` | —                                                                                                   |
 | `createApiKey` / `revokeApiKey(id)`                       | —                                           | `{ApiKey,'LIST'}` / `{ApiKey,id}`, and `'Billing'`. The secret lives only in the mutation result    |
@@ -433,7 +446,7 @@ Single items are `{ type, id }`, lists `{ type, id: 'LIST' }`, written as `LIST_
 | `getBilling` (refetched on every mount)                   | `'Billing'`                                 | —; refetched by R10 and on every `connect`                                                          |
 | `startCheckout` / `openPortal`                            | —                                           | `'Billing'` only on `BILLING_DISABLED` or `NO_SUBSCRIPTION`: the plan or the switch moved           |
 | Socket `connect` (every one)                              | —                                           | `['Job','Pipeline','Product','Billing']`: only mounted queries refetch                              |
-| `job.updated` (through the batcher)                       | —                                           | R5–R10 above; never a GET per unknown job                                                           |
+| `job.updated` (through the batcher)                       | —                                           | R5–R11 above; never a GET per unknown job                                                           |
 
 _Why lists carry no per-item tags: invalidating `{Job,id}` would refetch every loaded page of every
 list holding that job, and `GET /jobs` has one 300-a-minute counter shared by every tab
@@ -443,7 +456,7 @@ list holding that job, and `GET /jobs` has one 300-a-minute counter shared by ev
 Mutation invalidations apply only on success: a refused submit, cancel, retry or start invalidates
 nothing, since RTK's static `invalidatesTags` would also fire on a 4xx and refetch every loaded list
 page. One refusal is the exception: a start refused with `TOO_MANY_RUNNING_PIPELINES` invalidates
-`{Job,'LIST'}`. New import offers Import and enrich only while its lookup finds no running pipeline,
+`{Job,'LIST'}` and `{Pipeline,'LIST'}`. New import offers Import and enrich only while its lookup finds no running pipeline,
 so that refusal names one the lookup's list missed (another tab or a script started it, and its
 events haven't refreshed the list yet); the refetch finds it, and the refusal shows its link.
 
@@ -477,6 +490,7 @@ end later than scheduled, never earlier.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `{Job,'LIST'}`         | `max(INVALIDATION_BATCH_MS, pages × LIST_MS_PER_LOADED_PAGE)`, `pages` = `selectLoadedJobListPages(state)`: the loaded pages of every cached `getJobs` entry, added up |
 | `{Job,'DEAD_LETTERS'}` | the same, with `pages` = `selectLoadedDeadLetterPages(state)`: the loaded pages of every cached `getDeadLetters` entry, added up                                       |
+| `{Pipeline,'LIST'}`    | the same, with `pages` = `selectLoadedPipelineListPages(state)`: the loaded pages of every cached `getPipelines` entry, added up                                       |
 | `{Product,'LIST'}`     | the same, with `pages` = `selectLoadedProductPages(state)`: the loaded pages of every `getProducts` entry a component subscribes to, added up (F6.1)                   |
 | anything else          | `INVALIDATION_BATCH_MS` (1 s), `'Billing'` included                                                                                                                    |
 
@@ -508,7 +522,8 @@ handler and the account: `relay-api/node_modules/@nestjs/throttler/dist/throttle
 | `GET /jobs` (`relay-api/src/jobs/api/jobs.controller.ts:192`)                | `{Job,'LIST'}`: one request per loaded page of each mounted `getJobs`                  | about 60 a minute (L26)                                                  |
 | `GET /jobs/dead-letters` (`relay-api/src/jobs/api/jobs.controller.ts:160`)   | `{Job,'DEAD_LETTERS'}`: one request per loaded page of each mounted `getDeadLetters`   | about 60 a minute (L26), only while jobs join or leave the dead letters  |
 | `GET /jobs/:id` (`relay-api/src/jobs/api/jobs.controller.ts:172`)            | R6: one per job that turns final while its details are mounted, or one per answer      | one per job, at most once a second; one per action                       |
-| `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:68`)   | R8: one per mounted, unfinished pipeline per window; up to 3 after an overtaken read   | 60 a minute while such a pipeline is on screen                           |
+| `GET /pipelines` (`relay-api/src/jobs/api/pipelines.controller.ts:77`)       | R11: one request per loaded page of each mounted `getPipelines` per window             | about 60 a minute (L26), only while a pipeline's jobs move               |
+| `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:89`)   | R8: one per mounted, unfinished pipeline per window; up to 3 after an overtaken read   | 60 a minute while such a pipeline is on screen                           |
 | `GET /products` (`relay-api/src/products/products.controller.ts:23`)         | R9: one request per loaded page per window                                             | about 60 a minute (L26)                                                  |
 | `GET /billing` (`relay-api/src/billing/billing.controller.ts:21`)            | R10: one request per mounted `getBilling` per 1 s window (one cache entry, no pages)   | 60 a minute while imports or AI batches finish on a billing screen       |
 | `POST /auth/refresh`, 60 a minute per address, through the Next server (M11) | `connect_error 'unauthorized'`: one refresh, shared with every other caller in the tab | at most one per 15 s per socket; about one a minute while refusals go on |
@@ -535,8 +550,8 @@ jobs to make up for missed events (RT-14).
   the entry ends that read for RTK, so the one read that follows supersedes it
   ([An event before the answer](#an-event-before-the-answer)).
 - **Never:** emit, join or send anything on the socket.
-- **Never:** give lists per-item tags, or invalidate `{Job,'LIST'}` or `{Job,'DEAD_LETTERS'}`
-  outside the batcher in response to an event.
+- **Never:** give lists per-item tags, or invalidate `{Job,'LIST'}`, `{Job,'DEAD_LETTERS'}` or
+  `{Pipeline,'LIST'}` outside the batcher in response to an event.
 - **Never:** listen for `reconnect_*` on the socket instead of the Manager.
 - **Never:** keep a socket after the session leaves `signed-in`, or reuse one across accounts.
 - **Never:** pass a fixed `auth` object, or `withCredentials: true`.
@@ -599,7 +614,7 @@ jobs to make up for missed events (RT-14).
 ## Implementation
 
 - **Pages:** `docs/pages/jobs.md` (F3.6), `job-details.md` (F3.9), `products.md` (F6.3),
-  `import-history.md`, `playground.md`, `overview.md` → App shell's connection badge (F2.7) and
+  `import-history.md`, `pipelines.md` (R11), `playground.md`, `overview.md` → App shell's connection badge (F2.7) and
   the live cards (F8.1). Each links this spec from "For developers". `pipeline.md` (F4.8) links
   the [pipeline spec](pipeline.md) instead, whose live behaviour follows R8.
 - **Code:**
@@ -613,6 +628,8 @@ jobs to make up for missed events (RT-14).
     `{Job,'LIST'}` and `{Job,'DEAD_LETTERS'}`.
   - `src/entities/pipeline/model/refresh-unfinished-pipelines.ts` — R8 (F4.1); the re-reads in
     `api/pipeline.ts`.
+  - `src/entities/pipeline/model/{refresh-pipeline-list-on-job-event,select-loaded-pipeline-list-pages}.ts`
+    — R11 and its selector.
   - `src/entities/product/model/{refresh-products-on-job-event,select-loaded-product-pages}.ts` — R9
     and its selector (F6.1).
   - `src/entities/billing/model/refresh-billing-on-job-event.ts` — R10, reading the job types

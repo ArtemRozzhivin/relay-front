@@ -8,7 +8,10 @@ import {
 	type JobUpdatedEvent,
 	selectCachedJobType,
 } from '@/entities/job';
-import { refreshUnfinishedPipelines } from '@/entities/pipeline';
+import {
+	refreshPipelineListOnJobEvent,
+	refreshUnfinishedPipelines,
+} from '@/entities/pipeline';
 import { refreshProductsOnJobEvent } from '@/entities/product';
 
 import {
@@ -203,6 +206,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		batcher.schedule([
 			...store.dispatch(applyJobEvent(event)),
 			...store.dispatch(refreshUnfinishedPipelines(event)),
+			...refreshPipelineListOnJobEvent(event),
 			...refreshProductsOnJobEvent(event, cachedType),
 			...refreshBillingOnJobEvent(event, cachedType),
 		]);

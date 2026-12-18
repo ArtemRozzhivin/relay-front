@@ -16,6 +16,7 @@ export const PAGE_TITLES = {
 		ROOT: 'Imports',
 		NEW: 'New import',
 	},
+	PIPELINES: 'Pipelines',
 	PIPELINE_DETAILS: 'Pipeline',
 	FAILED_JOBS: 'Failed jobs',
 	PRODUCTS: 'Products',

@@ -121,6 +121,14 @@ const SIGNED_IN_PAGES: readonly SignedInPage[] = [
 		},
 	},
 	{
+		name: 'Pipelines',
+		path: async () => '/pipelines',
+		ready: async (page) => {
+			await heading(page, 'Pipelines');
+			await expect(page.getByText('No pipelines yet')).toBeVisible();
+		},
+	},
+	{
 		name: 'Failed jobs',
 		path: async (relay) => {
 			await jobsOfEveryOutcome(relay);

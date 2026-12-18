@@ -483,7 +483,7 @@ Plain language, from `screens.md` gaps and the API contract. "Required" = named 
 - **Products:** the search finds the sku and the name only; no filter by category, tag or status, no sort (`screens.md` § Products); no single-product page (derived, `api.md` § `GET /products`); image links expire after an hour on screen (`integration.md` § Product images).
 - **API keys:** the dashboard can't know beforehand whether the server has keys turned off (`screens.md` § Missing from the API, `api.md` § API keys); as many active keys as the plan allows, 1 on Free and 5 on Pro (`domain.md` § Per-account limits).
 - **Account:** no password change or reset, no email change, no account deletion; the sign-up date shows only right after signing in (`screens.md` § Account, § Missing from the API).
-- **Import history (optional):** no list of pipelines; each import costs an extra request, so it shows one page of 20 (`screens.md` § Optional).
+- **Import history (optional):** each import costs an extra request, as the list of pipelines doesn't line up with the imports, so it shows one page of 20 (`screens.md` § Optional).
 - **Admin (optional):** email filter is an exact match, not a search (`api.md` § Admin).
 - **Every page:** live updates are best-effort; the page refetches after reconnecting (`integration.md` § Realtime).
 
@@ -493,7 +493,7 @@ Plain language, from `screens.md` gaps and the API contract. "Required" = named 
 
 | #   | Missing                                                     | Workaround in use                                      | Affects                                                                |
 | --- | ----------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| M1  | `GET /pipelines` list                                       | N+1 from `GET /jobs?type=import.csv`                   | HIST-01, HIST-02, OVER-01, IMPORT-14, PROD-15                          |
+| M1  | `GET /pipelines` list                                       | Closed 2026-12-15; history and lookup keep the N+1     | HIST-01, HIST-02, OVER-01, IMPORT-14, PROD-15                          |
 | M2  | `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters` | Scan dead letters / ai.enrich jobs by `pipelineId`     | PIPE-09, PIPE-10, PIPE-11, JOBS-07                                     |
 | M3  | Statistics                                                  | Left out                                               | OVER-05 (and no chart library, `relay/README.md` § Notes on the stack) |
 | M4  | Product search, filters, total                              | Search and total closed 2026-12-15: `?q=`, `total`     | PROD-01, PROD-12                                                       |
