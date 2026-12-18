@@ -382,6 +382,71 @@ describe('the Relay request check', () => {
 	});
 
 	it.each([
+		['once each', '?enrichment=FAILED&category=kitchen'],
+		[
+			'repeated, beside the other filters',
+			'?q=mug&priceMin=0&priceMax=999999999&currency=eur&enrichment=READY&enrichment=FAILED&category=kitchen&category=home&limit=100',
+		],
+	])(
+		'WHEN a parameter that takes one value or several is sent %s with known values THEN there is no failure',
+		async (_label, query) => {
+			await answer('get', `${apiUrl}${API_ROUTES.PRODUCTS.LIST}${query}`, () =>
+				ok(pageWithTotal([])),
+			);
+
+			await expect(takeContractFailure()).resolves.toBeNull();
+		},
+	);
+
+	const ENRICHMENTS = '"PENDING", "READY", "FAILED"';
+
+	it.each([
+		[
+			'several values as a comma list',
+			'?enrichment=READY,FAILED',
+			`query parameter enrichment must be one of ${ENRICHMENTS}, got "READY,FAILED"`,
+		],
+		[
+			'an unknown value among repeated ones',
+			'?enrichment=READY&enrichment=DONE',
+			`query parameter enrichment/1 must be one of ${ENRICHMENTS}, got "DONE"`,
+		],
+		[
+			'an unknown value sent once',
+			'?category=garden',
+			'query parameter category must be one of "apparel", "footwear", "accessories", "beauty", "home", "kitchen", "electronics", "toys", "sports", "books", "food", "other", got "garden"',
+		],
+		[
+			'an empty value',
+			'?enrichment=',
+			`query parameter enrichment must be one of ${ENRICHMENTS}, got ""`,
+		],
+		[
+			'a price in a fraction of a cent',
+			'?priceMin=49.99',
+			'query parameter priceMin must be integer, got 49.99',
+		],
+		[
+			'a single-value parameter repeated',
+			'?priceMax=100&priceMax=200',
+			'query parameter priceMax is sent 2 times; GET /products takes one',
+		],
+	])(
+		'WHEN the products query has %s THEN it fails',
+		async (_label, query, problem) => {
+			await answer(
+				'get',
+				`${apiUrl}${API_ROUTES.PRODUCTS.LIST}${query}`,
+				refused,
+			);
+
+			await expect(takeContractFailure()).resolves.toContain(
+				`GET /products${query}\n    ${problem}`,
+			);
+		},
+	);
+
+	it.each([
 		['missing', {}],
 		['blank', { 'Idempotency-Key': '  ' }],
 	])('WHEN a required header is %s THEN it fails', async (_label, headers) => {

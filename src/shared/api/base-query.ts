@@ -17,7 +17,7 @@ import {
 	HTTP_STATUS_CODES,
 	SESSION_ROUTES,
 } from '@/shared/config';
-import { isRecord, trimmedText } from '@/shared/lib';
+import { isRecord, serializeParams, trimmedText } from '@/shared/lib';
 
 import {
 	CLIENT_ERROR_CODES,
@@ -65,6 +65,7 @@ function readBearer(extraOptions: unknown): string | null {
 
 const fetchRelay = fetchBaseQuery({
 	baseUrl: getPublicApiBaseUrl(),
+	paramsSerializer: serializeParams,
 	prepareHeaders: (headers, { arg, extraOptions }) => {
 		const token = readBearer(extraOptions);
 
