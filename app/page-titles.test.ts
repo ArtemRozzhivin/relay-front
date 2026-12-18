@@ -9,7 +9,7 @@ import { PAGE_TITLES, ROUTING_PATH } from '@/shared/config';
 const RENAMED = vi.hoisted(() => ' (renamed)');
 
 vi.mock('next/font/google', () => ({
-	Geist: () => ({ variable: 'font-geist-sans' }),
+	Instrument_Sans: () => ({ variable: 'font-instrument-sans' }),
 	Geist_Mono: () => ({ variable: 'font-geist-mono' }),
 }));
 
