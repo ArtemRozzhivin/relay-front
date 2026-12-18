@@ -20,3 +20,5 @@ export type Page<TItem> = {
 	items: TItem[];
 	nextCursor: string | null;
 };
+
+export type PageWithTotal<TItem> = Page<TItem> & { total: number };

@@ -45,8 +45,8 @@ function mountTwoProductPages() {
 			const url = new URL(request.url);
 			searches.push(url.search);
 			return url.searchParams.has('cursor')
-				? ok(pageWithTotal([product({ sku: 'TEE-204' })], null))
-				: ok(pageWithTotal([product({ sku: 'MUG-001' })], cursor));
+				? ok(pageWithTotal([product({ sku: 'TEE-204' })], null, 2))
+				: ok(pageWithTotal([product({ sku: 'MUG-001' })], cursor, 2));
 		}),
 	);
 	const rendered = renderHookWithProviders(() => useProducts(), {

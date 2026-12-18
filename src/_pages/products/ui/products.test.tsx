@@ -49,7 +49,9 @@ const signedImage = (productId: string, signature: string): ProductImage => {
 	};
 };
 
-type Answer = { items: Product[]; next?: string | null };
+type Answer =
+	| { items: Product[]; next?: undefined; total?: number }
+	| { items: Product[]; next: string; total: number };
 
 function serveProducts(
 	answer: (request: number) => Answer | Promise<Answer> = () => ({
@@ -60,8 +62,12 @@ function serveProducts(
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async ({ request }) => {
 			searches.push(new URL(request.url).search);
-			const { items, next = null } = await answer(searches.length);
-			return ok(pageWithTotal(items, next));
+			const {
+				items,
+				next = null,
+				total = items.length,
+			} = await answer(searches.length);
+			return ok(pageWithTotal(items, next, total));
 		}),
 	);
 	return searches;
@@ -140,8 +146,8 @@ describe('ProductsPage', () => {
 	it('WHEN Load more is pressed THEN the next page is asked with the cursor and added under the first (PROD-01)', async () => {
 		const searches = serveProducts((request) =>
 			request === 1
-				? { items: [product({ sku: 'A-1' })], next: 'cursor-2' }
-				: { items: [product({ sku: 'B-2' })] },
+				? { items: [product({ sku: 'A-1' })], next: 'cursor-2', total: 2 }
+				: { items: [product({ sku: 'B-2' })], total: 2 },
 		);
 		const { user } = renderPage();
 		await table();
@@ -163,8 +169,8 @@ describe('ProductsPage', () => {
 		const searches = serveProducts(async (request) => {
 			if (request === 2) await refetched.promise;
 			return request <= 2
-				? { items: [product({ sku: 'A-1' })], next: 'cursor-2' }
-				: { items: [product({ sku: 'B-2' })] };
+				? { items: [product({ sku: 'A-1' })], next: 'cursor-2', total: 2 }
+				: { items: [product({ sku: 'B-2' })], total: 2 };
 		});
 		const { user, store } = renderPage();
 		await table();
@@ -209,6 +215,7 @@ describe('ProductsPage', () => {
 				product({ sku: 'LAMP-3', name: 'Desk lamp' }),
 			],
 			next: 'cursor-2',
+			total: 4,
 		}));
 		const { user } = renderPage();
 		await table();
@@ -297,10 +304,10 @@ describe('ProductsPage', () => {
 		let isImported = false;
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) => {
-				if (!isImported) return ok(pageWithTotal([first, opened], 'cursor-2'));
+				if (!isImported) return ok(pageWithTotal([first, opened]));
 				return new URL(request.url).searchParams.has('cursor')
-					? ok(pageWithTotal([opened]))
-					: ok(pageWithTotal([imported, first], 'cursor-2'));
+					? ok(pageWithTotal([opened], null, 3))
+					: ok(pageWithTotal([imported, first], 'cursor-2', 3));
 			}),
 		);
 		const { user, store } = renderPage();
@@ -465,6 +472,7 @@ describe('ProductsPage', () => {
 				}),
 			],
 			next: 'cursor-2',
+			total: 2,
 		}));
 
 		renderPage();
@@ -543,7 +551,7 @@ describe('ProductsPage', () => {
 					? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 							headers: { 'Retry-After': '50' },
 						})
-					: ok(pageWithTotal([product()], 'next')),
+					: ok(pageWithTotal([product()], 'next', 2)),
 			),
 		);
 		renderPage();

@@ -28,6 +28,7 @@ function answerOneProductPerPage() {
 				pageWithTotal(
 					[CATALOGUE[index]],
 					isLast ? null : btoa(CATALOGUE[index].sku),
+					CATALOGUE.length,
 				),
 			);
 		}),
@@ -107,7 +108,7 @@ describe('selectLoadedProductPages', () => {
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async () => {
 				await held;
-				return ok(pageWithTotal([CATALOGUE[0]], null));
+				return ok(pageWithTotal([CATALOGUE[0]]));
 			}),
 		);
 		const { store } = renderStore();

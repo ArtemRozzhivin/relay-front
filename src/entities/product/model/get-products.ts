@@ -1,4 +1,4 @@
-import type { ApiSuccessResponse, Page } from '@/shared/types';
+import type { ApiSuccessResponse, PageWithTotal } from '@/shared/types';
 
 import type { Product } from './product';
 
@@ -7,8 +7,6 @@ export type GetProductsParams = {
 	cursor?: string;
 };
 
-export type ProductsAnswer = Page<Product> & { total: number };
+export type GetProductsResponse = ApiSuccessResponse<PageWithTotal<Product>>;
 
-export type GetProductsResponse = ApiSuccessResponse<ProductsAnswer>;
-
-export type ProductPage = ProductsAnswer & { receivedAt: number };
+export type ProductPage = PageWithTotal<Product> & { receivedAt: number };

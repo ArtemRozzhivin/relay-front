@@ -92,3 +92,13 @@ export function loginAnswer(user: RelayUser = relayUser()): LoginAnswer {
 		refreshToken: fakeJwt({ sub: user.id, jti: 'fake-refresh' }),
 	};
 }
+
+export function refreshAnswer({
+	accessToken = fakeAccessToken(),
+	refreshToken,
+}: {
+	accessToken?: string;
+	refreshToken: string;
+}): LoginAnswer {
+	return { user: relayUser(), accessToken, refreshToken };
+}
