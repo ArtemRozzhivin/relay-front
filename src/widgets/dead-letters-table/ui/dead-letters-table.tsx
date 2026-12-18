@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib';
 import type { RelayError } from '@/shared/types';
 import {
 	LoadMoreButton,
+	PanelFooter,
 	Table,
 	TableBody,
 	TableColumnsHeader,
@@ -50,7 +51,7 @@ export function DeadLettersTable({
 	if (items.length === 0) return <div className={className}>{emptyState}</div>;
 
 	return (
-		<div className={cn('flex flex-col gap-4', className)}>
+		<div className={cn('flex flex-col', className)}>
 			<Table aria-label={label}>
 				<TableColumnsHeader
 					columns={deadLettersTableColumns(showPipelineLink)}
@@ -67,16 +68,18 @@ export function DeadLettersTable({
 				</TableBody>
 			</Table>
 			{onLoadMore ? (
-				<LoadMoreButton
-					hasMore={hasMore}
-					isLoadingMore={isLoadingMore}
-					isRefreshing={isRefreshing}
-					onLoadMore={onLoadMore}
-					loadedCount={items.length}
-					retryAfterSeconds={rateLimitWait(error)}
-					requestId={error?.requestId}
-					className="self-center"
-				/>
+				<PanelFooter>
+					<LoadMoreButton
+						hasMore={hasMore}
+						isLoadingMore={isLoadingMore}
+						isRefreshing={isRefreshing}
+						onLoadMore={onLoadMore}
+						loadedCount={items.length}
+						retryAfterSeconds={rateLimitWait(error)}
+						requestId={error?.requestId}
+						size="sm"
+					/>
+				</PanelFooter>
 			) : null}
 		</div>
 	);

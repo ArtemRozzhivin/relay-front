@@ -37,8 +37,13 @@ export function SectionCard({
 }: SectionCardProps): JSX.Element {
 	return (
 		<section aria-labelledby={headingId} className={className}>
-			<Card className="h-full">
-				<CardHeader className={headerClassName}>
+			<Card className="h-full gap-0 py-0">
+				<CardHeader
+					className={cn(
+						'border-b border-border py-3 [.border-b]:pb-3',
+						headerClassName,
+					)}
+				>
 					<CardTitle>
 						<H2 id={headingId}>{title}</H2>
 					</CardTitle>
@@ -49,7 +54,9 @@ export function SectionCard({
 						<CardAction className={actionClassName}>{action}</CardAction>
 					) : null}
 				</CardHeader>
-				<CardContent className={cn('flex flex-col gap-4', contentClassName)}>
+				<CardContent
+					className={cn('flex flex-1 flex-col gap-4 py-4', contentClassName)}
+				>
 					{children}
 				</CardContent>
 			</Card>

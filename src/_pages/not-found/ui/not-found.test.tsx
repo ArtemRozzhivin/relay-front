@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initialSessionState } from '@/entities/session';
 
-import { server } from '@/shared/api/msw';
+import { apiUrl, server } from '@/shared/api/msw';
+import { API_MAX_PAGE_LIMIT, API_ROUTES } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
@@ -66,13 +67,16 @@ describe('NotFoundPage', () => {
 		expect(screen.getByRole('banner')).toBeVisible();
 	});
 
-	it('WHEN the user is signed in THEN neither the page nor the shell around it sends a request', async () => {
+	it('WHEN the user is signed in THEN the page sends no request, and the shell asks only for its failed-jobs count and plan', async () => {
 		server.events.on('request:start', recordRequest);
 
 		renderWithProviders(<NotFoundPage />, { preloadedState: signedInState() });
 		await act(settle);
 
-		expect(requests).toEqual([]);
+		expect(requests.toSorted()).toEqual([
+			`GET ${apiUrl}${API_ROUTES.BILLING.GET}`,
+			`GET ${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}?limit=${API_MAX_PAGE_LIMIT}`,
+		]);
 	});
 
 	it('WHEN the visitor is signed out THEN the page shows in full without the shell, and sends no request', async () => {

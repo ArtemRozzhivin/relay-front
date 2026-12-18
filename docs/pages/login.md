@@ -70,7 +70,7 @@ they did it themselves.
 
 ## What's on the page
 
-A card titled "Sign in". Above the form, a notice when the session has ended or a new account is
+The Relay logo, and under it a card titled "Sign in". Above the form, a notice when the session has ended or a new account is
 ready, and a warning when the sign-out just before couldn't finish, here or on the other devices.
 The warning shows once, and only in the tab that signed out. It is still there if that tab had to
 be reloaded before the warning could show, for example because the dashboard's own server was

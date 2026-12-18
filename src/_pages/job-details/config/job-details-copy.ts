@@ -1,7 +1,6 @@
 import { formatCount } from '@/shared/lib';
 
 export const JOB_DETAILS_COPY = {
-	allJobs: 'All jobs',
 	loading: 'Loading job…',
 	notFoundTitle: 'Job not found',
 	details: 'Details',

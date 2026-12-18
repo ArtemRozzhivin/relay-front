@@ -139,7 +139,7 @@ describe('ImportHistoryPage', () => {
 		).toBeVisible();
 		expect(
 			screen.getByText(
-				'Your imports, newest first, with how many rows each one imported.',
+				'Every CSV you’ve imported, newest first, with how each run went.',
 			),
 		).toBeVisible();
 		expect(await screen.findByText('Import only')).toBeVisible();

@@ -130,8 +130,8 @@ describe('AppShell', () => {
 		renderShell();
 
 		const header = screen.getByRole('banner');
-		expect(header).toHaveClass('flex-wrap', 'min-h-14', 'justify-end-safe');
-		expect(header).not.toHaveClass('h-14', 'justify-end');
+		expect(header).toHaveClass('flex-wrap', 'min-h-13', 'justify-end-safe');
+		expect(header).not.toHaveClass('h-13', 'justify-end');
 	});
 
 	it('WHEN the sidebar is taller than a short screen THEN its links scroll inside it, under a logo row that stays put', () => {

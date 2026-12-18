@@ -1,10 +1,13 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ROUTING_PATH } from '@/shared/config';
+import { apiUrl, ok, page, server } from '@/shared/api/msw';
+import { API_MAX_PAGE_LIMIT, API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { adminViewer, fakeUuid, viewer } from '@/__tests__/fixtures';
+import { settle } from '@/__tests__/async';
+import { adminViewer, fakeUuid, job, viewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { AppNav } from './app-nav';
@@ -32,10 +35,18 @@ function renderNav(pathname: string, who = viewer()) {
 
 const ADMIN_KEYS = 'Admin · API keys';
 
+const deadLetter = () => job({ status: 'DEAD_LETTERED' });
+
 const nav = () => screen.getByRole('navigation', { name: 'Main' });
 const link = (name: string) => within(nav()).getByRole('link', { name });
 const menuButton = () => within(nav()).getByRole('button', { name: 'Menu' });
-const list = () => within(nav()).getByRole('list');
+const entries = () =>
+	document.getElementById(menuButton().getAttribute('aria-controls') ?? '');
+const group = (name: string) => within(nav()).getByRole('list', { name });
+const labelsIn = (element: HTMLElement) =>
+	within(element)
+		.getAllByRole('link')
+		.map((link) => link.textContent);
 const currentLinks = () =>
 	within(nav())
 		.getAllByRole('link')
@@ -107,31 +118,79 @@ describe('AppNav', () => {
 		expect(currentLinks()).toStrictEqual([link('Billing')]);
 	});
 
-	it('WHEN rendered THEN Billing sits right after API keys', () => {
-		renderNav('/');
+	it('WHEN rendered THEN Overview, Pipelines, Jobs and Failed jobs come first, then the Catalogue, Developers and Settings groups, each a list named by its label', () => {
+		renderNav('/', viewer({ role: 'USER' }));
 
-		const labels = within(nav())
-			.getAllByRole('link')
-			.map((element) => element.textContent);
-		expect(labels.indexOf('Billing')).toBe(labels.indexOf('API keys') + 1);
+		expect(labelsIn(nav()).slice(0, 4)).toStrictEqual([
+			'Overview',
+			'Pipelines',
+			'Jobs',
+			'Failed jobs',
+		]);
+		expect(labelsIn(group('Catalogue'))).toStrictEqual([
+			'Products',
+			'Imports',
+			'New import',
+		]);
+		expect(labelsIn(group('Developers'))).toStrictEqual([
+			'Playground',
+			'API keys',
+		]);
+		expect(labelsIn(group('Settings'))).toStrictEqual(['Billing', 'Account']);
+		expect(
+			within(nav()).queryByRole('list', { name: 'Admin' }),
+		).not.toBeInTheDocument();
 	});
 
-	it('WHEN rendered THEN Imports sits right after New import', () => {
+	it('WHEN jobs have failed for good THEN Failed jobs carries their count, read out after its name', async () => {
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () =>
+				ok(page([deadLetter(), deadLetter()])),
+			),
+		);
+
 		renderNav('/');
 
-		const labels = within(nav())
-			.getAllByRole('link')
-			.map((element) => element.textContent);
-		expect(labels.indexOf('Imports')).toBe(labels.indexOf('New import') + 1);
+		expect(
+			await within(nav()).findByRole('link', { name: /^Failed jobs\s?, 2$/ }),
+		).toHaveAttribute('href', ROUTING_PATH.FAILED_JOBS);
 	});
 
-	it('WHEN rendered THEN Pipelines sits right after Imports', () => {
+	it('WHEN more failed jobs wait than one page holds THEN the count reads as that page and more', async () => {
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () =>
+				ok(
+					page(
+						Array.from({ length: API_MAX_PAGE_LIMIT }, () => deadLetter()),
+						fakeUuid(),
+					),
+				),
+			),
+		);
+
+		renderNav('/');
+
+		expect(
+			await within(nav()).findByRole('link', {
+				name: new RegExp(`^Failed jobs\\s?, ${API_MAX_PAGE_LIMIT}\\+$`),
+			}),
+		).toBeVisible();
+	});
+
+	it('WHEN no job has failed for good THEN Failed jobs carries no count', async () => {
+		renderNav('/');
+		await act(settle);
+
+		expect(link('Failed jobs')).toHaveTextContent(/^Failed jobs$/);
+	});
+
+	it('WHEN rendered THEN Pipelines sits right after Overview', () => {
 		renderNav('/');
 
 		const labels = within(nav())
 			.getAllByRole('link')
 			.map((element) => element.textContent);
-		expect(labels.indexOf('Pipelines')).toBe(labels.indexOf('Imports') + 1);
+		expect(labels.indexOf('Pipelines')).toBe(labels.indexOf('Overview') + 1);
 	});
 
 	it('WHEN on the pipelines list THEN Pipelines alone is current, as the page', () => {
@@ -188,16 +247,11 @@ describe('AppNav', () => {
 		expect(within(nav()).getAllByRole('link')).toHaveLength(11);
 	});
 
-	it('WHEN the viewer is USER THEN the Playground entry is rendered, right after Products', () => {
+	it('WHEN the viewer is USER THEN the Playground entry is rendered, first in Developers', () => {
 		renderNav('/', viewer({ role: 'USER' }));
 
-		const hrefs = within(nav())
-			.getAllByRole('link')
-			.map((element) => element.getAttribute('href'));
 		expect(link('Playground')).toHaveAttribute('href', ROUTING_PATH.PLAYGROUND);
-		expect(hrefs.indexOf(ROUTING_PATH.PLAYGROUND)).toBe(
-			hrefs.indexOf(ROUTING_PATH.PRODUCTS) + 1,
-		);
+		expect(labelsIn(group('Developers'))[0]).toBe('Playground');
 	});
 
 	it.each([
@@ -246,6 +300,7 @@ describe('AppNav', () => {
 		);
 		expect(within(nav()).getAllByRole('link')).toHaveLength(12);
 		expect(within(nav()).getAllByRole('link').at(-1)).toBe(link(ADMIN_KEYS));
+		expect(labelsIn(group('Admin'))).toStrictEqual([ADMIN_KEYS]);
 	});
 
 	it('WHEN an admin is on the admin API keys page THEN that link alone is current', () => {
@@ -268,9 +323,9 @@ describe('AppNav', () => {
 			renderNav('/');
 
 			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
-			expect(menuButton()).toHaveAttribute('aria-controls', list().id);
+			expect(entries()).toContainElement(link('Overview'));
 			expect(menuButton()).toHaveClass('md:hidden');
-			expect(list()).toHaveClass('hidden', 'md:flex', 'flex-col');
+			expect(entries()).toHaveClass('hidden', 'md:flex', 'flex-col');
 		});
 
 		it('WHEN the button is pressed with Enter THEN the list opens; WHEN pressed again with Space THEN it closes', async () => {
@@ -281,13 +336,13 @@ describe('AppNav', () => {
 			await user.keyboard('{Enter}');
 
 			expect(menuButton()).toHaveAttribute('aria-expanded', 'true');
-			expect(list()).toHaveClass('flex');
-			expect(list()).not.toHaveClass('hidden');
+			expect(entries()).toHaveClass('flex');
+			expect(entries()).not.toHaveClass('hidden');
 
 			await user.keyboard(' ');
 
 			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
-			expect(list()).toHaveClass('hidden');
+			expect(entries()).toHaveClass('hidden');
 		});
 
 		it('WHEN an entry is chosen from the open list THEN it closes', async () => {
@@ -298,7 +353,7 @@ describe('AppNav', () => {
 			await user.click(link('Jobs'));
 
 			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
-			expect(list()).toHaveClass('hidden');
+			expect(entries()).toHaveClass('hidden');
 		});
 
 		it('WHEN the page changes while the list is open (Back, Forward, a link elsewhere) THEN it closes', async () => {
@@ -310,7 +365,7 @@ describe('AppNav', () => {
 			rerender(<AppNav />);
 
 			expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
-			expect(list()).toHaveClass('hidden');
+			expect(entries()).toHaveClass('hidden');
 		});
 	});
 });

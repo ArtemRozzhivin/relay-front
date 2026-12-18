@@ -40,4 +40,6 @@ export * from './status-badge';
 export * from './code-block';
 export * from './page-shell';
 export * from './section-card';
+export * from './logo';
+export * from './panel';
 // plop:component

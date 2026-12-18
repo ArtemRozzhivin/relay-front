@@ -26,7 +26,7 @@ comes back to this job after signing in.
 
 - **Starts from:** a row of the Jobs or Failed jobs list, a link to the job, or its address.
 - **Goal:** see one job in full.
-- **Steps:** read the page; **All jobs** at the top goes back to the list.
+- **Steps:** read the page; **Jobs** in the trail at the top goes back to the list.
 - **Result:** —
 - **Next:** act on the job, open its pipeline, or go back to the list.
 - **Blocked when:** the job doesn't exist, isn't the account's, or the address isn't a job's
@@ -106,9 +106,10 @@ comes back to this job after signing in.
 
 ## What's on the page
 
-**All jobs**, then the job's type as the title with its status beside it. Under them: the progress
-bar while there is progress to show, what went wrong when an attempt or the job failed, and the
-actions the job allows (**Cancel**, **Retry**, **Start over**, **Download error report**).
+The trail "Jobs / Job" at the top, then the job's type as the title with its status beside it and,
+on the right, the actions the job allows (**Cancel**, **Retry**, **Start over**, **Download error
+report**). Under them: the progress bar while there is progress to show, and what went wrong when
+an attempt or the job failed.
 **Details** lists the attempts, the times, the AI cost when there is one, the pipeline link and the
 Reference. **Result** shows what a finished job produced, and **Input** what it was asked to do.
 

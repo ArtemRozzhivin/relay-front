@@ -2,16 +2,18 @@ import '@/app/styles/globals.css';
 
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Geist_Mono, Instrument_Sans } from 'next/font/google';
 
 import { AppProvider } from '@/app/providers';
 
-const geistSans = Geist({
+// The width axis lets page titles run slightly narrow from the same file.
+const instrumentSans = Instrument_Sans({
 	subsets: ['latin'],
-	variable: '--font-geist-sans',
+	variable: '--font-instrument-sans',
+	axes: ['wdth'],
 });
 
-// Only secondary text (ids, SKUs) is mono, and its metric-matched fallback keeps the late swap still.
+// Only code-like data (ids, SKUs, file names) is mono, and its metric-matched fallback keeps the late swap still.
 const geistMono = Geist_Mono({
 	subsets: ['latin'],
 	variable: '--font-geist-mono',
@@ -34,7 +36,7 @@ export default function RootLayout({
 		<html
 			lang="en"
 			suppressHydrationWarning
-			className={`${geistSans.variable} ${geistMono.variable}`}
+			className={`${instrumentSans.variable} ${geistMono.variable}`}
 		>
 			<body>
 				<AppProvider>{children}</AppProvider>

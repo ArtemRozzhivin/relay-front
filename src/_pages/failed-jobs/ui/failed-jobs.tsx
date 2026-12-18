@@ -49,7 +49,10 @@ export function FailedJobsPage(): JSX.Element {
 	);
 
 	return (
-		<PageShell title={FAILED_JOBS_COPY.title} className="gap-6">
+		<PageShell
+			title={FAILED_JOBS_COPY.title}
+			description={FAILED_JOBS_COPY.description}
+		>
 			<FailedJobsFilterBar
 				type={filters.filter.type}
 				dates={range.inputs}

@@ -23,7 +23,7 @@ this page, filter included, after signing in.
 
 ### Browse the pipelines
 
-- **Starts from:** Pipelines in the navigation, right after Imports, or a link to this page.
+- **Starts from:** Pipelines in the navigation, right after Overview, or a link to this page.
 - **Goal:** see the recent runs and where each one stands.
 - **Steps:** read the list; press **Load more** at the bottom for older pipelines.
 - **Result:** the older pipelines are added under the ones already shown. **Load more** disappears
@@ -144,7 +144,7 @@ show.").
   Each `PipelineRow` reuses `PipelineBatchStage` from `src/widgets/pipeline-stages`, the batch
   stage of the pipeline page's derivation without its longer notes. The filter comes from
   `usePipelinesFilters` (`model/`): nuqs `useQueryState('status', parseAsStringLiteral(PIPELINE_STATUSES))`.
-  Route file `app/(dashboard)/pipelines/page.tsx`. The navigation entry sits right after Imports in
+  Route file `app/(dashboard)/pipelines/page.tsx`. The navigation entry sits right after Overview in
   `src/widgets/app-shell/config/nav-items.ts`; `activeNavHref`'s longest-match rule makes it the
   current entry on `/pipelines/[id]` too.
 - **Data:** `useGetPipelines` (`src/entities/pipeline`) → the `getPipelines` infinite query,

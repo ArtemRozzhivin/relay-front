@@ -1,19 +1,13 @@
 'use client';
 
 import type { JSX } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 
 import { useJob } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import {
-	API_ERROR_CODES,
-	resolveErrorCopy,
-	ROUTING_PATH,
-} from '@/shared/config';
+import { API_ERROR_CODES, resolveErrorCopy } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
-import { ErrorState, PageShell, Text } from '@/shared/ui';
+import { ErrorState, PageShell } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY } from '../config';
 import { JobDetailsSkeleton } from './job-details-skeleton';
@@ -70,15 +64,6 @@ function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 export function JobDetailsPage({ id }: JobDetailsPageProps): JSX.Element {
 	return (
 		<PageShell>
-			<Link
-				href={ROUTING_PATH.JOBS}
-				className="inline-flex items-center gap-1 self-start text-primary-text underline-offset-4 hover:underline"
-			>
-				<ArrowLeft aria-hidden="true" className="size-4" />
-				<Text as="span" className="font-medium text-primary-text">
-					{JOB_DETAILS_COPY.allJobs}
-				</Text>
-			</Link>
 			<JobDetailsContent id={id} />
 		</PageShell>
 	);

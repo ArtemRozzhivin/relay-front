@@ -58,7 +58,7 @@ export const ProductRow = memo(function ProductRow({
 						type="button"
 						aria-haspopup="dialog"
 						onClick={() => onOpen(product.id)}
-						className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline"
+						className="rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline"
 					>
 						{product.name}
 					</button>

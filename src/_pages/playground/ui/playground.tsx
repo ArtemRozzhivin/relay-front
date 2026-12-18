@@ -10,20 +10,13 @@ export function PlaygroundPage(): JSX.Element {
 	return (
 		<PageShell
 			title="Playground"
-			description={
-				<>
-					Start test jobs to see how Relay runs work: retries, progress,
-					cancelling, and requests that take effect exactly once. Relay accepts
-					up to 60 job requests a minute from your account, resends and refused
-					ones included.
-				</>
-			}
+			description="Start test jobs to watch retries, progress and cancelling. Relay accepts up to 60 job requests a minute from your account, resends and refused ones included."
 		>
 			<section
 				aria-labelledby={SHARED_QUEUE_HEADING_ID}
 				className="flex flex-col gap-1 rounded-lg border border-border bg-muted p-4"
 			>
-				<H2 id={SHARED_QUEUE_HEADING_ID} className="text-base">
+				<H2 id={SHARED_QUEUE_HEADING_ID}>
 					Test jobs share the queue with real work
 				</H2>
 				<Text>

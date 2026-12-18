@@ -12,7 +12,7 @@ describe('PageShell', () => {
 		);
 
 		const main = screen.getByRole('main');
-		expect(main).toHaveClass('py-16');
+		expect(main).toHaveClass('pt-6');
 		const heading = screen.getByRole('heading', { level: 1, name: 'Jobs' });
 		expect(heading.nextElementSibling).toHaveTextContent(
 			'Every job your account started.',
@@ -35,14 +35,14 @@ describe('PageShell', () => {
 
 	it('WHEN a class name is given THEN it replaces the default gap between the blocks', () => {
 		render(
-			<PageShell title="Jobs" className="gap-6">
+			<PageShell title="Jobs" className="gap-4">
 				<p>Body</p>
 			</PageShell>,
 		);
 
 		const container = screen.getByText('Body').parentElement;
-		expect(container).toHaveClass('flex', 'flex-col', 'gap-6');
-		expect(container).not.toHaveClass('gap-8');
+		expect(container).toHaveClass('flex', 'flex-col', 'gap-4');
+		expect(container).not.toHaveClass('gap-6');
 	});
 });
 
@@ -57,11 +57,29 @@ describe('PageHeader', () => {
 
 		const heading = screen.getByRole('heading', { level: 1, name: 'Imports' });
 		const action = screen.getByRole('button', { name: 'New' });
-		expect(action.parentElement).toBe(heading.parentElement?.parentElement);
+		expect(action.closest('[data-slot="page-header"]')).toBe(
+			heading.closest('[data-slot="page-header"]'),
+		);
 		expect(
 			heading.compareDocumentPosition(action) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
+	});
+
+	it('WHEN given a status THEN it sits beside the heading, before the description', () => {
+		render(
+			<PageHeader
+				title="Pipeline"
+				status={<span>Running</span>}
+				description="Started a minute ago."
+			/>,
+		);
+
+		const heading = screen.getByRole('heading', { level: 1, name: 'Pipeline' });
+		expect(heading.nextElementSibling).toHaveTextContent('Running');
+		expect(heading.parentElement?.nextElementSibling).toHaveTextContent(
+			'Started a minute ago.',
+		);
 	});
 
 	it('WHEN given no description THEN only the heading renders', () => {

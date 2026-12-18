@@ -17,7 +17,8 @@ export const IMPORT_HISTORY_COLUMNS = [
 
 export const IMPORT_HISTORY_COPY = {
 	title: 'Imports',
-	intro: 'Your imports, newest first, with how many rows each one imported.',
+	intro: 'Every CSV you’ve imported, newest first, with how each run went.',
+	newImport: 'New import',
 	tableLabel: 'Imports',
 	loading: 'Loading imports…',
 	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,

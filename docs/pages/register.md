@@ -62,7 +62,7 @@ named in the link they followed, or to the overview.
 
 ## What's on the page
 
-A card titled "Create an account": the Email field, the Password field with the hint "At least 8
+The Relay logo, and under it a card titled "Create an account": the Email field, the Password field with the hint "At least 8
 characters.", the message of the last failed attempt, and the **Create account** button. Under the
 form, the "Already have an account? Sign in" link.
 

@@ -1,6 +1,8 @@
 'use client';
 
 import { type JSX, useRef } from 'react';
+import Link from 'next/link';
+import { Upload } from 'lucide-react';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
@@ -11,12 +13,17 @@ import {
 } from '@/entities/product';
 
 import { rateLimitWait } from '@/shared/api';
+import { ROUTING_PATH } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import {
+	Button,
 	ErrorState,
 	LoadingAnnouncer,
 	LoadMoreButton,
 	PageShell,
+	Panel,
+	PanelFooter,
+	PanelToolbar,
 	TableSkeleton,
 } from '@/shared/ui';
 
@@ -101,7 +108,7 @@ export function ProductsPage(): JSX.Element {
 				<div
 					aria-busy={isReplacing}
 					className={cn(
-						'flex flex-col gap-4 motion-safe:transition-opacity',
+						'flex flex-col motion-safe:transition-opacity',
 						isReplacing && 'opacity-60',
 					)}
 				>
@@ -119,36 +126,51 @@ export function ProductsPage(): JSX.Element {
 							onRetry={refetch}
 						/>
 					) : null}
-					<LoadMoreButton
-						hasMore={hasMore}
-						isLoadingMore={isLoadingMore}
-						isRefreshing={isRefreshing}
-						onLoadMore={loadMore}
-						loadedCount={products.length}
-						retryAfterSeconds={rateLimitWait(error)}
-						requestId={error?.requestId}
-						className="self-center"
-					/>
+					<PanelFooter>
+						<LoadMoreButton
+							hasMore={hasMore}
+							isLoadingMore={isLoadingMore}
+							isRefreshing={isRefreshing}
+							onLoadMore={loadMore}
+							loadedCount={products.length}
+							retryAfterSeconds={rateLimitWait(error)}
+							requestId={error?.requestId}
+							size="sm"
+						/>
+					</PanelFooter>
 				</div>
 			</>
 		);
 	};
 
 	return (
-		<PageShell title={PRODUCTS_COPY.title} className="gap-6">
-			<div className="flex flex-col gap-4">
+		<PageShell
+			title={PRODUCTS_COPY.title}
+			description={PRODUCTS_COPY.description}
+			action={
+				<Button asChild>
+					<Link href={ROUTING_PATH.IMPORTS.NEW}>
+						<Upload aria-hidden="true" />
+						{PRODUCTS_COPY.newImport}
+					</Link>
+				</Button>
+			}
+		>
+			<Panel>
 				{isCatalogueEmpty ? null : (
-					<ProductsSearch
-						input={input}
-						hasSearch={hasSearch}
-						total={total}
-						inputRef={searchInput}
-						onChange={change}
-						onSubmit={submit}
-					/>
+					<PanelToolbar>
+						<ProductsSearch
+							input={input}
+							hasSearch={hasSearch}
+							total={total}
+							inputRef={searchInput}
+							onChange={change}
+							onSubmit={submit}
+						/>
+					</PanelToolbar>
 				)}
 				{renderList()}
-			</div>
+			</Panel>
 			{/* Live data shows and hides it: above the list, it would move the rows under the pointer. */}
 			<StatusExplainer
 				failed={products.some(hasFailedImageOrCategory)}

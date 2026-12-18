@@ -66,10 +66,10 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Imports" and a note under it: "Your imports, newest first, with how many rows each one
-imported." Below comes the list: each row shows the file, the kind of import, when
-it was created, the rows it imported and the invalid rows, its status and a link to open it.
-**Load more** sits under the list while older imports remain. The page never says how many imports
+The title "Imports", with "Every CSV you’ve imported, newest first, with how each run went.", and
+**New import** on the right. Below comes the list, in a panel: each row shows the file, the kind of
+import, when it was created, the rows it imported and the invalid rows, its status and a link to
+open it. **Load more** sits at the foot of the panel while older imports remain. The page never says how many imports
 there are in total.
 
 Nothing loads by itself except live news: when an import changes status or a new one starts, the
@@ -133,9 +133,10 @@ names its import for them ("View pipeline for products.csv, started 3 minutes ag
   imports; each `ImportRow` (`ui/import-row.tsx`) with a `pipelineId` mounts
   `ImportPipelineStatus` (`ui/import-pipeline-status.tsx`), the M1 workaround, marked
   `TODO(M1)`: `GET /pipelines` exists now, but its pages don't line up with the imports', so each
-  row still reads its own pipeline. The file name and counts come from `lib/import-row-view.ts`; copy and the page size
-  from `config/`. Route file `app/(dashboard)/imports/page.tsx`. The navigation entry "Imports" sits
-  right after New import in `src/widgets/app-shell/config/nav-items.ts`; `activeNavHref`'s
+  row still reads its own pipeline. The file name and counts come from `lib/import-row-view.ts`; copy
+  and the page size from `config/`. Route file `app/(dashboard)/imports/page.tsx`. The navigation
+  entry "Imports" sits in the Catalogue group, before New import, in
+  `src/widgets/app-shell/config/nav-items.ts`; `activeNavHref`'s
   longest-match rule keeps `/imports/new` on New import alone.
 - **Data:** `useJobs({ type: 'import.csv' }, { limit: 20 })` (`@/entities/job`) → the `getJobs`
   infinite query, `GET /jobs?type=import.csv&limit=20`, providing `{Job,'LIST'}`. It is its own cache

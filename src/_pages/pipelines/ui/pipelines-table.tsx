@@ -9,6 +9,7 @@ import { formatShownCount } from '@/shared/lib';
 import {
 	ErrorState,
 	LoadMoreButton,
+	PanelFooter,
 	ResultsAnnouncer,
 	Table,
 	TableBody,
@@ -86,7 +87,7 @@ export function PipelinesTable({
 	return (
 		<>
 			{announcer}
-			<div className="flex flex-col gap-4">
+			<div className="flex flex-col">
 				<Table aria-label={PIPELINES_COPY.tableLabel}>
 					<TableColumnsHeader columns={PIPELINES_COLUMNS} />
 					<TableBody>
@@ -103,16 +104,18 @@ export function PipelinesTable({
 						onRetry={refetch}
 					/>
 				) : null}
-				<LoadMoreButton
-					hasMore={hasMore}
-					isLoadingMore={isLoadingMore}
-					isRefreshing={isRefreshing}
-					onLoadMore={loadMore}
-					loadedCount={items.length}
-					retryAfterSeconds={rateLimitWait(error)}
-					requestId={error?.requestId}
-					className="self-center"
-				/>
+				<PanelFooter>
+					<LoadMoreButton
+						hasMore={hasMore}
+						isLoadingMore={isLoadingMore}
+						isRefreshing={isRefreshing}
+						onLoadMore={loadMore}
+						loadedCount={items.length}
+						retryAfterSeconds={rateLimitWait(error)}
+						requestId={error?.requestId}
+						size="sm"
+					/>
+				</PanelFooter>
 			</div>
 		</>
 	);

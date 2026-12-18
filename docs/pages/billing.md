@@ -15,7 +15,8 @@ is the payment service; the dashboard never sees a card.
 
 ## Access
 
-Any signed-in user, whatever their role, from **Billing** in the navigation, right after API keys.
+Any signed-in user, whatever their role, from **Billing** in the navigation, under Settings, or from the plan meter at the foot of the
+navigation.
 Each person sees only their own account's plan. Signed-out visitors are sent to Sign in, and come
 back here afterwards, at the same address Stripe sent them to, so a return from Stripe is still
 handled.
@@ -24,7 +25,7 @@ handled.
 
 ### See your plan and usage
 
-- **Starts from:** Billing in the navigation.
+- **Starts from:** Billing in the navigation, or the plan meter under it.
 - **Goal:** know the plan, when it renews or ends, and how close the account is to each limit.
 - **Steps:** open the page; it loads.
 - **Result:** the plan card and the three meters, read fresh each time the page opens.
@@ -155,7 +156,8 @@ to the plan card's heading, so screen readers read the new plan.
   rows are `planCardView` and the meters `usageMeters` (`lib`); the copy is in `config`. Route
   file: `app/(dashboard)/settings/billing/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`.
-- **Data:** `GET /billing` through `useGetBilling` (tag `Billing`), asked on every mount, again on
+- **Data:** `GET /billing` through `useGetBilling` (tag `Billing`; the shell's `PlanMeter` reads
+  the same query once per dashboard visit), asked on every mount, again on
   a back/forward-cache restore (`pageshow` with `persisted`), and every 2 s while upgrading. The
   features send `POST /billing/checkout` and `POST /billing/portal`.
 - **Spec:** [`docs/specs/billing.md`](../specs/billing.md) — the plan card's rows, the return from

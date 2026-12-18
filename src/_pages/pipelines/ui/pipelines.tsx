@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Upload } from 'lucide-react';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { Button, PageShell } from '@/shared/ui';
+import { Button, PageShell, Panel, PanelToolbar } from '@/shared/ui';
 
 import { PIPELINES_COPY } from '../config';
 import { usePipelinesFilters } from '../model';
@@ -29,19 +29,25 @@ export function PipelinesPage(): JSX.Element {
 					</Link>
 				</Button>
 			}
-			className="gap-6"
 		>
-			<PipelinesFilterBar status={filters.status} onStatusChange={setStatus} />
-			<PipelinesTable
-				filters={filters}
-				emptyState={
-					hasFilters ? (
-						<NoMatchingPipelines onClearFilters={clearFilters} />
-					) : (
-						<NoPipelinesYet />
-					)
-				}
-			/>
+			<Panel>
+				<PanelToolbar>
+					<PipelinesFilterBar
+						status={filters.status}
+						onStatusChange={setStatus}
+					/>
+				</PanelToolbar>
+				<PipelinesTable
+					filters={filters}
+					emptyState={
+						hasFilters ? (
+							<NoMatchingPipelines onClearFilters={clearFilters} />
+						) : (
+							<NoPipelinesYet />
+						)
+					}
+				/>
+			</Panel>
 		</PageShell>
 	);
 }

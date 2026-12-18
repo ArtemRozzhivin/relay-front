@@ -92,7 +92,7 @@ the overview, and right after **Import and enrich** starts one.
 
 ## What's on the page
 
-The title "Pipeline" with the pipeline's status, then when it was created, when it finished (once
+The trail "Pipelines / Pipeline" at the top, then the title "Pipeline" with the pipeline's status, then when it was created, when it finished (once
 it has), a **View import job** link and its Reference with a copy button. A failed pipeline then
 shows "This pipeline failed" with **Start a new import**. On the Free plan, once this month's AI
 allowance is used, a banner follows: "This month's AI allowance is used. Upgrade for 5,000 a
