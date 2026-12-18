@@ -212,7 +212,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - There is no page per product: the dialog shows what the list already holds. It isn't kept in the
   address, so it can't be bookmarked or shared.
 - "Processing" depends on finding the account's newest import that started a pipeline, among its
-  last five imports: Relay has no list of pipelines. Until it is found, or if it can't be, a waiting
+  last five imports, not a read of Relay's list of pipelines. Until it is found, or if it can't be, a waiting
   image reads "Not processed". After a batch is retried with an API key, once the import had
   finished, a waiting image may read "Not processed" until the page is reloaded.
 - Image links last an hour. A link that runs out reloads the whole list, each loaded page counting

@@ -20,7 +20,11 @@ import {
 	selectLoadedJobListPages,
 } from '@/entities/job';
 import { withEarlyJobEvent } from '@/entities/job/model/early-job-events';
-import { type Pipeline, pipelineApi } from '@/entities/pipeline';
+import {
+	type Pipeline,
+	pipelineApi,
+	selectLoadedPipelineListPages,
+} from '@/entities/pipeline';
 import { productApi, selectLoadedProductPages } from '@/entities/product';
 import {
 	initialSessionState,
@@ -268,6 +272,19 @@ async function mountJobList(store: AppStore, pageCount: number) {
 	store.dispatch(jobApi.endpoints.getJobs.initiate({}));
 	return reads;
 }
+
+async function mountPipelineList(store: AppStore, pageCount: number) {
+	const pages = pagesOf(pageCount, () => pipeline());
+	const reads = servePages(API_ROUTES.PIPELINES.LIST, pages);
+	await store.dispatch(
+		pipelineApi.util.upsertQueryData('getPipelines', {}, loadedPages(pages)),
+	);
+	store.dispatch(pipelineApi.endpoints.getPipelines.initiate({}));
+	return reads;
+}
+
+const pipelineJobEvent = (overrides: Partial<JobUpdatedEvent> = {}) =>
+	unknownJobEvent({ type: 'ai.enrich', pipelineId: fakeUuid(), ...overrides });
 
 async function mountProductList(store: AppStore, pageCount: number) {
 	const pages = await cacheProductList(store, pageCount);
@@ -1170,6 +1187,59 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 		expect(billingInvalidations(dispatch)).toHaveLength(1);
 	});
 
+	it('WHEN a pipelines list is on screen and an event names a pipeline THEN { Pipeline, LIST } goes out after the window and its page is read again, with no GET per pipeline', async () => {
+		const store = makeStore(signedInState());
+		const reads = await mountPipelineList(store, 1);
+		const perPipeline: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PIPELINES.LIST}/:id`, ({ request }) => {
+				perPipeline.push(request.url);
+				return ok(pipeline());
+			}),
+		);
+		const { dispatch } = await renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		await vi.waitFor(() => expect(reads).toHaveLength(1));
+		reads.length = 0;
+		dispatch.mockClear();
+
+		socket.serverEmit('job.updated', pipelineJobEvent());
+		vi.advanceTimersByTime(INVALIDATION_BATCH_MS - 1);
+		expect(invalidationsOf(dispatch, 'Pipeline', 'LIST')).toHaveLength(0);
+
+		vi.advanceTimersByTime(1);
+		expect(invalidationsOf(dispatch, 'Pipeline', 'LIST')).toHaveLength(1);
+		await vi.waitFor(() => expect(reads).toHaveLength(1));
+		expect(perPipeline).toStrictEqual([]);
+	});
+
+	it.each([
+		['null, a job outside any pipeline', null],
+		['left out', undefined],
+	])(
+		'WHEN the event’s pipelineId is %s THEN { Pipeline, LIST } is not invalidated and the list is not read',
+		async (_case, pipelineId) => {
+			const store = makeStore(signedInState());
+			const reads = await mountPipelineList(store, 1);
+			const { dispatch } = await renderRealtime({ store });
+			const socket = lastFakeSocket();
+			socket.simulateConnect();
+			await vi.waitFor(() => expect(reads).toHaveLength(1));
+			reads.length = 0;
+			dispatch.mockClear();
+
+			socket.serverEmit(
+				'job.updated',
+				unknownJobEvent({ type: 'import.csv', pipelineId }),
+			);
+			await vi.advanceTimersByTimeAsync(10_000);
+
+			expect(invalidationsOf(dispatch, 'Pipeline', 'LIST')).toHaveLength(0);
+			expect(reads).toStrictEqual([]);
+		},
+	);
+
 	it('WHEN a cached image batch succeeds THEN the products refresh and billing does not', async () => {
 		const store = makeStore(signedInState());
 		const running = job({ type: 'image.process', status: 'RUNNING' });
@@ -1234,6 +1304,54 @@ describe('RealtimeProvider · list windows (L26, RT-15)', () => {
 
 		vi.advanceTimersByTime(1);
 		expect(invalidationsOf(dispatch, 'Product', 'LIST')).toHaveLength(1);
+	});
+
+	it('WHEN 3 pipeline pages are loaded THEN { Pipeline, LIST } goes out 3 s after the first event that names a pipeline', async () => {
+		const store = makeStore(signedInState());
+		const { dispatch } = await renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		await store.dispatch(
+			pipelineApi.util.upsertQueryData(
+				'getPipelines',
+				{},
+				loadedPages(pagesOf(3, () => pipeline())),
+			),
+		);
+		expect(selectLoadedPipelineListPages(store.getState())).toBe(3);
+		dispatch.mockClear();
+
+		socket.serverEmit('job.updated', pipelineJobEvent());
+		vi.advanceTimersByTime(2_999);
+		expect(invalidationsOf(dispatch, 'Pipeline', 'LIST')).toHaveLength(0);
+
+		vi.advanceTimersByTime(1);
+		expect(invalidationsOf(dispatch, 'Pipeline', 'LIST')).toHaveLength(1);
+	});
+
+	it('WHEN 200 events of a running pipeline arrive over 10 s with 2 loaded pipeline pages THEN at most 5 { Pipeline, LIST } invalidations and at most 10 GET /pipelines', async () => {
+		const store = makeStore(signedInState());
+		const reads = await mountPipelineList(store, 2);
+		const { dispatch } = await renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		await vi.waitFor(() => expect(reads).toHaveLength(2));
+		expect(selectLoadedPipelineListPages(store.getState())).toBe(2);
+		reads.length = 0;
+		dispatch.mockClear();
+
+		const pipelineId = fakeUuid();
+		for (let index = 0; index < 200; index += 1) {
+			socket.serverEmit('job.updated', pipelineJobEvent({ pipelineId }));
+			await vi.advanceTimersByTimeAsync(50);
+		}
+		await vi.advanceTimersByTimeAsync(10_000);
+
+		const pipelineLists = invalidationsOf(dispatch, 'Pipeline', 'LIST');
+		expect(pipelineLists.length).toBeGreaterThan(0);
+		expect(pipelineLists.length).toBeLessThanOrEqual(5);
+		expect(reads.length).toBeLessThanOrEqual(10);
+		expect(selectLoadedPipelineListPages(store.getState())).toBe(2);
 	});
 
 	it('WHEN 500 events arrive over 5 s with 3 loaded job pages THEN at most 2 { Job, LIST } invalidations, at most 6 GET /jobs and no GET per job', async () => {

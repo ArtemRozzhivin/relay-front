@@ -33,7 +33,13 @@ describe('activeNavHref', () => {
 			ROUTING_PATH.IMPORTS.ROOT,
 			ROUTING_PATH.IMPORTS.ROOT,
 		],
-		['a page with no entry', ROUTING_PATH.PIPELINE_DETAILS(fakeUuid()), null],
+		['the pipelines list', ROUTING_PATH.PIPELINES, ROUTING_PATH.PIPELINES],
+		[
+			'a pipeline',
+			ROUTING_PATH.PIPELINE_DETAILS(fakeUuid()),
+			ROUTING_PATH.PIPELINES,
+		],
+		['a page with no entry', '/no-such-page', null],
 		['a path that only starts like an entry', `${ROUTING_PATH.JOBS}ite`, null],
 	])('WHEN on %s THEN the active entry is %s', (_label, pathname, active) => {
 		expect(activeNavHref(NAV_ITEMS, pathname)).toBe(active);

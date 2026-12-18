@@ -17,9 +17,9 @@ it ends, and sends failed batches back to work.
 
 Signed-in users only, and only for their own pipelines: a pipeline of another account looks exactly
 like one that doesn't exist. A signed-out visitor is sent to Sign in and comes back to this page
-after signing in. The page is opened from a link: a job's or a failed job's **View pipeline**, an
-Imports row's **View pipeline**, New import's **Open the running pipeline**, the overview, and
-right after **Import and enrich** starts one. There is no list of pipelines.
+after signing in. The page is opened from a link: a row of Pipelines, a job's or a failed job's
+**View pipeline**, an Imports row's **View pipeline**, New import's **Open the running pipeline**,
+the overview, and right after **Import and enrich** starts one.
 
 ## User flows
 

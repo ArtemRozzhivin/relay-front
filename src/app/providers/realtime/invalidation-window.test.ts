@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type AppStore, makeStore } from '@/app/store';
 
 import { DEAD_LETTERS_TAG, jobApi } from '@/entities/job';
+import { pipelineApi } from '@/entities/pipeline';
 import { productApi } from '@/entities/product';
 
 import { LIST_TAG_ID } from '@/shared/api';
@@ -13,7 +14,7 @@ import {
 } from '@/shared/config';
 import type { Page } from '@/shared/types';
 
-import { fakeUuid, job, product } from '@/__tests__/fixtures';
+import { fakeUuid, job, pipeline, product } from '@/__tests__/fixtures';
 
 import { invalidationWindowFor } from './invalidation-window';
 
@@ -40,6 +41,16 @@ async function cacheDeadLetterPages(store: AppStore, count: number) {
 			'getDeadLetters',
 			{},
 			loadedPages(count, () => job({ status: 'DEAD_LETTERED' })),
+		),
+	);
+}
+
+async function cachePipelinePages(store: AppStore, count: number) {
+	await store.dispatch(
+		pipelineApi.util.upsertQueryData(
+			'getPipelines',
+			{},
+			loadedPages(count, pipeline),
 		),
 	);
 }
@@ -98,6 +109,21 @@ describe('invalidationWindowFor', () => {
 		);
 	});
 
+	it('WHEN pipeline pages are loaded THEN { Pipeline, LIST_TAG_ID } waits LIST_MS_PER_LOADED_PAGE per page, and the job list its own', async () => {
+		const store = makeStore();
+		await cachePipelinePages(store, 3);
+		await cacheJobPages(store, 2);
+
+		const windowFor = invalidationWindowFor(store.getState);
+
+		expect(windowFor({ type: 'Pipeline', id: LIST_TAG_ID })).toBe(
+			3 * LIST_MS_PER_LOADED_PAGE,
+		);
+		expect(windowFor({ type: 'Job', id: LIST_TAG_ID })).toBe(
+			2 * LIST_MS_PER_LOADED_PAGE,
+		);
+	});
+
 	it('WHEN pages load after the window was made THEN a list tag gets the pages loaded when it is asked', async () => {
 		const store = makeStore();
 		const windowFor = invalidationWindowFor(store.getState);
@@ -122,6 +148,7 @@ describe('invalidationWindowFor', () => {
 		async (_name, tag) => {
 			const store = makeStore();
 			await cacheJobPages(store, 4);
+			await cachePipelinePages(store, 4);
 			await cacheProductPages(store, 4);
 
 			expect(invalidationWindowFor(store.getState)(tag)).toBe(

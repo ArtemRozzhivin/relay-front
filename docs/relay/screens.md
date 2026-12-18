@@ -179,9 +179,9 @@ out of the first version rather than drawing empty cards.
   only:** the API takes `MOCK` and `CHARGE` only with `TEST_JOB_TYPES=true`, never on the live API,
   so the page and its nav link sit behind the dashboard's own `NEXT_PUBLIC_TEST_JOB_TYPES`, off in
   a production build, rather than finding out from a `400`.
-- **Import history** · `/imports` — no `GET /pipelines` exists. `GET /jobs?type=import.csv` gives
-  the imports, and each with a `pipelineId` costs one `GET /pipelines/:id`. Fine for one page of 20;
-  note the gap.
+- **Import history** · `/imports` — `GET /jobs?type=import.csv` gives the imports, and each with a
+  `pipelineId` costs one `GET /pipelines/:id`: `GET /pipelines` pages by pipeline, not by import, so
+  its pages don't line up with the imports'. Fine for one page of 20; note the cost.
 - **Admin · API keys** · `/admin/api-keys` — only for `user.role === 'ADMIN'`
   ([api.md §8](api.md#8-admin-role-admin-only--not-in-the-openapi-document)). The bulk revoke
   without an email revokes **every account's** keys: confirm it with a typed phrase.
@@ -194,7 +194,7 @@ For the user to decide on; the screens above work around each one.
 
 | Missing                                                              | Would give                                                                                                    |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GET /pipelines` (a list)                                            | Import history without N+1 calls                                                                              |
+| `GET /pipelines` (a list) — **done 2026-12-15**                      | The Pipelines list below; Import history keeps one `GET /pipelines/:id` per import                            |
 | `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters`          | A pipeline's failed batches and AI cost in one call                                                           |
 | Statistics: jobs over time, success rate, durations, AI spend        | The overview's KPI cards and charts                                                                           |
 | Product search, filters and a total                                  | A usable catalog over 100 products                                                                            |
@@ -219,3 +219,18 @@ Added at the end, so the line numbers cited elsewhere stay put. The contract is 
 - After the redirect back (`?checkout=success`): poll as api.md §10 says, then a success toast; on
   `?checkout=cancelled`: "No charge was made." Remove the query from the URL afterwards.
 - A "Test mode" badge with the 4242 card next to the Upgrade button: nobody pays real money.
+
+## Pipelines · `/pipelines` — buildable now
+
+Added at the end, so the line numbers cited elsewhere stay put. The contract is in
+[api.md §11](api.md#11-changed-since-this-guide-was-written).
+
+- `GET /pipelines?status=&cursor=`: the account's pipelines, newest first, 20 a page, with
+  **Load more** and a status filter (Running, Completed, Completed with errors, Failed) kept in the
+  URL. Each item is a whole pipeline, as `GET /pipelines/:id` answers it.
+- A row: created, status ("Summary step failed" under Running when the `pipeline.finalize` job is
+  dead-lettered), the AI enrichment and Images batch stages derived as on the pipeline page,
+  imported and invalid rows from `summary.import` once final, and a link to `/pipelines/[id]`.
+- Live: a `job.updated` with a `pipelineId` refetches the loaded pages, batched like the jobs list
+  (once every n seconds with n pages loaded). No per-row `GET /pipelines/:id`.
+- No total, no date or text filter, newest first only.

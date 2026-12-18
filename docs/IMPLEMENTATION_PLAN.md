@@ -2369,7 +2369,7 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md`).
 
 | #   | Missing                                                   | Workaround                                                                                                                    | Task             |
 | --- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| M1  | `GET /pipelines`                                          | Newest import with a `pipelineId` from `GET /jobs?type=import.csv&limit=5`; N+1 in history                                    | F4.2, F9.2       |
+| M1  | `GET /pipelines`                                          | Closed 2026-12-15 (relay-api `fd69906`), read by `/pipelines`; the current-pipeline lookup and history's N+1 stay, `TODO(M1)` | F4.2, F9.2       |
 | M2  | A `pipelineId` filter on `/jobs` and `/jobs/dead-letters` | Scan dead letters from `createdAt`; scan `ai.enrich` jobs for the cost, shown only when the scan reaches the pipeline's start | F4.8             |
 | M3  | Statistics                                                | Left out; nothing faked                                                                                                       | F8.1             |
 | M4  | Product search, filters, total                            | Filter over loaded rows, labelled                                                                                             | F6.3             |
@@ -2385,7 +2385,7 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md`).
 | —   | Readable rate-limit headers                               | Only `Retry-After` after a 429; no meter                                                                                      | F1.2             |
 | —   | Batch job ids in the pipeline view                        | The M2 scan                                                                                                                   | F4.8             |
 | —   | Upload preview on the API                                 | Parsed in the browser                                                                                                         | F4.3             |
-| —   | `type` and `pipelineId` on `job.updated`                  | Typed optional; the type read from the cache                                                                                  | F1.4, F3.3       |
+| —   | `type` and `pipelineId` on `job.updated`                  | Closed 2026-12-15 (relay-api `297c598`); `pipelineId` refreshes `/pipelines`; still typed optional                            | F1.4, F3.3       |
 
 ---
 

@@ -62,6 +62,7 @@ describe('AppNav', () => {
 			ROUTING_PATH.IMPORTS.NEW,
 		);
 		expect(link('Imports')).toHaveAttribute('href', ROUTING_PATH.IMPORTS.ROOT);
+		expect(link('Pipelines')).toHaveAttribute('href', ROUTING_PATH.PIPELINES);
 		expect(link('Failed jobs')).toHaveAttribute(
 			'href',
 			ROUTING_PATH.FAILED_JOBS,
@@ -124,6 +125,29 @@ describe('AppNav', () => {
 		expect(labels.indexOf('Imports')).toBe(labels.indexOf('New import') + 1);
 	});
 
+	it('WHEN rendered THEN Pipelines sits right after Imports', () => {
+		renderNav('/');
+
+		const labels = within(nav())
+			.getAllByRole('link')
+			.map((element) => element.textContent);
+		expect(labels.indexOf('Pipelines')).toBe(labels.indexOf('Imports') + 1);
+	});
+
+	it('WHEN on the pipelines list THEN Pipelines alone is current, as the page', () => {
+		renderNav(ROUTING_PATH.PIPELINES);
+
+		expect(link('Pipelines')).toHaveAttribute('aria-current', 'page');
+		expect(currentLinks()).toStrictEqual([link('Pipelines')]);
+	});
+
+	it('WHEN on a pipeline THEN Pipelines alone is current, as the page above it', () => {
+		renderNav(ROUTING_PATH.PIPELINE_DETAILS(fakeUuid()));
+
+		expect(link('Pipelines')).toHaveAttribute('aria-current', 'true');
+		expect(currentLinks()).toStrictEqual([link('Pipelines')]);
+	});
+
 	it('WHEN on the new-import page THEN New import is current, not Imports', () => {
 		renderNav(ROUTING_PATH.IMPORTS.NEW);
 
@@ -145,7 +169,7 @@ describe('AppNav', () => {
 	});
 
 	it('WHEN on a page with no entry THEN no link is current', () => {
-		renderNav(ROUTING_PATH.PIPELINE_DETAILS(fakeUuid()));
+		renderNav('/no-such-page');
 
 		expect(currentLinks()).toStrictEqual([]);
 	});
@@ -161,7 +185,7 @@ describe('AppNav', () => {
 				.getAllByRole('link')
 				.map((element) => element.getAttribute('href')),
 		).not.toContain(ROUTING_PATH.ADMIN.API_KEYS);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(10);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(11);
 	});
 
 	it('WHEN the viewer is USER THEN the Playground entry is rendered, right after Products', () => {
@@ -177,8 +201,8 @@ describe('AppNav', () => {
 	});
 
 	it.each([
-		['USER', viewer({ role: 'USER' }), 9],
-		['ADMIN', adminViewer(), 10],
+		['USER', viewer({ role: 'USER' }), 10],
+		['ADMIN', adminViewer(), 11],
 	])(
 		'WHEN test job types are off and the viewer is %s THEN the Playground entry is not rendered and the rest are',
 		(_role, who, count) => {
@@ -220,7 +244,7 @@ describe('AppNav', () => {
 			'href',
 			ROUTING_PATH.ADMIN.API_KEYS,
 		);
-		expect(within(nav()).getAllByRole('link')).toHaveLength(11);
+		expect(within(nav()).getAllByRole('link')).toHaveLength(12);
 		expect(within(nav()).getAllByRole('link').at(-1)).toBe(link(ADMIN_KEYS));
 	});
 

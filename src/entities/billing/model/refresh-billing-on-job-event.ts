@@ -9,7 +9,7 @@ import type { InvalidationTag } from '@/shared/api';
 // The store's product count and the month's AI allowance move only through these.
 const TYPES_THAT_MOVE_USAGE: readonly JobType[] = ['import.csv', 'ai.enrich'];
 
-// The event carries no type today, and a pipeline's batches are rarely cached: an unknown type counts.
+// A type neither the event nor the cache gives counts: a pipeline's batches are rarely cached.
 export function refreshBillingOnJobEvent(
 	event: JobUpdatedEvent,
 	cachedType: JobType | undefined,

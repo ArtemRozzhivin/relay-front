@@ -174,6 +174,8 @@ What the dashboard does, step by step and in every failure, is specified in
 ```ts
 type JobUpdated = {
 	id: string;
+	type: JobType; // since 2026-12-15
+	pipelineId: string | null; // since 2026-12-15; null outside a pipeline
 	status: JobStatus;
 	attempts: number;
 	result?: JobResult; // absent means null
@@ -184,8 +186,9 @@ type JobUpdated = {
 };
 ```
 
-- The event has **no `type`, no `pipelineId`**, no timestamps but `updatedAt`, and no
-  `modelUsage`. To know what a job is, the cache must already hold it, or fetch `GET /jobs/:id`.
+- The event names the job's `type` and its `pipelineId` (relay-api `297c598`, 2026-12-15). It has
+  no timestamp but `updatedAt`, and no `modelUsage`. The dashboard types both as optional and falls
+  back to the cached type, so it still works against an API without them.
 
 - It fires on every status change, on a cancel request, and on progress (progress at most twice
   a second per job). A bulk retry fires one per job it re-drove.
@@ -230,12 +233,15 @@ type JobUpdated = {
   - When the status turns final, refetch that job: the event has no `finishedAt` or `modelUsage`.
   - A job the cache doesn't hold yet (new, or a pipeline's batch): invalidate the jobs lists,
     batched. Don't `GET` each unknown job: a pipeline's batches would spend the rate limit.
-  - **Pipelines:** events don't name their pipeline; an account runs one at a time. While a pipeline
-    on screen is `RUNNING`, or its counts hold a `QUEUED` or `RUNNING` job (a batch retried after it
-    finished), refetch it on **any** event, **at most once a second**: 5 000 products fire hundreds.
+  - **Pipelines:** an account runs one at a time. While a pipeline on screen is `RUNNING`, or its
+    counts hold a `QUEUED` or `RUNNING` job (a batch retried after it finished), refetch it on
+    **any** event, **at most once a second**: 5 000 products fire hundreds.
+  - **The pipelines list:** on any event with a `pipelineId`, refetch the pipelines list if it is
+    on screen, batched like the jobs list (a second per loaded page). An event outside a pipeline
+    moves no row.
   - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
-    batched. (The event doesn't say the job's type; when the cache holds the job, use its
-    `type` to skip `MOCK`, `CHARGE` and `pipeline.finalize`, which write no product.)
+    batched. (Use the event's `type`, or the cached job's when it has none, to skip `MOCK`,
+    `CHARGE` and `pipeline.finalize`, which write no product.)
 - **Reactions return tags** (plan, Lead decision L19): the jobs merge above, the pipeline refetch
   and the products refetch each patch what they may and **return** the tags to invalidate; none
   calls `invalidateTags` itself. The realtime provider owns the one batcher: it unions every

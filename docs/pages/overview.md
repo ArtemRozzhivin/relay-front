@@ -210,8 +210,8 @@ pipeline's status is read out once, politely ("Pipeline status: Completed").
 - Relay has no statistics, so the overview never shows jobs in the last 24 hours, a success rate,
   average durations, AI spend, a throughput chart or queue depth. That is why the page is
   `partial`.
-- Relay can't list pipelines. "Current pipeline" is the newest one among the account's five
-  newest imports: after five imports with **Import only** in a row, the card says "No pipeline
+- "Current pipeline" is the newest one among the account's five newest imports, not a read of
+  Relay's list of pipelines: after five imports with **Import only** in a row, the card says "No pipeline
   yet" even though an older pipeline exists. Its page is still reachable from that import's job.
 - The failed count stops at 100: past that it reads "100+". The Failed jobs page has the counts by
   reason.
