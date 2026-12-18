@@ -288,9 +288,9 @@ Import ──► AI enrichment ──┐
   written out and wrapping in a detail view, behind the badge in a list.
 - **A READY enrichment's other fields** (since 2026-12-17, [enrichment.md](enrichment.md)) show in
   the product's detail view only, never as list columns:
-  - `attributes`: only the non-`null` ones, labelled Brand, Color, Material, Size, For (gender) and
-    Age (age group). `null` is normal and is left out, never "Unknown"; all six `null` → "No
-    attributes in the text or photo".
+  - `attributes`: only the non-`null` ones, labelled Brand, Color, Material, Size, Gender (Male,
+    Female or Unisex, which hold at any age) and Age group. `null` is normal and is left out,
+    never "Unknown"; all six `null` → "No attributes in the text or photo".
   - `seo`: a search-result preview, title over description, each with its length against its
     limit (60 and 160) and a Copy button.
   - `generatedDescription`: only where the product's own `description` is empty, marked "Written by

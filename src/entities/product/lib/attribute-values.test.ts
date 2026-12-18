@@ -21,7 +21,7 @@ describe('attributeValues', () => {
 			{ key: 'color', value: 'navy/white' },
 			{ key: 'material', value: 'cotton' },
 			{ key: 'size', value: 'M' },
-			{ key: 'gender', value: 'Women' },
+			{ key: 'gender', value: 'Female' },
 			{ key: 'ageGroup', value: 'Kids' },
 		]);
 	});

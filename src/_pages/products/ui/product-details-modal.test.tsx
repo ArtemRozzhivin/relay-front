@@ -2,7 +2,12 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Product, ProductEnrichment } from '@/entities/product';
+import type {
+	AgeGroup,
+	Gender,
+	Product,
+	ProductEnrichment,
+} from '@/entities/product';
 
 import { noAttributes, product, readyEnrichment } from '@/__tests__/fixtures';
 import { factValue, renderWithProviders } from '@/__tests__/test-utils';
@@ -43,34 +48,42 @@ const termsIn = (element: HTMLElement) =>
 		.map((term) => term.textContent);
 
 describe('ProductDetailsModal', () => {
-	it('WHEN a READY product has some attributes THEN only those show, labelled, with the gender and age group as words', () => {
-		renderModal({
-			enrichment: readyEnrichment({
-				attributes: {
-					...noAttributes(),
-					color: 'navy/white',
-					material: 'cotton',
-					gender: 'male',
-					ageGroup: 'kids',
-				},
-			}),
-		});
+	it.each<[Gender, AgeGroup, string, string]>([
+		['male', 'kids', 'Male', 'Kids'],
+		['female', 'newborn', 'Female', 'Newborns'],
+	])(
+		'WHEN a READY %s %s product has some attributes THEN only those show, labelled, the gender in words that hold at any age',
+		(gender, ageGroup, genderText, ageGroupText) => {
+			renderModal({
+				enrichment: readyEnrichment({
+					attributes: {
+						...noAttributes(),
+						color: 'navy/white',
+						material: 'cotton',
+						gender,
+						ageGroup,
+					},
+				}),
+			});
 
-		const attributes = section('Attributes');
-		expect(termsIn(attributes)).toStrictEqual([
-			'Color',
-			'Material',
-			'For',
-			'Age',
-		]);
-		expect(
-			within(attributes)
-				.getAllByRole('definition')
-				.map((value) => value.textContent),
-		).toStrictEqual(['navy/white', 'cotton', 'Men', 'Kids']);
-		expect(within(attributes).queryByText('Brand')).not.toBeInTheDocument();
-		expect(within(attributes).queryByText(/unknown/i)).not.toBeInTheDocument();
-	});
+			const attributes = section('Attributes');
+			expect(termsIn(attributes)).toStrictEqual([
+				'Color',
+				'Material',
+				'Gender',
+				'Age group',
+			]);
+			expect(
+				within(attributes)
+					.getAllByRole('definition')
+					.map((value) => value.textContent),
+			).toStrictEqual(['navy/white', 'cotton', genderText, ageGroupText]);
+			expect(within(attributes).queryByText('Brand')).not.toBeInTheDocument();
+			expect(
+				within(attributes).queryByText(/unknown/i),
+			).not.toBeInTheDocument();
+		},
+	);
 
 	it('WHEN every attribute is null THEN one quiet line says so, and no list', () => {
 		renderModal({

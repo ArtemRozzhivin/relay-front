@@ -148,9 +148,9 @@ The description shows in one of three ways:
 Once the AI has enriched the product, two more parts follow:
 
 - **Attributes:** only those the AI found in the product's text or photo, each labelled: Brand,
-  Color, Material, Size, For (Men, Women or Unisex) and Age (Adults, Kids, Toddlers, Infants or
-  Newborns). An attribute it didn't find is left out, never shown as "Unknown". With none at all,
-  one quiet line: "No attributes in the text or photo".
+  Color, Material, Size, Gender (Male, Female or Unisex, at any age) and Age group (Adults, Kids,
+  Toddlers, Infants or Newborns). An attribute it didn't find is left out, never shown as
+  "Unknown". With none at all, one quiet line: "No attributes in the text or photo".
 - **Search listing:** a preview of a search result, the title over the description, as the AI
   wrote them. Each shows its length against its limit ("54 / 60", "131 / 160"; screen readers hear
   "54 of 60 characters") and has its own copy button ("Copy search title", "Copy search
@@ -174,7 +174,7 @@ explains why. Everything the AI wrote shows as plain text: a link in it is never
 | Not processed     | Status | Conditional | A waiting image at any other time                                                                                                                                                                                                     |
 | AI description    | Marker | Conditional | Under the name, when the product has no description of its own and the AI wrote one; absent when it has its own, or neither                                                                                                           |
 | Description       | Dialog | Always      | The product's own description · with none, the AI's, under "Written by AI · not saved to your store", with **Copy description** · "No description."                                                                                   |
-| Attributes        | Dialog | Conditional | Once enriched: the attributes the AI found, each labelled (Brand, Color, Material, Size, For, Age); with none, "No attributes in the text or photo"                                                                                   |
+| Attributes        | Dialog | Conditional | Once enriched: the attributes the AI found, each labelled (Brand, Color, Material, Size, Gender, Age group); with none, "No attributes in the text or photo"                                                                          |
 | Search listing    | Dialog | Conditional | Once enriched: the search title (at most 60 characters) over the search description (at most 160), each with its length and a copy button                                                                                             |
 
 In the list, a reason shows when the status is hovered, and screen readers read it with the status

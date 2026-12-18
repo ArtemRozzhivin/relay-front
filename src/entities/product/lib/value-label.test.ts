@@ -6,7 +6,12 @@ import {
 	GENDER_LABELS,
 } from '../config/product-labels';
 import { type Category, PRODUCT_CATEGORIES } from '../model/category';
-import type { AgeGroup, Gender } from '../model/product';
+import {
+	type AgeGroup,
+	type Gender,
+	PRODUCT_AGE_GROUPS,
+	PRODUCT_GENDERS,
+} from '../model/product';
 import { ageGroupLabel, categoryLabel, genderLabel } from './value-label';
 
 describe('categoryLabel', () => {
@@ -26,10 +31,19 @@ describe('categoryLabel', () => {
 });
 
 describe('genderLabel and ageGroupLabel', () => {
-	it('WHEN a gender or age group is known THEN it reads its label from its label map', () => {
-		expect(genderLabel('unisex')).toBe(GENDER_LABELS.unisex);
-		expect(ageGroupLabel('newborn')).toBe(AGE_GROUP_LABELS.newborn);
-	});
+	it.each(PRODUCT_GENDERS)(
+		'WHEN the gender is %s THEN it reads its label from its label map',
+		(gender) => {
+			expect(genderLabel(gender)).toBe(GENDER_LABELS[gender]);
+		},
+	);
+
+	it.each(PRODUCT_AGE_GROUPS)(
+		'WHEN the age group is %s THEN it reads its label from its label map',
+		(ageGroup) => {
+			expect(ageGroupLabel(ageGroup)).toBe(AGE_GROUP_LABELS[ageGroup]);
+		},
+	);
 
 	it.each(['other', 'constructor'])(
 		'WHEN the API sends a gender or age group this build doesn’t know (%s) THEN it is shown as it is',
