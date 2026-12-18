@@ -298,7 +298,9 @@ Import ──► AI enrichment ──┐
     (as for a product named just `Mug`) → "No description". In a list, a product with one gets a
     small "AI description" marker.
   - All of it is plain text from a model that read the seller's photo: render it as text, never as
-    HTML, and don't turn links into anchors. Nothing can be edited or saved back: offer Copy.
+    HTML, and don't turn links into anchors. Drop the characters a reader can't see (Tag, bidi and
+    zero-width ones) before showing or copying it, so what is copied is what shows. Nothing can be
+    edited or saved back: offer Copy.
 - A `FAILED` image or enrichment is tried again by the next pipeline (or batch) that names the
   product; nothing retries it on its own.
 - `PENDING` also means "out of date": a re-import that changed a product's name, description or

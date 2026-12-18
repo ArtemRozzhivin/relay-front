@@ -245,6 +245,37 @@ describe('ProductDetailsModal', () => {
 		}
 	});
 
+	it('WHEN what the AI wrote holds characters a reader can’t see THEN they are neither shown nor copied, and a listing line counts only what shows', async () => {
+		const hidden = '\u200B\u202E\u{E0069}\u{E0067}\u2066';
+		const { user, dialog } = renderModal({
+			description: null,
+			enrichment: readyEnrichment({
+				attributes: { ...noAttributes(), brand: `Ac${hidden}me` },
+				seo: {
+					title: `Stoneware${hidden} mug`,
+					description: `A black${hidden} mug.`,
+				},
+				generatedDescription: `A black${hidden} stoneware mug.`,
+			}),
+		});
+
+		expect(factValue(section('Attributes'), 'Brand').textContent).toBe('Acme');
+		expect(within(dialog).getByText('Stoneware mug')).toBeInTheDocument();
+		expect(within(dialog).getByText('13 / 60')).toBeInTheDocument();
+		expect(within(dialog).getByText('12 / 160')).toBeInTheDocument();
+		expect(dialog.textContent).not.toMatch(
+			/[\u200B\u202E\u2066\u{E0000}-\u{E007F}]/u,
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Copy search title' }));
+		await expect(navigator.clipboard.readText()).resolves.toBe('Stoneware mug');
+
+		await user.click(screen.getByRole('button', { name: 'Copy description' }));
+		await expect(navigator.clipboard.readText()).resolves.toBe(
+			'A black stoneware mug.',
+		);
+	});
+
 	it('WHEN what the AI wrote holds markup or a link THEN it shows as plain text, with no element or link made from it', () => {
 		const { dialog } = renderModal({
 			description: null,

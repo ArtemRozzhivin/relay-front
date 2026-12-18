@@ -35,6 +35,20 @@ describe('attributeValues', () => {
 		]);
 	});
 
+	it('WHEN an attribute holds characters a reader can’t see THEN they are dropped, and one made only of them is left out', () => {
+		expect(
+			attributeValues({
+				...noAttributes(),
+				brand: 'Ac\u200Bme',
+				color: '\u202Eblack\u{E0041}',
+				material: '\u200B\u2066',
+			}),
+		).toStrictEqual([
+			{ key: 'brand', value: 'Acme' },
+			{ key: 'color', value: 'black' },
+		]);
+	});
+
 	it('WHEN every attribute is null THEN none', () => {
 		expect(attributeValues(noAttributes())).toStrictEqual([]);
 	});

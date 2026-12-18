@@ -4,7 +4,7 @@ import { type ComponentProps, type JSX, useRef } from 'react';
 
 import { PRODUCT_SEO_MAX_LENGTH, type ProductSeo } from '@/entities/product';
 
-import { cn } from '@/shared/lib';
+import { cn, withoutHiddenCharacters } from '@/shared/lib';
 import { CopyButton, H3, Text } from '@/shared/ui';
 
 import {
@@ -80,8 +80,14 @@ export function SeoListing({ seo }: SeoListingProps): JSX.Element {
 		<div className="flex flex-col gap-3">
 			<H3>{COPY.seoListing}</H3>
 			<div className="flex flex-col gap-1 rounded-lg border border-border p-4">
-				<SeoListingLine field="title" text={seo.title} />
-				<SeoListingLine field="description" text={seo.description} />
+				<SeoListingLine
+					field="title"
+					text={withoutHiddenCharacters(seo.title)}
+				/>
+				<SeoListingLine
+					field="description"
+					text={withoutHiddenCharacters(seo.description)}
+				/>
 			</div>
 		</div>
 	);

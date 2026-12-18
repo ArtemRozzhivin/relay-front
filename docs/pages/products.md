@@ -158,6 +158,8 @@ Once the AI has enriched the product, two more parts follow:
 
 While the product is not enriched yet, or its enrichment failed, neither part shows and the status
 explains why. Everything the AI wrote shows as plain text: a link in it is never made clickable.
+Characters a reader can't see, such as zero-width spaces or text-direction marks, are left out of
+it, so they are neither shown, counted nor copied.
 
 ## Fields, filters & statuses
 
@@ -297,10 +299,12 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   their labels. `ui/product-description.tsx` renders the dialog's description from that view,
   and `ui/ai-mark.tsx` is the AI mark it shares with the row. `ui/product-attributes-list.tsx` and
   `ui/seo-listing.tsx` (the search listing, from the API's `seo`) render inside
-  `ProductDetailsModal` for a READY enrichment only. A listing line's length is its `length`, as
-  Relay counts it, against `PRODUCT_SEO_MAX_LENGTH` (product entity config). Copying is
-  `CopyButton` (`@/shared/ui`). A long failure reason wraps
-  in the dialog because `StatusBadge`'s text and tooltip may break inside a word (`wrap-anywhere`);
+  `ProductDetailsModal` for a READY enrichment only. `attributeValues`, `descriptionView` and
+  `SeoListing` drop the characters a reader can't see (`withoutHiddenCharacters`, `@/shared/lib`)
+  from what the AI wrote, and `CopyButton` (`@/shared/ui`) gets that same text, so what is copied
+  is what shows. A listing line's length is the `length` of the text it shows, against
+  `PRODUCT_SEO_MAX_LENGTH` (product entity config). A long failure reason wraps in the dialog
+  because `StatusBadge`'s text and tooltip may break inside a word (`wrap-anywhere`);
   the row keeps the badge, as for every reason. The description and the listing lines break the
   same way: `wrap-break-word` still sizes a box to its longest word, so a long unbroken token
   would widen the dialog at 320 px.

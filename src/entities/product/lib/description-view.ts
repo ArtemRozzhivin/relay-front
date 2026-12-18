@@ -1,4 +1,4 @@
-import { trimmedText } from '@/shared/lib';
+import { trimmedText, withoutHiddenCharacters } from '@/shared/lib';
 
 import type { Product } from '../model/product';
 
@@ -15,8 +15,8 @@ export function descriptionView(
 
 	const { enrichment } = product;
 	const generated =
-		enrichment.status === 'READY'
-			? trimmedText(enrichment.generatedDescription)
+		enrichment.status === 'READY' && enrichment.generatedDescription !== null
+			? trimmedText(withoutHiddenCharacters(enrichment.generatedDescription))
 			: null;
 
 	return generated === null

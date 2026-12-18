@@ -44,6 +44,25 @@ describe('descriptionView', () => {
 		).toStrictEqual({ source: 'own', text: 'Holds 350 ml.' });
 	});
 
+	it('WHEN the AI’s description holds characters a reader can’t see THEN they are dropped, and one made only of them counts as none', () => {
+		expect(
+			descriptionView({
+				description: null,
+				enrichment: readyEnrichment({
+					generatedDescription: 'A black\u200B\u202E mug.\u{E0041}',
+				}),
+			}),
+		).toStrictEqual({ source: 'generated', text: 'A black mug.' });
+		expect(
+			descriptionView({
+				description: null,
+				enrichment: readyEnrichment({
+					generatedDescription: '\u200B\u{E0041}\u2066',
+				}),
+			}),
+		).toStrictEqual({ source: 'none' });
+	});
+
 	it.each<[string, ProductEnrichment]>([
 		['READY wrote nothing', readyEnrichment({ generatedDescription: null })],
 		['PENDING', { status: 'PENDING' }],

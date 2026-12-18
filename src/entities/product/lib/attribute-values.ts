@@ -1,3 +1,5 @@
+import { trimmedText, withoutHiddenCharacters } from '@/shared/lib';
+
 import type { ProductAttributes } from '../model/product';
 import { ageGroupLabel, genderLabel } from './value-label';
 
@@ -27,7 +29,10 @@ function attributeValue<K extends AttributeKey>(
 	key: K,
 ): AttributeValue[] {
 	const value = attributes[key];
-	return value === null ? [] : [{ key, value: ATTRIBUTE_TEXT[key](value) }];
+	if (value === null) return [];
+
+	const text = trimmedText(withoutHiddenCharacters(ATTRIBUTE_TEXT[key](value)));
+	return text === null ? [] : [{ key, value: text }];
 }
 
 export function attributeValues(
