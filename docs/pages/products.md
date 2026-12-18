@@ -94,7 +94,8 @@ An account with no products sees no search.
 
 While the page is open, the list, a searched one included, reloads by itself after an import, an
 image batch or an AI batch finishes successfully, and so does its count. It waits a second for each
-100 products loaded first: a second with the first 100, up to 50 seconds with all 5 000. Batches
+100 products the list on screen has loaded first: a second with the first 100, up to 50 seconds
+with all 5 000. A search counts only its own matches loaded, not the lists shown before it. Batches
 that finish during that wait share its reload, so it never reloads more often than that.
 Thumbnails already on screen don't reload when the list does.
 
@@ -232,10 +233,14 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
   may write products (any type but Mock job, Charge or Summary, or one the cache doesn't know).
   Every `getProducts` entry provides that tag whatever its `q`, so the list on screen, searched or
-  not, refetches every loaded page with its own `q`. That tag's window is one second per loaded page of every cached product list (each `getProducts`
-  entry, added up), and at least one second (`src/app/providers/realtime/invalidation-window.ts`,
-  `src/shared/config/realtime.ts`): the first event starts it, later ones don't push it back.
-  Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+  not, refetches every loaded page with its own `q`. That tag's window is one second per loaded page
+  of the product lists on screen, and at least one second
+  (`src/app/providers/realtime/invalidation-window.ts`, `src/shared/config/realtime.ts`): the first
+  event starts it, later ones don't push it back. `selectLoadedProductPages` adds up only the
+  `getProducts` entries a component subscribes to: a search left behind stays cached for a minute,
+  but RTK drops it on invalidation instead of refetching it, so it adds no wait. It reads the
+  subscriptions RTK copies into the store every 500 ms. Rules:
+  [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** none; the page writes nothing.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each

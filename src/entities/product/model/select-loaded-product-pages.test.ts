@@ -8,6 +8,7 @@ import { API_ROUTES } from '@/shared/config';
 import { product } from '@/__tests__/fixtures';
 import { renderHookWithProviders, signedInState } from '@/__tests__/test-utils';
 
+import { type GetProductsArgs, productApi } from '../api/product';
 import { selectLoadedProductPages } from './select-loaded-product-pages';
 import { useProducts } from './use-products';
 
@@ -40,15 +41,13 @@ function renderStore() {
 	});
 }
 
-async function loadPages(
-	store: ReturnType<typeof renderStore>['store'],
-	pages: number,
-	limit?: number,
-	q?: string,
-) {
-	const rendered = renderHookWithProviders(() => useProducts({ limit, q }), {
-		store,
-	});
+type Store = ReturnType<typeof renderStore>['store'];
+
+async function loadPages(store: Store, pages: number, args?: GetProductsArgs) {
+	const rendered = renderHookWithProviders(
+		(current: GetProductsArgs | undefined) => useProducts(current),
+		{ store, initialProps: args },
+	);
 	await waitFor(() => expect(rendered.result.current.products).toHaveLength(1));
 	for (let loaded = 1; loaded < pages; loaded += 1) {
 		act(() => rendered.result.current.loadMore());
@@ -59,6 +58,15 @@ async function loadPages(
 	return rendered;
 }
 
+// RTK copies its subscriptions into the store every 500 ms, past waitFor's default second under load.
+const expectShownPages = (store: Store, pages: number) =>
+	waitFor(
+		() => expect(selectLoadedProductPages(store.getState())).toBe(pages),
+		{
+			timeout: 3_000,
+		},
+	);
+
 describe('selectLoadedProductPages', () => {
 	it('WHEN no products list is cached THEN 0', () => {
 		const { store } = renderStore();
@@ -66,12 +74,12 @@ describe('selectLoadedProductPages', () => {
 		expect(selectLoadedProductPages(store.getState())).toBe(0);
 	});
 
-	it('WHEN a list has loaded one page THEN 1, and after Load more THEN 2', async () => {
+	it('WHEN a list on screen has loaded one page THEN 1, and after Load more THEN 2', async () => {
 		answerOneProductPerPage();
 		const { store } = renderStore();
 
 		const { result } = await loadPages(store, 1);
-		expect(selectLoadedProductPages(store.getState())).toBe(1);
+		await expectShownPages(store, 1);
 
 		act(() => result.current.loadMore());
 		await waitFor(() => expect(result.current.products).toHaveLength(2));
@@ -79,34 +87,43 @@ describe('selectLoadedProductPages', () => {
 		expect(selectLoadedProductPages(store.getState())).toBe(2);
 	});
 
-	it('WHEN two lists are cached under different limits THEN their loaded pages add up', async () => {
+	it('WHEN two lists on screen use different limits THEN their loaded pages add up', async () => {
 		answerOneProductPerPage();
 		const { store } = renderStore();
 
-		await loadPages(store, 2, 20);
-		await loadPages(store, 3, 50);
+		await loadPages(store, 2, { limit: 20 });
+		await loadPages(store, 3, { limit: 50 });
 
-		expect(selectLoadedProductPages(store.getState())).toBe(5);
+		await expectShownPages(store, 5);
 	});
 
-	it('WHEN the full list and a search are both cached THEN their loaded pages add up', async () => {
+	it('WHEN a search replaces the full list on screen THEN only the search’s pages count, though the full list is still cached', async () => {
 		answerOneProductPerPage();
 		const { store } = renderStore();
+		const { result, rerender } = await loadPages(store, 2);
+		await expectShownPages(store, 2);
 
-		await loadPages(store, 2);
-		await loadPages(store, 1, undefined, 'mug');
+		rerender({ q: 'mug' });
+		await waitFor(() => expect(result.current.products).toHaveLength(1));
 
-		expect(selectLoadedProductPages(store.getState())).toBe(3);
+		await expectShownPages(store, 1);
+		expect(
+			productApi.util.selectCachedArgsForQuery(store.getState(), 'getProducts'),
+		).toHaveLength(2);
 	});
 
-	it('WHEN the list is unmounted but still cached THEN its pages still count', async () => {
+	it('WHEN the list is unmounted but still cached THEN its pages no longer count', async () => {
 		answerOneProductPerPage();
 		const { store } = renderStore();
 		const { unmount } = await loadPages(store, 2);
+		await expectShownPages(store, 2);
 
 		unmount();
 
-		expect(selectLoadedProductPages(store.getState())).toBe(2);
+		await expectShownPages(store, 0);
+		expect(
+			productApi.util.selectCachedArgsForQuery(store.getState(), 'getProducts'),
+		).toHaveLength(1);
 	});
 
 	it('WHEN the first page is still loading THEN 0', async () => {
@@ -130,7 +147,7 @@ describe('selectLoadedProductPages', () => {
 
 		release();
 		await waitFor(() => expect(result.current.products).toHaveLength(1));
-		expect(selectLoadedProductPages(store.getState())).toBe(1);
+		await expectShownPages(store, 1);
 	});
 
 	it('WHEN the first page failed THEN 0', async () => {
