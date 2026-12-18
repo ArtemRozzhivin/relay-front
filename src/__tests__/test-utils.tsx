@@ -5,6 +5,7 @@ import {
 	renderHook,
 	type RenderHookOptions,
 	type RenderOptions,
+	within,
 } from '@testing-library/react';
 import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
 import {
@@ -107,6 +108,15 @@ export function signedInState(
 	return {
 		session: { ...initialSessionState, status: 'signed-in', viewer },
 	};
+}
+
+export function factValue(container: HTMLElement, label: string): HTMLElement {
+	const term = within(container).getByText(label, { selector: 'dt *' });
+	const value = term.closest('dt')?.nextElementSibling;
+	if (!(value instanceof HTMLElement) || value.tagName !== 'DD') {
+		throw new Error(`The fact “${label}” has no value beside its label.`);
+	}
+	return value;
 }
 
 /** jsdom's FormData reaches MSW as "[object FormData]": swaps in Node's; build each Blob or File after calling it. */

@@ -203,7 +203,7 @@ describe('NewImportPage', () => {
 			within(rules).getByText(/price is written like 19\.99/),
 		).toBeVisible();
 		expect(
-			within(rules).getByText(/their categorising is paid for again/),
+			within(rules).getByText(/their enrichment is paid for again/),
 		).toBeVisible();
 	});
 });

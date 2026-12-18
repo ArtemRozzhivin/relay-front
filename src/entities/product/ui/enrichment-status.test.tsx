@@ -29,10 +29,10 @@ describe('EnrichmentStatus', () => {
 	it('WHEN the enrichment is READY THEN the category’s label as a badge and the tags as chips, in the API’s order', () => {
 		renderWithProviders(
 			<EnrichmentStatus
-				enrichment={{
-					...readyEnrichment('kitchen'),
+				enrichment={readyEnrichment({
+					category: 'kitchen',
 					tags: ['stoneware', 'mug', 'handmade'],
-				}}
+				})}
 			/>,
 		);
 
@@ -43,7 +43,7 @@ describe('EnrichmentStatus', () => {
 	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
 		renderWithProviders(
 			<EnrichmentStatus
-				enrichment={{ ...readyEnrichment('other'), tags: [] }}
+				enrichment={readyEnrichment({ category: 'other', tags: [] })}
 			/>,
 		);
 
@@ -51,7 +51,7 @@ describe('EnrichmentStatus', () => {
 		expect(screen.queryByRole('list')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the enrichment FAILED THEN "Couldn\'t categorise" carries the API’s error for screen readers, shows it as a tooltip on hover, and takes no focus', async () => {
+	it('WHEN the enrichment FAILED THEN "Couldn\'t enrich" carries the API’s error for screen readers, shows it as a tooltip on hover, and takes no focus', async () => {
 		const user = userEvent.setup();
 		const { container } = renderWithProviders(
 			<EnrichmentStatus
@@ -62,10 +62,10 @@ describe('EnrichmentStatus', () => {
 			/>,
 		);
 
-		const badge = screen.getByText("Couldn't categorise");
+		const badge = screen.getByText("Couldn't enrich");
 		expect(badge).toHaveAttribute('data-tone', 'failed');
 		expect(badge).toHaveTextContent(
-			'Couldn\'t categorise: category: "gadgets" is not one of the categories',
+			'Couldn\'t enrich: category: "gadgets" is not one of the categories',
 		);
 		expect(container.querySelector('button, a, [tabindex]')).toBeNull();
 
@@ -89,7 +89,7 @@ describe('EnrichmentStatus', () => {
 			/>,
 		);
 
-		expect(screen.getByText("Couldn't categorise")).toBeInTheDocument();
+		expect(screen.getByText("Couldn't enrich")).toBeInTheDocument();
 		expect(screen.getByText('The reply left this product out')).toBeVisible();
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 	});
@@ -99,7 +99,7 @@ describe('EnrichmentStatus', () => {
 			<EnrichmentStatus enrichment={{ status: 'FAILED', error: null }} />,
 		);
 
-		expect(screen.getByText("Couldn't categorise")).toHaveAttribute(
+		expect(screen.getByText("Couldn't enrich")).toHaveAttribute(
 			'data-tone',
 			'failed',
 		);

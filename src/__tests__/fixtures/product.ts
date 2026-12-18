@@ -1,6 +1,7 @@
 import type {
 	Category,
 	Product,
+	ProductAttributes,
 	ProductEnrichment,
 	ProductImage,
 	ReadyProductEnrichment,
@@ -31,18 +32,28 @@ export function productImage(
 	}
 }
 
+export function noAttributes(): ProductAttributes {
+	return {
+		brand: null,
+		color: null,
+		material: null,
+		size: null,
+		gender: null,
+		ageGroup: null,
+	};
+}
+
 export function readyEnrichment(
-	category: Category = 'footwear',
+	overrides: Partial<ReadyProductEnrichment> = {},
 ): ReadyProductEnrichment {
 	return {
 		status: 'READY',
-		category,
+		category: 'footwear',
 		tags: ['running', 'lightweight'],
 		attributes: {
-			brand: null,
+			...noAttributes(),
 			color: 'black',
 			material: 'mesh',
-			size: null,
 			gender: 'unisex',
 			ageGroup: 'adult',
 		},
@@ -52,6 +63,7 @@ export function readyEnrichment(
 				'A light black mesh trail shoe for rough paths, with a grippy sole and a snug, breathable fit.',
 		},
 		generatedDescription: null,
+		...overrides,
 	};
 }
 
@@ -61,7 +73,7 @@ export function productEnrichment(
 ): ProductEnrichment {
 	switch (status) {
 		case 'READY':
-			return readyEnrichment(category);
+			return readyEnrichment({ category });
 		case 'FAILED':
 			return { status, error: 'The model gave no usable answer' };
 		default:

@@ -43,17 +43,41 @@ export const PRODUCTS_COPY = {
 		'Products show up here, by SKU, once an import saves them.',
 	importFirstCsv: 'Import your first CSV',
 	failedExplainer:
-		'A failed image or category is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
+		'A failed image or enrichment is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
 	pendingExplainer:
 		'“Not processed” and “Not enriched yet” can also mean out of date: when an import changes a product’s name, description or image link, the product waits for the next import to process it again.',
+	pendingPhotoExplainer:
+		'An import enriches a product with an image link only after trying its image: from its photo once it’s made, or from its text if the image failed.',
+	generatedDescriptionMarker: 'AI description',
 	details: {
 		sku: 'SKU',
 		price: 'Price',
-		category: 'Category and tags',
+		enrichment: 'AI enrichment',
 		image: 'Image',
 		description: 'Description',
 		noDescription: 'No description.',
+		generatedDescriptionNote: 'Written by AI · not saved to your store',
+		copyDescription: 'Copy description',
+		attributes: 'Attributes',
+		noAttributes: 'No attributes in the text or photo',
+		attributeLabels: {
+			brand: 'Brand',
+			color: 'Color',
+			material: 'Material',
+			size: 'Size',
+			gender: 'Gender',
+			ageGroup: 'Age group',
+		},
+		seoListing: 'Search listing',
+		copySeoTitle: 'Copy search title',
+		copySeoDescription: 'Copy search description',
 		openLarge: 'Open the large image',
 		newTab: ' (opens in a new tab)',
 	},
 } as const;
+
+export const seoListingLength = (length: number, max: number): string =>
+	`${length} / ${max}`;
+
+export const seoListingLengthSpoken = (length: number, max: number): string =>
+	`${length} of ${max} characters`;

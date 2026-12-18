@@ -350,7 +350,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **PROD-02** · Must · `screens.md` § Products. Columns: thumbnail, sku, name, price, category badge + tags, image status and enrichment status, each with its failure reason.
 - **PROD-03** · Must · `domain.md` § Products. Price = `priceCents / 100` through `Intl.NumberFormat(locale, { style:'currency', currency })`.
 - **PROD-04** · Must · `domain.md` § Products. Image: `null` → "No image"; `PENDING` → a placeholder reading "Processing" while a pipeline runs, "Not processed" otherwise; `READY` → `thumb` in the list (`medium`/`large` in a detail view); `FAILED` → a broken-image placeholder with `error` as its tooltip.
-- **PROD-05** · Must · `domain.md` § Products. Enrichment: `PENDING` → "Not enriched yet"; `READY` → category badge + tag chips (possibly none); `FAILED` → "Couldn't categorise" with `error`.
+- **PROD-05** · Must · `domain.md` § Products. Enrichment: `PENDING` → "Not enriched yet"; `READY` → category badge + tag chips (possibly none); `FAILED` → "Couldn't enrich" with `error`.
 - **PROD-06** · Must · `domain.md` § Products, `api.md` § Products. The 12 fixed categories get display labels in **one config map**.
 - **PROD-07** · Must · `domain.md` § Products, `api.md` § Products. **Never** render `imageUrl` (the seller's raw link) as an image. Use `image.*` only.
 - **PROD-08** · Must · `integration.md` § Product images. A plain `<img>` (or `next/image` with `unoptimized`) in a fixed square box with `object-fit: contain`. No `remotePatterns` optimisation.

@@ -7,7 +7,7 @@ import {
 } from '../config/product-labels';
 import type { Category } from '../model/category';
 import type { Product } from '../model/product';
-import { categoryLabel } from './category-label';
+import { categoryLabel } from './value-label';
 
 export type EnrichmentView = {
 	state: EnrichmentState | 'unknown';

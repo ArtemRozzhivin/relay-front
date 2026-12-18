@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import {
+	descriptionView,
 	EnrichmentStatus,
 	hasFailedImageOrCategory,
 	hasPendingImageOrCategory,
@@ -14,6 +15,9 @@ import { type Fact, FactList, Modal, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY } from '../config';
 import { OpenLargeImageLink } from './open-large-image-link';
+import { ProductAttributesList } from './product-attributes-list';
+import { ProductDescription } from './product-description';
+import { SeoListing } from './seo-listing';
 import { StatusExplainer } from './status-explainer';
 
 const COPY = PRODUCTS_COPY.details;
@@ -35,10 +39,6 @@ export function ProductDetailsModal({
 	onClose,
 }: ProductDetailsModalProps): JSX.Element {
 	const { image, enrichment } = product;
-	const description =
-		product.description === null || product.description.trim() === ''
-			? null
-			: product.description;
 	const facts: Fact[] = [
 		{
 			key: 'sku',
@@ -60,8 +60,8 @@ export function ProductDetailsModal({
 			),
 		},
 		{
-			key: 'category',
-			label: COPY.category,
+			key: 'enrichment',
+			label: COPY.enrichment,
 			value: <EnrichmentStatus enrichment={enrichment} reasonAs="text" />,
 		},
 		{
@@ -74,15 +74,7 @@ export function ProductDetailsModal({
 		{
 			key: 'description',
 			label: COPY.description,
-			value: (
-				<Text
-					as="span"
-					className="font-normal whitespace-pre-line"
-					variant={description === null ? 'secondary' : 'base'}
-				>
-					{description ?? COPY.noDescription}
-				</Text>
-			),
+			value: <ProductDescription view={descriptionView(product)} />,
 		},
 	];
 
@@ -107,6 +99,12 @@ export function ProductDetailsModal({
 					</div>
 					<FactList facts={facts} className={DETAIL_FACTS_CLASS_NAME} />
 				</div>
+				{enrichment.status === 'READY' ? (
+					<>
+						<ProductAttributesList attributes={enrichment.attributes} />
+						<SeoListing seo={enrichment.seo} />
+					</>
+				) : null}
 				<StatusExplainer
 					failed={hasFailedImageOrCategory(product)}
 					pending={hasPendingImageOrCategory(product)}
