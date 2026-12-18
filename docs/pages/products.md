@@ -11,8 +11,9 @@ status: partial
 
 Lists the account's catalogue, by SKU, with each product's thumbnail, price, category and tags, so
 its owner can see what the imports produced, which images and categories are ready, and why any
-failed. A product's dialog adds what the AI read and wrote about it: its attributes, a search
-listing, and a description where the product has none, to copy into the store.
+failed. A search, and filters by AI enrichment, category and price, find products anywhere in it.
+A product's dialog adds what the AI read and wrote about it: its attributes, a search listing, and
+a description where the product has none, to copy into the store.
 
 ## Access
 
@@ -32,7 +33,7 @@ this page after signing in.
   once the last product is shown. Screen readers hear how many came ("Loaded 100 more.", or "Loaded
   {n} more. Nothing more to load." once the last came); when it disappears, focus moves to the last
   row shown (its name).
-- **Next:** search the catalogue, or open a product.
+- **Next:** search or filter the catalogue, or open a product.
 - **Blocked when:** —
 
 ### Search the catalogue
@@ -47,19 +48,50 @@ this page after signing in.
   match in the whole catalogue ("12 match", "1 matches"). **Load more** brings the next matches. A
   search asked within the last minute shows at once. When keyboard focus was on a product the
   matches don't include, it moves to the nearest control left: the nearest product still shown,
-  or the search field. The search is kept in the address, so a reload or a shared link opens the same
-  search; following a link or going Back while a search is still being typed drops what was typed.
-- **Next:** open a product, change the search, or empty it to see the whole catalogue again.
+  or the last control above the list (**Max price**, or **Clear filters** when it shows). The
+  search is kept in the address, so a reload or a shared link opens the same search; following a
+  link or going Back while a search is still being typed drops what was typed.
+- **Next:** open a product, filter the matches, change the search, or empty it to see the whole
+  catalogue again.
 - **Blocked when:** —
 
-### Clear a search that finds nothing
+### Filter the catalogue
 
-- **Starts from:** the "No product matches “{text}”" message.
+- **Starts from:** the filters beside the search: **AI enrichment**, **Category**, **Min price**
+  and **Max price**.
+- **Goal:** see only the products in an enrichment state, a category or a price range, anywhere in
+  the catalogue, loaded or not.
+- **Steps:** pick an AI enrichment state (Any, Not enriched yet, Enriched, Couldn't enrich) or a
+  category (Any category, or one of the 12), or type a price in the main unit with at most two
+  decimals ("49.99"; a comma works as the decimal point too). Either price can stay empty, and
+  both bounds count: "50" to "100" includes €50.00 and €100.00. The filters and the search apply
+  together: a product shows only if it matches all of them.
+- **Result:** a pick applies at once; a price once typing pauses for a moment, or at once on Enter
+  or on leaving the field. Relay is asked for the matching products, sorted by SKU, 100 at a time,
+  as for a search: until they come, the products shown stay, dimmed, and the count is empty; then
+  the count says how many match in the whole catalogue ("7 match"), and **Load more** brings the
+  next ones. The filters are kept in the address with the search. **Clear filters** shows beside
+  them once one is set, or a price is typed, and empties them all; the search stays.
+- **Only enriched products have a category**, so the filters never ask for a mix that can match
+  nothing: picking a category while AI enrichment reads Not enriched yet or Couldn't enrich turns
+  it to Enriched, and picking Not enriched yet or Couldn't enrich puts the category back to Any
+  category. A link that holds both keeps the AI enrichment and ignores the category.
+- **Next:** open a product, change or clear the filters.
+- **Blocked when:** a price isn't an amount with at most two decimals, is below 0 or above
+  9,999,999.99, or Min price is above Max price. The field is marked, the reason shows under the
+  filters (below), and the list keeps the last valid prices until it is fixed. A link with such a
+  price, or with a value the filters don't know, filters by none of them.
+
+### Clear a search or filters that find nothing
+
+- **Starts from:** the no-match message: "No product matches “{text}”" for a search, "No products
+  match these filters", or "No product matches “{text}” with these filters" for both.
 - **Goal:** get back to the whole catalogue.
-- **Steps:** press **Clear search**, or empty the field.
-- **Result:** the search empties and the whole catalogue shows again, with its count; **Clear
-  search** puts keyboard focus back in the field.
-- **Next:** browse or search again.
+- **Steps:** press its one button: **Clear search**, **Clear filters** or **Clear search and
+  filters**. Emptying the field, or the filters one by one, works too.
+- **Result:** the search and the filters empty and the whole catalogue shows again, with its count;
+  keyboard focus goes to the search field.
+- **Next:** browse, search or filter again.
 - **Blocked when:** —
 
 ### Open a product
@@ -103,19 +135,22 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, the search, with how many products the catalogue holds ("1,240
-products") or, during a search, how many match ("12 match"), and the list of products: each row
+The title "Products". Under it, the search and, beside it or under it on a narrow screen, the
+filters (**AI enrichment**, **Category**, **Min price**, **Max price**, and **Clear filters** once
+one is set); under them, how many products the catalogue holds ("1,240 products") or, with a search
+or a filter on, how many match ("12 match"); then the list of products: each row
 shows the thumbnail, the SKU, the name, the price, the category with its tags, and the image's
 status. **Load more** sits under the list while more products remain. Under all of them, when a
 loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
 again (below): it comes and goes as the products change, so it sits where it can't move the rows.
-An account with no products sees no search.
+An account with no products sees no search and no filters.
 
-While the page is open, the list, a searched one included, reloads by itself after an import, an
-image batch or an AI batch finishes successfully, and so does its count. It waits a second for each
-100 products the list on screen has loaded first: a second with the first 100, up to 50 seconds
-with all 5 000. A search counts only its own matches loaded, not the lists shown before it. Batches
-that finish during that wait share its reload, so it never reloads more often than that.
+While the page is open, the list, a searched or filtered one included, reloads by itself after an
+import, an image batch or an AI batch finishes successfully, and so does its count. It waits a
+second for each 100 products the list on screen has loaded first: a second with the first 100, up
+to 50 seconds with all 5 000. A search or filter counts only its own matches loaded, not the lists
+shown before it. Batches that finish during that wait share its reload, so it never reloads more
+often than that.
 Thumbnails already on screen don't reload when the list does.
 
 A product with no description of its own, for which the AI wrote one, shows a small "AI
@@ -172,7 +207,12 @@ it, so they are neither shown, counted nor copied.
 | Name              | Type   | Required    | Rules / meaning                                                                                                                                                                                                                       |
 | ----------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Search            | Filter | Optional    | Part of a SKU or a name, in any case, up to 100 characters, searched across the whole catalogue; not the category or the tags. Empty by default; kept in the address. Hidden only when the account has no products                    |
-| Count             | Text   | Conditional | Under the search: the catalogue's size ("1,240 products"), or during a search how many match ("12 match", "1 matches", "None match"). Read out to screen readers as it changes                                                        |
+| AI enrichment     | Filter | Optional    | Any · Not enriched yet · Enriched · Couldn't enrich: the state the list shows for the product. Any by default; kept in the address                                                                                                    |
+| Category          | Filter | Optional    | Any category, or one of the 12. Only an enriched product has one: a category turns AI enrichment to Enriched, Not enriched yet or Couldn't enrich turns the category to Any category. Kept in the address                             |
+| Min price         | Filter | Optional    | An amount in the main unit, at most two decimals, from 0 to 9,999,999.99; products priced at it or more, in their own currency. Empty by default; kept in the address, in cents                                                       |
+| Max price         | Filter | Optional    | As Min price, for products priced at it or less; not below Min price                                                                                                                                                                  |
+| Clear filters     | Button | Conditional | Beside the filters once one is set or a price is typed: empties AI enrichment, Category and both prices, not the search                                                                                                               |
+| Count             | Text   | Conditional | Under the search and filters: the catalogue's size ("1,240 products"), or with a search or a filter on how many match ("12 match", "1 matches", "None match"). Read out to screen readers as it changes                               |
 | Image             | Column | Always      | The thumbnail, in a small square. A placeholder when there is no image yet; a broken-image placeholder when the image failed, whose reason shows when hovered. The seller's own image link is never shown                             |
 | SKU               | Column | Always      | The product's SKU, as imported. The list is sorted by it                                                                                                                                                                              |
 | Name              | Column | Always      | The product's name; opens its dialog                                                                                                                                                                                                  |
@@ -194,11 +234,14 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 | State         | When                                            | What the user sees                                                                                                                                                                                                                                                  |
 | ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading       | the page opens                                  | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                |
-| Searching     | a search changes                                | the products shown stay, dimmed and marked busy, and the count under the search is empty until the matches come; screen readers hear "Loading products…". After a search that found nothing or failed, placeholder rows instead                                     |
+| Searching     | a search or a filter changes                    | the products shown stay, dimmed and marked busy, and the count is empty until the matches come; screen readers hear "Loading products…". After a search or filter that found nothing or failed, placeholder rows instead                                            |
 | Loading more  | **Load more** is pressed                        | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                     |
 | Refreshing    | an import changes them, so they are asked again | **Load more** shows a spinner; a press meanwhile loads more products as soon as the list is in                                                                                                                                                                      |
 | Empty         | the account has no products                     | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                            |
 | Empty         | no product matches the search                   | "No product matches “{text}”" — "The search looks at SKUs and names, not categories or tags." and the **Clear search** button                                                                                                                                       |
+| Empty         | no product matches the filters                  | "No products match these filters" — "Try another price, AI enrichment or category, or clear the filters." and the **Clear filters** button                                                                                                                          |
+| Empty         | no product matches the search and the filters   | "No product matches “{text}” with these filters" — "Try another search or other filters, or clear them both." and the **Clear search and filters** button                                                                                                           |
+| Invalid price | a price typed can't be used                     | the field is marked and, under the filters: "“Min price” needs an amount with at most two decimals, like 49.99.", "“Min price” can’t be below 0.", "“Min price” can’t be above 9,999,999.99." (or "Max price"), or "“Min price” can’t be above “Max price”."        |
 | Error         | Relay answers with an unexpected error          | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                                                                                                          |
 | Error         | too many requests                               | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
 | Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
@@ -213,8 +256,12 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 ## Known limitations
 
-- The search looks at the SKU and the name only: a product can't be found by its category or a tag,
-  and Relay has no filter by category, tag or status.
+- The search looks at the SKU and the name only. The filters cover price, AI enrichment and
+  category: Relay has no filter by tag, attribute or image status.
+- A price range applies in each product's own currency: Relay compares the amounts as stored, so in
+  a catalogue with euro and dollar prices, 50 to 100 finds €50–€100 and $50–$100 alike. The page
+  offers no currency choice.
+- A filter takes one value: one enrichment state, one category.
 - No other order than by SKU.
 - There is no page per product: the dialog shows what the list already holds. It isn't kept in the
   address, so it can't be bookmarked or shared.
@@ -235,7 +282,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   product that isn't enriched yet or failed. A new name, description or photo from an import is what
   makes it ask again.
 - Attributes show only in the dialog: there is no attribute column. Relay can't filter products
-  by category, attribute or status, and there is no export of what the AI wrote.
+  by attribute, and there is no export of what the AI wrote.
 - The page can't say which AI model answered: Relay doesn't tell.
 - Products enriched before Relay's richer enrichment (17 December 2026) read "Not enriched yet"
   until their next import: Relay asks the AI again for their attributes and search listing.
@@ -243,7 +290,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 ## For developers
 
 - **Code:** `src/_pages/products` — `ui/products.tsx` composes the page's own table
-  (`products-table.tsx`, `product-row.tsx`), search (`products-search.tsx`), empty states,
+  (`products-table.tsx`, `product-row.tsx`), toolbar (`products-toolbar.tsx`: the search form
+  `products-search.tsx`, the filter bar `products-filter-bar.tsx` and the count), empty states,
   `StatusExplainer` and `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
   entity's pieces: `ProductThumbnail` (`size="medium"` in the dialog), `ImageStatus`,
   `EnrichmentStatus` (READY renders the category and tags, so they share one column), `PriceLabel`.
@@ -254,14 +302,17 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   is the product's name. A row click goes through `rowActivation` (`@/shared/ui`), the jobs table's
   rule: clicks on the name button or that end a text selection are left alone. Route file
   `app/(dashboard)/products/page.tsx`.
-- **Data:** `useProducts({ limit: 100, q })` (`src/entities/product`) → the `getProducts` infinite
-  query, `GET /products?limit=100&q=…&cursor=…`, providing `{Product,'LIST'}`, and `total` from
-  the newest page. Nothing is written. Each search is its own cache entry, so its cursors never
-  cross into another search and **Load more** keeps `q`. Relay refuses an empty or blank `q`, or
-  one over 100 characters (`400`), and NUL (`400` too), so `toProductSearch` (product entity)
-  drops control characters (`\p{Cc}`) and, through `withoutHiddenCharacters` (`@/shared/lib`),
-  bidi, tag and zero-width ones, then trims it, cuts it to 100 characters and drops a blank
-  result. A crafted `?q=` link can't make the no-match message show text a reader can't see or
+- **Data:** `useProducts({ limit: 100, q, priceMin, priceMax, enrichment, category })`
+  (`src/entities/product`) → the `getProducts` infinite query,
+  `GET /products?limit=100&q=…&priceMin=…&priceMax=…&enrichment=…&category=…&cursor=…`, providing
+  `{Product,'LIST'}`, and `total` from the newest page. Nothing is written. Each search and filter
+  set is its own cache entry, so its cursors (a SKU position) never cross into another and **Load
+  more** keeps them. `enrichment` and `category` are arrays (the page sends one value of each);
+  the base query's `serializeParams` repeats an array parameter, as Relay requires. Relay refuses
+  an empty or blank `q`, or one over 100 characters (`400`), and NUL (`400` too), so
+  `toProductSearch` (product entity) drops control characters (`\p{Cc}`) and, through
+  `withoutHiddenCharacters` (`@/shared/lib`), bidi, tag and zero-width ones, then trims it, cuts it
+  to 100 characters and drops a blank result. A crafted `?q=` link can't make the no-match message show text a reader can't see or
   reorder it. The field also has `maxLength` 100, but a `?q=` link reaches only the cut.
   `ProductRow` is memoised: a keystroke, the dialog or a refetch renders again only the rows whose
   product changed (RTK keeps an unchanged product's object).
@@ -274,12 +325,29 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   cached list renders without holding up a key or a click; the field's `input` stays urgent. Don't
   wrap the nuqs setter in `startTransition` instead: the `q` it last wrote and the address would
   then change in different renders, and the field would be rewritten under the user's typing.
-- **While a search loads:** `useProducts` keeps the previous search's rows (`isReplacing`, the
-  named exception in `docs/PATTERNS.md`), and the page dims them, marks them `aria-busy` and renders
-  a `LoadingAnnouncer` outside them; the count line keeps its height (`min-h-5`). Not `inert`: it
-  would drop the focus it is there to keep. Each `ProductRow` and the search form carry
-  `useFocusRescue`, so a row a search or refetch removes, or the field an empty account loses,
-  leaves focus by a control or the region around it rather than on the body.
+- **Filter state:** `model/use-products-filters.ts` keeps `enrichment` (the API's `PENDING`,
+  `READY`, `FAILED`), `category` and `priceMin`/`priceMax` (cents) in the address with nuqs, beside
+  `q`. A value its parsers don't know is dropped, never sent: a state in another case, an unknown
+  category, a negative, fractional or too-high price. A category beside `PENDING` or `FAILED` is
+  ignored, and the setters apply the category rule, so `enrichment=PENDING&category=…` is never
+  sent; changing the state writes the category shown, so one the address held but the state ruled
+  out goes too. A `priceMin` above `priceMax` from the address reaches the inputs, with its error,
+  but neither is sent (the API answers `400`). The list reads the filters through
+  `useDeferredValue`, as it reads the search.
+- **Price inputs:** `model/use-price-range-draft.ts`, after Failed jobs' date-range draft, holds
+  the typed text; `lib/price-input.ts` reads it (`.` or `,`, at most two decimals, 0 to
+  `PRODUCT_PRICE_MAX_CENTS`) and shows cents back in the main unit. A valid range applies
+  `PRODUCTS_PRICE_DELAY_MS` (the search's 300 ms) after the last key, or at once on Enter or blur;
+  an invalid one cancels what was on its way. Like the search, it remembers the range it last
+  wrote, so "49.5" isn't rewritten "49.50" when the address comes back, and only an address changed
+  elsewhere rewrites the inputs and drops a waiting price. **Clear filters** clears the address
+  and the draft, an invalid text included.
+- **While a list loads:** `useProducts` keeps the previous list's rows on any change of search or
+  filter (`isReplacing`, the named exception in `docs/PATTERNS.md`), and the page dims them, marks
+  them `aria-busy` and renders a `LoadingAnnouncer` outside them; the count line keeps its height
+  (`min-h-5`). Not `inert`: it would drop the focus it is there to keep. Each `ProductRow` and the
+  toolbar carry `useFocusRescue`, so a row a search, filter or refetch removes, or the toolbar an
+  empty account loses, leaves focus by a control or the region around it rather than on the body.
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went
@@ -317,9 +385,9 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   (`src/app/providers/realtime/realtime-connection.ts`) runs `refreshProductsOnJobEvent` (R9),
   which schedules `{Product,'LIST'}` through the invalidation batcher for a `SUCCEEDED` job that
   may write products (any type but Mock job, Charge or Summary, or one the cache doesn't know).
-  Every `getProducts` entry provides that tag whatever its `q`, so the list on screen, searched or
-  not, refetches every loaded page with its own `q`. That tag's window is one second per loaded page
-  of the product lists on screen, and at least one second
+  Every `getProducts` entry provides that tag whatever its `q` and filters, so the list on screen,
+  searched, filtered or not, refetches every loaded page with its own arguments. That tag's window
+  is one second per loaded page of the product lists on screen, and at least one second
   (`src/app/providers/realtime/invalidation-window.ts`, `src/shared/config/realtime.ts`): the first
   event starts it, later ones don't push it back. `selectLoadedProductPages` adds up only the
   `getProducts` entries a component subscribes to: a search left behind stays cached for a minute,

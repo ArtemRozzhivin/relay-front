@@ -1077,7 +1077,8 @@ export function CreateXForm() {
 ## URL state
 
 Filters a user can share or reload (`/jobs`: status, type; `/failed`: type,
-error code, dates; `/products`: the search) are URL state, read and written
+error code, dates; `/products`: the search, AI enrichment, category, prices)
+are URL state, read and written
 with **nuqs** (`useQueryState(s)` with a parser such as
 `parseAsStringLiteral`). A value the parser doesn't know is dropped, never
 sent: the API's strict query would answer `400`. Keep the hook in the page's `model/` (for example

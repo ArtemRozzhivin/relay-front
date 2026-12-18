@@ -127,6 +127,9 @@ const table = () => screen.findByRole('table', { name: 'Products' });
 const searchBox = () =>
 	screen.getByRole('searchbox', { name: 'Search by SKU or name' });
 
+const priceBox = (name: 'Min price' | 'Max price') =>
+	screen.getByRole('textbox', { name });
+
 const rowsOf = (found: HTMLElement) =>
 	within(found).getAllByRole('row').slice(1);
 
@@ -283,6 +286,7 @@ describe('ProductsPage', () => {
 		});
 		const { user } = renderPage();
 		await table();
+		const count = screen.getByText('2 products');
 
 		await user.type(searchBox(), 'mug');
 
@@ -293,9 +297,7 @@ describe('ProductsPage', () => {
 		const shown = await table();
 		expect(rowsOf(shown)).toHaveLength(2);
 		expect(shown.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
-		expect(
-			within(screen.getByRole('search')).getByRole('status'),
-		).toBeEmptyDOMElement();
+		expect(count).toBeEmptyDOMElement();
 
 		answer.resolve();
 
@@ -328,11 +330,10 @@ describe('ProductsPage', () => {
 			}
 
 			await user.type(searchBox(), 'cup');
-			await user.tab();
-			expect(screen.getByRole('button', { name: 'Desk lamp' })).toHaveFocus();
+			act(() => screen.getByRole('button', { name: 'Desk lamp' }).focus());
 
 			await screen.findByRole('button', { name: 'Espresso cup' });
-			await waitFor(() => expect(searchBox()).toHaveFocus());
+			await waitFor(() => expect(priceBox('Max price')).toHaveFocus());
 		},
 	);
 
@@ -837,6 +838,402 @@ describe('ProductsPage', () => {
 			within(alert).getByRole('button', { name: 'Retry' }),
 		).toHaveAttribute('aria-disabled', 'true');
 		expect(await table()).toBeInTheDocument();
+	});
+});
+
+describe('ProductsPage filters', () => {
+	const select = (name: 'AI enrichment' | 'Category') =>
+		screen.getByRole('combobox', { name });
+
+	async function pick(
+		user: ReturnType<typeof userEvent.setup>,
+		name: 'AI enrichment' | 'Category',
+		option: string,
+	): Promise<void> {
+		await user.click(select(name));
+		await user.click(await screen.findByRole('option', { name: option }));
+	}
+
+	const filtered = (url: URL) =>
+		['enrichment', 'category', 'priceMin', 'priceMax'].some((name) =>
+			url.searchParams.has(name),
+		);
+
+	it('WHEN AI enrichment is picked THEN the list asks with it, the address keeps it and the count reads the matches', async () => {
+		const searches = serveProducts((_, url) =>
+			filtered(url)
+				? { items: [MUG], total: 7 }
+				: { items: [LAMP, MUG, SHOE], total: 1240 },
+		);
+		const { user, onUrlUpdate } = renderPage();
+		await table();
+		expect(screen.getByText('1,240 products')).toBeInTheDocument();
+
+		await pick(user, 'AI enrichment', "Couldn't enrich");
+
+		expect(await screen.findByText('7 match')).toHaveAttribute(
+			'role',
+			'status',
+		);
+		expect(rowsOf(await table())).toHaveLength(1);
+		expect(searches).toStrictEqual([
+			'?limit=100',
+			'?limit=100&enrichment=FAILED',
+		]);
+		await waitFor(() =>
+			expect(lastUrl(onUrlUpdate).get('enrichment')).toBe('FAILED'),
+		);
+	});
+
+	it('WHEN the selects open THEN AI enrichment offers the list’s own labels and Category the 12 categories', async () => {
+		serveProducts();
+		const { user } = renderPage();
+		await table();
+
+		await user.click(select('AI enrichment'));
+		expect(
+			within(await screen.findByRole('listbox'))
+				.getAllByRole('option')
+				.map((option) => option.textContent),
+		).toStrictEqual(['Any', 'Not enriched yet', 'Enriched', "Couldn't enrich"]);
+		await user.keyboard('{Escape}');
+
+		await user.click(select('Category'));
+		expect(
+			within(await screen.findByRole('listbox'))
+				.getAllByRole('option')
+				.map((option) => option.textContent),
+		).toStrictEqual([
+			'Any category',
+			'Apparel',
+			'Footwear',
+			'Accessories',
+			'Beauty',
+			'Home',
+			'Kitchen',
+			'Electronics',
+			'Toys',
+			'Sports',
+			'Books',
+			'Food',
+			'Other',
+		]);
+	});
+
+	it('WHEN a category is picked while AI enrichment reads Not enriched yet THEN AI enrichment turns to Enriched, so the list never asks for a filter that matches nothing', async () => {
+		const searches = serveProducts();
+		const { user } = renderPage('?enrichment=PENDING');
+		await table();
+
+		await pick(user, 'Category', 'Kitchen');
+
+		await waitFor(() =>
+			expect(select('AI enrichment')).toHaveTextContent('Enriched'),
+		);
+		expect(select('Category')).toHaveTextContent('Kitchen');
+		await waitFor(() => expect(searches).toHaveLength(2));
+		expect(searches).toStrictEqual([
+			'?limit=100&enrichment=PENDING',
+			'?limit=100&enrichment=READY&category=kitchen',
+		]);
+	});
+
+	it.each([
+		['Not enriched yet', 'PENDING'],
+		["Couldn't enrich", 'FAILED'],
+	])(
+		'WHEN %s is picked while a category is set THEN the category returns to Any category and is not sent',
+		async (option, state) => {
+			const searches = serveProducts();
+			const { user, onUrlUpdate } = renderPage('?category=kitchen');
+			await table();
+
+			await pick(user, 'AI enrichment', option);
+
+			await waitFor(() =>
+				expect(select('Category')).toHaveTextContent('Any category'),
+			);
+			await waitFor(() => expect(searches).toHaveLength(2));
+			expect(searches[1]).toBe(`?limit=100&enrichment=${state}`);
+			await waitFor(() =>
+				expect(lastUrl(onUrlUpdate).toString()).toBe(`enrichment=${state}`),
+			);
+		},
+	);
+
+	it('WHEN the address holds a category beside Couldn’t enrich THEN the category shows as Any and is never sent', async () => {
+		const searches = serveProducts();
+
+		renderPage('?enrichment=FAILED&category=kitchen');
+
+		await table();
+		expect(select('AI enrichment')).toHaveTextContent("Couldn't enrich");
+		expect(select('Category')).toHaveTextContent('Any category');
+		expect(searches).toStrictEqual(['?limit=100&enrichment=FAILED']);
+	});
+
+	it('WHEN prices are typed THEN once typing pauses one request asks with them in cents, and the address keeps them', async () => {
+		const searches = serveProducts();
+		const { user, onUrlUpdate } = renderPage();
+		await table();
+
+		await user.type(priceBox('Min price'), '49.99');
+		await user.type(priceBox('Max price'), '100');
+
+		await waitFor(() =>
+			expect(searches.at(-1)).toBe('?limit=100&priceMin=4999&priceMax=10000'),
+		);
+		expect(searches.filter((search) => search.includes('price'))).toStrictEqual(
+			['?limit=100&priceMin=4999', '?limit=100&priceMin=4999&priceMax=10000'],
+		);
+		await waitFor(() =>
+			expect(lastUrl(onUrlUpdate).toString()).toBe(
+				'priceMin=4999&priceMax=10000',
+			),
+		);
+	});
+
+	it.each([
+		[
+			'more than two decimals',
+			'49.999',
+			'“Min price” needs an amount with at most two decimals, like 49.99.',
+		],
+		['a negative amount', '-5', '“Min price” can’t be below 0.'],
+		[
+			'too high an amount',
+			'10000000',
+			'“Min price” can’t be above 9,999,999.99.',
+		],
+	])(
+		'WHEN the price typed has %s THEN the input shows the error and the list keeps the last valid price',
+		async (_, typed, message) => {
+			const searches = serveProducts();
+			const { user } = renderPage('?priceMin=1000');
+			await table();
+
+			await user.clear(priceBox('Min price'));
+			await user.type(priceBox('Min price'), typed);
+			await user.keyboard('{Enter}');
+
+			const alert = await screen.findByRole('alert');
+			expect(alert).toHaveTextContent(message);
+			expect(priceBox('Min price')).toHaveAttribute('aria-invalid', 'true');
+			expect(priceBox('Min price')).toHaveAccessibleDescription(message);
+			await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+			expect(searches).toStrictEqual(['?limit=100&priceMin=1000']);
+		},
+	);
+
+	it('WHEN the minimum typed is above the maximum THEN both inputs are marked, the range error shows, and the range is never sent', async () => {
+		const searches = serveProducts();
+		const { user } = renderPage('?priceMax=2000');
+		await table();
+
+		await user.type(priceBox('Min price'), '20.01');
+		await user.tab();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('“Min price” can’t be above “Max price”.');
+		expect(priceBox('Min price')).toHaveAttribute('aria-invalid', 'true');
+		expect(priceBox('Max price')).toHaveAttribute('aria-invalid', 'true');
+		await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+		expect(searches).toStrictEqual(['?limit=100&priceMax=2000']);
+	});
+
+	it('WHEN the address holds filters THEN the controls show them and the first request asks with them', async () => {
+		const searches = serveProducts();
+
+		renderPage('?category=footwear&priceMin=5000');
+
+		await table();
+		expect(select('AI enrichment')).toHaveTextContent('Any');
+		expect(select('Category')).toHaveTextContent('Footwear');
+		expect(priceBox('Min price')).toHaveValue('50');
+		expect(priceBox('Max price')).toHaveValue('');
+		expect(searches).toStrictEqual([
+			'?limit=100&priceMin=5000&category=footwear',
+		]);
+	});
+
+	it('WHEN the address holds unknown values or a minimum above the maximum THEN nothing is sent, and the inverted range shows its error', async () => {
+		const searches = serveProducts();
+
+		renderPage('?enrichment=DONE&category=garden&priceMin=9000&priceMax=100');
+
+		await table();
+		expect(select('AI enrichment')).toHaveTextContent('Any');
+		expect(select('Category')).toHaveTextContent('Any category');
+		expect(screen.getByRole('alert')).toHaveTextContent(
+			'“Min price” can’t be above “Max price”.',
+		);
+		expect(searches).toStrictEqual(['?limit=100']);
+		expect(screen.getByText('1 product')).toBeInTheDocument();
+	});
+
+	it('WHEN a filter changes THEN the rows shown stay, dimmed and marked busy, and the count is empty until the matches come', async () => {
+		const answer = deferred();
+		serveProducts(async (_, url) => {
+			if (!filtered(url)) return { items: [LAMP, MUG], total: 2 };
+			await answer.promise;
+			return { items: [MUG], total: 1 };
+		});
+		const { user } = renderPage();
+		await table();
+		const count = screen.getByText('2 products');
+
+		await pick(user, 'Category', 'Kitchen');
+
+		expect(await screen.findByText('Loading products…')).toBeInTheDocument();
+		const shown = await table();
+		expect(rowsOf(shown)).toHaveLength(2);
+		expect(shown.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+		expect(count).toBeEmptyDOMElement();
+
+		answer.resolve();
+
+		expect(await screen.findByText('1 matches')).toBe(count);
+		expect(rowsOf(await table())).toHaveLength(1);
+	});
+
+	it('WHEN a row is focused and a filter leaves it out THEN focus lands on a control, not the body', async () => {
+		serveProducts((_, url) =>
+			url.searchParams.has('priceMin')
+				? { items: [SHOE], total: 1 }
+				: { items: [LAMP, MUG], total: 2 },
+		);
+		const { user } = renderPage();
+		await table();
+
+		await user.type(priceBox('Min price'), '5');
+		act(() => screen.getByRole('button', { name: 'Desk lamp' }).focus());
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Desk lamp' }),
+			).not.toBeInTheDocument(),
+		);
+		await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+		expect(document.activeElement).toBe(
+			screen.getByRole('button', { name: 'Clear filters' }),
+		);
+	});
+
+	it('WHEN Load more is pressed under filters THEN the next page asks with the same filters and the cursor', async () => {
+		const searches = serveProducts((request) =>
+			request === 1
+				? { items: [MUG], next: 'cursor-2', total: 2 }
+				: { items: [SHOE], total: 2 },
+		);
+		const { user } = renderPage('?enrichment=READY&priceMax=9999');
+		await table();
+
+		await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+		await waitFor(async () => expect(rowsOf(await table())).toHaveLength(2));
+		expect(searches).toStrictEqual([
+			'?limit=100&priceMax=9999&enrichment=READY',
+			'?limit=100&priceMax=9999&enrichment=READY&cursor=cursor-2',
+		]);
+	});
+
+	it('WHEN a live update comes while filtered THEN the list is asked again with its filters (PROD-11)', async () => {
+		const searches = serveProducts();
+		const { store } = renderPage('?category=books');
+		await table();
+
+		act(() => {
+			store.dispatch(
+				api.util.invalidateTags([{ type: 'Product', id: 'LIST' }]),
+			);
+		});
+
+		await waitFor(() => expect(searches).toHaveLength(2));
+		expect(searches).toStrictEqual([
+			'?limit=100&category=books',
+			'?limit=100&category=books',
+		]);
+	});
+
+	it('WHEN no product matches the filters THEN it says so, and Clear filters empties them, puts focus in the search and shows the full list', async () => {
+		serveProducts((_, url) =>
+			filtered(url)
+				? { items: [], total: 0 }
+				: { items: [MUG, SHOE], total: 2 },
+		);
+		const { user, onUrlUpdate } = renderPage('?enrichment=FAILED&priceMin=100');
+		await screen.findByText('No products match these filters');
+		expect(
+			screen.getByText(
+				'Try another price, AI enrichment or category, or clear the filters.',
+			),
+		).toBeInTheDocument();
+		expect(screen.getByText('None match')).toBeInTheDocument();
+
+		const [, clear] = screen.getAllByRole('button', { name: 'Clear filters' });
+		await user.click(clear);
+
+		expect(rowsOf(await table())).toHaveLength(2);
+		expect(searchBox()).toHaveFocus();
+		expect(select('AI enrichment')).toHaveTextContent('Any');
+		expect(priceBox('Min price')).toHaveValue('');
+		expect(screen.getByText('2 products')).toBeInTheDocument();
+		await waitFor(() => expect(lastUrl(onUrlUpdate).toString()).toBe(''));
+	});
+
+	it('WHEN neither the search nor the filters find a product THEN one action clears both', async () => {
+		const searches = serveProducts((_, url) =>
+			url.search === '?limit=100'
+				? { items: [MUG, SHOE], total: 2 }
+				: { items: [], total: 0 },
+		);
+		const { user, onUrlUpdate } = renderPage('?q=teapot&category=kitchen');
+
+		expect(
+			await screen.findByText('No product matches “teapot” with these filters'),
+		).toBeInTheDocument();
+		await user.click(
+			screen.getByRole('button', { name: 'Clear search and filters' }),
+		);
+
+		expect(rowsOf(await table())).toHaveLength(2);
+		expect(searchBox()).toHaveValue('');
+		expect(searchBox()).toHaveFocus();
+		expect(select('Category')).toHaveTextContent('Any category');
+		expect(searches.at(-1)).toBe('?limit=100');
+		await waitFor(() => expect(lastUrl(onUrlUpdate).toString()).toBe(''));
+	});
+
+	it('WHEN the bar’s Clear filters is pressed THEN the filters and prices empty, an invalid price included, and the search stays', async () => {
+		const searches = serveProducts();
+		const { user, onUrlUpdate } = renderPage('?q=mug&enrichment=READY');
+		await table();
+		await user.type(priceBox('Max price'), 'abc');
+		expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+		expect(select('AI enrichment')).toHaveTextContent('Any');
+		expect(priceBox('Max price')).toHaveValue('');
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(searchBox()).toHaveValue('mug');
+		expect(
+			screen.queryByRole('button', { name: 'Clear filters' }),
+		).not.toBeInTheDocument();
+		await waitFor(() => expect(searches.at(-1)).toBe('?limit=100&q=mug'));
+		await waitFor(() => expect(lastUrl(onUrlUpdate).toString()).toBe('q=mug'));
+	});
+
+	it('WHEN no filter is set THEN the bar offers no Clear filters', async () => {
+		serveProducts();
+
+		renderPage();
+
+		await table();
+		expect(
+			screen.queryByRole('button', { name: 'Clear filters' }),
+		).not.toBeInTheDocument();
+		expect(screen.getByRole('group', { name: 'Filters' })).toBeInTheDocument();
 	});
 });
 

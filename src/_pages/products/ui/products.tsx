@@ -28,18 +28,24 @@ import {
 import { areProductsProcessing } from '../lib';
 import {
 	useOpenProduct,
+	usePriceRangeDraft,
+	useProductsFilters,
 	useProductsSearch,
 	useRefetchOnExpiry,
 } from '../model';
 import { ProductDetailsModal } from './product-details-modal';
 import { NoMatchingProducts, NoProductsYet } from './products-empty-state';
+import { ProductsFilterBar } from './products-filter-bar';
 import { ProductsSearch } from './products-search';
 import { ProductsTable } from './products-table';
+import { ProductsToolbar } from './products-toolbar';
 import { StatusExplainer } from './status-explainer';
 
 export function ProductsPage(): JSX.Element {
-	const { input, filters, hasSearch, change, submit, clear } =
-		useProductsSearch();
+	const search = useProductsSearch();
+	const filters = useProductsFilters();
+	const price = usePriceRangeDraft(filters.price, filters.setPrice);
+	const isFiltered = search.hasSearch || filters.hasFilters;
 	const {
 		products,
 		total,
@@ -51,16 +57,31 @@ export function ProductsPage(): JSX.Element {
 		isRefreshing,
 		error,
 		refetch,
-	} = useProducts({ limit: PRODUCTS_PAGE_SIZE, ...filters });
+	} = useProducts({
+		limit: PRODUCTS_PAGE_SIZE,
+		...search.filters,
+		...filters.filters,
+	});
 	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const { opened, open, close } = useOpenProduct(products);
 	const searchInput = useRef<HTMLInputElement>(null);
-	// An empty catalogue offers an import, not a search; a search typed or applied keeps its field.
-	const isCatalogueEmpty = !hasSearch && input === '' && total === 0;
+	const canClearFilters =
+		filters.enrichment !== undefined ||
+		filters.category !== undefined ||
+		!price.isBlank;
+	// An empty catalogue offers an import, not a search; a search or filter set or typed keeps the toolbar.
+	const isCatalogueEmpty =
+		!isFiltered && search.input === '' && !canClearFilters && total === 0;
 
-	const clearSearch = (): void => {
-		clear();
+	const clearFilters = (): void => {
+		filters.clearFilters();
+		price.reset();
+	};
+
+	const clearSearchAndFilters = (): void => {
+		search.clear();
+		clearFilters();
 		searchInput.current?.focus();
 	};
 
@@ -85,10 +106,14 @@ export function ProductsPage(): JSX.Element {
 					/>
 				);
 			}
-			return filters.q === undefined ? (
-				<NoProductsYet />
+			return isFiltered ? (
+				<NoMatchingProducts
+					search={search.filters.q}
+					hasFilters={filters.hasFilters}
+					onClear={clearSearchAndFilters}
+				/>
 			) : (
-				<NoMatchingProducts search={filters.q} onClearSearch={clearSearch} />
+				<NoProductsYet />
 			);
 		}
 
@@ -138,13 +163,29 @@ export function ProductsPage(): JSX.Element {
 		<PageShell title={PRODUCTS_COPY.title} className="gap-6">
 			<div className="flex flex-col gap-4">
 				{isCatalogueEmpty ? null : (
-					<ProductsSearch
-						input={input}
-						hasSearch={hasSearch}
+					<ProductsToolbar
 						total={total}
-						inputRef={searchInput}
-						onChange={change}
-						onSubmit={submit}
+						isFiltered={isFiltered}
+						search={
+							<ProductsSearch
+								input={search.input}
+								inputRef={searchInput}
+								onChange={search.change}
+								onSubmit={search.submit}
+								className="w-full max-w-sm"
+							/>
+						}
+						filters={
+							<ProductsFilterBar
+								enrichment={filters.enrichment}
+								category={filters.category}
+								price={price}
+								canClear={canClearFilters}
+								onEnrichmentChange={filters.setEnrichment}
+								onCategoryChange={filters.setCategory}
+								onClear={clearFilters}
+							/>
+						}
 					/>
 				)}
 				{renderList()}
