@@ -41,10 +41,13 @@ this page after signing in.
 - **Steps:** type part of a SKU or a name. Upper and lower case don't matter, nor spaces before or
   after the text; `%` and `_` are plain characters. The field takes up to 100 characters.
 - **Result:** once typing pauses for a moment, or at once on Enter, Relay is asked for the products
-  that match, sorted by SKU, 100 at a time. They replace the list, and the count under the search
-  says how many match in the whole catalogue ("12 match", "1 matches"). **Load more** brings the
-  next matches. The search is kept in the address, so a reload or a shared link opens the same
-  search.
+  that match, sorted by SKU, 100 at a time. Until they come, the products shown stay, dimmed, and
+  the count under the search is empty. Then they replace the list, and the count says how many
+  match in the whole catalogue ("12 match", "1 matches"). **Load more** brings the next matches. A
+  search asked within the last minute shows at once. When keyboard focus was on a product the
+  matches don't include, it moves to the nearest control left: the nearest product still shown,
+  or the search field. The search is kept in the address, so a reload or a shared link opens the same
+  search; following a link or going Back while a search is still being typed drops what was typed.
 - **Next:** open a product, change the search, or empty it to see the whole catalogue again.
 - **Blocked when:** —
 
@@ -133,7 +136,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 | State         | When                                            | What the user sees                                                                                                                                                                                                                                                  |
 | ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading       | the page opens, or a search changes             | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                |
+| Loading       | the page opens                                  | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                |
+| Searching     | a search changes                                | the products shown stay, dimmed and marked busy, and the count under the search is empty until the matches come; screen readers hear "Loading products…". After a search that found nothing or failed, placeholder rows instead                                     |
 | Loading more  | **Load more** is pressed                        | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                     |
 | Refreshing    | an import changes them, so they are asked again | **Load more** shows a spinner; a press meanwhile loads more products as soon as the list is in                                                                                                                                                                      |
 | Empty         | the account has no products                     | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                            |
@@ -150,10 +154,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 ## Known limitations
 
-- The search looks at the SKU and the name only. The filter it replaced, which looked only at the
-  loaded products, also matched the category and the tags; Relay's search doesn't, so a product
-  can no longer be found by its category or a tag. Relay has no filter by category, tag or status
-  either.
+- The search looks at the SKU and the name only: a product can't be found by its category or a tag,
+  and Relay has no filter by category, tag or status.
 - No other order than by SKU.
 - There is no page per product: the dialog shows what the list already holds. It isn't kept in the
   address, so it can't be bookmarked or shared.
@@ -187,14 +189,25 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   query, `GET /products?limit=100&q=…&cursor=…`, providing `{Product,'LIST'}`, and `total` from
   the newest page. Nothing is written. Each search is its own cache entry, so its cursors never
   cross into another search and **Load more** keeps `q`. Relay refuses an empty or blank `q`, or
-  one over 100 characters (`400`), so `toProductSearch` (product entity) trims it and drops a blank
-  one, and the field has `maxLength` 100. `ProductRow` is memoised: a keystroke, the dialog or a
-  refetch renders again only the rows whose product changed (RTK keeps an unchanged product's
-  object).
+  one over 100 characters (`400`), so `toProductSearch` (product entity) trims it, cuts it to 100
+  characters and drops a blank one; the field also has `maxLength` 100, but a `?q=` link reaches
+  only the cut. `ProductRow` is memoised: a keystroke, the dialog or a refetch renders again only
+  the rows whose product changed (RTK keeps an unchanged product's object).
 - **Search state:** `model/use-products-search.ts` keeps `q` in the address with nuqs, as the jobs
-  and failed-jobs filters do, and the typed text in state, applied 300 ms after the last key or on
-  Enter. It remembers the `q` it last wrote, so applying "mug" while "mug " is typed keeps the
-  space; only an address changed elsewhere (a link to the page) rewrites the field.
+  and failed-jobs filters do, and the typed text in state, applied `PRODUCTS_SEARCH_DELAY_MS`
+  (300 ms, `config/products-copy.ts`) after the last key or on Enter. It remembers the `q` it last
+  wrote, so applying "mug" while "mug " is typed keeps the space; only an address changed elsewhere
+  (a link to the page, Back) rewrites the field, and drops a search still waiting to apply. It
+  returns `filters: { q }` and `hasSearch` for the list through `useDeferredValue`, so a long
+  cached list renders without holding up a key or a click; the field's `input` stays urgent. Don't
+  wrap the nuqs setter in `startTransition` instead: the `q` it last wrote and the address would
+  then change in different renders, and the field would be rewritten under the user's typing.
+- **While a search loads:** `useProducts` keeps the previous search's rows (`isReplacing`, the
+  named exception in `docs/PATTERNS.md`), and the page dims them, marks them `aria-busy` and renders
+  a `LoadingAnnouncer` outside them; the count line keeps its height (`min-h-5`). Not `inert`: it
+  would drop the focus it is there to keep. Each `ProductRow` and the search form carry
+  `useFocusRescue`, so a row a search or refetch removes, or the field an empty account loses,
+  leaves focus by a control or the region around it rather than on the body.
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
   (`src/features/find-current-pipeline`, M1), **or** the current pipeline's `ai.enrich` /
   `image.process` counts still hold `QUEUED` or `RUNNING` (a batch retried after the pipeline went

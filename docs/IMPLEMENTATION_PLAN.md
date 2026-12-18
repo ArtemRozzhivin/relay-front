@@ -2372,7 +2372,7 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md`).
 | M1  | `GET /pipelines`                                          | Newest import with a `pipelineId` from `GET /jobs?type=import.csv&limit=5`; N+1 in history                                    | F4.2, F9.2       |
 | M2  | A `pipelineId` filter on `/jobs` and `/jobs/dead-letters` | Scan dead letters from `createdAt`; scan `ai.enrich` jobs for the cost, shown only when the scan reaches the pipeline's start | F4.8             |
 | M3  | Statistics                                                | Left out; nothing faked                                                                                                       | F8.1             |
-| M4  | Product search, filters, total                            | Filter over loaded rows, labelled                                                                                             | F6.3             |
+| M4  | Product search, filters, total                            | Search and total closed 2026-12-15 (relay-api `0517f74`): `?q=`, `total`; still no filter by category, tag or status, no sort | F6.3             |
 | M5  | Per-attempt history                                       | Latest error and latest start → finish                                                                                        | F3.9             |
 | M6  | Lower-cased emails                                        | Closed 2026-12-07 (relay-api `07891b5`); `emailSchema` still trims and lower-cases                                            | F1.2, F2.4, F2.5 |
 | M7  | `/auth/me`; the user in the refresh answer                | Decode the access token in the handler; `createdAt` only after a sign-in                                                      | F2.1, F1.5, F7.4 |
@@ -2386,10 +2386,6 @@ when `relay-api` adds the route (`relay-api/docs/IMPLEMENTATION_PLAN.md`).
 | —   | Batch job ids in the pipeline view                        | The M2 scan                                                                                                                   | F4.8             |
 | —   | Upload preview on the API                                 | Parsed in the browser                                                                                                         | F4.3             |
 | —   | `type` and `pipelineId` on `job.updated`                  | Typed optional; the type read from the cache                                                                                  | F1.4, F3.3       |
-
-- **2026-12-17 · M4:** relay-api answers `GET /products?q=` (sku or name) with a `total` since
-  2026-12-15 (relay-api `0517f74`); the products page now searches with it and shows the count, in
-  place of the loaded-rows filter. Filters by category, tag or status and a sort are still missing.
 
 ---
 
