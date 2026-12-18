@@ -2,8 +2,11 @@ import type { ApiSuccessResponse, Page } from '@/shared/types';
 
 import type { Product } from './product';
 
-export type GetProductsParams = {
+export type GetProductsFilters = {
 	q?: string;
+};
+
+export type GetProductsParams = GetProductsFilters & {
 	limit?: number;
 	cursor?: string;
 };

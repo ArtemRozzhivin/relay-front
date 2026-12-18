@@ -1,2 +1,2 @@
 export * from './product-labels';
-export * from './product-search';
+export * from './product-limits';

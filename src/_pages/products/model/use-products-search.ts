@@ -1,14 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { createParser, useQueryState } from 'nuqs';
 
-import { toProductSearch } from '@/entities/product';
+import { type GetProductsFilters, toProductSearch } from '@/entities/product';
 
 import { useDebouncedCallback } from '@/shared/lib/hooks';
 
-// About the pause between two keys of one word: a word typed at speed asks the list once.
-const SEARCH_DELAY_MS = 300;
+import { PRODUCTS_SEARCH_DELAY_MS } from '../config';
 
 const parseAsProductSearch = createParser({
 	parse: toProductSearch,
@@ -17,7 +16,8 @@ const parseAsProductSearch = createParser({
 
 interface UseProductsSearchReturn {
 	input: string;
-	search: string | null;
+	filters: GetProductsFilters;
+	hasSearch: boolean;
 	change: (text: string) => void;
 	submit: () => void;
 	clear: () => void;
@@ -28,6 +28,8 @@ export function useProductsSearch(): UseProductsSearchReturn {
 	const [input, setInput] = useState(search ?? '');
 	// The search this field last wrote: only an address changed elsewhere rewrites what is typed.
 	const [written, setWritten] = useState(search);
+	// The list follows in a deferred render, so a cached list of many pages never holds up a key or a click.
+	const listSearch = useDeferredValue(search);
 
 	if (search !== written) {
 		setWritten(search);
@@ -39,14 +41,21 @@ export function useProductsSearch(): UseProductsSearchReturn {
 		setWritten(next);
 		void setSearch(next);
 	};
-	const delayedApply = useDebouncedCallback(apply, SEARCH_DELAY_MS);
+	const delayedApply = useDebouncedCallback(
+		(text: string, typedOver: string | null) => {
+			// The address changed elsewhere meanwhile and rewrote the field: the text typed went with it.
+			if (typedOver === written) apply(text);
+		},
+		PRODUCTS_SEARCH_DELAY_MS,
+	);
 
 	return {
 		input,
-		search,
+		filters: { q: listSearch ?? undefined },
+		hasSearch: listSearch !== null,
 		change: (text) => {
 			setInput(text);
-			delayedApply.run(text);
+			delayedApply.run(text, written);
 		},
 		submit: delayedApply.flush,
 		clear: () => {

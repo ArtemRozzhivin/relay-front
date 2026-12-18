@@ -42,7 +42,10 @@ import {
 } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
-import { IMAGE_EXPIRY_REFETCH_GAP_MS } from '../config';
+import {
+	IMAGE_EXPIRY_REFETCH_GAP_MS,
+	PRODUCTS_SEARCH_DELAY_MS,
+} from '../config';
 import { ProductsPage } from './products';
 
 const BUCKET = 'https://example-bucket.s3.eu-central-1.amazonaws.com';
@@ -914,11 +917,8 @@ describe('ProductsPage expired image links', () => {
 		await waitUntil(() => expect(thumbnails()).toHaveLength(1));
 
 		vi.setSystemTime(START + 55 * MINUTE + 1_000);
-		fireEvent.change(
-			screen.getByRole('searchbox', { name: 'Search by SKU or name' }),
-			{ target: { value: 'trail' } },
-		);
-		await advance(300);
+		fireEvent.change(searchBox(), { target: { value: 'trail' } });
+		await advance(PRODUCTS_SEARCH_DELAY_MS);
 		await waitUntil(() => expect(thumbnails()[0].src).toContain('sig-2'));
 		fireEvent.click(screen.getByRole('button', { name: 'Trail Runner 2' }));
 

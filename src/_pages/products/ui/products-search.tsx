@@ -11,7 +11,7 @@ import { PRODUCTS_COPY, productsTotal, searchMatches } from '../config';
 
 type ProductsSearchProps = {
 	input: string;
-	search: string | null;
+	hasSearch: boolean;
 	total: number | null;
 	inputRef: Ref<HTMLInputElement>;
 	onChange: (text: string) => void;
@@ -20,7 +20,7 @@ type ProductsSearchProps = {
 
 export function ProductsSearch({
 	input,
-	search,
+	hasSearch,
 	total,
 	inputRef,
 	onChange,
@@ -32,7 +32,7 @@ export function ProductsSearch({
 
 	const count = (): string | null => {
 		if (total === null) return null;
-		return search === null ? productsTotal(total) : searchMatches(total);
+		return hasSearch ? searchMatches(total) : productsTotal(total);
 	};
 
 	return (

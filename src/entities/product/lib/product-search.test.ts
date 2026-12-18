@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PRODUCT_SEARCH_MAX_LENGTH } from '../config/product-search';
+import { PRODUCT_SEARCH_MAX_LENGTH } from '../config/product-limits';
 import { toProductSearch } from './product-search';
 
 describe('toProductSearch', () => {

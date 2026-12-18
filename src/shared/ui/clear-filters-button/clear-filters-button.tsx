@@ -8,12 +8,14 @@ import { Button } from '../button';
 
 interface ClearFiltersButtonProps {
 	onClick: () => void;
+	label?: string;
 	disabled?: boolean;
 	className?: string;
 }
 
 export function ClearFiltersButton({
 	onClick,
+	label = 'Clear filters',
 	disabled = false,
 	className,
 }: ClearFiltersButtonProps): JSX.Element {
@@ -29,7 +31,7 @@ export function ClearFiltersButton({
 			onClick={onClick}
 			className={className}
 		>
-			Clear filters
+			{label}
 		</Button>
 	);
 }

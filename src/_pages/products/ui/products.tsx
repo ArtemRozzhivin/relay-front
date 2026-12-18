@@ -38,7 +38,8 @@ import { ProductsTable } from './products-table';
 import { StatusExplainer } from './status-explainer';
 
 export function ProductsPage(): JSX.Element {
-	const { input, search, change, submit, clear } = useProductsSearch();
+	const { input, filters, hasSearch, change, submit, clear } =
+		useProductsSearch();
 	const {
 		products,
 		total,
@@ -50,13 +51,13 @@ export function ProductsPage(): JSX.Element {
 		isRefreshing,
 		error,
 		refetch,
-	} = useProducts({ limit: PRODUCTS_PAGE_SIZE, q: search ?? undefined });
+	} = useProducts({ limit: PRODUCTS_PAGE_SIZE, ...filters });
 	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const { opened, open, close } = useOpenProduct(products);
 	const searchInput = useRef<HTMLInputElement>(null);
 	// An empty catalogue offers an import, not a search; a search typed or applied keeps its field.
-	const isCatalogueEmpty = search === null && input === '' && total === 0;
+	const isCatalogueEmpty = !hasSearch && input === '' && total === 0;
 
 	const clearSearch = (): void => {
 		clear();
@@ -84,10 +85,10 @@ export function ProductsPage(): JSX.Element {
 					/>
 				);
 			}
-			return search === null ? (
+			return filters.q === undefined ? (
 				<NoProductsYet />
 			) : (
-				<NoMatchingProducts search={search} onClearSearch={clearSearch} />
+				<NoMatchingProducts search={filters.q} onClearSearch={clearSearch} />
 			);
 		}
 
@@ -139,7 +140,7 @@ export function ProductsPage(): JSX.Element {
 				{isCatalogueEmpty ? null : (
 					<ProductsSearch
 						input={input}
-						search={search}
+						hasSearch={hasSearch}
 						total={total}
 						inputRef={searchInput}
 						onChange={change}
