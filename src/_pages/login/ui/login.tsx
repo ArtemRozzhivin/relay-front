@@ -16,6 +16,7 @@ import {
 	CardContent,
 	CardHeader,
 	H1,
+	Logo,
 	Notice,
 	Text,
 	TextLink,
@@ -26,10 +27,11 @@ export function LoginPage(): JSX.Element {
 	const endReason = useSelector(selectSessionEndReason);
 
 	return (
-		<main className="flex min-h-screen items-center justify-center px-6 py-16">
+		<main className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 py-16">
+			<Logo />
 			<Card className="w-full max-w-sm">
 				<CardHeader>
-					<H1 className="text-2xl">Sign in</H1>
+					<H1>Sign in</H1>
 					<Text variant="secondary">to the Relay dashboard</Text>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4">

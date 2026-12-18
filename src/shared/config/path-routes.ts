@@ -8,6 +8,7 @@ export const ROUTING_PATH = {
 		ROOT: '/imports',
 		NEW: '/imports/new',
 	},
+	PIPELINES: '/pipelines',
 	PIPELINE_DETAILS: (id: string) => `/pipelines/${encodeURIComponent(id)}`,
 	FAILED_JOBS: '/failed',
 	PRODUCTS: '/products',

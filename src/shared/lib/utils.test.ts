@@ -8,9 +8,7 @@ const GLOBALS_CSS = resolve(process.cwd(), 'src/app/styles/globals.css');
 
 function bodyTextSizes(): string[] {
 	const css = readFileSync(GLOBALS_CSS, 'utf8');
-	return [...css.matchAll(/--text-(body-[\w-]+)\s*:/g)].map(
-		(match) => match[1],
-	);
+	return [...css.matchAll(/--text-(body-\w+)\s*:/g)].map((match) => match[1]);
 }
 
 const THEME_FAMILIES: Record<string, { prefix: string; stock: string }> = {
@@ -40,8 +38,11 @@ function themeBlocks(css: string): string[] {
 
 function themeTokens(): string[] {
 	const css = readFileSync(GLOBALS_CSS, 'utf8');
+	// A name with its own `--` (--text-title--line-height) sets a property of its token, not a class.
 	return themeBlocks(css).flatMap((block) =>
-		[...block.matchAll(/^\s*--([\w-]+)\s*:/gm)].map((match) => match[1]),
+		[...block.matchAll(/^\s*--([\w-]+)\s*:/gm)]
+			.map((match) => match[1])
+			.filter((name) => !name.includes('--')),
 	);
 }
 
@@ -61,6 +62,15 @@ describe('cn', () => {
 	it('WHEN a body size meets another font size THEN the later one wins', () => {
 		expect(cn('text-body-sm', 'text-xs')).toBe('text-xs');
 		expect(cn('text-xs', 'text-body-lg')).toBe('text-body-lg');
+	});
+
+	it('WHEN a heading size meets a colour THEN both are kept', () => {
+		expect(cn('text-title', 'text-foreground')).toBe(
+			'text-title text-foreground',
+		);
+		expect(cn('text-section', 'text-muted-foreground')).toBe(
+			'text-section text-muted-foreground',
+		);
 	});
 
 	it('WHEN globals.css defines a text-body-* size THEN cn knows it as a size', () => {

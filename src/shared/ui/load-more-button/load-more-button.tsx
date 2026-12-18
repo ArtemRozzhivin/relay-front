@@ -20,6 +20,7 @@ interface LoadMoreButtonProps {
 	retryAfterSeconds?: number | null;
 	requestId?: string | null;
 	label?: string;
+	size?: 'default' | 'sm';
 	className?: string;
 }
 
@@ -44,6 +45,7 @@ export function LoadMoreButton({
 	retryAfterSeconds,
 	requestId,
 	label = 'Load more',
+	size = 'default',
 	className,
 }: LoadMoreButtonProps): JSX.Element {
 	const rescueFocus = useFocusRescue<HTMLButtonElement>();
@@ -90,6 +92,7 @@ export function LoadMoreButton({
 					ref={rescueFocus}
 					type="button"
 					variant="outline"
+					size={size}
 					aria-busy={isBusy}
 					// aria-disabled, not disabled, so keyboard focus stays on it.
 					aria-disabled={ignoresPress}

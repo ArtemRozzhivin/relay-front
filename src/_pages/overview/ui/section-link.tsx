@@ -1,8 +1,6 @@
 import type { JSX, ReactNode } from 'react';
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
 
-import { Button } from '@/shared/ui';
+import { TextLink } from '@/shared/ui';
 
 type SectionLinkProps = {
 	href: string;
@@ -11,11 +9,8 @@ type SectionLinkProps = {
 
 export function SectionLink({ href, children }: SectionLinkProps): JSX.Element {
 	return (
-		<Button asChild variant="link" size="sm">
-			<Link href={href}>
-				{children}
-				<ArrowRight aria-hidden="true" />
-			</Link>
-		</Button>
+		<TextLink href={href} underline="hover" className="text-body-sm">
+			{children}
+		</TextLink>
 	);
 }

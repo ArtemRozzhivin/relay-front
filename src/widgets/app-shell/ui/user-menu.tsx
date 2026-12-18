@@ -3,7 +3,7 @@
 import { type JSX, useId } from 'react';
 import { useSelector } from 'react-redux';
 import Link from 'next/link';
-import { ChevronDown, CircleUser, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, LogOut, UserRound } from 'lucide-react';
 
 import {
 	SIGN_OUT_EXPLANATION,
@@ -36,12 +36,22 @@ export function UserMenu(): JSX.Element | null {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="outline" color="secondary" size="sm">
-					<CircleUser aria-hidden="true" />
-					<span className="max-w-48 truncate max-sm:sr-only">
+				<Button
+					variant="ghost"
+					color="secondary"
+					size="sm"
+					className="gap-2 ps-1"
+				>
+					<span
+						aria-hidden="true"
+						className="flex size-6 items-center justify-center rounded-full bg-sidebar-accent text-body-xs font-semibold text-sidebar-accent-foreground uppercase"
+					>
+						{viewer.email.charAt(0)}
+					</span>
+					<span className="max-w-48 truncate text-body-xs font-medium max-sm:sr-only">
 						{viewer.email}
 					</span>
-					<ChevronDown aria-hidden="true" />
+					<ChevronDown aria-hidden="true" className="text-muted-foreground" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-72">

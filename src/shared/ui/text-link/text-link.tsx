@@ -4,24 +4,27 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 
-const textLinkVariants = cva(
-	'font-medium text-primary-text underline-offset-4',
-	{
-		variants: {
-			underline: {
-				always: 'underline',
-				hover: 'hover:underline',
-			},
+// ink names a row's own subject (a job, a product), so the cobalt links beside it read as actions.
+const textLinkVariants = cva('font-medium underline-offset-4', {
+	variants: {
+		underline: {
+			always: 'underline',
+			hover: 'hover:underline',
 		},
-		defaultVariants: { underline: 'always' },
+		tone: {
+			link: 'text-primary-text',
+			ink: 'text-foreground',
+		},
 	},
-);
+	defaultVariants: { underline: 'always', tone: 'link' },
+});
 
 type TextLinkProps = ComponentProps<typeof Link> &
 	VariantProps<typeof textLinkVariants>;
 
 export function TextLink({
 	underline,
+	tone,
 	className,
 	...props
 }: TextLinkProps): JSX.Element {
@@ -29,7 +32,7 @@ export function TextLink({
 		<Link
 			{...props}
 			data-slot="text-link"
-			className={cn(textLinkVariants({ underline }), className)}
+			className={cn(textLinkVariants({ underline, tone }), className)}
 		/>
 	);
 }

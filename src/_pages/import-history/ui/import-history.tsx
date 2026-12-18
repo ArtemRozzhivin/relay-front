@@ -1,14 +1,20 @@
 'use client';
 
 import type { JSX } from 'react';
+import Link from 'next/link';
+import { Upload } from 'lucide-react';
 
 import { type GetJobsFilters, useJobs } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
+import { ROUTING_PATH } from '@/shared/config';
 import {
+	Button,
 	ErrorState,
 	LoadMoreButton,
 	PageShell,
+	Panel,
+	PanelFooter,
 	Table,
 	TableBody,
 	TableColumnsHeader,
@@ -60,7 +66,7 @@ function ImportList(): JSX.Element {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col">
 			<Table aria-label={IMPORT_HISTORY_COPY.tableLabel}>
 				<TableColumnsHeader columns={IMPORT_HISTORY_COLUMNS} />
 				<TableBody>
@@ -77,16 +83,18 @@ function ImportList(): JSX.Element {
 					onRetry={refetch}
 				/>
 			) : null}
-			<LoadMoreButton
-				hasMore={hasMore}
-				isLoadingMore={isLoadingMore}
-				isRefreshing={isRefreshing}
-				onLoadMore={loadMore}
-				loadedCount={jobs.length}
-				retryAfterSeconds={rateLimitWait(error)}
-				requestId={error?.requestId}
-				className="self-center"
-			/>
+			<PanelFooter>
+				<LoadMoreButton
+					hasMore={hasMore}
+					isLoadingMore={isLoadingMore}
+					isRefreshing={isRefreshing}
+					onLoadMore={loadMore}
+					loadedCount={jobs.length}
+					retryAfterSeconds={rateLimitWait(error)}
+					requestId={error?.requestId}
+					size="sm"
+				/>
+			</PanelFooter>
 		</div>
 	);
 }
@@ -96,9 +104,18 @@ export function ImportHistoryPage(): JSX.Element {
 		<PageShell
 			title={IMPORT_HISTORY_COPY.title}
 			description={IMPORT_HISTORY_COPY.intro}
-			className="gap-6"
+			action={
+				<Button asChild>
+					<Link href={ROUTING_PATH.IMPORTS.NEW}>
+						<Upload aria-hidden="true" />
+						{IMPORT_HISTORY_COPY.newImport}
+					</Link>
+				</Button>
+			}
 		>
-			<ImportList />
+			<Panel>
+				<ImportList />
+			</Panel>
 		</PageShell>
 	);
 }

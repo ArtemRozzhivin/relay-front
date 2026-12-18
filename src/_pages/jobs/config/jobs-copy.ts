@@ -1,5 +1,6 @@
 export const JOBS_COPY = {
 	title: 'Jobs',
+	description: 'Every job Relay has run for your store, newest first.',
 	filters: 'Filters',
 	status: 'Status',
 	anyStatus: 'Any status',

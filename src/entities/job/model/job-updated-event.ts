@@ -13,7 +13,7 @@ export type JobUpdatedEvent = {
 	progress?: JobProgress;
 	cancelRequested?: true;
 	updatedAt: string;
-	// Not sent today, so read them from the cache; typed for when the API adds them.
+	// Sent on every event; optional so an API without them still works, the type then read from the cache.
 	type?: JobType;
 	pipelineId?: string | null;
 };

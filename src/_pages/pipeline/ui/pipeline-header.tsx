@@ -17,7 +17,7 @@ import {
 	DateTime,
 	type Fact,
 	FactList,
-	H1,
+	PageHeader,
 } from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
@@ -71,11 +71,18 @@ type PipelineHeaderProps = {
 export function PipelineHeader({ pipeline }: PipelineHeaderProps): JSX.Element {
 	return (
 		<header className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center gap-3">
-				<H1>{COPY.title}</H1>
-				<PipelineStatusBadge status={pipeline.status} />
-				<PipelineStatusAnnouncer key={pipeline.id} status={pipeline.status} />
-			</div>
+			<PageHeader
+				title={COPY.title}
+				status={
+					<>
+						<PipelineStatusBadge status={pipeline.status} />
+						<PipelineStatusAnnouncer
+							key={pipeline.id}
+							status={pipeline.status}
+						/>
+					</>
+				}
+			/>
 			<FactList facts={headerFacts(pipeline)} />
 		</header>
 	);

@@ -40,8 +40,12 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 	return (
 		<TableRow>
 			<TableCell className="align-top">
-				<TextLink href={ROUTING_PATH.JOB_DETAILS(job.id)} underline="hover">
-					<JobTypeLabel type={job.type} className="text-primary-text" />
+				<TextLink
+					href={ROUTING_PATH.JOB_DETAILS(job.id)}
+					underline="hover"
+					tone="ink"
+				>
+					<JobTypeLabel type={job.type} className="font-medium" />
 					<span className="sr-only">{`, failed${failedWhen}`}</span>
 				</TextLink>
 			</TableCell>

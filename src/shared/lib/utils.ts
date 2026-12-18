@@ -6,6 +6,8 @@ const twMerge = extendTailwindMerge({
 	extend: {
 		theme: {
 			text: [
+				'title',
+				'section',
 				'body-xs',
 				'body-sm',
 				'body-md',

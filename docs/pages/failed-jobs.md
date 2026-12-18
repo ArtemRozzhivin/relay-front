@@ -118,7 +118,8 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 
 ## What's on the page
 
-The title "Failed jobs", then the filters: Type, Failed from, Failed before, and **Clear filters**
+The title "Failed jobs", with "Jobs that ran out of attempts, grouped by why they failed. Retry them
+once the cause is fixed.", then the filters: Type, Failed from, Failed before, and **Clear filters**
 once one is set. Under them, the three reason tabs with their numbers, and beside them "Counts by
 reason; other filters not applied." with **Refresh counts**. The chosen tab holds **Retry all** with
 its progress and result, and the list of that reason's failed jobs, the one that failed first at

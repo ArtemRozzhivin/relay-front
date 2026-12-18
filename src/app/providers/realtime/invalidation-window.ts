@@ -5,6 +5,7 @@ import {
 	selectLoadedDeadLetterPages,
 	selectLoadedJobListPages,
 } from '@/entities/job';
+import { selectLoadedPipelineListPages } from '@/entities/pipeline';
 import { selectLoadedProductPages } from '@/entities/product';
 
 import { type InvalidationWindowFor, LIST_TAG_ID } from '@/shared/api';
@@ -27,6 +28,9 @@ export function invalidationWindowFor(
 		if (tag.id !== LIST_TAG_ID) return INVALIDATION_BATCH_MS;
 		if (tag.type === 'Job') {
 			return listWindow(selectLoadedJobListPages(getState()));
+		}
+		if (tag.type === 'Pipeline') {
+			return listWindow(selectLoadedPipelineListPages(getState()));
 		}
 		if (tag.type === 'Product') {
 			return listWindow(selectLoadedProductPages(getState()));

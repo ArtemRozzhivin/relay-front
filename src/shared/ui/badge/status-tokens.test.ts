@@ -152,13 +152,17 @@ function contrast(first: string, second: string): number {
 }
 
 function hoverFill(button: Tokens): string {
+	const hover = button.get('--btn-bg-hover') ?? '';
+	if (/^var\(\s*--[\w-]+\s*\)$/.test(hover)) {
+		return resolve(button, '--btn-bg-hover');
+	}
 	const mix =
 		/^color-mix\(in oklch, var\(--btn-bg\) ([\d.]+)%, oklch\(0 0 none\)\)$/.exec(
-			button.get('--btn-bg-hover') ?? '',
+			hover,
 		);
 	if (!mix) {
 		throw new Error(
-			'--btn-bg-hover is no longer --btn-bg darkened with black: teach the guard to read it',
+			'--btn-bg-hover is neither a token nor --btn-bg darkened with black: teach the guard to read it',
 		);
 	}
 	const share = Number(mix[1]) / 100;
@@ -219,6 +223,11 @@ describe.each([
 				'--background --primary-text',
 				'--destructive --destructive-foreground',
 				'--success --success-foreground',
+				'--signal --signal-foreground',
+				'--background --signal-text',
+				'--card --signal-text',
+				'--muted --signal-text',
+				'--sidebar-accent --sidebar-accent-foreground',
 				...BADGE_TONES.filter((tone) => tone !== 'neutral').map(
 					(tone) => `--status-${tone} --status-${tone}-foreground`,
 				),

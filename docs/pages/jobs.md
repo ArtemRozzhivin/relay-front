@@ -74,9 +74,10 @@ and comes back to this page, filters included, after signing in.
 
 ## What's on the page
 
-The title "Jobs", then the Status and Type filters. Under them, the list of jobs, newest first:
-each row shows the job's type, its status, its progress, its attempts, when it was created, and a
-link to its pipeline when it belongs to one. **Load more** sits under the list while older jobs
+The title "Jobs", with "Every job Relay has run for your store, newest first." Then one panel:
+the Status and Type filters at its top, and under them the list of jobs, newest first: each row
+shows the job's type, its status, its progress, its attempts, when it was created, and a link to
+its pipeline when it belongs to one. **Load more** sits at the foot of the panel while older jobs
 remain. The list never says how many jobs there are in total.
 
 While the page is open, rows follow their jobs live: progress, attempts and messages change in

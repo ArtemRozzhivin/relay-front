@@ -3,15 +3,15 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 
-const headingVariants = cva('scroll-m-20 font-semibold tracking-tight', {
+const headingVariants = cva('scroll-m-20 font-semibold text-foreground', {
 	variants: {
 		level: {
-			1: 'text-3xl font-extrabold',
-			2: 'text-xl first:mt-0',
-			3: 'text-base',
-			4: 'text-sm',
-			5: 'text-xs',
-			6: 'text-xs',
+			1: 'text-title font-stretch-90%',
+			2: 'text-section',
+			3: 'text-body-sm',
+			4: 'text-body-sm font-medium',
+			5: 'text-body-xs',
+			6: 'text-body-xs font-medium',
 		},
 	},
 });

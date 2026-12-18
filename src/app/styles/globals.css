@@ -5,65 +5,64 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * The Relay palette: a recommended palette, made to be swapped later.
+ * The Relay identity: cobalt for the brand, amber for work in flight, on cool blue-grey neutrals.
  *
- * - Every colour the app paints is a token in this file, so a palette swap edits this file only.
+ * - Every colour the app paints is a token in this file, so a palette change edits this file only.
  *   Components use token classes (bg-primary, text-status-failed-foreground, …), never palette
- *   classes such as bg-blue-100, and never raw values.
- * - Values are Tailwind v4 default-palette shades (tailwindcss 4.3.3), written as literal oklch()
- *   copied from node_modules/tailwindcss/theme.css; the comment beside each names its shade. They
- *   are literal, not var(--color-*), because Tailwind emits only the palette variables a utility
- *   uses. White is oklch(1 0 0), since theme.css gives white in hex only.
- * - Neutral base: zinc, a cool neutral that keeps dense tables calm in both themes. Brand accent:
- *   violet, which no status uses, so the accent never reads as a job state. shadcn's --primary
- *   and --ring follow the brand, so checkboxes, progress bars and focus rings share the accent.
+ *   classes such as bg-blue-100, and never raw values. Values are literal oklch(), since the
+ *   contrast guard below converts them; white is oklch(1 0 0).
+ * - Cobalt (--primary, --ring, --primary-text) is the brand: primary buttons, links, focus, the
+ *   current navigation entry. --brand is the logo's cobalt, the same in both themes.
+ * - Amber (--signal) means moving: a running job or stage, retries in flight, the live dot. It is
+ *   never decoration, so a finished or idle thing never wears it.
  * - Naming: --X is a fill and --X-foreground the text drawn on it. --X-text is that role's colour
  *   for text on page, card, popover and muted surfaces: a separate token because no single shade
- *   clears 4.5:1 both under white text and on zinc-950 (red-600 on zinc-950 is 4.2:1). Controls
- *   draw their invalid edge in --destructive-text and their checked edge in --primary-text, since
- *   the fills drop under 3:1 on dark surfaces (violet-600 on zinc-800 is 2.5:1).
+ *   clears 4.5:1 both as a fill under its foreground and as text on every surface. Controls draw
+ *   their invalid edge in --destructive-text and their checked edge in --primary-text.
  * - .dark redeclares only the tokens whose value changes; one that is the same in both themes, or
  *   that points at another token with var(), is declared in :root only.
  * - --status-*: seven visual tones for status badges (Badge `tone`). Tones are visual only: the
- *   entities decide which status gets which tone (QUEUED after ATTEMPT_FAILED → retrying, …).
- *   Close pairs (retrying / completed-with-errors, waiting / cancelled) are told apart by each
- *   badge's label and icon, never by colour alone.
+ *   entities decide which status gets which tone. Running and retrying share the amber, waiting and
+ *   cancelled sit close: each badge's label and icon tell them apart, never colour alone.
  *
  * Contrast guard: src/shared/ui/badge/status-tokens.test.ts converts every fill and its
  * -foreground, every -text and --muted-foreground on each surface, and every status pair, in
  * :root and .dark, from OKLCH to sRGB and asserts at least 4.5:1 (WCAG AA, small text). It also
  * asserts at least 3:1 (non-text) for the focus ring and the control edges (--control-border,
- * --destructive-text, --primary-text) on every surface they are drawn over, and that the controls
- * draw their invalid, checked and selected edges with those tokens. Each solid button colour must
- * keep its label at 4.5:1 both at rest and hovered. A pair that fails changes only the L of its
- * oklch(), never hue or chroma, and is recorded below.
- *
- * Lightness adjustments: none. Every pair passes with the shades as published.
+ * --destructive-text, --primary-text) on every surface they are drawn over. Each solid button
+ * colour must keep its label at 4.5:1 both at rest and hovered. A pair that fails changes only the
+ * L of its oklch(), never hue or chroma.
  */
 
 @theme {
-	/* Body text scale — used by <Text>. Kept in a separate `text-body-*`
-	   namespace so it never collides with the default Tailwind scale that the
-	   H1–H6 headings rely on. Lets <Text size="…"> use tokens, not text-[NNpx]. */
-	--text-body-xs: 0.75rem; /* 12px */
-	--text-body-sm: 0.875rem; /* 14px */
-	--text-body-md: 1rem; /* 16px */
-	--text-body-lg: 1.125rem; /* 18px */
-	--text-body-xl: 1.25rem; /* 20px */
-	--text-body-2xl: 1.375rem; /* 22px */
-	--text-body-3xl: 1.5rem; /* 24px */
-	--text-body-4xl: 1.75rem; /* 28px */
-	--text-body-5xl: 2rem; /* 32px */
-	--text-body-6xl: 2.25rem; /* 36px */
-	--text-body-7xl: 2.5rem; /* 40px */
+	/* Type scale: page title 24/30, section 15/20, body 14/20, secondary 13/18. <Text> reads the
+	   body-* sizes, H1–H6 the title and section ones. */
+	--text-title: 1.5rem;
+	--text-title--line-height: 1.875rem;
+	--text-title--letter-spacing: -0.01em;
+	--text-section: 0.9375rem;
+	--text-section--line-height: 1.25rem;
+	--text-body-xs: 0.8125rem;
+	--text-body-xs--line-height: 1.125rem;
+	--text-body-sm: 0.875rem;
+	--text-body-sm--line-height: 1.25rem;
+	--text-body-md: 1rem;
+	--text-body-md--line-height: 1.5rem;
+	--text-body-lg: 1.125rem;
+	--text-body-xl: 1.25rem;
+	--text-body-2xl: 1.375rem;
+	--text-body-3xl: 1.5rem;
+	--text-body-4xl: 1.75rem;
+	--text-body-5xl: 2rem;
+	--text-body-6xl: 2.25rem;
+	--text-body-7xl: 2.5rem;
 
 	/* Layout */
-	--max-width-container: 1280px;
+	--max-width-container: 1200px;
 
-	/* Shadows: black and zinc-950 at low alpha. */
+	/* Overlays only (the skip link, menus): panels are flat. */
 	--shadow-card:
-		0 4px 10px 0 oklch(0 0 0 / 8%),
-		0 12px 28px 0 oklch(14.1% 0.005 285.823 / 3%),
+		0 4px 10px 0 oklch(0 0 0 / 8%), 0 12px 28px 0 oklch(22.6% 0.049 271.8 / 4%),
 		0 1px 0 0 oklch(0 0 0 / 6%) inset;
 
 	/* Indeterminate <Progress>: a third-width bar sweeping across the track. It
@@ -83,71 +82,77 @@
 }
 
 :root {
-	/* Fonts are provided by next/font (Geist) via CSS variables set on <html>. */
-	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+	/* Fonts are provided by next/font via CSS variables set on <html>. */
+	--font-sans:
+		var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-	/* Neutral base (zinc) */
-	--background: oklch(98.5% 0 none); /* zinc-50 */
-	--foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
-	--card: oklch(1 0 0); /* white */
-	--card-foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
-	--popover: oklch(1 0 0); /* white */
-	--popover-foreground: oklch(14.1% 0.005 285.823); /* zinc-950 */
-	--secondary: oklch(96.7% 0.001 286.375); /* zinc-100 */
-	--secondary-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
-	--muted: oklch(96.7% 0.001 286.375); /* zinc-100 */
-	--muted-foreground: oklch(44.2% 0.017 285.786); /* zinc-600 */
-	--accent: oklch(96.7% 0.001 286.375); /* zinc-100 */
-	--accent-foreground: oklch(21% 0.006 285.885); /* zinc-900 */
-	--border: oklch(92% 0.004 286.32); /* zinc-200 */
-	--input: oklch(92% 0.004 286.32); /* zinc-200 */
-	/* Control edges (inputs, selects, checkboxes, the selected tab): the lightest shade at 3:1 on
-	   every surface in both themes, so it isn't redeclared in .dark. */
-	--control-border: oklch(55.2% 0.016 285.938); /* zinc-500 */
+	/* Neutrals: canvas, panel, ink */
+	--background: oklch(97.3% 0.006 264.5);
+	--foreground: oklch(22.6% 0.049 271.8);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(22.6% 0.049 271.8);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(22.6% 0.049 271.8);
+	--secondary: oklch(94.6% 0.012 266);
+	--secondary-foreground: oklch(22.6% 0.049 271.8);
+	--muted: oklch(95.4% 0.009 266);
+	--muted-foreground: oklch(49.5% 0.035 270);
+	--accent: oklch(94.6% 0.014 267);
+	--accent-foreground: oklch(22.6% 0.049 271.8);
+	--border: oklch(91.2% 0.015 264.5);
+	--input: oklch(91.2% 0.015 264.5);
+	/* Control edges (inputs, selects, checkboxes, the selected tab): 3:1 on every surface in both
+	   themes, so it isn't redeclared in .dark. */
+	--control-border: oklch(60% 0.03 270);
 	/* The scrim behind dialogs: dark in both themes, so it isn't redeclared in .dark. */
-	--overlay: oklch(14.1% 0.005 285.823 / 50%); /* zinc-950 at 50% */
+	--overlay: oklch(18.3% 0.035 272.5 / 55%);
 
-	/* Brand accent (violet) */
-	--primary: oklch(54.1% 0.281 293.009); /* violet-600 */
-	--primary-foreground: oklch(1 0 0); /* white */
-	/* Links and accent text */
-	--primary-text: oklch(49.1% 0.27 292.581); /* violet-700 */
-	--ring: oklch(60.6% 0.25 292.717); /* violet-500 */
+	/* Brand: cobalt */
+	--brand: oklch(45.9% 0.204 268.2);
+	--brand-foreground: oklch(1 0 0);
+	--primary: oklch(45.9% 0.204 268.2);
+	--primary-foreground: oklch(1 0 0);
+	--primary-hover: oklch(34.6% 0.151 268.9);
+	--primary-text: oklch(45.9% 0.204 268.2);
+	--ring: oklch(45.9% 0.204 268.2);
 
-	/* Other fills, each with white text */
-	--destructive: oklch(57.7% 0.245 27.325); /* red-600 */
-	--destructive-foreground: oklch(1 0 0); /* white */
-	--destructive-text: oklch(50.5% 0.213 27.518); /* red-700 */
-	--success: oklch(50.8% 0.118 165.612); /* emerald-700 */
-	--success-foreground: oklch(1 0 0); /* white */
-	--success-text: oklch(50.8% 0.118 165.612); /* emerald-700 */
+	/* Signal: amber, for work in flight only */
+	--signal: oklch(75.9% 0.15 75.3);
+	--signal-foreground: oklch(22.6% 0.049 271.8);
+	--signal-text: oklch(49.4% 0.109 66.9);
+
+	/* Outcomes */
+	--destructive: oklch(52.5% 0.195 25);
+	--destructive-foreground: oklch(1 0 0);
+	--destructive-text: oklch(50.5% 0.185 25);
+	--success: oklch(51% 0.115 162);
+	--success-foreground: oklch(1 0 0);
+	--success-text: oklch(49% 0.11 162);
 
 	/* Status tones: badge fill and its text */
-	--status-waiting: oklch(96.8% 0.007 247.896); /* slate-100 */
-	--status-waiting-foreground: oklch(37.2% 0.044 257.287); /* slate-700 */
-	--status-running: oklch(93.2% 0.032 255.585); /* blue-100 */
-	--status-running-foreground: oklch(42.4% 0.199 265.638); /* blue-800 */
-	--status-retrying: oklch(96.2% 0.059 95.617); /* amber-100 */
-	--status-retrying-foreground: oklch(47.3% 0.137 46.201); /* amber-800 */
-	--status-done: oklch(95% 0.052 163.051); /* emerald-100 */
-	--status-done-foreground: oklch(43.2% 0.095 166.913); /* emerald-800 */
-	--status-failed: oklch(93.6% 0.032 17.717); /* red-100 */
-	--status-failed-foreground: oklch(44.4% 0.177 26.899); /* red-800 */
-	--status-cancelled: oklch(96.7% 0.001 286.375); /* zinc-100 */
-	--status-cancelled-foreground: oklch(37% 0.013 285.805); /* zinc-700 */
-	--status-completed-with-errors: oklch(95.4% 0.038 75.164); /* orange-100 */
-	--status-completed-with-errors-foreground: oklch(
-		47% 0.157 37.304
-	); /* orange-800 */
+	--status-waiting: oklch(94.6% 0.014 266);
+	--status-waiting-foreground: oklch(42% 0.045 268);
+	--status-running: oklch(94.5% 0.055 84);
+	--status-running-foreground: oklch(46% 0.1 64);
+	--status-retrying: oklch(94.5% 0.055 84);
+	--status-retrying-foreground: oklch(46% 0.1 64);
+	--status-done: oklch(95% 0.04 160);
+	--status-done-foreground: oklch(42% 0.09 162);
+	--status-failed: oklch(94.8% 0.03 20);
+	--status-failed-foreground: oklch(46% 0.165 25);
+	--status-cancelled: oklch(95% 0.004 266);
+	--status-cancelled-foreground: oklch(42% 0.015 266);
+	--status-completed-with-errors: oklch(95% 0.04 48);
+	--status-completed-with-errors-foreground: oklch(47% 0.135 42);
 
 	--radius: 0.625rem;
 
-	/* Sidebar: the card surface with the accent for the current link */
-	--sidebar: var(--card);
-	--sidebar-foreground: var(--card-foreground);
-	--sidebar-accent: var(--accent);
-	--sidebar-accent-foreground: var(--accent-foreground);
+	/* Sidebar: on the canvas, with a cobalt tint for the current entry */
+	--sidebar: var(--background);
+	--sidebar-foreground: var(--foreground);
+	--sidebar-accent: oklch(93% 0.035 268);
+	--sidebar-accent-foreground: oklch(43% 0.2 268);
 	--sidebar-border: var(--border);
 	--sidebar-ring: var(--ring);
 }
@@ -162,9 +167,15 @@
 	--color-card-foreground: var(--card-foreground);
 	--color-popover: var(--popover);
 	--color-popover-foreground: var(--popover-foreground);
+	--color-brand: var(--brand);
+	--color-brand-foreground: var(--brand-foreground);
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-hover: var(--primary-hover);
 	--color-primary-text: var(--primary-text);
+	--color-signal: var(--signal);
+	--color-signal-foreground: var(--signal-foreground);
+	--color-signal-text: var(--signal-text);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-muted: var(--muted);
@@ -204,6 +215,7 @@
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
+	/* Radius by hierarchy: controls rounded-sm (6px), panels rounded-lg (10px), dialogs rounded-xl (14px). */
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
@@ -214,44 +226,56 @@
 }
 
 .dark {
-	/* Neutral base (zinc) */
-	--background: oklch(14.1% 0.005 285.823); /* zinc-950 */
-	--foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--card: oklch(21% 0.006 285.885); /* zinc-900 */
-	--card-foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--popover: oklch(21% 0.006 285.885); /* zinc-900 */
-	--popover-foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--secondary: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--secondary-foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--muted: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--muted-foreground: oklch(70.5% 0.015 286.067); /* zinc-400 */
-	--accent: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--accent-foreground: oklch(98.5% 0 none); /* zinc-50 */
-	--border: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--input: oklch(27.4% 0.006 286.033); /* zinc-800 */
+	/* Neutrals: canvas, panel, ink */
+	--background: oklch(18.3% 0.035 272.5);
+	--foreground: oklch(93.8% 0.014 272.7);
+	--card: oklch(22.8% 0.042 270.7);
+	--card-foreground: oklch(93.8% 0.014 272.7);
+	--popover: oklch(24.8% 0.042 270.7);
+	--popover-foreground: oklch(93.8% 0.014 272.7);
+	--secondary: oklch(28% 0.04 271);
+	--secondary-foreground: oklch(93.8% 0.014 272.7);
+	--muted: oklch(26.2% 0.04 271);
+	--muted-foreground: oklch(72% 0.03 270);
+	--accent: oklch(28.5% 0.045 271);
+	--accent-foreground: oklch(93.8% 0.014 272.7);
+	--border: oklch(29.7% 0.037 271.1);
+	--input: oklch(29.7% 0.037 271.1);
 
-	/* Accent and role text on dark surfaces */
-	--primary-text: oklch(70.2% 0.183 293.541); /* violet-400 */
-	--destructive-text: oklch(70.4% 0.191 22.216); /* red-400 */
-	--success-text: oklch(76.5% 0.177 163.223); /* emerald-400 */
+	/* Brand: a lighter cobalt, with ink on it */
+	--primary: oklch(66.1% 0.18 272.5);
+	--primary-foreground: oklch(18.3% 0.035 272.5);
+	--primary-hover: oklch(72.5% 0.15 272.5);
+	--primary-text: oklch(71% 0.155 272.5);
+	--ring: oklch(66.1% 0.18 272.5);
+
+	/* Signal: amber */
+	--signal: oklch(80.9% 0.139 79.2);
+	--signal-foreground: oklch(18.3% 0.035 272.5);
+	--signal-text: oklch(80.9% 0.139 79.2);
+
+	/* Outcome text on dark surfaces */
+	--destructive-text: oklch(72% 0.15 22);
+	--success-text: oklch(76% 0.13 162);
 
 	/* Status tones: badge fill and its text */
-	--status-waiting: oklch(27.9% 0.041 260.031); /* slate-800 */
-	--status-waiting-foreground: oklch(92.9% 0.013 255.508); /* slate-200 */
-	--status-running: oklch(28.2% 0.091 267.935); /* blue-950 */
-	--status-running-foreground: oklch(88.2% 0.059 254.128); /* blue-200 */
-	--status-retrying: oklch(27.9% 0.077 45.635); /* amber-950 */
-	--status-retrying-foreground: oklch(92.4% 0.12 95.746); /* amber-200 */
-	--status-done: oklch(26.2% 0.051 172.552); /* emerald-950 */
-	--status-done-foreground: oklch(90.5% 0.093 164.15); /* emerald-200 */
-	--status-failed: oklch(25.8% 0.092 26.042); /* red-950 */
-	--status-failed-foreground: oklch(88.5% 0.062 18.334); /* red-200 */
-	--status-cancelled: oklch(27.4% 0.006 286.033); /* zinc-800 */
-	--status-cancelled-foreground: oklch(92% 0.004 286.32); /* zinc-200 */
-	--status-completed-with-errors: oklch(26.6% 0.079 36.259); /* orange-950 */
-	--status-completed-with-errors-foreground: oklch(
-		90.1% 0.076 70.697
-	); /* orange-200 */
+	--status-waiting: oklch(28% 0.035 268);
+	--status-waiting-foreground: oklch(88% 0.03 268);
+	--status-running: oklch(30% 0.06 70);
+	--status-running-foreground: oklch(86% 0.12 82);
+	--status-retrying: oklch(30% 0.06 70);
+	--status-retrying-foreground: oklch(86% 0.12 82);
+	--status-done: oklch(28% 0.05 162);
+	--status-done-foreground: oklch(86% 0.1 162);
+	--status-failed: oklch(28.5% 0.08 22);
+	--status-failed-foreground: oklch(86% 0.07 20);
+	--status-cancelled: oklch(28% 0.012 268);
+	--status-cancelled-foreground: oklch(88% 0.01 268);
+	--status-completed-with-errors: oklch(29% 0.07 45);
+	--status-completed-with-errors-foreground: oklch(87% 0.08 55);
+
+	--sidebar-accent: oklch(28.5% 0.075 271);
+	--sidebar-accent-foreground: oklch(82% 0.1 272);
 }
 
 /*
@@ -260,24 +284,25 @@
  */
 [data-slot='button'] {
 	--btn-bg: var(--primary);
-	/* Darker, not thinner: a thinned fill turns lighter on a light page and drops white text under 4.5:1. */
-	--btn-bg-hover: color-mix(in oklch, var(--btn-bg) 90%, oklch(0 0 none));
+	--btn-bg-hover: var(--primary-hover);
 	--btn-fg: var(--primary-foreground);
 	--btn-border: var(--border);
 	--btn-text: var(--foreground);
-	--btn-tint: oklch(1 0 0 / 10%); /* white at 10% */
-	/* A white tint shows no hover on a light page; the accent surface shows in both themes. */
+	--btn-tint: var(--card);
 	--btn-tint-hover: var(--accent);
 	--btn-muted: var(--muted);
 }
 
 [data-slot='button'][data-color='secondary'] {
 	--btn-bg: var(--secondary);
+	/* Darker, not thinner: a thinned fill turns lighter on a light page and drops its label under 4.5:1. */
+	--btn-bg-hover: color-mix(in oklch, var(--btn-bg) 90%, oklch(0 0 none));
 	--btn-fg: var(--secondary-foreground);
 }
 
 [data-slot='button'][data-color='destructive'] {
 	--btn-bg: var(--destructive);
+	--btn-bg-hover: color-mix(in oklch, var(--btn-bg) 90%, oklch(0 0 none));
 	--btn-fg: var(--destructive-foreground);
 	--btn-border: var(--destructive);
 	--btn-text: var(--destructive-text);
@@ -304,7 +329,7 @@
 	}
 
 	body {
-		@apply bg-background text-foreground;
+		@apply bg-background text-foreground antialiased;
 		font-family: var(--font-sans);
 	}
 

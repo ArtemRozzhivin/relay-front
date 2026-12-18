@@ -54,11 +54,11 @@ comes back to Account after signing in.
 
 ## What's on the page
 
-A heading, then two sections. **Your details** lists the account's email and role, and "Member
-since" with the account's creation date when it is known, followed by the note about role changes.
-**Sign out** holds the **Sign out (all devices)** button with its explanation underneath. There is
-nothing to edit: no password, email or deletion controls. The spacing and the title's size are
-those of every dashboard page.
+The title "Account", with "The account you’re signed in with.", then two cards. **Your details**
+lists the account's email and role, and "Member since" with the account's creation date when it is
+known, followed by the note about role changes. **Sign out** holds the **Sign out (all devices)**
+button with its explanation underneath. There is nothing to edit: no password, email or deletion
+controls.
 
 The browser tab reads "Account · Relay".
 

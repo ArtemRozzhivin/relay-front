@@ -17,7 +17,7 @@ type ImportPipelineStatusProps = {
 export function ImportPipelineStatus({
 	pipelineId,
 }: ImportPipelineStatusProps): JSX.Element | null {
-	// TODO(M1): replace with GET /pipelines when relay-api adds it
+	// TODO(M1): page through GET /pipelines instead of one GET per row; not yet, as its pages don't line up with the imports'.
 	const { pipeline, isLoading, error, refetch } = useGetPipeline(pipelineId);
 	const isNotFound = error?.code === API_ERROR_CODES.PIPELINE_NOT_FOUND;
 

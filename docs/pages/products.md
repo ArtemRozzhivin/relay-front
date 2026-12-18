@@ -135,12 +135,14 @@ this page after signing in.
 
 ## What's on the page
 
-The title "Products". Under it, the search and, beside it or under it on a narrow screen, the
-filters (**AI enrichment**, **Category**, **Min price**, **Max price**, and **Clear filters** once
-one is set); under them, how many products the catalogue holds ("1,240 products") or, with a search
-or a filter on, how many match ("12 match"); then the list of products: each row
-shows the thumbnail, the SKU, the name, the price, the category with its tags, and the image's
-status. **Load more** sits under the list while more products remain. Under all of them, when a
+The title "Products", with "Your catalogue by SKU, with the category, tags and image each product
+has so far.", and **New import** on the right. Under it, one panel. At its top, the search and,
+beside it or under it on a narrow screen, the filters (**AI enrichment**, **Category**, **Min
+price**, **Max price**, and **Clear filters** once one is set); under them, how many products the
+catalogue holds ("1,240 products") or, with a search or a filter on, how many match ("12 match").
+Then the list of products: each row shows the thumbnail, the SKU, the name, the price, the category
+with its tags, and the image's status. **Load more** sits at the foot of the panel while more
+products remain. Under all of them, when a
 loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
 again (below): it comes and goes as the products change, so it sits where it can't move the rows.
 An account with no products sees no search and no filters.
@@ -266,7 +268,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - There is no page per product: the dialog shows what the list already holds. It isn't kept in the
   address, so it can't be bookmarked or shared.
 - "Processing" depends on finding the account's newest import that started a pipeline, among its
-  last five imports: Relay has no list of pipelines. Until it is found, or if it can't be, a waiting
+  last five imports, not a read of Relay's list of pipelines. Until it is found, or if it can't be, a waiting
   image reads "Not processed". After a batch is retried with an API key, once the import had
   finished, a waiting image may read "Not processed" until the page is reloaded.
 - Image links last an hour. A link that runs out reloads the whole list, each loaded page counting

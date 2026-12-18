@@ -8,6 +8,8 @@ export const FAILED_COUNT_LIMIT = API_MAX_PAGE_LIMIT;
 
 export const OVERVIEW_COPY = {
 	title: 'Overview',
+	description:
+		'What is moving through your catalogue right now, and what needs a look.',
 	currentPipeline: 'Current pipeline',
 	viewPipeline: 'View pipeline',
 	created: 'Created',

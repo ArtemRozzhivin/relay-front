@@ -134,6 +134,7 @@ export function BatchProgress({
 	return (
 		<Progress
 			value={stage.percent}
+			tone={stage.state === 'running' ? 'signal' : 'quiet'}
 			aria-label={COPY.progressLabel(stage.title)}
 			aria-valuetext={stage.detail ?? undefined}
 		/>

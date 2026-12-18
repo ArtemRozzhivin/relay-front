@@ -61,6 +61,9 @@ export const PRODUCTS_TABLE_COLUMNS = [
 
 export const PRODUCTS_COPY = {
 	title: 'Products',
+	description:
+		'Your catalogue by SKU, with the category, tags and image each product has so far.',
+	newImport: 'New import',
 	tableLabel: 'Products',
 	loading: 'Loading products…',
 	searchLabel: 'Search by SKU or name',
