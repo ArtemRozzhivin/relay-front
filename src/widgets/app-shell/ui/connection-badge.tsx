@@ -4,9 +4,15 @@ import type { JSX } from 'react';
 import { useSelector } from 'react-redux';
 
 import { selectSocketStatus } from '@/shared/api';
-import { Badge } from '@/shared/ui';
+import { cn } from '@/shared/lib';
 
-import { CONNECTION_BADGE } from '../config';
+import { CONNECTION_BADGE, type ConnectionIndicator } from '../config';
+
+const DOT: Record<ConnectionIndicator, string> = {
+	live: 'bg-signal',
+	reconnecting: 'bg-muted-foreground motion-safe:animate-pulse',
+	offline: 'bg-destructive',
+};
 
 export function ConnectionBadge(): JSX.Element {
 	const view = CONNECTION_BADGE[useSelector(selectSocketStatus)];
@@ -16,10 +22,21 @@ export function ConnectionBadge(): JSX.Element {
 	return (
 		<div role="status" aria-live="polite">
 			{view ? (
-				<Badge tone={view.tone}>
+				<span
+					className={cn(
+						'inline-flex h-8 items-center gap-2 px-1 text-body-xs font-medium',
+						view.indicator === 'offline'
+							? 'text-destructive-text'
+							: 'text-muted-foreground',
+					)}
+				>
+					<span
+						aria-hidden="true"
+						className={cn('size-2 rounded-full', DOT[view.indicator])}
+					/>
 					<span className="sr-only">Connection: </span>
 					{view.label}
-				</Badge>
+				</span>
 			) : null}
 		</div>
 	);

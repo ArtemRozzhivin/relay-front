@@ -22,7 +22,7 @@ export function ThemeToggle(): JSX.Element {
 	return (
 		<Button
 			type="button"
-			variant="outline"
+			variant="ghost"
 			color="secondary"
 			size="icon"
 			aria-label="Dark theme"

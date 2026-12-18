@@ -1,6 +1,6 @@
 import type { Role } from '@/entities/session';
 
-import type { NavItem } from '../config';
+import type { NavGroup, NavItem } from '../config';
 
 export function visibleNavItems(
 	items: readonly NavItem[],
@@ -12,4 +12,17 @@ export function visibleNavItems(
 			(!roles || (role !== null && roles.includes(role))) &&
 			(!testJobTypesOnly || testJobTypesEnabled),
 	);
+}
+
+export function visibleNavGroups(
+	groups: readonly NavGroup[],
+	role: Role | null,
+	testJobTypesEnabled: boolean,
+): NavGroup[] {
+	return groups
+		.map((group) => ({
+			...group,
+			items: visibleNavItems(group.items, role, testJobTypesEnabled),
+		}))
+		.filter(({ items }) => items.length > 0);
 }

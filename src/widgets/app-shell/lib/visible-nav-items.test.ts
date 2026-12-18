@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { ROUTING_PATH } from '@/shared/config';
 
-import { NAV_ITEMS, type NavItem } from '../config';
-import { visibleNavItems } from './visible-nav-items';
+import { NAV_GROUPS, NAV_ITEMS, type NavItem } from '../config';
+import { visibleNavGroups, visibleNavItems } from './visible-nav-items';
 
 const EVERYONE_ITEMS: NavItem[] = [
 	{ label: 'Overview', href: ROUTING_PATH.HOME, icon: Circle },
@@ -94,5 +94,33 @@ describe('visibleNavItems', () => {
 		expect(hrefs('ADMIN', false)).toStrictEqual(
 			hrefs('ADMIN', true).filter((href) => href !== ROUTING_PATH.PLAYGROUND),
 		);
+	});
+});
+
+describe('visibleNavGroups', () => {
+	const labels = (role: 'USER' | 'ADMIN', testJobTypes: boolean) =>
+		visibleNavGroups(NAV_GROUPS, role, testJobTypes).map(({ label }) => label);
+
+	it('WHEN the viewer is USER THEN the Admin group, left with no entry, is dropped', () => {
+		expect(labels('USER', true)).toStrictEqual([
+			null,
+			'Catalogue',
+			'Developers',
+			'Settings',
+		]);
+	});
+
+	it('WHEN the viewer is ADMIN THEN the Admin group comes last', () => {
+		expect(labels('ADMIN', true).at(-1)).toBe('Admin');
+	});
+
+	it('WHEN test job types are off THEN Developers keeps API keys alone', () => {
+		const developers = visibleNavGroups(NAV_GROUPS, 'USER', false).find(
+			({ label }) => label === 'Developers',
+		);
+
+		expect(developers?.items.map(({ href }) => href)).toStrictEqual([
+			ROUTING_PATH.SETTINGS.API_KEYS,
+		]);
 	});
 });

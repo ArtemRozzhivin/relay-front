@@ -205,6 +205,7 @@ export function StartImport({
 				<div className="flex items-center gap-3">
 					<Progress
 						value={state.percent}
+						tone="signal"
 						aria-label={START_IMPORT_COPY.uploadProgress}
 					/>
 					<Text as="span" size="sm" variant="secondary" aria-hidden>
