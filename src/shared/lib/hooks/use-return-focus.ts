@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useCallback, useLayoutEffect, useRef } from 'react';
 
 import {
 	keepFocusOnPage,
@@ -18,11 +18,15 @@ function captureFocusOrigin(): FocusOrigin | null {
 	return { opener, ...landingsAround(opener) };
 }
 
-function returnFocus({ opener, ...landingsAtOpen }: FocusOrigin): void {
+function returnFocus(
+	{ opener, ...landingsAtOpen }: FocusOrigin,
+	fallback: HTMLElement | null,
+): void {
 	if (tryFocus(opener)) {
 		keepFocusOnPage(opener);
 		return;
 	}
+	if (!opener.isConnected && fallback !== null && tryFocus(fallback)) return;
 	// A disabled opener is still in place, so what is around it now can be read.
 	land(opener.isConnected ? landingsAround(opener) : landingsAtOpen);
 }
@@ -31,9 +35,13 @@ function returnFocus({ opener, ...landingsAtOpen }: FocusOrigin): void {
  * For a dialog that has no Radix trigger: remembers what held focus when `open` turned true and
  * returns a function that gives focus back to it. If that opener is disabled or gone by then,
  * focus goes to the nearest control around where it was; if it leaves the page later, as a row's
- * button a refetch removes, focus follows to its neighbour.
+ * button a refetch removes, focus follows to its neighbour. `fallbackRef`, when given, is tried
+ * first once the opener has left the page.
  */
-export function useReturnFocus(open: boolean): () => void {
+export function useReturnFocus(
+	open: boolean,
+	fallbackRef?: RefObject<HTMLElement | null>,
+): () => void {
 	const origin = useRef<FocusOrigin | null>(null);
 	const wasOpen = useRef(false);
 
@@ -44,6 +52,8 @@ export function useReturnFocus(open: boolean): () => void {
 	}, [open]);
 
 	return useCallback(() => {
-		if (origin.current !== null) returnFocus(origin.current);
-	}, []);
+		if (origin.current !== null) {
+			returnFocus(origin.current, fallbackRef?.current ?? null);
+		}
+	}, [fallbackRef]);
 }

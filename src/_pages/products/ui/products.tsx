@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { Upload } from 'lucide-react';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
+import {
+	ProcessOutcome,
+	ProductActions,
+	useProcessProducts,
+} from '@/features/process-products';
 
 import {
 	hasFailedImageOrCategory,
@@ -73,6 +78,7 @@ export function ProductsPage(): JSX.Element {
 	const selection = useProductSelection(products, JSON.stringify(listFilters));
 	const selectAll = useRef<HTMLButtonElement>(null);
 	const hasSelection = selection.selected.length > 0;
+	const process = useProcessProducts({ onSettled: selection.deselect });
 	const onExpired = useRefetchOnExpiry(refetch);
 	const processing = areProductsProcessing(useCurrentPipeline());
 	const { opened, open, close } = useOpenProduct(products);
@@ -231,11 +237,22 @@ export function ProductsPage(): JSX.Element {
 						{hasSelection ? (
 							<SelectionBar
 								count={selection.selected.length}
+								actions={
+									<ProductActions
+										selected={selection.selected}
+										process={process}
+										returnFocusTo={selectAll}
+									/>
+								}
 								returnFocusTo={selectAll}
 								onClear={selection.clear}
-								className="col-start-1 row-start-1 self-center"
+								className="col-start-1 row-start-1 self-start md:self-center"
 							/>
 						) : null}
+						<ProcessOutcome
+							process={process}
+							className="col-start-1 row-start-2"
+						/>
 						<StatusAnnouncer
 							message={
 								hasSelection

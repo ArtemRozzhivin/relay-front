@@ -1,0 +1,317 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import type { Product } from '@/entities/product';
+
+import { apiUrl, fail, ok, pageWithTotal, server } from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
+
+import {
+	billing,
+	product,
+	productEnrichment,
+	productImage,
+	submittedJob,
+} from '@/__tests__/fixtures';
+import { watchLiveRegions } from '@/__tests__/live-region';
+import { renderWithProviders } from '@/__tests__/test-utils';
+
+import { ProductsPage } from './products';
+
+type Sent = { type: string; skus: string[] };
+
+const todo = (sku: string): Product =>
+	product({
+		sku,
+		name: `Product ${sku}`,
+		imageUrl: `https://shop.example/${sku}.jpg`,
+		image: productImage('PENDING'),
+		enrichment: productEnrichment('PENDING'),
+	});
+
+const skus = (count: number): string[] =>
+	Array.from({ length: count }, (_, index) => `SKU-${index + 1}`);
+
+function serveJobs(
+	answer: (sent: Sent, index: number) => Response = ({ type, skus: asked }) =>
+		ok(submittedJob({ type: type as 'ai.enrich', payload: { skus: asked } }), {
+			status: 202,
+		}),
+): Sent[] {
+	const sent: Sent[] = [];
+	server.use(
+		http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async ({ request }) => {
+			const body = (await request.json()) as {
+				type: string;
+				payload: { skus: string[] };
+			};
+			const entry = { type: body.type, skus: body.payload.skus };
+			sent.push(entry);
+			return answer(entry, sent.length - 1);
+		}),
+	);
+	return sent;
+}
+
+function serveBilling(aiProductsUsed: number): void {
+	const base = billing();
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, () =>
+			ok({ ...base, usage: { ...base.usage, aiProducts: aiProductsUsed } }),
+		),
+	);
+}
+
+async function renderPage(items: Product[]) {
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
+			ok(pageWithTotal(items)),
+		),
+	);
+	const user = userEvent.setup();
+	const rendered = renderWithProviders(<ProductsPage />);
+	await screen.findByRole('table', { name: 'Products' });
+	return { ...rendered, user };
+}
+
+const box = (sku: string) =>
+	screen.getByRole('checkbox', { name: `Select ${sku}` });
+
+const selectAllBox = () =>
+	screen.getByRole('checkbox', { name: 'Select all products shown' });
+
+const bar = () => screen.queryByRole('region', { name: 'Selected products' });
+
+const shownOutcome = () =>
+	document.querySelector<HTMLElement>('[data-slot="notice"]');
+
+async function expectOutcome(text: string | RegExp): Promise<void> {
+	await waitFor(() => expect(shownOutcome()).toHaveTextContent(text));
+}
+
+const outcomeStatus = () =>
+	screen
+		.getAllByRole('status')
+		.find(
+			(status) =>
+				status.getAttribute('aria-live') === 'polite' &&
+				/started|sent/.test(status.textContent ?? ''),
+		);
+
+beforeEach(() => {
+	window.sessionStorage.clear();
+});
+
+describe('ProductsPage, Enrich with AI', () => {
+	it('WHEN two rows are picked and the dialog confirmed THEN their SKUs go in one ai.enrich job, the outcome is read out with a link to those jobs, and the selection clears', async () => {
+		const announcements = watchLiveRegions();
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(3).map(todo));
+
+		await user.click(box('SKU-3'));
+		await user.click(box('SKU-1'));
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		const dialog = await screen.findByRole('dialog', {
+			name: 'Enrich 2 products with AI?',
+		});
+		await waitFor(() =>
+			expect(dialog).toHaveAccessibleDescription(
+				'They go to the AI in 1 job and use 2 of the 100 AI products left on your Free plan this month.',
+			),
+		);
+		expect(sent).toHaveLength(0);
+
+		await user.click(
+			within(dialog).getByRole('button', { name: 'Enrich 2 products' }),
+		);
+
+		await waitFor(() => expect(bar()).toBeNull());
+		expect(sent).toStrictEqual([
+			{ type: 'ai.enrich', skus: ['SKU-1', 'SKU-3'] },
+		]);
+		const message = 'Enrichment started for 2 products in 1 job.';
+		await expectOutcome(message);
+		const status = outcomeStatus();
+		expect(status).toBeDefined();
+		announcements.expectReadOut(status as HTMLElement, message);
+		expect(
+			screen.getByRole('link', { name: 'See them in Jobs' }),
+		).toHaveAttribute('href', `${ROUTING_PATH.JOBS}?type=ai.enrich`);
+		await waitFor(() => expect(selectAllBox()).toHaveFocus());
+	});
+
+	it('WHEN fewer AI products are left than picked THEN the dialog says plainly what goes and what stays, only those that fit are sent, and the rest stay selected', async () => {
+		serveBilling(97);
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(5).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		const dialog = await screen.findByRole('dialog', {
+			name: 'Enrich 3 products with AI?',
+		});
+		await waitFor(() =>
+			expect(dialog).toHaveAccessibleDescription(
+				/^Only 3 AI products are left on your Free plan this month, so 3 are sent and the other 2 stay selected: sent past the allowance, they would come back as “Couldn't enrich”\. It resets on /,
+			),
+		);
+		expect(
+			within(dialog).getByRole('link', { name: 'Upgrade for 5,000 a month' }),
+		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+
+		await user.click(
+			within(dialog).getByRole('button', { name: 'Enrich 3 products' }),
+		);
+
+		await expectOutcome(/^Enrichment started for 3 products in 1 job\./);
+		expect(sent).toStrictEqual([
+			{ type: 'ai.enrich', skus: ['SKU-1', 'SKU-2', 'SKU-3'] },
+		]);
+		expect(shownOutcome()).toHaveTextContent(
+			/2 products stay selected: this month’s AI allowance doesn’t cover them\./,
+		);
+		expect(bar()).toHaveTextContent('2 selected');
+		expect(box('SKU-1')).not.toBeChecked();
+		expect(box('SKU-4')).toBeChecked();
+		expect(box('SKU-5')).toBeChecked();
+	});
+
+	it('WHEN the month’s AI products are used THEN the dialog says so and offers nothing to send', async () => {
+		serveBilling(100);
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		const dialog = await screen.findByRole('dialog', {
+			name: 'No AI products left this month',
+		});
+		expect(dialog).toHaveAccessibleDescription(
+			/^Your Free plan’s 100 AI products for this month are used, so nothing is sent/,
+		);
+		expect(
+			within(dialog).queryByRole('button', { name: /^Enrich/ }),
+		).toBeNull();
+		await user.click(within(dialog).getByRole('button', { name: 'OK' }));
+		expect(sent).toHaveLength(0);
+	});
+
+	it('WHEN billing can’t be loaded THEN the dialog warns that products past the allowance come back as Couldn’t enrich, and still sends', async () => {
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, () =>
+				fail(500, 'INTERNAL_ERROR', 'Internal server error'),
+			),
+		);
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(1).map(todo));
+
+		await user.click(box('SKU-1'));
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		const dialog = await screen.findByRole('dialog');
+		await waitFor(() =>
+			expect(dialog).toHaveAccessibleDescription(
+				"How many AI products are left this month couldn’t be checked. Products past the allowance come back as “Couldn't enrich”.",
+			),
+		);
+		await user.click(
+			within(dialog).getByRole('button', { name: 'Enrich 1 product' }),
+		);
+
+		await expectOutcome(/^Enrichment started for 1 product in 1 job\./);
+		expect(sent).toHaveLength(1);
+	});
+});
+
+describe('ProductsPage, Process images', () => {
+	it('WHEN pressed THEN image.process jobs go at once, without a dialog, and products with no image link are skipped and said so', async () => {
+		const sent = serveJobs();
+		const { user } = await renderPage([
+			...skus(2).map(todo),
+			product({ sku: 'NO-LINK', imageUrl: null, image: null }),
+		]);
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+
+		await expectOutcome(
+			'Image processing started for 2 products in 1 job. 1 had no image link.',
+		);
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(sent).toStrictEqual([
+			{ type: 'image.process', skus: ['SKU-1', 'SKU-2'] },
+		]);
+		expect(bar()).toBeNull();
+	});
+
+	it('WHEN Relay refuses the second batch for its cap THEN the outcome says what started and what didn’t, and the unsent stay selected', async () => {
+		const sent = serveJobs((entry, index) =>
+			index === 1
+				? fail(
+						429,
+						'TOO_MANY_UNFINISHED_JOBS',
+						'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
+					)
+				: ok(submittedJob({ type: 'image.process', payload: entry }), {
+						status: 202,
+					}),
+		);
+		const { user } = await renderPage(skus(60).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+
+		await expectOutcome(
+			'Image processing started for 50 products in 1 job. Relay is already working on 50 image jobs, the most it takes at once. 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
+		);
+		expect(sent).toHaveLength(2);
+		expect(bar()).toHaveTextContent('10 selected');
+		expect(box('SKU-50')).not.toBeChecked();
+		expect(box('SKU-51')).toBeChecked();
+		expect(box('SKU-60')).toBeChecked();
+	});
+
+	it('WHEN Relay rate-limits the first batch THEN nothing is sent, the wait counts down, and the actions are unavailable until it ends', async () => {
+		serveJobs(() =>
+			fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+				headers: { 'Retry-After': '30' },
+			}),
+		);
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+
+		await expectOutcome(
+			'Nothing was sent. Relay is taking too many requests right now. 2 products weren’t sent and stay selected: send them once the wait is over.',
+		);
+		expect(screen.getByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 30 s.',
+		);
+		expect(
+			screen.getByRole('button', { name: 'Process images' }),
+		).toHaveAttribute('aria-disabled', 'true');
+		expect(
+			screen.getByRole('button', { name: 'Enrich with AI' }),
+		).toHaveAttribute('aria-disabled', 'true');
+		expect(bar()).toHaveTextContent('2 selected');
+	});
+
+	it('WHEN a batch gets no answer THEN the outcome says it may have started and that sending again won’t start it twice', async () => {
+		serveJobs(() => HttpResponse.error());
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+
+		await expectOutcome(
+			/^Nothing was sent\. Can't reach Relay\. Check your connection\. Job 1 may have started: sending it again won’t start it twice\. 2 products weren’t sent and stay selected: send them again\.$/,
+		);
+		expect(bar()).toHaveTextContent('2 selected');
+	});
+});
