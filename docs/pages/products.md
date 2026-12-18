@@ -294,10 +294,12 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - **Enrichment in the dialog and the row:** `descriptionView` (product entity) picks the
   description shown, own, generated or none, for the dialog and for the row's "AI description"
   marker; `attributeValues` gives the non-null attributes in a fixed order, gender and age group as
-  their labels. `ui/product-attributes-list.tsx`, `ui/search-listing.tsx` and
-  `ui/generated-description.tsx` render inside `ProductDetailsModal` for a READY enrichment only.
-  A search line's length is its `length`, as Relay counts it, against `PRODUCT_SEO_MAX_LENGTH`
-  (product entity config). Copying is `CopyButton` (`@/shared/ui`). A long failure reason wraps
+  their labels. `ui/product-description.tsx` renders the dialog's description from that view,
+  and `ui/ai-mark.tsx` is the AI mark it shares with the row. `ui/product-attributes-list.tsx` and
+  `ui/seo-listing.tsx` (the search listing, from the API's `seo`) render inside
+  `ProductDetailsModal` for a READY enrichment only. A listing line's length is its `length`, as
+  Relay counts it, against `PRODUCT_SEO_MAX_LENGTH` (product entity config). Copying is
+  `CopyButton` (`@/shared/ui`). A long failure reason wraps
   in the dialog because `StatusBadge`'s text and tooltip may break inside a word (`wrap-anywhere`);
   the row keeps the badge, as for every reason.
 - **Spec:** none; the page writes nothing.

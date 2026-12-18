@@ -1,5 +1,4 @@
 import { type JSX, memo, type MouseEvent } from 'react';
-import { Sparkles } from 'lucide-react';
 
 import {
 	descriptionView,
@@ -13,6 +12,7 @@ import {
 import { rowActivation, TableCell, TableRow, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY } from '../config';
+import { AiMark } from './ai-mark';
 
 type ProductRowProps = {
 	product: Product;
@@ -54,15 +54,7 @@ export const ProductRow = memo(function ProductRow({
 						{product.name}
 					</button>
 					{descriptionView(product).source === 'generated' ? (
-						<Text
-							as="span"
-							size="xs"
-							variant="secondary"
-							className="inline-flex items-center gap-1"
-						>
-							<Sparkles aria-hidden="true" className="size-3" />
-							{PRODUCTS_COPY.aiDescriptionMarker}
-						</Text>
+						<AiMark>{PRODUCTS_COPY.generatedDescriptionMarker}</AiMark>
 					) : null}
 				</div>
 			</TableCell>

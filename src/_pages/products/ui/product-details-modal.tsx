@@ -14,10 +14,10 @@ import {
 import { type Fact, FactList, Modal, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY } from '../config';
-import { GeneratedDescription } from './generated-description';
 import { OpenLargeImageLink } from './open-large-image-link';
 import { ProductAttributesList } from './product-attributes-list';
-import { SearchListing } from './search-listing';
+import { ProductDescription } from './product-description';
+import { SeoListing } from './seo-listing';
 import { StatusExplainer } from './status-explainer';
 
 const COPY = PRODUCTS_COPY.details;
@@ -39,7 +39,6 @@ export function ProductDetailsModal({
 	onClose,
 }: ProductDetailsModalProps): JSX.Element {
 	const { image, enrichment } = product;
-	const description = descriptionView(product);
 	const facts: Fact[] = [
 		{
 			key: 'sku',
@@ -75,20 +74,7 @@ export function ProductDetailsModal({
 		{
 			key: 'description',
 			label: COPY.description,
-			value:
-				description.source === 'generated' ? (
-					<GeneratedDescription text={description.text} />
-				) : (
-					<Text
-						as="span"
-						className="font-normal whitespace-pre-line"
-						variant={description.source === 'none' ? 'secondary' : 'base'}
-					>
-						{description.source === 'own'
-							? description.text
-							: COPY.noDescription}
-					</Text>
-				),
+			value: <ProductDescription view={descriptionView(product)} />,
 		},
 	];
 
@@ -116,7 +102,7 @@ export function ProductDetailsModal({
 				{enrichment.status === 'READY' ? (
 					<>
 						<ProductAttributesList attributes={enrichment.attributes} />
-						<SearchListing seo={enrichment.seo} />
+						<SeoListing seo={enrichment.seo} />
 					</>
 				) : null}
 				<StatusExplainer
