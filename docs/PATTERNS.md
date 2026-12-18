@@ -874,6 +874,15 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
   request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a
   resend keeps the key.
+- **One press, many jobs** (Products' bulk actions, `src/features/process-products`): split the
+  SKUs into batches of the type's limit and give each batch its own key when the press plans it
+  (`randomUuid`, `@/shared/lib`), not one key for the press. Send them one at a time inside
+  `useSingleFlight`, and stop at the first refusal: a parallel burst would overrun Relay's
+  unfinished-job caps, and a refusal must stop what comes after it. Keep the unsent batches with
+  their keys in session storage per job type, and send a kept batch first, with its key, when a
+  later press asks for all of its SKUs again: a batch whose answer was lost then replays. Give a
+  batch a new key only after `IDEMPOTENCY_KEY_REUSED`. Report what started and what didn't, and
+  leave the unsent where the user can send them again; never resend on a timer.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
@@ -1202,7 +1211,12 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the
   nearest control around it; if it leaves later (a refetch removes its row),
-  focus follows to its neighbour. A dialog needs no code of its own for this.
+  focus follows to its neighbour. A dialog needs no code of its own for this,
+  unless what it starts can remove its opener before it has closed: then
+  `returnFocusTo` names where focus goes instead (Products' Enrich dialog, whose
+  send can empty the selection bar, points at the header checkbox).
+  `useFocusRescue(landing, preferredRef)` takes the same kind of first choice for a
+  control or bar that removes itself.
 - **A confirm dialog's message** (what retrying or revoking does) goes in
   `Modal`'s `description`, not its `children`: Radix links it to the dialog
   with `aria-describedby`, so a screen reader reads it with the title when
