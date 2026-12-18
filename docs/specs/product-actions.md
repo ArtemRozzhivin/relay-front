@@ -24,10 +24,13 @@ be refused or lose its answer.
 1. **Select.** Each row has a checkbox named "Select {SKU}"; the header box, "Select all products
    shown", ticks or clears every loaded row and reads mixed when only some are ticked. A selection
    holds SKUs. Ticking a box, or clicking its cell, never opens the product.
-2. **The bar.** While one product or more is ticked, a bar takes the toolbar's place in the same
-   grid cell, so the rows don't move: "{N} selected", **Enrich with AI**, **Process images**,
-   **Clear selection**. Screen readers hear "{N} product(s) selected" on each change. The search
-   and filters under the bar are `inert` and hidden until the selection is cleared.
+2. **The bar.** While one product or more is ticked, a bar at the foot of the products panel
+   holds to the bottom of the screen (`sticky`), so it stays in view however far down the list the
+   products were ticked: "{N} selected", **Clear selection**, **Enrich with AI**, **Process
+   images**. It is in the flow after **Load more**: the rows never move, and scrolled to the end
+   the bar sits under **Load more**, never over it. It is a region named "Selected products".
+   Screen readers hear "{N} product(s) selected" on each change. The search and filters stay
+   usable; changing them empties the selection.
 3. **Plan.** A press plans the send from the ticked products in list order:
    - Left out, and said so: for enrichment, products already enriched (Relay would skip them); for
      images, products with no image link and products whose image is already made.
@@ -55,9 +58,10 @@ be refused or lose its answer.
      **Process images** has no dialog: it spends no allowance, and a made image is never lost.
 5. **Send.** Batches go one at a time (`POST /jobs`, `{ type, payload: { skus } }`), each with its
    own `Idempotency-Key`; the next goes only after the previous answered `202`. The actions are
-   `aria-disabled` and busy meanwhile; "Sent {i} of {J} jobs…" shows under the toolbar, and
+   `aria-disabled` and busy meanwhile; "Sent {i} of {J} jobs…" shows in the bar, and
    screen readers hear "Sending {J} jobs for enrichment…" (or "image processing") once.
-6. **Outcome.** Under the toolbar, a notice with **Dismiss**, read out once:
+6. **Outcome.** In the bar, a notice with **Dismiss**, read out once. The bar stays for it after
+   the selection empties, and goes with **Dismiss**:
    - "{Enrichment | Image processing} started for {N} products in {J} jobs." and **See them in
      Jobs** (`/jobs?type=ai.enrich` or `?type=image.process`).
    - Then, as they apply: "{K} products stay selected: this month’s AI allowance doesn’t cover
@@ -66,7 +70,7 @@ be refused or lose its answer.
      “Not enriched yet” once their photo is made: enrich them again to use it."
 7. **Selection after.** Sent and skipped products are unticked. Products held back (allowance,
    cap) or not sent (a refusal) stay ticked, so pressing again sends them. A full success empties
-   the selection, the bar goes, the toolbar comes back, and focus lands on the header box.
+   the selection: the bar keeps only the outcome, and focus lands on the header box.
 8. **Rows.** Nothing changes a row at once. When each job succeeds, the realtime rule R9 refetches
    the list ([realtime.md](realtime.md)), so the statuses move on their own.
 

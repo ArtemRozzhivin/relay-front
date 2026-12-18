@@ -6,6 +6,8 @@ import { Upload } from 'lucide-react';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 import {
+	hasProcessOutcome,
+	ProcessAnnouncer,
 	ProcessOutcome,
 	ProductActions,
 	useProcessProducts,
@@ -196,73 +198,61 @@ export function ProductsPage(): JSX.Element {
 				</Button>
 			}
 		>
-			<Panel>
+			{/* Clip, not hidden: hidden makes the panel a scroll container, and the bar would stick to it. */}
+			<Panel className="overflow-clip">
 				{isCatalogueEmpty ? null : (
-					// One grid cell holds both, so the bar takes the toolbar's place without moving the rows.
-					// Not a wrapping flex column: it would size the toolbar at a narrower max-content width,
-					// where the filters drop to a second line, and keep that height once stretched.
-					<PanelToolbar className="grid items-stretch">
-						<div
-							inert={hasSelection}
-							className={cn(
-								'col-start-1 row-start-1',
-								hasSelection && 'invisible',
-							)}
-						>
-							<ProductsToolbar
-								total={total}
-								isFiltered={isFiltered}
-								search={
-									<ProductsSearch
-										input={search.input}
-										inputRef={searchInput}
-										onChange={search.change}
-										onSubmit={search.submit}
-										className="w-full max-w-sm"
-									/>
-								}
-								filters={
-									<ProductsFilterBar
-										enrichment={filters.enrichment}
-										category={filters.category}
-										price={price}
-										canClear={canClearFilters}
-										onEnrichmentChange={filters.setEnrichment}
-										onCategoryChange={filters.setCategory}
-										onClear={clearFilters}
-									/>
-								}
-							/>
-						</div>
-						{hasSelection ? (
-							<SelectionBar
-								count={selection.selected.length}
-								actions={
-									<ProductActions
-										selected={selection.selected}
-										process={process}
-										returnFocusTo={selectAll}
-									/>
-								}
-								returnFocusTo={selectAll}
-								onClear={selection.clear}
-								className="col-start-1 row-start-1 self-start md:self-center"
-							/>
-						) : null}
-						<ProcessOutcome
-							process={process}
-							className="col-start-1 row-start-2"
-						/>
-						<StatusAnnouncer
-							message={
-								hasSelection
-									? selectedAnnouncement(selection.selected.length)
-									: ''
+					// A wrapping column sizes the toolbar at its narrower max-content width, where the filters
+					// drop to a second line, and keeps that height once stretched to the panel.
+					<PanelToolbar className="flex-col flex-nowrap items-stretch">
+						<ProductsToolbar
+							total={total}
+							isFiltered={isFiltered}
+							search={
+								<ProductsSearch
+									input={search.input}
+									inputRef={searchInput}
+									onChange={search.change}
+									onSubmit={search.submit}
+									className="w-full max-w-sm"
+								/>
+							}
+							filters={
+								<ProductsFilterBar
+									enrichment={filters.enrichment}
+									category={filters.category}
+									price={price}
+									canClear={canClearFilters}
+									onEnrichmentChange={filters.setEnrichment}
+									onCategoryChange={filters.setCategory}
+									onClear={clearFilters}
+								/>
 							}
 						/>
 					</PanelToolbar>
 				)}
 				{renderList()}
+				{hasSelection || hasProcessOutcome(process) ? (
+					<SelectionBar
+						count={selection.selected.length}
+						actions={
+							<ProductActions
+								selected={selection.selected}
+								process={process}
+								returnFocusTo={selectAll}
+							/>
+						}
+						returnFocusTo={selectAll}
+						onClear={selection.clear}
+					>
+						<ProcessOutcome process={process} />
+					</SelectionBar>
+				) : null}
+				<StatusAnnouncer
+					message={
+						hasSelection ? selectedAnnouncement(selection.selected.length) : ''
+					}
+				/>
+				<ProcessAnnouncer process={process} />
 			</Panel>
 			{/* Live data shows and hides it: above the list, it would move the rows under the pointer. */}
 			<StatusExplainer

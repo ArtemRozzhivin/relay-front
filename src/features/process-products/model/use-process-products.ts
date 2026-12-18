@@ -51,6 +51,13 @@ export interface UseProcessProductsReturn {
 	dismiss: () => void;
 }
 
+export const hasProcessOutcome = ({
+	progress,
+	outcome,
+	waitSeconds,
+}: UseProcessProductsReturn): boolean =>
+	progress !== null || outcome !== null || waitSeconds > 0;
+
 export function useProcessProducts({
 	onSettled,
 }: UseProcessProductsOptions): UseProcessProductsReturn {

@@ -63,7 +63,7 @@ describe('ProductsPage selection', () => {
 		expect(bar()).toBeNull();
 	});
 
-	it('WHEN a row’s box is ticked THEN the bar takes the toolbar’s place with the count, it is read out, and the product’s dialog stays shut', async () => {
+	it('WHEN a row’s box is ticked THEN a bar with the count follows the list, it is read out, the search stays usable, and the product’s dialog stays shut', async () => {
 		const announcements = watchLiveRegions();
 		const { user } = await renderPage(() => ({ items: [BAG, MUG] }));
 
@@ -72,7 +72,14 @@ describe('ProductsPage selection', () => {
 		expect(box('MUG-01')).toBeChecked();
 		const shown = bar();
 		expect(shown).toHaveTextContent('1 selected');
-		expect(screen.getByRole('searchbox').closest('[inert]')).not.toBeNull();
+		expect(
+			screen
+				.getByRole('table', { name: 'Products' })
+				.compareDocumentPosition(shown as HTMLElement) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(screen.getByRole('searchbox').closest('[inert]')).toBeNull();
+		expect(screen.getByRole('searchbox')).toBeVisible();
 		announcements.expectReadOut(
 			screen.getByText('1 product selected'),
 			'1 product selected',
@@ -132,7 +139,49 @@ describe('ProductsPage selection', () => {
 		expect(bar()).toHaveTextContent('2 selected');
 	});
 
-	it('WHEN Clear selection is pressed THEN the boxes empty, the toolbar comes back, and focus lands on the header box', async () => {
+	it('WHEN a search is typed while products are selected THEN the selection empties', async () => {
+		const { user } = await renderPage((url) =>
+			url.searchParams.has('q')
+				? { items: [MUG], total: 1 }
+				: { items: [BAG, MUG] },
+		);
+		await user.click(box('MUG-01'));
+		expect(bar()).toHaveTextContent('1 selected');
+
+		await user.type(screen.getByRole('searchbox'), 'mug');
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Navy backpack' }),
+			).toBeNull(),
+		);
+		expect(box('MUG-01')).not.toBeChecked();
+		expect(bar()).toBeNull();
+	});
+
+	it('WHEN a filter changes while products are selected THEN the selection empties', async () => {
+		const { user } = await renderPage((url) =>
+			url.searchParams.has('enrichment')
+				? { items: [MUG], total: 1 }
+				: { items: [BAG, MUG] },
+		);
+		await user.click(box('MUG-01'));
+
+		await user.click(screen.getByRole('combobox', { name: 'AI enrichment' }));
+		await user.click(
+			await screen.findByRole('option', { name: /not enriched/i }),
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Navy backpack' }),
+			).toBeNull(),
+		);
+		expect(box('MUG-01')).not.toBeChecked();
+		expect(bar()).toBeNull();
+	});
+
+	it('WHEN Clear selection is pressed THEN the boxes empty, the bar goes, and focus lands on the header box', async () => {
 		const { user } = await renderPage(() => ({ items: [BAG, MUG] }));
 		await user.click(selectAllBox());
 

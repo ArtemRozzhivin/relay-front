@@ -133,14 +133,14 @@ this page after signing in.
 - **Steps:** tick the products one by one, or tick the header box for every product loaded. The
   header box reads mixed when only some are ticked; ticking it then selects them all, and
   unticking it clears them. A click on a box, or anywhere in its cell, never opens the product.
-- **Result:** a bar replaces the search and filters, in the same place so the rows don't move:
-  "{N} selected", **Enrich with AI**, **Process images** and **Clear selection**. Screen readers
-  hear "{N} products selected" at each change.
-- **Next:** send them (below), or press **Clear selection**: the search and filters come back,
-  and focus moves to the header box.
-- **Blocked when:** the search and filters can't be used while products are selected. **Load
-  more** keeps the selection; a search or filter changed from the address (Back, a link) clears
-  it.
+- **Result:** a bar holds to the bottom of the screen at the foot of the list, so it stays in view
+  however far down the products were ticked: "{N} selected", **Clear selection**, **Enrich with
+  AI** and **Process images**. The rows don't move; scrolled to the end, the bar sits under **Load
+  more**. Screen readers hear "{N} products selected" at each change.
+- **Next:** send them (below), or press **Clear selection**: the bar goes, and focus moves to the
+  header box.
+- **Blocked when:** a new search or filter clears the selection: it would be another list.
+  **Load more** keeps it.
 
 ### Enrich selected products with AI
 
@@ -150,10 +150,10 @@ this page after signing in.
 - **Steps:** press **Enrich with AI**. A dialog asks "Enrich {N} products with AI?" and says
   "They go to the AI in {J} jobs and use {N} of the {L} AI products left on your {Plan} plan this
   month." Press **Enrich {N} products**, or **Cancel**.
-- **Result:** the products go to Relay in jobs of up to 20, one job after another. Under the bar,
+- **Result:** the products go to Relay in jobs of up to 20, one job after another. In the bar,
   "Sent {i} of {J} jobs…", then "Enrichment started for {N} products in {J} jobs." with **See them
   in Jobs**, which opens Jobs filtered to AI enrichment. The sent products are unticked; when all
-  went, the bar gives way to the search and filters again. Each row changes once its job is done.
+  went, the bar keeps only that message until **Dismiss**. Each row changes once its job is done.
 - **Next:** follow the jobs, or wait for the rows to change.
 - **Blocked when:** products already enriched are left out ("{n} already enriched are skipped.").
   When fewer AI products are left this month than selected, only those are sent: "Only {L} AI
@@ -206,9 +206,9 @@ price**, **Max price**, and **Clear filters** once one is set); under them, how 
 catalogue holds ("1,240 products") or, with a search or a filter on, how many match ("12 match").
 Then the list of products: each row shows a box to select it, the thumbnail, the SKU, the name, the
 price, the category with its tags, and the image's status; the header's box selects every product
-loaded. While products are selected, the bar (above) takes the search and filters' place, and the
-selected rows are highlighted. After a send, its message shows under the bar or the search, until
-**Dismiss** or the next send. **Load more** sits at the foot of the panel while more
+loaded. While products are selected, the bar (above) holds to the bottom of the screen, and the
+selected rows are highlighted. After a send, its message shows in that bar, until **Dismiss** or
+the next send. **Load more** sits at the foot of the panel while more
 products remain. Under all of them, when a
 loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
 again (below): it comes and goes as the products change, so it sits where it can't move the rows.
@@ -320,10 +320,10 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 | Image expired              | an image link runs out while the page is open                        | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                                                                                   |
 | Link expiring              | the dialog is open as its links near the hour                        | **Open the large image** hides, and the list reloads; the link comes back with the reloaded list                                                                                                                                                                                                                                    |
 | Copied                     | a copy button in the dialog is pressed                               | screen readers hear "Copied"; when the browser refuses the clipboard, the text is selected and screen readers hear "Couldn't copy. The text is selected: copy it by hand."                                                                                                                                                          |
-| Selected                   | one product or more is ticked                                        | "{N} selected", **Enrich with AI**, **Process images**, **Clear selection** in the search's place; screen readers hear "{N} products selected"                                                                                                                                                                                      |
+| Selected                   | one product or more is ticked                                        | "{N} selected", **Enrich with AI**, **Process images**, **Clear selection** in a bar at the bottom of the screen; screen readers hear "{N} products selected"                                                                                                                                                                       |
 | Confirming                 | **Enrich with AI** is pressed                                        | the dialog (Enrich selected products with AI); while billing loads, "Checking how many AI products are left this month…" and the button can't be pressed; when it can't be read, "How many AI products are left this month couldn’t be checked. Products past the allowance come back as “Couldn't enrich”." and sending is allowed |
 | Nothing to send            | every product picked is already enriched, or no AI products are left | "Nothing to enrich" — "{n} already enriched are skipped.", or "No AI products left this month" — "Your {Plan} plan’s {limit} AI products for this month are used, so nothing is sent: products past the allowance come back as “Couldn't enrich”. It resets on {date}."; only **OK**                                                |
-| Sending                    | jobs are going out                                                   | "Sent {i} of {J} jobs…" under the bar; both actions marked busy and can't be pressed; screen readers hear "Sending {J} jobs for enrichment…" (or "image processing…")                                                                                                                                                               |
+| Sending                    | jobs are going out                                                   | "Sent {i} of {J} jobs…" in the bar; both actions marked busy and can't be pressed; screen readers hear "Sending {J} jobs for enrichment…" (or "image processing…")                                                                                                                                                                  |
 | Sent                       | every job started                                                    | "{Enrichment / Image processing} started for {N} products in {J} jobs." with **See them in Jobs**, then what was left out or held back; read out once                                                                                                                                                                               |
 | Refused: too many jobs     | Relay already runs the most jobs of that type it takes               | "… Relay is already working on 10 enrichment jobs (50 image jobs), the most it takes at once. {K} products weren’t sent and stay selected: send them when some of those jobs finish."                                                                                                                                               |
 | Refused: too many requests | Relay asks to wait                                                   | "… Relay is taking too many requests right now. {K} products weren’t sent and stay selected: send them once the wait is over." and "Too many requests — try again in {N} s.", counting down; both actions can't be pressed until it ends                                                                                            |
@@ -365,7 +365,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - Products enriched before Relay's richer enrichment (17 December 2026) read "Not enriched yet"
   until their next import: Relay asks the AI again for their attributes and search listing.
 - A selection covers the products loaded: the header box ticks those, not the whole catalogue;
-  **Load more** to pick further. The search and filters can't be used while products are selected.
+  **Load more** to pick further.
 - One press enriches at most 200 products (10 jobs of 20) and processes at most 2,500 images (50
   jobs of 50): Relay holds no more unfinished jobs of a type. Jobs already running, from another
   press or a pipeline, count too, and the page learns of them only when Relay refuses a job.
@@ -501,9 +501,12 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   would widen the dialog at 320 px.
 - **Selection and sending (PROD-17..19):** `model/use-product-selection.ts` holds the ticked SKUs
   with a `listKey` (the search and filters as JSON): a new key empties it; `selected` is the loaded
-  products whose SKU is ticked, in list order. `ui/selection-bar.tsx` sits with the toolbar in one
-  grid cell of `PanelToolbar` (the toolbar `invisible` and `inert` while products are selected), so
-  swapping them moves nothing; a `StatusAnnouncer` reads the count. The bar's actions, the Enrich
+  products whose SKU is ticked, in list order. `ui/selection-bar.tsx` is the panel's last child,
+  `sticky bottom-0`, shown while products are selected or a send has something to say: in the flow,
+  so it adds its height after **Load more** rather than covering it, and the rows above never move.
+  The panel is `overflow-clip` here, not the shared `overflow-hidden`: a scroll container would
+  hold the sticky bar to the panel instead of the page. A `StatusAnnouncer` and the feature's
+  `ProcessAnnouncer` stay mounted outside the bar, so the count and the run are read out. The bar's actions, the Enrich
   dialog and the outcome come from `src/features/process-products` (`ProductActions`,
   `ProcessOutcome`, `useProcessProducts`): batches, keys and refusals are in its spec. Focus: the
   bar and the dialog fall back to the header box (`useFocusRescue`'s preferred ref, `Modal`'s

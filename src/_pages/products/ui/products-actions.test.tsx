@@ -105,7 +105,7 @@ beforeEach(() => {
 });
 
 describe('ProductsPage, Enrich with AI', () => {
-	it('WHEN two rows are picked and the dialog confirmed THEN their SKUs go in one ai.enrich job, the outcome is read out with a link to those jobs, and the selection clears', async () => {
+	it('WHEN two rows are picked and the dialog confirmed THEN their SKUs go in one ai.enrich job, the outcome is read out in the bar with a link to those jobs, and the selection clears', async () => {
 		const announcements = watchLiveRegions();
 		const sent = serveJobs();
 		const { user } = await renderPage(skus(3).map(todo));
@@ -128,7 +128,13 @@ describe('ProductsPage, Enrich with AI', () => {
 			within(dialog).getByRole('button', { name: 'Enrich 2 products' }),
 		);
 
-		await waitFor(() => expect(bar()).toBeNull());
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Clear selection' }),
+			).toBeNull(),
+		);
+		expect(box('SKU-1')).not.toBeChecked();
+		expect(box('SKU-3')).not.toBeChecked();
 		expect(sent).toStrictEqual([
 			{ type: 'ai.enrich', skus: ['SKU-1', 'SKU-3'] },
 		]);
@@ -138,9 +144,15 @@ describe('ProductsPage, Enrich with AI', () => {
 		expect(status).toBeDefined();
 		announcements.expectReadOut(status as HTMLElement, message);
 		expect(
-			screen.getByRole('link', { name: 'See them in Jobs' }),
+			within(bar() as HTMLElement).getByRole('link', {
+				name: 'See them in Jobs',
+			}),
 		).toHaveAttribute('href', `${ROUTING_PATH.JOBS}?type=ai.enrich`);
 		await waitFor(() => expect(selectAllBox()).toHaveFocus());
+
+		await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+
+		expect(bar()).toBeNull();
 	});
 
 	it('WHEN fewer AI products are left than picked THEN the dialog says plainly what goes and what stays, only those that fit are sent, and the rest stay selected', async () => {
@@ -246,7 +258,8 @@ describe('ProductsPage, Process images', () => {
 		expect(sent).toStrictEqual([
 			{ type: 'image.process', skus: ['SKU-1', 'SKU-2'] },
 		]);
-		expect(bar()).toBeNull();
+		expect(bar()).not.toHaveTextContent('selected');
+		await waitFor(() => expect(selectAllBox()).toHaveFocus());
 	});
 
 	it('WHEN Relay refuses the second batch for its cap THEN the outcome says what started and what didn’t, and the unsent stay selected', async () => {
