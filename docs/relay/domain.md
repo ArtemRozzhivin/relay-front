@@ -124,7 +124,8 @@ failed one. Some you will meet:
 | `The file was replaced after this import began; retry with ?from=start …`          | **Start over** fixes this one (`TERMINAL_FAILURE`)                              |
 | `3 of 50 images could not be downloaded this time (Timed out)`                     | An image batch will try those again (`ATTEMPT_FAILED`)                          |
 | `A service the job calls is busy; retry after 60000 ms`                            | The AI provider kept answering "busy" (`ATTEMPTS_EXHAUSTED`)                    |
-| `Internal error; the worker's log has it under correlationId {id}`                 | Anything else: a database, storage or AI-provider error. Show it with the id    |
+| `The AI model is unavailable: …`, `The AI model gave no reply within … ms`         | The AI provider couldn't answer (`ATTEMPTS_EXHAUSTED`). Show it as it is        |
+| `Internal error; the worker's log has it under correlationId {id}`                 | Anything else: a database or storage error. Show it with the id                 |
 | `job stalled more than allowable limit`, `The queue no longer delivers this job …` | `DELIVERY_ABANDONED`                                                            |
 
 ### Cancelling

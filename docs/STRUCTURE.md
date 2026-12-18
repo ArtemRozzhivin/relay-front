@@ -189,9 +189,11 @@ src/shared/
             #   validation/{email,password,uuid}, jwt (decodeJwtPayload, authUserFromToken,
             #   readNumericClaim),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
-            #   money (formatMoney), format-number (formatCount, formatShownCount), date (format-date,
+            #   money (formatMoney), text/format-number (formatCount, formatShownCount), date (format-date,
             #   format-date-time, format-relative-time, format-duration); all
-            #   format in DISPLAY_LOCALE (display-locale), with cached Intl formatters
+            #   format in DISPLAY_LOCALE (display-locale), with cached Intl formatters;
+            #   text/without-hidden-characters (withoutHiddenCharacters: drops Tag, bidi and
+            #   zero-width characters, so what is shown or copied is what the reader sees)
             # hooks/: client-only, imported from @/shared/lib/hooks —
             #   use-focus-first-invalid (a form's first invalid field, once its
             #   error renders), use-focus-rescue, use-return-focus (focus that
@@ -203,7 +205,7 @@ src/shared/
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status,
             #   security-headers
-  types/    # api-response (the envelope, Page<T>), Result<T>, RelayError,
+  types/    # api-response (the envelope, Page<T>, PageWithTotal<T>), Result<T>, RelayError,
             #   AuthUser, SignedIn; the unions RelayErrorKind and AuthRole
             #   are derived from the lists RELAY_ERROR_KINDS and AUTH_ROLES
   assets/   # icons/, images/ (imported by path; see assets/README.md)

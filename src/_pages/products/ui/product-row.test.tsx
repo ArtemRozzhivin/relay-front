@@ -25,6 +25,7 @@ const pricesRendered = (): number[] =>
 
 // A next cursor keeps Load more on screen, whose busy state shows a refetch settling.
 const NEXT_CURSOR = 'cursor-2';
+const CATALOGUE_SIZE = 4;
 
 const PRODUCTS: Product[] = [
 	product({ sku: 'MUG-01', name: 'Stoneware cup', priceCents: 1200 }),
@@ -35,7 +36,7 @@ const PRODUCTS: Product[] = [
 async function renderLoadedPage() {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
-			ok(pageWithTotal(PRODUCTS, NEXT_CURSOR)),
+			ok(pageWithTotal(PRODUCTS, NEXT_CURSOR, CATALOGUE_SIZE)),
 		),
 	);
 	const user = userEvent.setup();
@@ -79,7 +80,7 @@ describe('ProductRow', () => {
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () => {
 				asked();
-				return ok(pageWithTotal(PRODUCTS, NEXT_CURSOR));
+				return ok(pageWithTotal(PRODUCTS, NEXT_CURSOR, CATALOGUE_SIZE));
 			}),
 		);
 

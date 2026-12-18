@@ -37,6 +37,7 @@ function answerCatalogue(
 	{ holdLaterPages }: { holdLaterPages?: Promise<unknown> } = {},
 ) {
 	const cursors = pages.map((items) => cursorAfter(items[items.length - 1]));
+	const total = pages.flat().length;
 	const searches: string[] = [];
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async ({ request }) => {
@@ -46,7 +47,9 @@ function answerCatalogue(
 			if (cursor !== null) await holdLaterPages;
 			const index = cursor === null ? 0 : cursors.indexOf(cursor) + 1;
 			const isLast = index === pages.length - 1;
-			return ok(pageWithTotal(pages[index], isLast ? null : cursors[index]));
+			return ok(
+				pageWithTotal(pages[index], isLast ? null : cursors[index], total),
+			);
 		}),
 	);
 	return searches;
