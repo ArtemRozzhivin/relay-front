@@ -40,6 +40,7 @@ import {
 	fail,
 	ok,
 	page,
+	pageWithTotal,
 	server,
 	sessionUrl,
 	takeUnhandledRequests,
@@ -172,6 +173,19 @@ describe('MSW envelope helpers through the real base query (jsdom)', () => {
 		});
 	});
 
+	it('WHEN pageWithTotal gets a next cursor and no total THEN it does not type-check, and a lone page counts its own items', () => {
+		const neverRuns = () =>
+			// @ts-expect-error -- a page among several carries the whole count, which only the test knows.
+			pageWithTotal([product()], 'cursor-2');
+
+		expect(neverRuns).toBeTypeOf('function');
+		expect(pageWithTotal([product()], 'cursor-2', 40).total).toBe(40);
+		expect(pageWithTotal([product(), product()])).toMatchObject({
+			nextCursor: null,
+			total: 2,
+		});
+	});
+
 	it('WHEN fail() is given requestId null THEN neither the body nor the headers carry one', async () => {
 		const response = fail(500, 'INTERNAL_ERROR', 'Internal server error', {
 			requestId: null,
@@ -198,7 +212,7 @@ describe('MSW envelope helpers through the real base query (jsdom)', () => {
 		expect(answers).toStrictEqual([
 			{ success: true, data: page([]), requestId: TEST_REQUEST_ID },
 			{ success: true, data: page([]), requestId: TEST_REQUEST_ID },
-			{ success: true, data: page([]), requestId: TEST_REQUEST_ID },
+			{ success: true, data: pageWithTotal([]), requestId: TEST_REQUEST_ID },
 			{ success: true, data: [], requestId: TEST_REQUEST_ID },
 		]);
 	});

@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { product, productEnrichment } from '@/__tests__/fixtures';
+import {
+	product,
+	productEnrichment,
+	readyEnrichment,
+} from '@/__tests__/fixtures';
 
 import { filterProducts } from './filter-products';
 
 const mug = product({
 	sku: 'MUG-01',
 	name: 'Stoneware mug',
-	enrichment: { status: 'READY', category: 'kitchen', tags: ['ceramic'] },
+	enrichment: {
+		...readyEnrichment('kitchen'),
+		tags: ['ceramic'],
+	},
 });
 const shoe = product({
 	sku: 'SHOE-07',

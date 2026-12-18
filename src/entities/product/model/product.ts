@@ -16,10 +16,38 @@ export type ProductImage =
 
 export type PendingProductEnrichment = { status: 'PENDING' };
 
+export const PRODUCT_GENDERS = ['male', 'female', 'unisex'] as const;
+
+export type Gender = (typeof PRODUCT_GENDERS)[number];
+
+export const PRODUCT_AGE_GROUPS = [
+	'adult',
+	'kids',
+	'toddler',
+	'infant',
+	'newborn',
+] as const;
+
+export type AgeGroup = (typeof PRODUCT_AGE_GROUPS)[number];
+
+export type ProductAttributes = {
+	brand: string | null;
+	color: string | null;
+	material: string | null;
+	size: string | null;
+	gender: Gender | null;
+	ageGroup: AgeGroup | null;
+};
+
+export type ProductSeo = { title: string; description: string };
+
 export type ReadyProductEnrichment = {
 	status: 'READY';
 	category: Category;
 	tags: string[];
+	attributes: ProductAttributes;
+	seo: ProductSeo;
+	generatedDescription: string | null;
 };
 
 export type FailedProductEnrichment = {

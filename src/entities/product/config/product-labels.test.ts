@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { BADGE_TONES } from '@/shared/ui';
 
 import { PRODUCT_CATEGORIES } from '../model/category';
+import { PRODUCT_AGE_GROUPS, PRODUCT_GENDERS } from '../model/product';
 import {
+	AGE_GROUP_LABELS,
 	CATEGORY_LABELS,
 	ENRICHMENT_STATE_TONES,
 	ENRICHMENT_STATES,
+	GENDER_LABELS,
 	PRODUCT_IMAGE_STATE_LABELS,
 	PRODUCT_IMAGE_STATE_TONES,
 	PRODUCT_IMAGE_STATES,
@@ -34,6 +37,22 @@ describe('product labels — PROD-06, X-FMT-02', () => {
 			'Other',
 		]);
 		expect(Object.keys(CATEGORY_LABELS)).toHaveLength(12);
+	});
+
+	it('WHEN each gender is labelled THEN by sex, a wording that holds at any age', () => {
+		expect(
+			PRODUCT_GENDERS.map((gender) => GENDER_LABELS[gender]),
+		).toStrictEqual(['Male', 'Female', 'Unisex']);
+		expect(Object.keys(GENDER_LABELS)).toHaveLength(PRODUCT_GENDERS.length);
+	});
+
+	it('WHEN each age group is labelled THEN it has its own name', () => {
+		expect(
+			PRODUCT_AGE_GROUPS.map((ageGroup) => AGE_GROUP_LABELS[ageGroup]),
+		).toStrictEqual(['Adults', 'Kids', 'Toddlers', 'Infants', 'Newborns']);
+		expect(Object.keys(AGE_GROUP_LABELS)).toHaveLength(
+			PRODUCT_AGE_GROUPS.length,
+		);
 	});
 
 	it('WHEN any image state is shown THEN it has a label and one of the badge tones', () => {

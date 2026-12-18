@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiUrl, ok, page, server } from '@/shared/api/msw';
+import { apiUrl, ok, pageWithTotal, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import { product } from '@/__tests__/fixtures';
@@ -22,8 +22,8 @@ function answerTwoPages() {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, ({ request }) =>
 			new URL(request.url).searchParams.has('cursor')
-				? ok(page([SECOND], null))
-				: ok(page([FIRST], cursor)),
+				? ok(pageWithTotal([SECOND], null, 2))
+				: ok(pageWithTotal([FIRST], cursor, 2)),
 		),
 	);
 }

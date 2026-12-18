@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PriceLabel, type Product } from '@/entities/product';
 
 import { api } from '@/shared/api';
-import { apiUrl, ok, page, server } from '@/shared/api/msw';
+import { apiUrl, ok, pageWithTotal, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import { product } from '@/__tests__/fixtures';
@@ -24,6 +24,7 @@ const pricesRendered = (): number[] =>
 
 // A next cursor keeps Load more on screen, whose busy state shows a refetch settling.
 const NEXT_CURSOR = 'cursor-2';
+const CATALOGUE_SIZE = 4;
 
 const PRODUCTS: Product[] = [
 	product({ sku: 'MUG-01', name: 'Stoneware cup', priceCents: 1200 }),
@@ -34,7 +35,7 @@ const PRODUCTS: Product[] = [
 async function renderLoadedPage() {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
-			ok(page(PRODUCTS, NEXT_CURSOR)),
+			ok(pageWithTotal(PRODUCTS, NEXT_CURSOR, CATALOGUE_SIZE)),
 		),
 	);
 	const user = userEvent.setup();
@@ -78,7 +79,7 @@ describe('ProductRow', () => {
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () => {
 				asked();
-				return ok(page(PRODUCTS, NEXT_CURSOR));
+				return ok(pageWithTotal(PRODUCTS, NEXT_CURSOR, CATALOGUE_SIZE));
 			}),
 		);
 

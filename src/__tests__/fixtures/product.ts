@@ -3,6 +3,7 @@ import type {
 	Product,
 	ProductEnrichment,
 	ProductImage,
+	ReadyProductEnrichment,
 } from '@/entities/product';
 
 import { fakeUuid, FIXTURE_TIMES, FIXTURE_USER_ID } from './ids';
@@ -30,13 +31,37 @@ export function productImage(
 	}
 }
 
+export function readyEnrichment(
+	category: Category = 'footwear',
+): ReadyProductEnrichment {
+	return {
+		status: 'READY',
+		category,
+		tags: ['running', 'lightweight'],
+		attributes: {
+			brand: null,
+			color: 'black',
+			material: 'mesh',
+			size: null,
+			gender: 'unisex',
+			ageGroup: 'adult',
+		},
+		seo: {
+			title: 'Trail Runner 2 | Lightweight Trail Running Shoe',
+			description:
+				'A light black mesh trail shoe for rough paths, with a grippy sole and a snug, breathable fit.',
+		},
+		generatedDescription: null,
+	};
+}
+
 export function productEnrichment(
 	status: ProductEnrichment['status'] = 'READY',
 	category: Category = 'footwear',
 ): ProductEnrichment {
 	switch (status) {
 		case 'READY':
-			return { status, category, tags: ['running', 'lightweight'] };
+			return readyEnrichment(category);
 		case 'FAILED':
 			return { status, error: 'The model gave no usable answer' };
 		default:

@@ -837,8 +837,7 @@ type Billing = {
 ## 11. Changed since this guide was written
 
 Added at the end, so the line numbers cited elsewhere stay put. Each entry overrides what the
-sections above say on the same point. On `dev` once the API's branch `feature/dashboard-gaps`
-merges; the user says when.
+sections above say on the same point. Every entry below is on the API's `dev` and `main`.
 
 - **2026-12-15 · `GET /auth/me`, and the user in the refresh answer.** `POST /auth/refresh` now
   answers as login does, `Session` (`{ accessToken, refreshToken, user }`), not `Tokens`: §2's "Only
@@ -846,3 +845,67 @@ merges; the user says when.
   learns who is signed in from the refresh it already makes. `GET /auth/me` answers `User`, read
   from the database at that moment, so a role changed since login shows before the token carries
   it. Session only: an API key gets `403 API_KEY_NOT_ALLOWED`; no token, `401`.
+- **2026-12-17 · More in a READY enrichment: attributes, an SEO pair, a description when
+  missing.** `enrichment`, when `READY`, gains three fields beside `category` and `tags`
+  ([enrichment.md](enrichment.md) is the task that builds on it):
+
+  ```ts
+  type AddedToReadyEnrichment = {
+  	attributes: {
+  		brand: string | null; // ≤ 50 chars
+  		color: string | null; // ≤ 40, as a shopper says it: 'black', 'navy/white'
+  		material: string | null; // ≤ 60
+  		size: string | null; // ≤ 30, as the text writes it: '42', 'M', '500 ml'
+  		gender: 'male' | 'female' | 'unisex' | null;
+  		ageGroup: 'adult' | 'kids' | 'toddler' | 'infant' | 'newborn' | null;
+  	};
+  	seo: { title: string; description: string }; // ≤ 60 and ≤ 160 chars, always both
+  	generatedDescription: string | null; // ≤ 1 000 chars
+  };
+  ```
+
+  Each attribute is read from the product's text and its photo, and is `null` where neither shows one: never guessed, so `null` is common and normal.
+  `generatedDescription` is written only for a product whose own `description` is `null`, and
+  never replaces it: show it as a suggestion where the description is empty. It is also `null`
+  when the name says too little (`Mug`). Once the seller gives the product a description, its
+  enrichment reads `PENDING` until it is enriched again, which leaves `generatedDescription`
+  `null`. Every product enriched before this change reads `PENDING` until its next import or
+  `ai.enrich`: the instructions changed, so each is asked again.
+
+- **2026-12-17 · Enrichment sees the product's photo, and a pipeline makes photos first.** No
+  field or status changed. The model now reads a product's photo (the `medium` size) beside its
+  text, so a READY enrichment can name a color only the photo shows. A product enriched before its
+  photo was made, or whose `imageUrl` changed since, reads `enrichment: { "status": "PENDING" }`
+  until it is enriched again. In a pipeline, a product with an image is enriched after its image
+  batch finishes, so `jobs["ai.enrich"]` in `GET /pipelines/:id` keeps growing while image batches
+  run: show it as a running count, not a total known at the start.
+- **2026-12-15 · Search and a total: `GET /products?q=`.** `q` (1–100 characters, trimmed) finds
+  products whose sku or name contains it, in any case; `%` and `_` are plain characters. The page
+  gains `total`: how many products match, the same number on every page, the whole catalog without
+  `q`. Still sorted by sku; send the same `q` with every `cursor`. §6's "no search … no total" no
+  longer holds, nor screens.md's advice to filter the loaded rows. Still no filter by category,
+  status or attribute, and no sort choice.
+- **2026-12-15 · `GET /pipelines`, the account's pipelines.** Query: `status?` (`PipelineStatus`),
+  `limit?`, `cursor?`. Newest first. Answers `Page<Pipeline>`, each item as `GET /pipelines/:id`
+  answers it. §4's "there is no `GET /pipelines` list" and screens.md's import-history workaround
+  no longer hold.
+- **2026-12-15 · `GET /jobs?pipelineId=`, one pipeline's jobs.** The import, its batches and the
+  summary job, with the other filters: `&status=DEAD_LETTERED` gives a pipeline's failed batches,
+  `&type=ai.enrich` its AI cost to add up. Another account's or an unknown pipeline answers an empty
+  list, not a 404. `GET /jobs/dead-letters` has no `pipelineId`.
+- **2026-12-15 · `job.updated` names the job.** The event always has `type` and `pipelineId`
+  (`null` outside a pipeline). integration.md's "no `type`, no `pipelineId`" no longer holds: a
+  pipeline batch the cache has never seen can be placed without `GET /jobs/:id`.
+- **2026-12-15 · `POST /auth/password`, a password change while signed in.** Session only. Body
+  `{ currentPassword: string; newPassword: string /* ≥ 8 chars */ }`. Answers **200** `Session`, as
+  login does: store the new tokens. Every other refresh token of the account is revoked, so other
+  devices are signed out at their next refresh. Access tokens already issued work until they
+  expire (15 minutes). A wrong `currentPassword` is **`403 WRONG_PASSWORD`**, not a 401, so don't
+  sign the user out on it; add the code to the error map. 10 an hour (`429`). There is no password
+  reset by email.
+- **2026-12-15 · A model outage reads in words.** An `ai.enrich` batch dead-lettered because the
+  AI provider was down had `Internal error; … correlationId …` as its message. It now says why:
+  `The AI model is unavailable: its API answered 503`, `… Relay could not reach its API`,
+  `… its API refused Relay's key (401)`, `… Relay's usage limit with it is reached (429)`, or
+  `The AI model gave no reply within 60000 ms`, with code `ATTEMPTS_EXHAUSTED`. domain.md's
+  "Internal error" row no longer covers the AI provider. Show the message as it is.

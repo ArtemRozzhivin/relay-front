@@ -37,7 +37,15 @@ import {
 	subscribeAccessToken,
 	waitForRefresh,
 } from '@/shared/api';
-import { apiUrl, fail, ok, page, server, sessionUrl } from '@/shared/api/msw';
+import {
+	apiUrl,
+	fail,
+	ok,
+	page,
+	pageWithTotal,
+	server,
+	sessionUrl,
+} from '@/shared/api/msw';
 import {
 	API_ROUTES,
 	INVALIDATION_BATCH_MS,
@@ -188,15 +196,26 @@ const refreshSignedOut = () => new HttpResponse(null, { status: 401 });
 
 const refreshUnavailable = () => new HttpResponse(null, { status: 503 });
 
-function servePages<TItem>(route: string, pages: TItem[][]): string[] {
+type PageOf<TItem> = (
+	items: TItem[],
+	nextCursor: string | null,
+	total: number,
+) => Page<TItem>;
+
+function servePages<TItem>(
+	route: string,
+	pages: TItem[][],
+	pageOf: PageOf<TItem> = page,
+): string[] {
 	const reads: string[] = [];
+	const total = pages.flat().length;
 	server.use(
 		http.get(`${apiUrl}${route}`, ({ request }) => {
 			reads.push(request.url);
 			const cursor = new URL(request.url).searchParams.get('cursor');
 			const index = cursor === null ? 0 : Number(cursor);
 			const next = index + 1 < pages.length ? String(index + 1) : null;
-			return ok(page(pages[index], next));
+			return ok(pageOf(pages[index], next, total));
 		}),
 	);
 	return reads;
@@ -223,13 +242,18 @@ async function cacheJobList(store: AppStore, pages: Job[][]) {
 async function cacheProductList(store: AppStore, pageCount: number) {
 	const pages = pagesOf(pageCount, () => product());
 	const loaded = loadedPages(pages);
+	const total = pages.flat().length;
 	await store.dispatch(
 		productApi.util.upsertQueryData(
 			'getProducts',
 			{},
 			{
 				...loaded,
-				pages: loaded.pages.map((one) => ({ ...one, receivedAt: Date.now() })),
+				pages: loaded.pages.map((one) => ({
+					...one,
+					total,
+					receivedAt: Date.now(),
+				})),
 			},
 		),
 	);
@@ -247,7 +271,7 @@ async function mountJobList(store: AppStore, pageCount: number) {
 
 async function mountProductList(store: AppStore, pageCount: number) {
 	const pages = await cacheProductList(store, pageCount);
-	const reads = servePages(API_ROUTES.PRODUCTS.LIST, pages);
+	const reads = servePages(API_ROUTES.PRODUCTS.LIST, pages, pageWithTotal);
 	store.dispatch(productApi.endpoints.getProducts.initiate({}));
 	return reads;
 }

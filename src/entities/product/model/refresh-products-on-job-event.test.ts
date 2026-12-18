@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { JobStatus, JobType } from '@/entities/job/@x/product';
 
 import { api, type InvalidationTag } from '@/shared/api';
-import { apiUrl, ok, page, server } from '@/shared/api/msw';
+import { apiUrl, ok, pageWithTotal, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
@@ -45,8 +45,8 @@ function mountTwoProductPages() {
 			const url = new URL(request.url);
 			searches.push(url.search);
 			return url.searchParams.has('cursor')
-				? ok(page([product({ sku: 'TEE-204' })], null))
-				: ok(page([product({ sku: 'MUG-001' })], cursor));
+				? ok(pageWithTotal([product({ sku: 'TEE-204' })], null, 2))
+				: ok(pageWithTotal([product({ sku: 'MUG-001' })], cursor, 2));
 		}),
 	);
 	const rendered = renderHookWithProviders(() => useProducts(), {

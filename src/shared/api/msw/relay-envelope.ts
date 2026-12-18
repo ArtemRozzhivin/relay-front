@@ -5,6 +5,7 @@ import type {
 	ApiErrorResponse,
 	ApiSuccessResponse,
 	Page,
+	PageWithTotal,
 } from '@/shared/types';
 
 export const apiUrl = getPublicApiBaseUrl();
@@ -84,4 +85,19 @@ export function page<TItem>(
 	nextCursor: string | null = null,
 ): Page<TItem> {
 	return { items, nextCursor };
+}
+
+// Relay counts every match on every page, so only a lone page may default total to its length.
+export function pageWithTotal<TItem>(items: TItem[]): PageWithTotal<TItem>;
+export function pageWithTotal<TItem>(
+	items: TItem[],
+	nextCursor: string | null,
+	total: number,
+): PageWithTotal<TItem>;
+export function pageWithTotal<TItem>(
+	items: TItem[],
+	nextCursor: string | null = null,
+	total: number = items.length,
+): PageWithTotal<TItem> {
+	return { items, nextCursor, total };
 }
