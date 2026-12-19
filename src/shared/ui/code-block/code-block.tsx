@@ -26,6 +26,7 @@ type CodeBlockProps = {
 	code: string;
 	copyLabel?: string;
 	showCopyLabel?: boolean;
+	copyVariant?: 'ghost' | 'outline';
 	className?: string;
 } & (
 	| { overflow?: 'wrap'; label?: never }
@@ -37,6 +38,7 @@ export function CodeBlock({
 	code,
 	copyLabel,
 	showCopyLabel = false,
+	copyVariant,
 	overflow = 'wrap',
 	label,
 	className,
@@ -73,6 +75,7 @@ export function CodeBlock({
 					targetRef={codeRef}
 					label={copyLabel}
 					showLabel={showCopyLabel}
+					variant={copyVariant}
 				/>
 			) : null}
 		</div>

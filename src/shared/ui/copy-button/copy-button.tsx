@@ -25,6 +25,7 @@ interface CopyButtonProps {
 	targetRef: RefObject<HTMLElement | null>;
 	label?: string;
 	showLabel?: boolean;
+	variant?: 'ghost' | 'outline';
 	className?: string;
 }
 
@@ -46,6 +47,7 @@ export function CopyButton({
 	targetRef,
 	label = 'Copy',
 	showLabel = false,
+	variant = 'ghost',
 	className,
 }: CopyButtonProps): JSX.Element {
 	const [status, setStatus] = useState<CopyStatus>('idle');
@@ -76,7 +78,7 @@ export function CopyButton({
 		<>
 			<Button
 				type="button"
-				variant="ghost"
+				variant={variant}
 				size={showLabel ? 'xs' : 'icon-xs'}
 				aria-label={showLabel ? undefined : label}
 				onClick={handleClick}
