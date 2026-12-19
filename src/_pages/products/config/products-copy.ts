@@ -31,6 +31,8 @@ export const selectedCount = (count: number): string =>
 export const selectedAnnouncement = (count: number): string =>
 	`${productsTotal(count)} selected`;
 
+export const filtersSet = (count: number): string => `Filters, ${count} set`;
+
 export const searchMatches = (matches: number): string =>
 	matches === 0
 		? 'None match'
@@ -59,12 +61,10 @@ export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
 	};
 
 export const PRODUCTS_TABLE_COLUMNS = [
-	'Image',
-	'SKU',
-	'Name',
+	'Product',
 	'Price',
-	'Category and tags',
-	'Image status',
+	'AI enrichment',
+	'Image',
 ] as const;
 
 export const PRODUCTS_COPY = {
@@ -82,9 +82,12 @@ export const PRODUCTS_COPY = {
 	enrichment: 'AI enrichment',
 	anyEnrichment: 'Any',
 	category: 'Category',
-	anyCategory: 'Any category',
+	anyCategory: 'Any',
+	price: 'Price',
 	priceMin: 'Min price',
 	priceMax: 'Max price',
+	priceMinPlaceholder: 'Min',
+	priceMaxPlaceholder: 'Max',
 	priceInverted: '“Min price” can’t be above “Max price”.',
 	noMatchingFilters: 'No products match these filters',
 	noMatchingFiltersDescription:
@@ -95,7 +98,7 @@ export const PRODUCTS_COPY = {
 	clearSearchAndFilters: 'Clear search and filters',
 	noProducts: 'No products yet',
 	noProductsDescription:
-		'Products show up here, by SKU, once an import saves them.',
+		'Import your catalogue as a CSV, and each product shows up here with its image, category and tags.',
 	importFirstCsv: 'Import your first CSV',
 	failedExplainer:
 		'A failed image or enrichment is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
@@ -114,7 +117,7 @@ export const PRODUCTS_COPY = {
 		image: 'Image',
 		description: 'Description',
 		noDescription: 'No description.',
-		generatedDescriptionNote: 'Written by AI · not saved to your store',
+		generatedDescriptionNote: 'Written by AI, not saved to your store',
 		copyDescription: 'Copy description',
 		attributes: 'Attributes',
 		noAttributes: 'No attributes in the text or photo',

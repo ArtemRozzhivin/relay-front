@@ -141,6 +141,42 @@ describe('ProductRow enrichment', () => {
 		expect(screen.queryByText('A loose shirt in washed linen.')).toBeNull();
 	});
 
+	it('WHEN an enriched product shows THEN its cell names it in ink over a quiet SKU, the price sits right, and the category leads its tags on one line', () => {
+		renderRows([
+			product({
+				sku: 'SHIRT-01',
+				name: 'Linen shirt',
+				priceCents: 4900,
+				currency: 'EUR',
+				enrichment: readyEnrichment({
+					category: 'apparel',
+					tags: ['linen', 'summer', 'loose fit'],
+				}),
+			}),
+		]);
+
+		const row = screen.getByRole('row', { name: /Linen shirt/ });
+		const [, productCell, priceCell, enrichmentCell, imageCell] =
+			within(row).getAllByRole('cell');
+		expect(
+			within(productCell).getByRole('button', { name: 'Linen shirt' }),
+		).toHaveClass('font-medium', 'text-foreground');
+		expect(within(productCell).getByText('SHIRT-01')).toHaveClass(
+			'font-mono',
+			'text-muted-foreground',
+		);
+		expect(priceCell).toHaveClass('text-right');
+		expect(priceCell).toHaveTextContent('€49.00');
+		expect(within(enrichmentCell).getByText('Apparel')).toHaveAttribute(
+			'data-slot',
+			'badge',
+		);
+		expect(
+			within(enrichmentCell).getByRole('list', { name: 'Tags' }),
+		).toHaveTextContent('linen, summer, loose fit');
+		expect(imageCell).toHaveTextContent('Ready');
+	});
+
 	it('WHEN a product has its own description, or neither (a Mug), or is not enriched THEN no marker', () => {
 		renderRows([
 			product({

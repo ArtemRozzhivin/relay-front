@@ -38,8 +38,9 @@ function renderModal(fixture: Partial<Product>) {
 
 function section(name: string): HTMLElement {
 	const heading = screen.getByRole('heading', { level: 3, name });
-	if (!heading.parentElement) throw new Error(`“${name}” heads no section.`);
-	return heading.parentElement;
+	const found = heading.closest('section');
+	if (!found) throw new Error(`“${name}” heads no section.`);
+	return found;
 }
 
 const termsIn = (element: HTMLElement) =>
@@ -144,10 +145,10 @@ describe('ProductDetailsModal', () => {
 			enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 		});
 
-		expect(factValue(dialog, 'Description')).toHaveTextContent('Holds 350 ml.');
+		expect(section('Description')).toHaveTextContent('Holds 350 ml.');
 		expect(within(dialog).queryByText(GENERATED)).not.toBeInTheDocument();
 		expect(
-			within(dialog).queryByText('Written by AI · not saved to your store'),
+			within(dialog).queryByText('Written by AI, not saved to your store'),
 		).not.toBeInTheDocument();
 		expect(
 			within(dialog).queryByRole('button', { name: 'Copy description' }),
@@ -155,17 +156,19 @@ describe('ProductDetailsModal', () => {
 	});
 
 	it('WHEN the product has no description but the AI wrote one THEN the written one shows, marked as not saved, and Copy copies it', async () => {
-		const { user, dialog } = renderModal({
+		const { user } = renderModal({
 			description: null,
 			enrichment: readyEnrichment({ generatedDescription: GENERATED }),
 		});
 
-		const fact = factValue(dialog, 'Description');
-		expect(fact).toHaveTextContent('Written by AI · not saved to your store');
-		expect(within(fact).getByText(GENERATED)).toBeInTheDocument();
+		const description = section('Description');
+		expect(description).toHaveTextContent(
+			'Written by AI, not saved to your store',
+		);
+		expect(within(description).getByText(GENERATED)).toBeInTheDocument();
 
 		await user.click(
-			within(fact).getByRole('button', { name: 'Copy description' }),
+			within(description).getByRole('button', { name: 'Copy description' }),
 		);
 
 		await expect(navigator.clipboard.readText()).resolves.toBe(GENERATED);
@@ -178,11 +181,9 @@ describe('ProductDetailsModal', () => {
 			enrichment: readyEnrichment({ generatedDescription: null }),
 		});
 
-		expect(factValue(dialog, 'Description')).toHaveTextContent(
-			'No description.',
-		);
+		expect(section('Description')).toHaveTextContent('No description.');
 		expect(
-			within(dialog).queryByText('Written by AI · not saved to your store'),
+			within(dialog).queryByText('Written by AI, not saved to your store'),
 		).not.toBeInTheDocument();
 	});
 
@@ -207,9 +208,7 @@ describe('ProductDetailsModal', () => {
 			expect(
 				within(dialog).queryAllByRole('button', { name: /copy/i }),
 			).toStrictEqual([]);
-			expect(factValue(dialog, 'Description')).toHaveTextContent(
-				'No description.',
-			);
+			expect(section('Description')).toHaveTextContent('No description.');
 			expect(factValue(dialog, 'AI enrichment')).toHaveTextContent(status);
 		},
 	);

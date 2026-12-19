@@ -160,15 +160,7 @@ describe('ProductsPage', () => {
 			within(found)
 				.getAllByRole('columnheader')
 				.map((header) => header.textContent),
-		).toStrictEqual([
-			'',
-			'Image',
-			'SKU',
-			'Name',
-			'Price',
-			'Category and tags',
-			'Image status',
-		]);
+		).toStrictEqual(['', 'Product', 'Price', 'AI enrichment', 'Image']);
 		const [row] = rowsOf(found);
 		expect(row).toHaveTextContent('SKU-001');
 		expect(row).toHaveTextContent('Trail Runner 2');
@@ -566,7 +558,10 @@ describe('ProductsPage', () => {
 			within(dialog)
 				.getAllByRole('term')
 				.map((term) => term.textContent),
-		).toStrictEqual(['SKU', 'Price', 'AI enrichment', 'Image', 'Description']);
+		).toStrictEqual(['SKU', 'Price', 'AI enrichment', 'Image']);
+		expect(
+			within(dialog).getByRole('heading', { name: 'Description' }),
+		).toBeInTheDocument();
 		expect(within(dialog).getByText('Holds 350 ml.')).toBeInTheDocument();
 		expect(
 			within(dialog).getByText('The reply left this product out'),
@@ -852,6 +847,9 @@ describe('ProductsPage filters', () => {
 	const select = (name: 'AI enrichment' | 'Category') =>
 		screen.getByRole('combobox', { name });
 
+	const shown = (name: 'AI enrichment' | 'Category') =>
+		select(name).querySelector('[data-slot="select-value"]')?.textContent;
+
 	async function pick(
 		user: ReturnType<typeof userEvent.setup>,
 		name: 'AI enrichment' | 'Category',
@@ -911,7 +909,7 @@ describe('ProductsPage filters', () => {
 				.getAllByRole('option')
 				.map((option) => option.textContent),
 		).toStrictEqual([
-			'Any category',
+			'Any',
 			'Apparel',
 			'Footwear',
 			'Accessories',
@@ -934,10 +932,8 @@ describe('ProductsPage filters', () => {
 
 		await pick(user, 'Category', 'Kitchen');
 
-		await waitFor(() =>
-			expect(select('AI enrichment')).toHaveTextContent('Enriched'),
-		);
-		expect(select('Category')).toHaveTextContent('Kitchen');
+		await waitFor(() => expect(shown('AI enrichment')).toBe('Enriched'));
+		expect(shown('Category')).toBe('Kitchen');
 		await waitFor(() => expect(searches).toHaveLength(2));
 		expect(searches).toStrictEqual([
 			'?limit=100&enrichment=PENDING',
@@ -949,7 +945,7 @@ describe('ProductsPage filters', () => {
 		['Not enriched yet', 'PENDING'],
 		["Couldn't enrich", 'FAILED'],
 	])(
-		'WHEN %s is picked while a category is set THEN the category returns to Any category and is not sent',
+		'WHEN %s is picked while a category is set THEN the category returns to Any and is not sent',
 		async (option, state) => {
 			const searches = serveProducts();
 			const { user, onUrlUpdate } = renderPage('?category=kitchen');
@@ -957,9 +953,7 @@ describe('ProductsPage filters', () => {
 
 			await pick(user, 'AI enrichment', option);
 
-			await waitFor(() =>
-				expect(select('Category')).toHaveTextContent('Any category'),
-			);
+			await waitFor(() => expect(shown('Category')).toBe('Any'));
 			await waitFor(() => expect(searches).toHaveLength(2));
 			expect(searches[1]).toBe(`?limit=100&enrichment=${state}`);
 			await waitFor(() =>
@@ -974,8 +968,8 @@ describe('ProductsPage filters', () => {
 		renderPage('?enrichment=FAILED&category=kitchen');
 
 		await table();
-		expect(select('AI enrichment')).toHaveTextContent("Couldn't enrich");
-		expect(select('Category')).toHaveTextContent('Any category');
+		expect(shown('AI enrichment')).toBe("Couldn't enrich");
+		expect(shown('Category')).toBe('Any');
 		expect(searches).toStrictEqual(['?limit=100&enrichment=FAILED']);
 	});
 
@@ -1054,8 +1048,8 @@ describe('ProductsPage filters', () => {
 		renderPage('?category=footwear&priceMin=5000');
 
 		await table();
-		expect(select('AI enrichment')).toHaveTextContent('Any');
-		expect(select('Category')).toHaveTextContent('Footwear');
+		expect(shown('AI enrichment')).toBe('Any');
+		expect(shown('Category')).toBe('Footwear');
 		expect(priceBox('Min price')).toHaveValue('50');
 		expect(priceBox('Max price')).toHaveValue('');
 		expect(searches).toStrictEqual([
@@ -1069,8 +1063,8 @@ describe('ProductsPage filters', () => {
 		renderPage('?enrichment=DONE&category=garden&priceMin=9000&priceMax=100');
 
 		await table();
-		expect(select('AI enrichment')).toHaveTextContent('Any');
-		expect(select('Category')).toHaveTextContent('Any category');
+		expect(shown('AI enrichment')).toBe('Any');
+		expect(shown('Category')).toBe('Any');
 		expect(screen.getByRole('alert')).toHaveTextContent(
 			'“Min price” can’t be above “Max price”.',
 		);
@@ -1180,7 +1174,7 @@ describe('ProductsPage filters', () => {
 
 		expect(rowsOf(await table())).toHaveLength(2);
 		expect(searchBox()).toHaveFocus();
-		expect(select('AI enrichment')).toHaveTextContent('Any');
+		expect(shown('AI enrichment')).toBe('Any');
 		expect(priceBox('Min price')).toHaveValue('');
 		expect(screen.getByText('2 products')).toBeInTheDocument();
 		await waitFor(() => expect(lastUrl(onUrlUpdate).toString()).toBe(''));
@@ -1204,7 +1198,7 @@ describe('ProductsPage filters', () => {
 		expect(rowsOf(await table())).toHaveLength(2);
 		expect(searchBox()).toHaveValue('');
 		expect(searchBox()).toHaveFocus();
-		expect(select('Category')).toHaveTextContent('Any category');
+		expect(shown('Category')).toBe('Any');
 		expect(searches.at(-1)).toBe('?limit=100');
 		await waitFor(() => expect(lastUrl(onUrlUpdate).toString()).toBe(''));
 	});
@@ -1218,7 +1212,7 @@ describe('ProductsPage filters', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-		expect(select('AI enrichment')).toHaveTextContent('Any');
+		expect(shown('AI enrichment')).toBe('Any');
 		expect(priceBox('Max price')).toHaveValue('');
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(searchBox()).toHaveValue('mug');
@@ -1239,6 +1233,44 @@ describe('ProductsPage filters', () => {
 			screen.queryByRole('button', { name: 'Clear filters' }),
 		).not.toBeInTheDocument();
 		expect(screen.getByRole('group', { name: 'Filters' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute(
+			'aria-expanded',
+			'false',
+		);
+	});
+
+	it('WHEN filters are set THEN the Filters button says how many, folds and unfolds them on a narrow screen, and a price error stays in view while folded', async () => {
+		serveProducts();
+		const { user } = renderPage('?enrichment=READY&priceMin=1000');
+		await table();
+
+		const toggle = screen.getByRole('button', { name: 'Filters, 2 set' });
+		const controls = document.getElementById(
+			toggle.getAttribute('aria-controls') ?? '',
+		);
+		const group = screen.getByRole('group', { name: 'Filters' });
+		expect(controls).toContainElement(select('AI enrichment'));
+		expect(controls).toContainElement(priceBox('Max price'));
+		expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		expect(controls).toHaveClass('max-lg:hidden');
+		expect(group).toHaveClass('max-lg:hidden');
+
+		await user.click(toggle);
+
+		expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		expect(controls).not.toHaveClass('max-lg:hidden');
+		expect(group).not.toHaveClass('max-lg:hidden');
+
+		await user.clear(priceBox('Min price'));
+		await user.type(priceBox('Min price'), '1.234');
+		await user.keyboard('{Enter}');
+		await user.click(toggle);
+
+		expect(controls).toHaveClass('max-lg:hidden');
+		expect(group).not.toHaveClass('max-lg:hidden');
+		expect(within(group).getByRole('alert')).toHaveTextContent(
+			'“Min price” needs an amount with at most two decimals, like 49.99.',
+		);
 	});
 });
 
