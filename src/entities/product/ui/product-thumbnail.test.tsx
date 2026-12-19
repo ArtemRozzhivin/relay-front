@@ -51,15 +51,15 @@ function renderThumbnail(image: ProductImage | null) {
 const thumbnail = () => screen.getByRole('img', { name: ALT });
 
 describe('ProductThumbnail', () => {
-	it('WHEN the image is READY THEN one <img> shows image.thumb, contained in a fixed square box', () => {
+	it('WHEN the image is READY THEN one <img> shows image.thumb, filling a fixed square box', () => {
 		const image = ready('first');
 
 		renderThumbnail(image);
 
 		const img = thumbnail();
 		expect(img).toHaveAttribute('src', signed(object, 'thumb', 'first'));
-		expect(img).toHaveClass('size-full', 'object-contain');
-		expect(img.parentElement).toHaveClass('size-12', 'overflow-hidden');
+		expect(img).toHaveClass('size-full', 'object-cover');
+		expect(img.parentElement).toHaveClass('size-10', 'overflow-hidden');
 		expect(screen.getAllByRole('img')).toHaveLength(1);
 	});
 
@@ -67,7 +67,7 @@ describe('ProductThumbnail', () => {
 		['medium', 'size-72'],
 		['large', 'size-96'],
 	] as const)(
-		'WHEN the size is %s THEN the <img> shows that link in a larger square box (PROD-04, PROD-13)',
+		'WHEN the size is %s THEN the <img> shows that link whole, contained in a larger square box (PROD-04, PROD-13)',
 		(size, box) => {
 			renderWithProviders(
 				<ProductThumbnail image={ready('first')} alt={ALT} size={size} />,
@@ -75,8 +75,9 @@ describe('ProductThumbnail', () => {
 
 			const img = thumbnail();
 			expect(img).toHaveAttribute('src', signed(object, size, 'first'));
+			expect(img).toHaveClass('object-contain');
 			expect(img.parentElement).toHaveClass(box);
-			expect(img.parentElement).not.toHaveClass('size-12');
+			expect(img.parentElement).not.toHaveClass('size-10');
 		},
 	);
 

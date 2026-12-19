@@ -10,12 +10,14 @@ import { TagChips } from './tag-chips';
 interface EnrichmentStatusProps {
 	enrichment: Product['enrichment'];
 	reasonAs?: StatusDetailDisplay;
+	tagsAs?: 'chips' | 'line';
 	className?: string;
 }
 
 export function EnrichmentStatus({
 	enrichment,
 	reasonAs = 'tooltip',
+	tagsAs = 'chips',
 	className,
 }: EnrichmentStatusProps): JSX.Element {
 	const { category, tags, label, tone, reason } = enrichmentView({
@@ -24,9 +26,15 @@ export function EnrichmentStatus({
 
 	if (category !== null) {
 		return (
-			<div className={cn('flex flex-wrap items-center gap-1', className)}>
+			<div
+				className={cn(
+					'flex items-center',
+					tagsAs === 'chips' ? 'flex-wrap gap-1' : 'gap-2',
+					className,
+				)}
+			>
 				<Badge variant="secondary">{label}</Badge>
-				<TagChips tags={tags} />
+				<TagChips tags={tags} variant={tagsAs} />
 			</div>
 		);
 	}
