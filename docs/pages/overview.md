@@ -85,7 +85,7 @@ page, is sent to Sign in, and comes back to the page they asked for after signin
 
 - **Starts from:** any dashboard page.
 - **Goal:** reach another screen.
-- **Steps:** pick a screen's entry in the navigation; administrators also see Admin · API keys,
+- **Steps:** pick a screen's entry in the navigation; administrators also see All API keys,
   and a dashboard built with test jobs on also lists Playground. The entry for the screen being
   shown is highlighted, also on a page below it (a single job highlights Jobs). On a page below
   another (a job, a pipeline, Billing, API keys), the trail at the top of the page leads back up.
@@ -139,7 +139,7 @@ Every dashboard page sits in the same frame:
   groups. First, with no label, Overview, Pipelines, Jobs and **Failed jobs**, which shows how many jobs failed
   for good (up to "100+"; nothing when there are none). Then **Catalogue** (Products, Imports, New
   import), **Developers** (Playground, API keys), **Settings** (Billing, Account) and, for an account
-  with the Admin role only, **Admin** (Admin · API keys). **Playground** appears only in a dashboard
+  with the Admin role only, **Admin** (All API keys). **Playground** appears only in a dashboard
   built with test jobs on, never in production. On a screen too short for every entry, the entries
   scroll on their own under the logo. On a narrow screen (under 768 px) the navigation is a bar
   across the top: the logo and a **Menu** button, which shows the groups in a list below it; the

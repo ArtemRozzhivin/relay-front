@@ -5,7 +5,7 @@ import { expect, signIn, test } from './support/fixtures';
 import { mainNav, pageHeading } from './support/locators';
 import { RelayClient } from './support/relay-api';
 
-const ADMIN_ENTRY = 'Admin · API keys';
+const ADMIN_ENTRY = 'All API keys';
 
 test.describe('Admin keys', () => {
 	test('WHEN a USER is signed in THEN the navigation has no admin entry and the admin page refuses them', async ({

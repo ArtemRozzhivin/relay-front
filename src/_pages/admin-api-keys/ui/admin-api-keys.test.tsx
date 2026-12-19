@@ -131,7 +131,7 @@ describe('AdminApiKeysPage: access', () => {
 
 		expect(await screen.findByRole('alert')).toHaveTextContent(ACCESS_COPY);
 		expect(
-			screen.getByRole('heading', { level: 1, name: 'Admin · API keys' }),
+			screen.getByRole('heading', { level: 1, name: 'All API keys' }),
 		).toBeInTheDocument();
 		expect(screen.queryByText(DESCRIPTION)).not.toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -142,6 +142,35 @@ describe('AdminApiKeysPage: access', () => {
 });
 
 describe('AdminApiKeysPage: the list', () => {
+	it('WHEN keys are listed THEN each row leads with its owner in ink, and its times read muted', async () => {
+		answerList([{ items: [BOB_KEY], nextCursor: null }]);
+
+		renderPage();
+
+		const cells = within(
+			within(await table()).getAllByRole('row')[1],
+		).getAllByRole('cell');
+		expect(cells[0]).toHaveTextContent('bob@example.com');
+		expect(cells[0]).toHaveClass('font-medium', 'text-foreground');
+		expect(cells[1]).not.toHaveClass('font-medium');
+		expect(cells[4].firstElementChild).toHaveClass('text-muted-foreground');
+		expect(cells[5].firstElementChild).toHaveClass('text-muted-foreground');
+	});
+
+	it('WHEN the list shows THEN the filters, the bulk revoke and the keys share one panel', async () => {
+		answerList([{ items: [BOB_KEY], nextCursor: null }]);
+
+		renderPage();
+
+		const panel = (await table()).closest('[data-slot="panel"]');
+		expect(panel).toContainElement(
+			screen.getByRole('group', { name: 'Filters' }),
+		);
+		expect(panel).toContainElement(
+			screen.getByRole('region', { name: 'Revoke in bulk' }),
+		);
+	});
+
 	it("WHEN a listed key is off on its owner's plan THEN its row says so, with no upgrade link, since the plan is not the admin's", async () => {
 		answerList([
 			{
@@ -181,7 +210,7 @@ describe('AdminApiKeysPage: the list', () => {
 		expect(rows[2]).toHaveTextContent('Revoked');
 		expect(list.queries()).toStrictEqual(['']);
 		expect(
-			screen.getByRole('heading', { level: 1, name: 'Admin · API keys' }),
+			screen.getByRole('heading', { level: 1, name: 'All API keys' }),
 		).toBeInTheDocument();
 		expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
 	});
