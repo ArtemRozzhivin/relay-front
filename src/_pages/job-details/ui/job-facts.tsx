@@ -5,15 +5,16 @@ import {
 	formatAiCost,
 	isJobFinal,
 	type Job,
+	progressView,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { formatDuration } from '@/shared/lib';
+import { cn, formatDuration } from '@/shared/lib';
 import {
 	CopyableReference,
 	DateTime,
 	type Fact,
-	FactList,
+	Text,
 	TextLink,
 } from '@/shared/ui';
 
@@ -48,6 +49,20 @@ function jobFacts(job: Job): Fact[] {
 			key: 'finishedAt',
 			label: JOB_DETAILS_COPY.finished,
 			value: <DateTime iso={job.finishedAt} />,
+		});
+	}
+
+	const progress = progressView(job);
+	// A finished job's Result already counts what it got through.
+	if (
+		isJobFinal(job.status) &&
+		job.status !== 'SUCCEEDED' &&
+		progress.kind !== 'none'
+	) {
+		facts.push({
+			key: 'progress',
+			label: JOB_DETAILS_COPY.progress,
+			value: progress.label,
 		});
 	}
 
@@ -94,7 +109,10 @@ function jobFacts(job: Job): Fact[] {
 	facts.push({
 		key: 'reference',
 		label: JOB_DETAILS_COPY.reference,
-		value: <CopyableReference value={job.correlationId} />,
+		value: (
+			<CopyableReference value={job.correlationId} className="text-body-xs" />
+		),
+		wide: true,
 	});
 
 	return facts;
@@ -104,6 +122,29 @@ type JobFactsProps = {
 	job: Job;
 };
 
-export function JobFacts({ job }: JobFactsProps): JSX.Element | null {
-	return <FactList facts={jobFacts(job)} />;
+export function JobFacts({ job }: JobFactsProps): JSX.Element {
+	return (
+		<dl className="flex flex-col">
+			{jobFacts(job).map(({ key, label, value, wide = false }) => (
+				<div
+					key={key}
+					className={cn(
+						'flex gap-3 border-b border-border py-2 first:pt-0 last:border-b-0 last:pb-0',
+						wide ? 'flex-col gap-1' : 'items-baseline',
+					)}
+				>
+					<dt className="w-28 shrink-0">
+						<Text as="span" size="xs" variant="secondary">
+							{label}
+						</Text>
+					</dt>
+					<dd className="min-w-0 flex-1">
+						<Text as="div" className="break-words tabular-nums">
+							{value}
+						</Text>
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
 }

@@ -365,6 +365,35 @@ describe('JobDetailsPage: what it shows', () => {
 		).toBeNull();
 	});
 
+	it('WHEN the job is running THEN its progress shows in a Progress section, not in Details', async () => {
+		const subject = job({ status: 'RUNNING' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		const progress = screen.getByRole('region', { name: 'Progress' });
+		expect(
+			within(progress).getByRole('progressbar', { name: 'Progress' }),
+		).toBeInTheDocument();
+		expect(fact('Progress')).toBeNull();
+	});
+
+	it('WHEN the job was cancelled part-way THEN where it stopped is a Details row, with no bar and no Progress section', async () => {
+		const subject = job({
+			status: 'CANCELLED',
+			progress: { processed: 1, total: 3 },
+		});
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		expect(fact('Progress')).toHaveTextContent('Stopped at 1 of 3');
+		expect(screen.queryByRole('progressbar')).toBeNull();
+		expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+	});
+
 	it('WHEN an attempt failed and a retry is coming THEN Retrying shows with "Attempt n failed: …" once (JOB-03)', async () => {
 		const subject = job({
 			status: 'QUEUED',
@@ -399,7 +428,7 @@ describe('JobDetailsPage: what it shows', () => {
 
 		await title('AI enrichment');
 		expect(fact('AI cost (estimate)')).toHaveTextContent('$0.0012');
-		expect(fact('AI tokens')).toHaveTextContent('1,840 in · 420 out');
+		expect(fact('AI tokens')).toHaveTextContent('1,840 in, 420 out');
 		expect(screen.queryByText(/claude|sonnet|haiku|opus/i)).toBeNull();
 	});
 });
