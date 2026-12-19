@@ -1,6 +1,6 @@
 'use client';
 
-import { type JSX, useId } from 'react';
+import { type JSX, type ReactNode, useId } from 'react';
 
 import {
 	JOB_TYPE_LABELS,
@@ -38,6 +38,7 @@ type FailedJobsFilterBarProps = {
 	onDateChange: UseDateRangeDraftReturn['change'];
 	onDateLeave: UseDateRangeDraftReturn['leave'];
 	onClearFilters: () => void;
+	action?: ReactNode;
 	className?: string;
 };
 
@@ -52,6 +53,7 @@ export function FailedJobsFilterBar({
 	onDateChange,
 	onDateLeave,
 	onClearFilters,
+	action,
 	className,
 }: FailedJobsFilterBarProps): JSX.Element {
 	const fromId = useId();
@@ -99,26 +101,29 @@ export function FailedJobsFilterBar({
 	};
 
 	return (
-		<div
-			role="group"
-			aria-label={FAILED_JOBS_COPY.filters}
-			className={cn('flex flex-col gap-2', className)}
-		>
-			<div className="flex flex-wrap items-end gap-4">
-				<FilterSelect
-					label={FAILED_JOBS_COPY.type}
-					anyLabel={FAILED_JOBS_COPY.anyType}
-					values={pickableJobTypes()}
-					labels={JOB_TYPE_LABELS}
-					value={type}
-					onChange={onTypeChange}
-					disabled={disabled}
-				/>
-				{dateInput('from')}
-				{dateInput('to')}
-				{canClear ? (
-					<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
-				) : null}
+		<div className={cn('flex flex-col gap-2', className)}>
+			<div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+				<div
+					role="group"
+					aria-label={FAILED_JOBS_COPY.filters}
+					className="flex flex-wrap items-end gap-4"
+				>
+					<FilterSelect
+						label={FAILED_JOBS_COPY.type}
+						anyLabel={FAILED_JOBS_COPY.anyType}
+						values={pickableJobTypes()}
+						labels={JOB_TYPE_LABELS}
+						value={type}
+						onChange={onTypeChange}
+						disabled={disabled}
+					/>
+					{dateInput('from')}
+					{dateInput('to')}
+					{canClear ? (
+						<ClearFiltersButton disabled={disabled} onClick={onClearFilters} />
+					) : null}
+				</div>
+				{action === undefined ? null : <div className="ml-auto">{action}</div>}
 			</div>
 			{EDGES.filter((edge) => dates[edge].isIncomplete).map((edge) => (
 				<Text

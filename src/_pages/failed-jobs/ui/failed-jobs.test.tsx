@@ -1,4 +1,4 @@
-import { type ComponentProps, StrictMode } from 'react';
+import { StrictMode } from 'react';
 import {
 	act,
 	fireEvent,
@@ -30,7 +30,7 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { FailedJobsPage } from './failed-jobs';
 
-const flags = vi.hoisted(() => ({ testJobTypes: true, mountAllPanels: false }));
+const flags = vi.hoisted(() => ({ testJobTypes: true }));
 
 vi.mock('@/shared/config', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@/shared/config')>()),
@@ -38,19 +38,6 @@ vi.mock('@/shared/config', async (importOriginal) => ({
 		return flags.testJobTypes;
 	},
 }));
-
-vi.mock('@/shared/ui', async (importOriginal) => {
-	const original = await importOriginal<typeof import('@/shared/ui')>();
-	return {
-		...original,
-		TabsContent: (props: ComponentProps<typeof original.TabsContent>) => (
-			<original.TabsContent
-				{...props}
-				forceMount={flags.mountAllPanels || undefined}
-			/>
-		),
-	};
-});
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -220,7 +207,6 @@ function rowOf(subject: Job): HTMLElement {
 afterEach(() => {
 	process.env.TZ = ORIGINAL_TZ;
 	flags.testJobTypes = true;
-	flags.mountAllPanels = false;
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -242,7 +228,7 @@ describe('FailedJobsPage: counts per reason', () => {
 			`${TAB.DELIVERY_ABANDONED} 0`,
 		]);
 		expect(
-			screen.getByText('Counts by reason; other filters not applied.'),
+			screen.getByText('Counts cover every type and date.'),
 		).toBeInTheDocument();
 		expect(counts.map((body) => body.errorCode).sort()).toStrictEqual([
 			'ATTEMPTS_EXHAUSTED',
@@ -567,21 +553,24 @@ describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
 		expect(screen.getByLabelText('Failed before')).toHaveValue('');
 	});
 
-	it('WHEN every reason panel is mounted at once THEN each lists its own reason, with the other filters', async () => {
-		flags.mountAllPanels = true;
+	it('WHEN a tab is picked THEN the filters stay as they were, a half-typed date included, and the list is asked for that reason with them', async () => {
 		answerBulkRetry();
 		const searches = answerDeadLetters();
+		const { user } = renderPage('?type=ai.enrich');
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		setDate('Failed from', '', { badInput: true });
+		const halfTyped = screen.getByLabelText('Failed from');
 
-		renderPage('?type=ai.enrich');
+		await user.click(tab('ATTEMPTS_EXHAUSTED'));
 
 		await waitFor(() =>
-			expect(new Set(searches)).toStrictEqual(
-				new Set([
-					'?errorCode=TERMINAL_FAILURE&type=ai.enrich',
-					'?errorCode=ATTEMPTS_EXHAUSTED&type=ai.enrich',
-					'?errorCode=DELIVERY_ABANDONED&type=ai.enrich',
-				]),
+			expect(searches.at(-1)).toBe(
+				'?errorCode=ATTEMPTS_EXHAUSTED&type=ai.enrich',
 			),
+		);
+		expect(screen.getByLabelText('Failed from')).toBe(halfTyped);
+		expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
+			'AI enrichment',
 		);
 	});
 

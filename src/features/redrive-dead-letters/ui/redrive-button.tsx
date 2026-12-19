@@ -135,7 +135,35 @@ export function RedriveButton({
 	// One element for Retry all and Resume, aria-disabled rather than disabled: it keeps focus
 	// through every phase, and a run that empties the list doesn't drop it to the body.
 	return (
-		<div className={cn('flex flex-col items-start gap-2', className)}>
+		<div
+			className={cn(
+				'flex flex-wrap items-center justify-end gap-x-3 gap-y-1',
+				className,
+			)}
+		>
+			<div className="flex flex-col items-end gap-0.5 text-right">
+				{/* aria-live spelled out: a closing dialog still aria-hides everything else but [aria-live]. */}
+				<Text
+					role="status"
+					aria-live="polite"
+					variant="secondary"
+					className={cn(status.shown === '' && 'sr-only')}
+				>
+					{status.shown}
+					{status.heard === '' ? null : (
+						<span className="sr-only"> {status.heard}</span>
+					)}
+				</Text>
+				{/* Outside the status: a run is read out when it starts and ends, not on every call. */}
+				{view.phase === 'running' ? (
+					<Text variant="secondary">{progressMessage(view.redriven)}</Text>
+				) : null}
+				{isWaiting ? (
+					<Text role="timer" aria-live="off" variant="secondary">
+						{rateLimitMessage(waitSeconds)}
+					</Text>
+				) : null}
+			</div>
 			<Button
 				type="button"
 				aria-disabled={isUnavailable}
@@ -148,27 +176,6 @@ export function RedriveButton({
 			>
 				{actionLabel(view)}
 			</Button>
-			{/* aria-live spelled out: a closing dialog still aria-hides everything else but [aria-live]. */}
-			<Text
-				role="status"
-				aria-live="polite"
-				variant="secondary"
-				className={cn(status.shown === '' && 'sr-only')}
-			>
-				{status.shown}
-				{status.heard === '' ? null : (
-					<span className="sr-only"> {status.heard}</span>
-				)}
-			</Text>
-			{/* Outside the status: a run is read out when it starts and ends, not on every call. */}
-			{view.phase === 'running' ? (
-				<Text variant="secondary">{progressMessage(view.redriven)}</Text>
-			) : null}
-			{isWaiting ? (
-				<Text role="timer" aria-live="off" variant="secondary">
-					{rateLimitMessage(waitSeconds)}
-				</Text>
-			) : null}
 			<Modal
 				open={view.phase === 'confirming'}
 				onClose={dismiss}

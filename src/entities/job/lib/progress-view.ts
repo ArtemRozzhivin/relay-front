@@ -46,7 +46,8 @@ export function progressView(
 		};
 	}
 
-	const unit = job.type === 'import.csv' ? 'rows read' : 'processed';
+	const rows = processed === 1 ? 'row read' : 'rows read';
+	const unit = job.type === 'import.csv' ? rows : 'processed';
 
 	return {
 		kind: isJobFinal(job.status) ? 'count' : 'indeterminate',

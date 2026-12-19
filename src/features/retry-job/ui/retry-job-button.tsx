@@ -17,6 +17,8 @@ type RetryJobButtonProps = {
 	warning?: ReactNode;
 	// Read after the button's label ("Retry the Import job…") where many rows each have one.
 	context?: string;
+	// A list row's actions step back to outline, so the rows read before their buttons.
+	emphasis?: 'primary' | 'row';
 	className?: string;
 };
 
@@ -24,6 +26,7 @@ export function RetryJobButton({
 	job,
 	warning,
 	context,
+	emphasis = 'primary',
 	className,
 }: RetryJobButtonProps): JSX.Element | null {
 	const {
@@ -43,6 +46,7 @@ export function RetryJobButton({
 
 	// aria-disabled, not disabled: focus stays on it, so a confirm dialog can give it back.
 	const isUnavailable = pendingMode !== null || isBlocked;
+	const isRow = emphasis === 'row';
 	const contextText = context ? (
 		<span className="sr-only"> {context}</span>
 	) : null;
@@ -68,6 +72,8 @@ export function RetryJobButton({
 			<Button
 				ref={rescueFocus}
 				type="button"
+				variant={isRow ? 'outline' : 'solid'}
+				size={isRow ? 'sm' : 'default'}
 				aria-disabled={isUnavailable}
 				aria-busy={pendingMode === 'resume'}
 				onClick={() => ask('resume')}
@@ -83,6 +89,7 @@ export function RetryJobButton({
 					type="button"
 					variant="outline"
 					color="secondary"
+					size={isRow ? 'sm' : 'default'}
 					aria-disabled={isUnavailable}
 					aria-busy={pendingMode === 'start'}
 					onClick={() => ask('start')}

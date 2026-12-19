@@ -4,6 +4,8 @@ export const JOB_DETAILS_COPY = {
 	loading: 'Loading job…',
 	notFoundTitle: 'Job not found',
 	details: 'Details',
+	whatWentWrong: 'What went wrong',
+	progress: 'Progress',
 	result: 'Result',
 	input: 'Input',
 	attempts: 'Attempts',
@@ -19,4 +21,4 @@ export const JOB_DETAILS_COPY = {
 } as const;
 
 export const tokensLabel = (tokensIn: number, tokensOut: number): string =>
-	`${formatCount(tokensIn)} in · ${formatCount(tokensOut)} out`;
+	`${formatCount(tokensIn)} in, ${formatCount(tokensOut)} out`;

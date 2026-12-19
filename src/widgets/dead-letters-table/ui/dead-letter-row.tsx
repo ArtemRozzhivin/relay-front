@@ -53,10 +53,15 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 				<JobErrorMessage job={job} variant="compact" />
 			</TableCell>
 			<TableCell className="align-top">
-				<AttemptsLabel job={job} />
+				<AttemptsLabel job={job} className="text-muted-foreground" />
 			</TableCell>
 			<TableCell className="align-top">
-				{job.finishedAt === null ? null : <RelativeTime iso={job.finishedAt} />}
+				{job.finishedAt === null ? null : (
+					<RelativeTime
+						iso={job.finishedAt}
+						className="text-muted-foreground"
+					/>
+				)}
 			</TableCell>
 			{showPipelineLink ? (
 				<TableCell className="align-top">
@@ -74,10 +79,13 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 				</TableCell>
 			) : null}
 			<TableCell className="align-top">
+				{/* Pulled up to centre on the first line of text, which the other cells align to. */}
 				<RetryJobButton
 					job={job}
 					warning={retryWarning?.(job)}
 					context={rowName}
+					emphasis="row"
+					className="-my-1.5 flex-nowrap"
 				/>
 			</TableCell>
 		</TableRow>

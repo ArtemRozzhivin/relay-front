@@ -15,15 +15,62 @@ import {
 } from '@/shared/ui';
 
 import { JOB_RESULT_COPY } from '../config/job-labels';
-import { resultSummary } from '../lib';
+import { type ResultFact, resultSummary } from '../lib';
 import type { InvalidRowSample, Job } from '../model/job';
 import { SkuList } from './sku-list';
 
 type JobResultSummaryProps = {
 	job: Job;
 	collapseSamples?: boolean;
+	factsAs?: 'list' | 'figures';
 	className?: string;
 };
+
+const PROBLEM_FACTS: ReadonlySet<ResultFact['key']> = new Set([
+	'failed',
+	'invalid',
+]);
+
+function ResultFigures({
+	facts,
+}: {
+	facts: readonly ResultFact[];
+}): JSX.Element | null {
+	if (facts.length === 0) return null;
+	return (
+		<dl className="flex flex-wrap gap-x-10 gap-y-4">
+			{facts.map(({ key, label, value }) => (
+				<div key={key} className="flex min-w-0 flex-col gap-0.5">
+					<dt>
+						<Text as="span" size="xs" variant="secondary">
+							{label}
+						</Text>
+					</dt>
+					<dd>
+						{key === 'reference' ? (
+							<Text as="span" className="font-mono break-all">
+								{value}
+							</Text>
+						) : (
+							<Text
+								as="span"
+								size="xl"
+								className={cn(
+									'font-semibold tabular-nums',
+									PROBLEM_FACTS.has(key) &&
+										value !== '0' &&
+										'text-destructive-text',
+								)}
+							>
+								{value}
+							</Text>
+						)}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
 
 function InvalidSamplesTable({
 	samples,
@@ -103,6 +150,7 @@ function InvalidSamples({
 export function JobResultSummary({
 	job,
 	collapseSamples = false,
+	factsAs = 'list',
 	className,
 }: JobResultSummaryProps): JSX.Element | null {
 	const summary = resultSummary(job);
@@ -112,7 +160,11 @@ export function JobResultSummary({
 
 	return (
 		<div className={cn('flex flex-col gap-4', className)}>
-			<FactList facts={facts} />
+			{factsAs === 'figures' ? (
+				<ResultFigures facts={facts} />
+			) : (
+				<FactList facts={facts} />
+			)}
 			{deduplicated ? (
 				<Text className="font-medium">{JOB_RESULT_COPY.deduplicated}</Text>
 			) : null}
