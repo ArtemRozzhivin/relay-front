@@ -1,7 +1,7 @@
 import { formatShownCount } from '@/shared/lib';
 
 export const ADMIN_API_KEYS_COPY = {
-	title: 'Admin · API keys',
+	title: 'All API keys',
 	description:
 		"Every account's API keys, newest first. Revoke one account's keys, or every account's after a leak.",
 	filters: 'Filters',

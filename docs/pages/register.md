@@ -62,9 +62,18 @@ named in the link they followed, or to the overview.
 
 ## What's on the page
 
-The Relay logo, and under it a card titled "Create an account": the Email field, the Password field with the hint "At least 8
-characters.", the message of the last failed attempt, and the **Create account** button. Under the
-form, the "Already have an account? Sign in" link.
+On a wide screen (1,024 px and up) the page is split in two. On the left, the Relay logo at the
+top, and the form: the title "Create an account", the Email field, the Password field with the hint
+"At least 8 characters.", the message of the last failed attempt, and the **Create account**
+button. Under the form, the "Already have an account? Sign in" link. The title sits where it does
+on Sign in, so moving between the two doesn't shift it, and a message that appears grows the form
+downwards.
+
+On the right, the same quiet panel as on Sign in: "Relay imports and enriches your store's
+catalogue in the background.", the logo's line drawn large, and "Import a catalogue from a CSV",
+"AI fills in categories, tags and descriptions" and "Watch every job live" at its stops.
+
+On a narrower screen the panel goes: the logo and that one line about Relay sit above the form.
 
 The browser tab reads "Create an account · Relay".
 
@@ -113,7 +122,8 @@ The browser tab reads "Create an account · Relay".
 
 - **Code:** `src/_pages/register` composes `RegisterForm` from `src/features/register`. Route file
   `app/(auth)/register/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
-  `SessionGate`, so nothing here renders on the server.
+  `SessionGate`, so nothing here renders on the server, and in `AuthShell`
+  (`src/widgets/auth-shell`), which holds the `<main>`, the logo and the panel about Relay.
 - **Data:** `useRegister` (`src/entities/session`): `POST /auth/register` straight to the API
   through RTK Query (no handler, so each user's own address counts against the limit), then the
   sign-in through `/api/session/login`. On a failed sign-in step it has already dispatched
