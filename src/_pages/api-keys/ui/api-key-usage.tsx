@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX } from 'react';
+import { Fragment, type JSX } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 import {
@@ -10,7 +10,7 @@ import {
 } from '@/entities/api-key';
 
 import { API_ROUTES } from '@/shared/config';
-import { Badge, CodeBlock, H3, SectionCard, Text } from '@/shared/ui';
+import { Badge, CodeBlock, H3, Panel, PanelHeader, Text } from '@/shared/ui';
 
 const USAGE_HEADING_ID = 'api-key-usage-heading';
 
@@ -23,6 +23,21 @@ function curlExample(baseUrl: string): string {
 	].join('\n');
 }
 
+function ReferenceLink({ baseUrl }: { baseUrl: string }): JSX.Element {
+	return (
+		<a
+			href={`${baseUrl}${API_ROUTES.DOCS}`}
+			target="_blank"
+			rel="noopener noreferrer"
+			className="inline-flex items-center gap-1 rounded-sm text-body-sm font-medium text-primary-text underline-offset-4 hover:underline"
+		>
+			API reference
+			<ExternalLink aria-hidden="true" className="size-3.5" />
+			<span className="sr-only">(opens in a new tab)</span>
+		</a>
+	);
+}
+
 interface ApiKeyUsageProps {
 	baseUrl: string;
 }
@@ -31,73 +46,65 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 	const example = curlExample(baseUrl);
 
 	return (
-		<SectionCard
-			headingId={USAGE_HEADING_ID}
-			title="Using your key"
-			description={
-				<>
-					Your scripts send the key with every request to Relay at{' '}
-					<code className="font-mono text-foreground">{baseUrl}</code>, in this
-					header:
-				</>
-			}
-			contentClassName="gap-6"
-		>
-			<CodeBlock
-				code={AUTHORIZATION_HEADER}
-				overflow="scroll"
-				label="Authorization header"
+		<Panel as="section" aria-labelledby={USAGE_HEADING_ID}>
+			<PanelHeader
+				headingId={USAGE_HEADING_ID}
+				title="Using your key"
+				description={
+					<>
+						Scripts send the key with every request to Relay at{' '}
+						<code className="font-mono text-foreground">{baseUrl}</code>.
+					</>
+				}
+				action={<ReferenceLink baseUrl={baseUrl} />}
 			/>
-			<div className="flex flex-col gap-3">
-				<H3>What a key may do</H3>
-				<dl className="flex flex-col gap-2">
-					{API_KEY_SCOPES.map((scope) => (
-						<div
-							key={scope}
-							className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-						>
-							<dt>
-								<Badge variant="secondary">{API_KEY_SCOPE_LABELS[scope]}</Badge>
-							</dt>
-							<dd>
-								<Text as="span">{API_KEY_SCOPE_DESCRIPTIONS[scope]}</Text>
-							</dd>
-						</div>
-					))}
-				</dl>
-				<Text variant="secondary">
-					Neither works for signing in, managing keys, admin pages or live
-					updates: those need you signed in to this dashboard.
-				</Text>
+			<div className="grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+				<div className="flex min-w-0 flex-col gap-5 p-4">
+					<div className="flex flex-col gap-2">
+						<H3>Header</H3>
+						<CodeBlock
+							code={AUTHORIZATION_HEADER}
+							overflow="scroll"
+							label="Authorization header"
+						/>
+					</div>
+					<div className="flex flex-col gap-2">
+						<H3>What a key may do</H3>
+						<dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
+							{API_KEY_SCOPES.map((scope) => (
+								<Fragment key={scope}>
+									<dt>
+										<Badge variant="secondary">
+											{API_KEY_SCOPE_LABELS[scope]}
+										</Badge>
+									</dt>
+									<dd>
+										<Text>{API_KEY_SCOPE_DESCRIPTIONS[scope]}</Text>
+									</dd>
+								</Fragment>
+							))}
+						</dl>
+						<Text size="xs" variant="secondary">
+							Neither works for signing in, managing keys, admin pages or live
+							updates: those need you signed in to this dashboard.
+						</Text>
+					</div>
+				</div>
+				<div className="flex min-w-0 flex-col gap-2 p-4">
+					<H3>Example</H3>
+					<Text variant="secondary">
+						List your newest job with a key that can Read. Put the key in the{' '}
+						<code className="font-mono text-foreground">RELAY_API_KEY</code>{' '}
+						environment variable first.
+					</Text>
+					<CodeBlock
+						code={example}
+						overflow="scroll"
+						label="Example request"
+						copyLabel="Copy example"
+					/>
+				</div>
 			</div>
-			<div className="flex flex-col gap-3">
-				<H3>Example</H3>
-				<Text>
-					List your newest job, with a key that can Read. Put your key in the{' '}
-					<code className="font-mono">RELAY_API_KEY</code> environment variable
-					first.
-				</Text>
-				<CodeBlock
-					code={example}
-					overflow="scroll"
-					label="Example request"
-					copyLabel="Copy example"
-				/>
-			</div>
-			<Text>
-				Every request a key can make is in the{' '}
-				<a
-					href={`${baseUrl}${API_ROUTES.DOCS}`}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="inline-flex items-center gap-1 font-medium text-primary-text underline underline-offset-4"
-				>
-					API reference
-					<ExternalLink aria-hidden="true" className="size-3.5" />
-					<span className="sr-only">(opens in a new tab)</span>
-				</a>
-				.
-			</Text>
-		</SectionCard>
+		</Panel>
 	);
 }

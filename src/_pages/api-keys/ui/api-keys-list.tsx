@@ -79,12 +79,12 @@ export function ApiKeysList(): JSX.Element {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<>
 			{apiKeys.length === 0 ? (
 				<EmptyState
 					icon={KeyRound}
 					title="No API keys yet"
-					description="Create a key with “New key” to let your own scripts call Relay."
+					description="A key lets a script, such as your store’s sync, work with your catalogue. Create your first one with New key."
 				/>
 			) : (
 				<Table
@@ -102,7 +102,9 @@ export function ApiKeysList(): JSX.Element {
 					</TableBody>
 				</Table>
 			)}
-			{errorState}
-		</div>
+			{errorState ? (
+				<div className="border-t border-border">{errorState}</div>
+			) : null}
+		</>
 	);
 }
