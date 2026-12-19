@@ -63,4 +63,35 @@ describe('FilterSelect', () => {
 		expect(filter).toBeDisabled();
 		expect(screen.queryByRole('listbox')).toBeNull();
 	});
+
+	it('WHEN the label sits inside THEN the trigger shows it before the value, the name stays the label alone, and a set value marks the edge', () => {
+		const { rerender } = render(
+			<FilterSelect
+				label="Color"
+				anyLabel="Any"
+				values={COLORS}
+				labels={COLOR_LABELS}
+				value={undefined}
+				onChange={vi.fn()}
+				labelPosition="inside"
+			/>,
+		);
+		const filter = screen.getByRole('combobox', { name: 'Color' });
+		expect(filter).toHaveTextContent('ColorAny');
+		expect(filter).not.toHaveClass('border-primary-text');
+
+		rerender(
+			<FilterSelect
+				label="Color"
+				anyLabel="Any"
+				values={COLORS}
+				labels={COLOR_LABELS}
+				value="blue"
+				onChange={vi.fn()}
+				labelPosition="inside"
+			/>,
+		);
+		expect(filter).toHaveTextContent('ColorBlue');
+		expect(filter).toHaveClass('border-primary-text');
+	});
 });
