@@ -22,4 +22,8 @@ export const PIPELINE_STAGES_COPY = {
 		'The summary step failed. Until it is retried, the pipeline stays running and no new import can start.',
 	finishingImport: 'Finishing import…',
 	progressLabel: (stage: string) => `${stage} progress`,
+	trackBatches: (done: string, total: string, noun: string) =>
+		`${done} of ${total} ${noun}`,
+	trackBatchesSoFar: (done: string, noun: string) => `${done} ${noun} so far`,
+	trackStopLabel: (stage: string, status: string) => `${stage}: ${status}.`,
 } as const;

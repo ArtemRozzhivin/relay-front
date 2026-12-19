@@ -79,6 +79,22 @@
 			translate: 300% 0;
 		}
 	}
+
+	/* The relay track's running node: a halo swells out of it and fades, then rests, slow
+	   enough to read as work going on rather than as an alert. */
+	--animate-track-pulse: track-pulse 2.4s ease-out infinite;
+
+	@keyframes track-pulse {
+		0% {
+			opacity: 0.5;
+			scale: 1;
+		}
+		70%,
+		100% {
+			opacity: 0;
+			scale: 2.2;
+		}
+	}
 }
 
 :root {

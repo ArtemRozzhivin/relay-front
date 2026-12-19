@@ -7,4 +7,5 @@ export * from './use-return-focus';
 export * from './use-now';
 export * from './use-single-flight';
 export * from './use-debounced-callback';
+export * from './use-prefers-reduced-motion';
 // plop:hook
