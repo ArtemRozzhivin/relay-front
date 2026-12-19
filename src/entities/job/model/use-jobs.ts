@@ -12,6 +12,7 @@ import type { Job } from './job';
 
 interface UseJobsOptions {
 	limit?: number;
+	refetchOnMountOrArgChange?: boolean;
 }
 
 interface UseJobsReturn {
@@ -27,7 +28,7 @@ interface UseJobsReturn {
 
 export function useJobs(
 	filters: GetJobsFilters = {},
-	{ limit }: UseJobsOptions = {},
+	{ limit, refetchOnMountOrArgChange = false }: UseJobsOptions = {},
 ): UseJobsReturn {
 	const {
 		currentData,
@@ -37,7 +38,9 @@ export function useJobs(
 		isFetchingNextPage,
 		error,
 		refetch,
-	} = useGetJobsInfiniteQuery(compactParams({ ...filters, limit }));
+	} = useGetJobsInfiniteQuery(compactParams({ ...filters, limit }), {
+		refetchOnMountOrArgChange,
+	});
 
 	const jobs = useMemo(
 		() => currentData?.pages.flatMap((page) => page.items) ?? [],

@@ -16,6 +16,7 @@ import {
 } from '@/shared/ui';
 
 import { CloseModalsOnSessionChange } from './close-modals-on-session-change';
+import { ForgetProductBatchesOnSessionChange } from './forget-product-batches-on-session-change';
 import { RealtimeProvider } from './realtime-provider';
 import { SessionGate } from './session-gate';
 
@@ -40,6 +41,7 @@ export const AppProvider = ({
 					<Provider store={store}>
 						<ModalProvider>
 							<CloseModalsOnSessionChange />
+							<ForgetProductBatchesOnSessionChange />
 							<SessionGate>
 								<RealtimeProvider>{children}</RealtimeProvider>
 							</SessionGate>

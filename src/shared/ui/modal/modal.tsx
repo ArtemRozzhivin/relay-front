@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX, ReactNode, RefObject } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
@@ -43,6 +43,8 @@ export interface ModalProps {
 	align?: 'center' | 'left';
 	hideHeader?: boolean;
 	dismissOnOutsideClick?: boolean;
+	// Where focus goes on close when what opened the dialog has left the page meanwhile.
+	returnFocusTo?: RefObject<HTMLElement | null>;
 }
 
 export function Modal({
@@ -57,8 +59,9 @@ export function Modal({
 	align = 'center',
 	hideHeader = false,
 	dismissOnOutsideClick = true,
+	returnFocusTo,
 }: ModalProps): JSX.Element {
-	const returnFocus = useReturnFocus(open);
+	const returnFocus = useReturnFocus(open, returnFocusTo);
 
 	return (
 		<DialogPrimitive.Root

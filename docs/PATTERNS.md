@@ -874,6 +874,27 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
   request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a
   resend keeps the key.
+- **One press, many jobs** (Products' bulk actions, `src/features/process-products`): plan the
+  batches in one pure function, each with its own key (`randomUuid`, `@/shared/lib`), never one key
+  for the press, and cap their count there, so what the dialog promises is what goes. Send them one
+  at a time inside `useSingleFlight`, and stop at the first refusal: a parallel burst would overrun
+  Relay's unfinished-job caps, and a refusal must stop what comes after it. Keep a batch, with its
+  key, in session storage from just before its request until an answer settles it, and **merge**
+  that list: a press touches only the batches it sends, so a batch whose answer was lost outlives
+  every other press. It goes again only whole and under its key, and its SKUs go in no other batch
+  meanwhile; settle it against `GET /jobs?type=` (newest first, each job has its `idempotencyKey`)
+  back to when it was kept, less a few minutes of clock skew: found, it becomes a recorded job;
+  not found, judged for each batch against how far back the pages reached and only a couple of
+  minutes after its **last** send (a replay may still be committing), it never committed, so
+  forget it. Drop any answer that lands after the batches were cleared for a sign-out. A replay (`replayed: true`) of a job that already
+  ended starts nothing: send it once more under a new key. Record each job a press starts until its
+  final socket event, and skip its SKUs on the next press: Relay has no per-product guard, and
+  takes an AI job's allowance just after a worker starts it, so subtract those until a billing
+  read whose request **started** a few seconds after the job's `RUNNING` event, or after its end.
+  Settle and re-read recorded jobs on every connect and before planning, once at a time, not
+  within 30 s, at most 5 reads at once, stopping at the first `429`. Store the account id with
+  them: clear on a sign-out or another account, keep across an expiry. Report what started and
+  what didn't, and leave the unsent where the user can send them again; never resend on a timer.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
@@ -1202,7 +1223,12 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the
   nearest control around it; if it leaves later (a refetch removes its row),
-  focus follows to its neighbour. A dialog needs no code of its own for this.
+  focus follows to its neighbour. A dialog needs no code of its own for this,
+  unless what it starts can remove its opener before it has closed: then
+  `returnFocusTo` names where focus goes instead (Products' Enrich dialog, whose
+  send can empty the selection bar, points at the header checkbox).
+  `useFocusRescue(landing, preferredRef)` takes the same kind of first choice for a
+  control or bar that removes itself.
 - **A confirm dialog's message** (what retrying or revoking does) goes in
   `Modal`'s `description`, not its `children`: Radix links it to the dialog
   with `aria-describedby`, so a screen reader reads it with the title when
