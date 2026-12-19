@@ -127,7 +127,12 @@ test.describe('Import', () => {
 			.filter({ has: viewRun });
 		await expect(runs).toHaveCount(1);
 		await expect(runs.getByRole('cell').nth(1)).toHaveText('Completed');
-		await expect(runs.getByRole('cell').nth(4)).toHaveText(`${SAMPLE_SKUS}`);
+		await expect(runs.getByRole('cell').nth(3)).toHaveText(`${SAMPLE_SKUS}`);
+		await expect(
+			runs.getByRole('img', {
+				name: /^Import: Done\. .+ Summary: Completed\.$/,
+			}),
+		).toBeVisible();
 		await expect(
 			runs.getByRole('link', { name: /^View pipeline/ }),
 		).toHaveAttribute('href', pipelineUrl);
