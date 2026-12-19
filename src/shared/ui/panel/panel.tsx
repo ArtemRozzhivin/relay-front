@@ -30,6 +30,7 @@ type PanelHeaderProps = {
 	title: ReactNode;
 	headingId?: string;
 	description?: ReactNode;
+	status?: ReactNode;
 	action?: ReactNode;
 	className?: string;
 };
@@ -38,6 +39,7 @@ export function PanelHeader({
 	title,
 	headingId,
 	description,
+	status,
 	action,
 	className,
 }: PanelHeaderProps): JSX.Element {
@@ -50,7 +52,14 @@ export function PanelHeader({
 			)}
 		>
 			<div className="flex min-w-0 flex-col gap-0.5">
-				<H2 id={headingId}>{title}</H2>
+				{status === undefined ? (
+					<H2 id={headingId}>{title}</H2>
+				) : (
+					<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+						<H2 id={headingId}>{title}</H2>
+						{status}
+					</div>
+				)}
 				{description === undefined ? null : (
 					<Text size="xs" variant="secondary">
 						{description}

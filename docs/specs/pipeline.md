@@ -5,7 +5,7 @@
 A pipeline is one catalog import followed by its AI and image batches and a summary, shown as
 four stages: **Import → AI enrichment ∥ Images → Summary**. The pipeline page (`/pipelines/[id]`)
 draws them on the relay track and shows each stage's details below it; the Pipelines list draws
-each run on a mini track; the overview's current-pipeline card shows them compact. It is complex because
+each run on a mini track; the overview draws its latest pipeline on the full track. It is complex because
 the stages are derived from two sources that update at different times (the pipeline's per-status
 counts and the import job), the run moves on its own through hundreds of job events that don't
 name their pipeline, its final status is a record that later retries don't change while its counts
@@ -33,7 +33,7 @@ workarounds are F4.8.
 
 - Signed in ([`session.md`](session.md)).
 - The pipeline page reads `GET /pipelines/:id` (`useGetPipeline`) and the import job
-  `GET /jobs/{importJobId}` (`useJob`). The overview's card reads the pipeline found by
+  `GET /jobs/{importJobId}` (`useJob`). The overview's latest pipeline reads the pipeline found by
   `find-current-pipeline` and the import job from its `GET /jobs?type=import.csv` list.
 - `PipelineStages` takes that `pipeline` and, optionally, that `importJob` and `importJobLoading`;
   without the import job the import stage reads its status from the pipeline's counts and shows no
@@ -50,16 +50,16 @@ sources into four stages, each with a state, a badge (label and tone) and one li
 isn't `pipeline.importJobId` is ignored. Without one, the status comes from
 `pipeline.jobs['import.csv']`.
 
-| Import job                        | Badge     | Its section shows                                                                                                    | Compact line                             |
-| --------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `QUEUED`                          | Waiting   | —                                                                                                                    | —                                        |
-| `QUEUED` after a failed attempt   | Retrying  | "Attempt {n} failed: {message}"                                                                                      | The same                                 |
-| `RUNNING`                         | Running   | An indeterminate bar, "{n} rows read" (no total: none exists)                                                        | The same bar and line                    |
-| `RUNNING`, no progress for 10 s   | Running   | The bar and rows read, then "Finishing import…" ([§2](#2-live-behaviour))                                            | The same                                 |
-| `SUCCEEDED`                       | Done      | Rows read, Imported, Invalid rows; "Sample bad rows" (≤ 10, line + reason); **Download error report** if invalid > 0 | "{imported} imported, {invalid} invalid" |
-| `DEAD_LETTERED`                   | Failed    | The reason in plain words, its meaning, the `IMPORT_MOSTLY_INVALID` hint, and `error.message`                        | The hint, else the reason                |
-| `CANCELLED`                       | Cancelled | "Stopped at {n} rows read"                                                                                           | The same                                 |
-| A cancel requested, not yet final | Stopping… | As `RUNNING`                                                                                                         | As `RUNNING`                             |
+| Import job                        | Badge     | Its section shows                                                                                                    |
+| --------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `QUEUED`                          | Waiting   | —                                                                                                                    |
+| `QUEUED` after a failed attempt   | Retrying  | "Attempt {n} failed: {message}"                                                                                      |
+| `RUNNING`                         | Running   | An indeterminate bar, "{n} rows read" (no total: none exists)                                                        |
+| `RUNNING`, no progress for 10 s   | Running   | The bar and rows read, then "Finishing import…" ([§2](#2-live-behaviour))                                            |
+| `SUCCEEDED`                       | Done      | Rows read, Imported, Invalid rows; "Sample bad rows" (≤ 10, line + reason); **Download error report** if invalid > 0 |
+| `DEAD_LETTERED`                   | Failed    | The reason in plain words, its meaning, the `IMPORT_MOSTLY_INVALID` hint, and `error.message`                        |
+| `CANCELLED`                       | Cancelled | "Stopped at {n} rows read"                                                                                           |
+| A cancel requested, not yet final | Stopping… | As `RUNNING`                                                                                                         |
 
 The sample bad rows sit in a disclosure, closed until the user opens it: up to 10 rows appearing
 when the import job lands would push the batch stages, the summary and the failed batches' Retry
@@ -160,7 +160,7 @@ fan-out writes anything (`:618-620`). Either way the [table above](#1-the-stages
   (`job-transition.service.ts:618-620`). So while `jobs['image.process']` counts one, AI enrichment
   notes "Products from a failed image batch weren’t enriched." under its line (the full details only,
   like the PIPE-14 note), or, when it had no batch, reads **Not started** with that as its line
-  (the compact card too). The bar's `aria-valuetext` stays the batches line.
+  (on the relay track, its stop reads Not started). The bar's `aria-valuetext` stays the batches line.
 - **Once the pipeline is final or has a `pipeline.finalize` job**, an image batch still `QUEUED`
   or `RUNNING` is a retry, which hands nothing on: the stage follows its own counts, with their
   total, even while the summary step waits for its Retry.
@@ -274,7 +274,8 @@ already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline
   pipeline cancel the API doesn't offer (U13, PIPE-13, M9).
 - The summary step's Retry (PIPE-11) and each failed batch's Retry (PIPE-09) are the page's
   ([Page workarounds](#page-workarounds-f48)); the widget only holds the page's `summaryAction`.
-- The compact card has no actions; it sits beside a link to the pipeline page (F8.1).
+- The overview's latest pipeline has no actions: the track, the status and a link to the pipeline
+  page (F8.1).
 
 ## States & transitions
 
@@ -453,7 +454,7 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
   - `src/_pages/pipeline` — the page: `usePipelineFailedBatches`, `usePipelineAiCost` (model);
     `scanFailedBatches`, `scanAiCost` (lib, the stop rules); the scan limits (config). Route file
     `app/(dashboard)/pipelines/[id]/page.tsx`.
-  - `src/widgets/pipeline-stages` — `PipelineStages` (`variant: 'full' | 'compact'`,
+  - `src/widgets/pipeline-stages` — `PipelineStages` (the stage details,
     `summaryAction`), `RelayTrack` (`size: 'full' | 'mini'`); `derivePipelineStages`,
     `relayTrackOf` (lib); `useImportQuiet` (model).
   - From `@/entities/pipeline`: `countBatchStage`, `deadLetteredCount`, `isSummaryStepFailed`

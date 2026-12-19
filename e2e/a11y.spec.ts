@@ -70,8 +70,8 @@ const SIGNED_IN_PAGES: readonly SignedInPage[] = [
 			await heading(page, 'Overview');
 			await expect(page.getByText('No pipeline yet')).toBeVisible();
 			await expect(
-				page.getByRole('region', { name: 'Failed jobs' }),
-			).toMatchAriaSnapshot('- paragraph: 1 failed job');
+				page.getByText('1 failed job won’t run again until you retry it.'),
+			).toBeVisible();
 			await expect(tableRows(page, 'Jobs')).toHaveCount(3);
 		},
 	},

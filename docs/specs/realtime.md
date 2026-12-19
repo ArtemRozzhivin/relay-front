@@ -363,7 +363,7 @@ the batches before it already refreshed the list. An unknown type counts (a batc
 
 **R10 · Billing** (`refreshBillingOnJobEvent(event, cachedType)`). An event with a final status
 (`SUCCEEDED`, `DEAD_LETTERED`, `CANCELLED`) whose cached type is `import.csv` or `ai.enrich`, or
-unknown → `'Billing'`, which refetches every mounted `GET /billing`: the plan card on the overview,
+unknown → `'Billing'`, which refetches every mounted `GET /billing`: the overview's plan figures,
 the pipeline page's allowance banner, New import's store line, the billing page and the API keys
 page. An import moves `usage.products`, an AI batch `usage.aiProducts`; no other job moves the usage
 `GET /billing` reports. An unknown type counts, as in R9: a pipeline's AI batches are rarely in the
@@ -505,8 +505,8 @@ update wait for every list typed in the last minute. It reads the subscriptions 
 store every 500 ms, so a list mounted or left in that time counts late._
 
 Worked through: three loaded pages of jobs give a 3 s window, at most 20 invalidations a minute of 3
-requests each: 60 GETs a minute. The dead letters count apart: the overview's two job lists keep
-`{Job,'LIST'}` at 2 s, and its failed count (one 100-row page) refetches only when a job joins or
+requests each: 60 GETs a minute. The dead letters count apart: the overview's three job lists (the
+imports lookup, recent activity and the running count) keep `{Job,'LIST'}` at 3 s, and its failed count (one 100-row page) refetches only when a job joins or
 leaves the dead letters. 500 events over 5 s with 3 loaded pages give at most 2
 `{Job,'LIST'}` invalidations; 100 `SUCCEEDED` events over 10 s with 5 loaded product pages give at
 most 3 `{Product,'LIST'}` invalidations (the F3.4 burst tests).
