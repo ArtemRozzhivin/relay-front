@@ -55,7 +55,6 @@ describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
 		);
 
 		const stage = stageItem('Import');
-		expect(within(stage).getByText('Running')).toBeInTheDocument();
 		expect(within(stage).getByText('1,500 rows read')).toBeInTheDocument();
 		expect(
 			within(stage).getByRole('progressbar', { name: 'Progress' }),
@@ -144,7 +143,9 @@ describe('PipelineStages: the import stage — PIPE-03, U13, PIPE-13', () => {
 		).toBeInTheDocument();
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 		expect(
-			within(stageItem('Images')).getByText('Not started'),
+			within(stageItem('Images')).getByText(
+				'The import didn’t finish, so no batches were handed out.',
+			),
 		).toBeInTheDocument();
 	});
 });
@@ -161,7 +162,7 @@ describe('PipelineStages: the import stage while its job loads', () => {
 		renderWithProviders(<PipelineStages pipeline={subject} importJobLoading />);
 
 		const stage = stageItem('Import');
-		expect(within(stage).getByText('Done')).toBeInTheDocument();
+		expect(stage).toHaveTextContent(/^Import$/);
 		expect(placeholders(stage)).toHaveLength(5);
 		expect(within(stage).queryByRole('term')).not.toBeInTheDocument();
 		expect(within(stage).queryByRole('button')).not.toBeInTheDocument();
@@ -201,7 +202,7 @@ describe('PipelineStages: the import stage while its job loads', () => {
 		expect(placeholders(stageItem('Import'))).toHaveLength(0);
 	});
 
-	it('WHEN the import job isn’t loading and isn’t there (it failed to load) THEN the stage shows its status only', () => {
+	it('WHEN the import job isn’t loading and isn’t there (it failed to load) THEN the section shows the stage’s state only', () => {
 		renderWithProviders(
 			<PipelineStages
 				pipeline={running({
@@ -213,7 +214,7 @@ describe('PipelineStages: the import stage while its job loads', () => {
 		);
 
 		const stage = stageItem('Import');
-		expect(within(stage).getByText('Done')).toBeInTheDocument();
+		expect(stage).toHaveTextContent(/^ImportDone$/);
 		expect(placeholders(stage)).toHaveLength(0);
 	});
 });
@@ -247,10 +248,10 @@ describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIP
 			within(stageItem('Images')).getByText('No products needed images'),
 		).toBeInTheDocument();
 		expect(
-			screen
+			within(screen.getByRole('list', { name: 'Stage details' }))
 				.getAllByRole('listitem')
 				.map((item) => within(item).getByRole('heading').textContent),
-		).toStrictEqual(['Import', 'AI enrichment', 'Images', 'Summary']);
+		).toStrictEqual(['Import', 'AI enrichment', 'Images']);
 	});
 
 	it('WHEN image batches are still going and hand on AI batches THEN AI enrichment shows the running count with no bar', () => {
@@ -266,9 +267,7 @@ describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIP
 
 		const enrich = stageItem('AI enrichment');
 		expect(within(enrich).queryByRole('progressbar')).not.toBeInTheDocument();
-		expect(enrich).toHaveTextContent(
-			/^AI enrichmentRunning4 batches done so far$/,
-		);
+		expect(enrich).toHaveTextContent(/^AI enrichment4 batches done so far$/);
 		expect(
 			within(stageItem('Images')).getByRole('progressbar', {
 				name: 'Images progress',
@@ -287,7 +286,6 @@ describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIP
 		);
 
 		const enrich = stageItem('AI enrichment');
-		expect(within(enrich).getByText('Waiting')).toBeInTheDocument();
 		expect(
 			within(enrich).getByText(
 				'Waiting for images. A product with a photo is enriched once its image is tried.',
@@ -344,9 +342,6 @@ describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIP
 				'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
 			),
 		).toBeInTheDocument();
-		expect(
-			within(stageItem('Summary')).getByText('Completed with errors'),
-		).toBeInTheDocument();
 	});
 
 	it('WHEN the summary step failed and the page passes an action THEN the summary stage holds it', () => {
@@ -362,11 +357,53 @@ describe('PipelineStages: batch stages and the summary — PIPE-02, PIPE-04, PIP
 
 		const summary = stageItem('Summary');
 		expect(
-			within(summary).getByText('Summary step failed'),
+			within(summary).getByText(
+				'The summary step failed. Until it is retried, the pipeline stays running and no new import can start.',
+			),
 		).toBeInTheDocument();
 		expect(
 			within(summary).getByRole('button', { name: 'Retry' }),
 		).toBeInTheDocument();
+	});
+});
+
+describe('PipelineStages: the details beside the track', () => {
+	it('WHEN a finished pipeline renders THEN its sections carry no status badge and no Summary section stands empty', () => {
+		const subject = pipeline({ status: 'COMPLETED' });
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, { status: 'SUCCEEDED' })}
+			/>,
+		);
+
+		const details = screen.getByRole('list', { name: 'Stage details' });
+		expect(
+			within(details)
+				.getAllByRole('heading')
+				.map((heading) => heading.textContent),
+		).toStrictEqual(['Import', 'AI enrichment', 'Images']);
+		expect(within(details).queryByText('Done')).not.toBeInTheDocument();
+		expect(within(details).queryByText('Completed')).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('list', { name: 'Pipeline stages' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN the summary is being written THEN its section says so', () => {
+		renderWithProviders(
+			<PipelineStages
+				pipeline={running({
+					'import.csv': { SUCCEEDED: 1 },
+					'ai.enrich': { SUCCEEDED: 6 },
+					'pipeline.finalize': { RUNNING: 1 },
+				})}
+			/>,
+		);
+
+		expect(stageItem('Summary')).toHaveTextContent(
+			/^SummaryWriting the summary$/,
+		);
 	});
 });
 

@@ -1,5 +1,6 @@
 export const PIPELINE_STAGES_COPY = {
 	listLabel: 'Pipeline stages',
+	detailsLabel: 'Stage details',
 	doneWithErrors: 'Done with errors',
 	nothingToDo: 'Nothing to do',
 	notStarted: 'Not started',

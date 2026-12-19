@@ -6,13 +6,14 @@ import type { Job } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { cn } from '@/shared/lib';
+import { Panel } from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config';
 import { derivePipelineStages } from '../lib';
 import { useImportQuiet } from '../model';
 import { CompactStages } from './compact-stages';
 import { BatchStageBody, ImportStageBody, StageDetail } from './stage-bodies';
-import { StageCard } from './stage-card';
+import { StageSection } from './stage-section';
 
 export type PipelineStagesProps = {
 	pipeline: Pipeline;
@@ -47,41 +48,40 @@ export function PipelineStages({
 	const { summary } = stages;
 	const hasSummaryBody = summary.detail !== null || summaryAction != null;
 
+	// No badges: the page's relay track already shows each stage's state.
 	return (
-		<ol
-			aria-label={COPY.listLabel}
-			className={cn('grid gap-4 md:grid-cols-2', className)}
-		>
-			<li className="min-w-0 md:col-span-2">
-				<StageCard stage={stages.import}>
+		<Panel className={className}>
+			<ol aria-label={COPY.detailsLabel} className="grid md:grid-cols-2">
+				<StageSection stage={stages.import} className="border-b md:col-span-2">
 					<ImportStageBody
 						stage={stages.import}
 						finishing={finishing}
 						loading={importJobLoading}
 						summaryInvalidRows={pipeline.summary?.import?.invalid ?? null}
 					/>
-				</StageCard>
-			</li>
-			<li className="min-w-0">
-				<StageCard stage={stages.enrich}>
+				</StageSection>
+				<StageSection
+					stage={stages.enrich}
+					className={cn(
+						'max-md:border-b md:border-r',
+						hasSummaryBody && 'border-b',
+					)}
+				>
 					<BatchStageBody stage={stages.enrich} />
-				</StageCard>
-			</li>
-			<li className="min-w-0">
-				<StageCard stage={stages.images}>
+				</StageSection>
+				<StageSection
+					stage={stages.images}
+					className={cn(hasSummaryBody && 'border-b')}
+				>
 					<BatchStageBody stage={stages.images} />
-				</StageCard>
-			</li>
-			<li className="min-w-0 md:col-span-2">
-				<StageCard stage={summary}>
-					{hasSummaryBody ? (
-						<>
-							<StageDetail detail={summary.detail} />
-							{summaryAction}
-						</>
-					) : null}
-				</StageCard>
-			</li>
-		</ol>
+				</StageSection>
+				{hasSummaryBody ? (
+					<StageSection stage={summary} className="md:col-span-2">
+						<StageDetail detail={summary.detail} />
+						{summaryAction}
+					</StageSection>
+				) : null}
+			</ol>
+		</Panel>
 	);
 }

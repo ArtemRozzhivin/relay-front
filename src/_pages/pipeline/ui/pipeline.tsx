@@ -39,7 +39,7 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 
 	return (
 		<>
-			<PipelineHeader pipeline={pipeline} />
+			<PipelineHeader pipeline={pipeline} importJob={importJob} />
 			{pipeline.status === 'FAILED' ? <PipelineFailedNotice /> : null}
 			<AiAllowanceBanner />
 			{/* The stage cards' H3 titles need a section of their own, not the failure notice's. */}

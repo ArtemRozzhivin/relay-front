@@ -108,7 +108,8 @@ export function ImportStageBody({
 				summaryInvalidRows={summaryInvalidRows}
 			/>
 		) : (
-			<StageDetail detail={stage.detail} />
+			// Without its job the stage has no facts: its state keeps the section from standing empty.
+			<StageDetail detail={stage.detail ?? stage.label} />
 		);
 	}
 
