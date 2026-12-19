@@ -99,7 +99,7 @@ preview, as text.
   columns keep the file's order.
 - **Image links show as pictures.** In a column whose header is `imageUrl` in any case, as the
   API matches it, a cell that parses as an http or https URL of up to 2 000 characters (the API's
-  limit) shows as a 48 px picture linking to it in a new tab (`rel="noreferrer"`); every other
+  limit) shows as a 36 px picture linking to it in a new tab (`rel="noreferrer"`); every other
   value stays text, so a `javascript:` or `data:` link is never a link or a picture. The picture
   loads with `referrerPolicy="no-referrer"`, so the link's site doesn't learn the page's address.
   One that fails to load shows a broken-image mark and the link's text. A picture that shows proves
@@ -109,7 +109,10 @@ preview, as text.
   accepts when the four required names come first. The parser keeps the first 256 cells of a
   record (`MAX_PREVIEW_CELLS`) and only counts the rest (`header.columns`), so a required column
   past the 256th is reported missing. The preview draws at most 24 columns (`PREVIEW_COLUMNS`),
-  then "+ {N} more columns"; long header and body cells wrap at 240 px and show their whole text.
+  then "+ {N} more columns"; header cells wrap at 240 px. Body text is cut to two lines
+  (`line-clamp-2`), and when any cell holds more than `CLAMPED_CELL_CHARS` (60) characters,
+  **Show full text** (`aria-pressed`) shows every cell whole: a button, not a tooltip, so the
+  keyboard and touch reach it. The whole text is always in the cell for screen readers.
   The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
   landmark, under the "Preview" heading (H2).
 
@@ -120,7 +123,7 @@ larger one is estimated from that read alone: its complete rows, scaled by bytes
 size to the file's (a file of short rows, then long ones, is overestimated, and the reverse
 under-). No complete row within the read gives no estimate. The page passes the store's
 `{ products, limit }` from `GET /billing` as `storeCapacity`; when `products + estimatedRows >
-limit`, a note under the preview reads "Rows past your plan's {limit} are skipped and listed in the
+limit`, a note above the Start buttons reads "Rows past your plan's {limit} are skipped and listed in the
 error report." and describes both Start buttons (`aria-describedby`). It warns and never refuses:
 a row whose `sku` is already in the store updates it and takes no room, and the API decides
 ([`billing.md`](../relay/billing.md) §1: rows past the limit become `invalid`, with the reason in
@@ -389,7 +392,7 @@ readers hear the shared "You can try again now."
 | Check  | Header longer than 64 KiB, or a quote in it never closes                                                   | Refused as `no-header`; no request                                                                                                                                                                                                                                                                     | The no-header copy                                                          |
 | Check  | The file was moved, deleted or saved over after it was picked                                              | The read fails, at the check or at Start (one byte is read again before the slip); refused as `unreadable`, back to idle; no slip is spent                                                                                                                                                             | "This file couldn't be read. Choose it again."                              |
 | Check  | Blank lines before the header; a BOM; CRLF; `.CSV`                                                         | Accepted, as the API accepts them                                                                                                                                                                                                                                                                      | The preview                                                                 |
-| Check  | The store's products plus the file's rows (estimated past 64 KiB) exceed the plan's store limit            | Accepted; a note under the preview, describing both Start buttons. Nothing when the plan isn't known (billing loading or failed)                                                                                                                                                                       | "Rows past your plan's {limit} are skipped and listed in the error report." |
+| Check  | The store's products plus the file's rows (estimated past 64 KiB) exceed the plan's store limit            | Accepted; a note above the Start buttons, describing both of them. Nothing when the plan isn't known (billing loading or failed)                                                                                                                                                                       | "Rows past your plan's {limit} are skipped and listed in the error report." |
 | Slip   | `429 TOO_MANY_UPLOADS` (20 in 24 h; no `Retry-After`)                                                      | Stops before any upload; never retried on a timer                                                                                                                                                                                                                                                      | The upload-limit copy                                                       |
 | Slip   | `429 TOO_MANY_REQUESTS` (10 a minute per account, every tab)                                               | Stops; Start comes back when the countdown ends (a new click, a new key: the old one was never sent)                                                                                                                                                                                                   | The wait copy, counting down                                                |
 | Slip   | No answer, `503`                                                                                           | Stops; the slip may or may not have been counted                                                                                                                                                                                                                                                       | "Can't reach Relay. Check your connection."                                 |

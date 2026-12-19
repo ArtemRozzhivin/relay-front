@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { CheckedCsv } from '../lib';
@@ -148,5 +149,65 @@ describe('CsvPreview images', () => {
 
 		expect(screen.queryByRole('link')).not.toBeInTheDocument();
 		expect(screen.getByRole('cell', { name: IMAGE })).toBeVisible();
+	});
+});
+
+describe('CsvPreview header', () => {
+	const LONG =
+		'A glazed stoneware mug with a wide handle, a matte outside and room for a large coffee.';
+
+	it('WHEN the whole file was read THEN it says how many rows the file holds, and how many of them show', () => {
+		render(
+			<CsvPreview
+				fileName="products.csv"
+				csv={{
+					...checkedCsv(['sku'], [['A-1'], ['A-2']]),
+					estimatedRows: 87,
+				}}
+			/>,
+		);
+
+		expect(screen.getByText('First 2 of 87 rows')).toBeVisible();
+	});
+
+	it('WHEN the rows past the first 64 KB were estimated THEN the count says about', () => {
+		render(
+			<CsvPreview
+				fileName="products.csv"
+				csv={{ ...checkedCsv(['sku'], [['A-1']]), estimatedRows: 1_200 }}
+				rowsAreEstimated
+			/>,
+		);
+
+		expect(screen.getByText('First row of about 1,200 rows')).toBeVisible();
+	});
+
+	it('WHEN every row of the file shows THEN it gives the count alone', () => {
+		renderPreview(['sku'], [['A-1'], ['A-2'], ['A-3']]);
+
+		expect(screen.getByText('3 rows')).toBeVisible();
+	});
+
+	it('WHEN a cell holds more than two lines of text THEN it is cut to two lines until Show full text is pressed, and its whole text stays in the cell', async () => {
+		const user = userEvent.setup();
+		renderPreview(['sku', 'description'], [['A-1', LONG]]);
+
+		const cell = screen.getByRole('cell', { name: LONG });
+		const toggle = screen.getByRole('button', { name: 'Show full text' });
+		expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		expect(cell.firstElementChild).toHaveClass('line-clamp-2');
+
+		await user.click(toggle);
+
+		expect(toggle).toHaveAttribute('aria-pressed', 'true');
+		expect(cell.firstElementChild).not.toHaveClass('line-clamp-2');
+	});
+
+	it('WHEN no cell is long enough to be cut THEN there is no Show full text', () => {
+		renderPreview(['sku', 'description'], [['A-1', 'Blue mug']]);
+
+		expect(
+			screen.queryByRole('button', { name: 'Show full text' }),
+		).not.toBeInTheDocument();
 	});
 });

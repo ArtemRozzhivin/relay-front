@@ -46,21 +46,21 @@ export const ImportRow = memo(function ImportRow({
 	return (
 		<TableRow>
 			<TableCell>
-				{fileName === null ? null : (
-					<Text as="span" className="font-mono">
-						{fileName}
-					</Text>
-				)}
+				<RelativeTime iso={job.createdAt} className="font-medium" />
 			</TableCell>
 			<TableCell>
-				<Text as="span">
+				<Text as="span" variant="secondary">
 					{pipelineId === null
 						? IMPORT_HISTORY_COPY.importOnly
 						: IMPORT_HISTORY_COPY.importAndEnrich}
 				</Text>
 			</TableCell>
 			<TableCell>
-				<RelativeTime iso={job.createdAt} />
+				{pipelineId === null ? (
+					<JobStatusBadge job={job} className="max-w-xs" />
+				) : (
+					<ImportPipelineStatus pipelineId={pipelineId} />
+				)}
 			</TableCell>
 			<TableCell>
 				<Count value={counts?.imported} />
@@ -69,10 +69,10 @@ export const ImportRow = memo(function ImportRow({
 				<Count value={counts?.invalid} />
 			</TableCell>
 			<TableCell>
-				{pipelineId === null ? (
-					<JobStatusBadge job={job} className="max-w-xs" />
-				) : (
-					<ImportPipelineStatus pipelineId={pipelineId} />
+				{fileName === null ? null : (
+					<Text as="span" size="xs" variant="secondary" className="font-mono">
+						{fileName}
+					</Text>
 				)}
 			</TableCell>
 			<TableCell>
