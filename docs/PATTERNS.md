@@ -882,12 +882,17 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   key, in session storage from just before its request until an answer settles it, and **merge**
   that list: a press touches only the batches it sends, so a batch whose answer was lost outlives
   every other press. It goes again only whole and under its key, and its SKUs go in no other batch
-  meanwhile. A replay (`replayed: true`) of a job that already ended starts nothing: send it once
-  more under a new key. Record each job a press starts until its final socket event, re-read on
-  every connect, and skip its SKUs on the next press: Relay has no per-product guard, and counts an
-  AI job against the allowance only when a worker starts it, so subtract those until billing is
-  read after the job ends. Clear all of it when the session ends. Report what started and what
-  didn't, and leave the unsent where the user can send them again; never resend on a timer.
+  meanwhile; settle it against `GET /jobs?type=` (newest first, each job has its `idempotencyKey`)
+  back to when it was kept, less a few minutes of clock skew: found, it becomes a recorded job;
+  not found, it never committed, so forget it. A replay (`replayed: true`) of a job that already
+  ended starts nothing: send it once more under a new key. Record each job a press starts until its
+  final socket event, and skip its SKUs on the next press: Relay has no per-product guard, and
+  takes an AI job's allowance just after a worker starts it, so subtract those until a billing
+  read whose request **started** a few seconds after the job's `RUNNING` event, or after its end.
+  Settle and re-read recorded jobs on every connect and before planning, once at a time, not
+  within 30 s, at most 5 reads at once, stopping at the first `429`. Store the account id with
+  them: clear on a sign-out or another account, keep across an expiry. Report what started and
+  what didn't, and leave the unsent where the user can send them again; never resend on a timer.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side

@@ -32,8 +32,12 @@ be refused or lose its answer.
    Screen readers hear "{N} product(s) selected" on each change. The search and filters stay
    usable; changing them empties the selection. While the current import is still running, both
    actions are `aria-disabled` and described by "An import is still enriching and processing
-   products. Wait until it finishes.", shown beside them: the import's own AI and image batches
-   would overlap them and spend the allowance unseen.
+   products. Wait until it finishes. See the import", shown beside them, **See the import** linking
+   to that import's pipeline page: the import's own AI and image batches would overlap them and
+   spend the allowance unseen. The page reads the current import again on every visit, so one the
+   socket missed the end of doesn't hold them. While that read is still out the first time, both
+   are `aria-disabled` with nothing beside them; if it fails, both are usable: Relay still holds
+   the caps and the allowance, and the dialog still reads billing.
 3. **Plan.** A press plans the send, batches and keys included, from the ticked products in list
    order:
    - Left out, and said so: for enrichment, products already enriched (Relay would skip them); for
@@ -43,14 +47,17 @@ be refused or lose its answer.
      products are ticked. While only some are, those wait: they go in no other batch and stay
      selected. If all its products are ticked and none is left to do, its key is let go.
    - Enrichment only: only as many products as the AI allowance left covers. Left is
-     `limits.aiProductsPerMonth − usage.aiProducts` from `GET /billing`, less this tab's AI jobs that
-     haven't ended (Relay counts a batch only when a worker starts it), less the ones that ended
-     since billing was last read, less the products of lost-answer AI batches not going now. The
-     rest stay selected.
+     `limits.aiProductsPerMonth − usage.aiProducts` from `GET /billing`, less this tab's AI jobs
+     whose take that read can't include yet, less the products of lost-answer AI batches not going
+     now. Relay takes a batch's allowance just after a worker starts it, so a job is held until a
+     billing read that started 10 s or more after its first `RUNNING` event, or any time after it
+     ended. The rest stay selected.
    - At most the type's unfinished-job cap in batches, a replayed batch counting as one: 10 AI jobs
      (200 products) or 50 image jobs (2,500 products). The rest stay selected.
 4. **Confirm (enrichment only).** A dialog, from the plan. Each opening reads `GET /billing`
-   again, and the confirm button can't be pressed until that read has answered:
+   again (after settling this tab's lost-answer AI batches, when there are any; see Rules), and
+   until that is done the confirm button reads "Checking your allowance…", is busy and can't be
+   pressed. A press meanwhile does nothing, and the answer never confirms on its own:
    - "Enrich {N} products with AI?" — "They go to the AI in {J} jobs and use {N} of the {L} AI
      products left on your {Plan} plan this month."
    - Fewer left than planned: "Only {L} AI products are left on your {Plan} plan this month, so
@@ -65,6 +72,9 @@ be refused or lose its answer.
    - None left: titled "No AI products left this month" — "Your {Plan} plan’s {limit} AI products
      for this month are used, so nothing is sent: products past the allowance come back as
      “Couldn't enrich”. It resets on {date}." Only **OK**.
+   - None left only because of this tab's own sends (usage alone leaves room): titled "No AI
+     products free right now" — "The rest of this month’s AI products are set aside for products
+     already on their way, so nothing is sent: send these when those jobs finish." Only **OK**.
    - Nothing left to send: "Nothing to enrich", with what applies of "{n} stay selected: an earlier
      send with them got no answer and may have started, so they go again only with every product
      of that send selected.", "{n} already on their way are skipped." and "{n} already enriched are
@@ -72,14 +82,15 @@ be refused or lose its answer.
    - Over the cap: "Relay works on at most 10 enrichment jobs at once, so {K} products stay selected
      for when these finish."
    - Billing still loading: "Checking how many AI products are left this month…", the confirm
-     button can't be pressed. Billing failed: "How many AI products are left this month couldn’t be
+     button reads "Checking your allowance…" and can't be pressed. Billing failed: "How many AI products are left this month couldn’t be
      checked, so nothing is sent until it is.", the error ("Couldn’t check the AI allowance", its
      message and reference) with **Retry**, and the confirm button can't be pressed. With billing
      switched off on the server, `GET /billing` still answers with the plan's limits, and Relay
      still holds the account to them, so they are used as they are.
    - An import started while the dialog was open: its sentence shows as a note and the confirm
      button can't be pressed.
-     **Process images** has no dialog: it spends no allowance, and a made image is never lost.
+     **Process images** has no dialog: it spends no allowance, and a made image is never lost. With
+     lost-answer image batches kept, it settles them (below) before it plans.
 5. **Send.** Batches go one at a time (`POST /jobs`, `{ type, payload: { skus } }`), each with its
    own `Idempotency-Key`; the next goes only after the previous answered `202`. The actions are
    `aria-disabled` and busy meanwhile; "Sent {i} of {J} jobs…" shows in the bar, and
@@ -110,22 +121,37 @@ be refused or lose its answer.
   too. It stays kept when the answer was lost (no answer, `5xx`), or when a kept batch's replay is
   rate-limited; any other answer lets it go. Kept batches are **merged**, never replaced: a press
   touches only the batches it sends, so a lost-answer batch outlives presses that don't tick all
-  its products, presses of other products, and presses with nothing to send.
+  its products, presses of other products, and presses with nothing to send. A dialog whose plan
+  finds a kept batch's products all ticked and none left to do lets its key go on showing.
+- **Settling lost-answer batches.** Each kept batch records when it was first kept. On every
+  socket connect, on opening the dialog with AI batches kept, and on pressing **Process images**
+  with image batches kept, the tab reads `GET /jobs?type={type}&limit=100` newest first, page by
+  page, until a job created more than 5 minutes (clock skew) before the oldest kept batch, at most
+  3 pages. A job with the batch's key: the batch becomes a recorded job under that id (a final one
+  only holds allowance until billing is read again). No such job, and the read reached back far
+  enough: the batch is forgotten, once it was kept 2 minutes ago or more (a request this tab gave
+  up on may still be committing). A batch whose request is out right now is left to its answer.
 - A kept batch goes again only whole and under its key, so Relay replays it (`202`,
   `replayed: true`) instead of starting it twice. If the replayed job has already ended
   (`SUCCEEDED`, `DEAD_LETTERED`, `CANCELLED`), nothing would run: the batch goes once more, at
   once, under a new key, and the outcome counts that one.
-- Every job a press starts is recorded (job id, type, SKUs) until it ends: its products are
-  skipped as already on their way, and an AI job's products are taken off the allowance left
-  until billing has been read after it ended. A job ends for this record on its final
-  `job.updated` event; on every socket connect, each job still recorded is read again with
-  `GET /jobs/:id`, since the socket says nothing of what ended while it was down or before the
-  page loaded (a `404` drops it).
+- Every job a press starts is recorded (job id, type, SKUs, when it started and ended) until it
+  ends: its products are skipped as already on their way, and an AI job's products are taken off
+  the allowance left until a billing read includes its take (above). A job starts for this
+  record on its first `RUNNING` event (or a non-`QUEUED` answer) and ends on its final
+  `job.updated` event; the same settling reads each job still recorded with `GET /jobs/:id`, since
+  the socket says nothing of what ended while it was down or before the page loaded (a `404` drops
+  it).
+- The settling runs once at a time and not again within 30 s; it reads at most 5 jobs at once and
+  stops at the first `429`, leaving the rest for the next time. Billing reads are compared by when
+  the request started, never by when it answered.
 - Both are kept per tab in session storage, with a copy in memory: `relay.product-batches.ai.enrich`
   and `relay.product-batches.image.process` (kept batches), `relay.product-batches.sent` (the
-  jobs). A reload keeps them. When the session ends (sign-out, expiry, a refresh that signs out) or
-  another account's session replaces it, every `relay.product-batches.*` key and the memory copy
-  are cleared.
+  jobs), and `relay.product-batches.owner` (the account they were sent under). A reload keeps
+  them, and so does a token refresh. A sign-out, here or in another tab, clears every
+  `relay.product-batches.*` key and the memory copy. An expiry keeps them: the same account
+  signing back in carries on with them. Any other account's session (after an expiry, on a page
+  load, or replacing the session) clears them, since its id isn't the stored owner.
 - `TOO_MANY_UNFINISHED_JOBS` and `TOO_MANY_REQUESTS` stop the run; neither is ever retried on a
   timer.
 - **Never** a batch past the AI allowance shown: it would fail whole and turn every product in it
@@ -147,11 +173,20 @@ be refused or lose its answer.
 | A lost-answer batch replays a job that has already ended              | Sent once more at once, under a new key                                                                             | Counted as started                                                                                                                                                                                                                        |
 | Some products of a lost-answer batch ticked, not all                  | They aren't sent; they stay ticked                                                                                  | "{n} stay selected: an earlier send with them got no answer and may have started, so they go again only with every product of that send selected."                                                                                        |
 | Products pressed again while their job from this tab hasn't ended     | Skipped, unticked                                                                                                   | "{n} were already on their way." (dialog: "{n} already on their way are skipped.")                                                                                                                                                        |
-| Pressed again right after a send the allowance cut short              | The AI jobs just sent are taken off what's left, so nothing past it goes                                            | "No AI products left this month" and "{n} more are set aside for products already on their way."                                                                                                                                          |
+| Pressed again right after a send the allowance cut short              | The AI jobs just sent are taken off what's left, so nothing past it goes                                            | "No AI products free right now" — "The rest of this month’s AI products are set aside for products already on their way, …"                                                                                                               |
+| This tab's AI jobs are running when the dialog opens                  | Each is held until a billing read started 10 s after its first `RUNNING` event; after that, usage has it            | "{n} more are set aside for products already on their way." for the ones still held                                                                                                                                                       |
+| A lost-answer batch's job was committed by Relay                      | The next settling finds its key in the job list and records it under that job; it's freed when the job ends         | Its products are "on their way" until then; no allowance held once billing is read after the end                                                                                                                                          |
+| A lost-answer batch was never committed                               | The next settling, 2 minutes or more after it was kept, finds no job with its key and forgets it                    | —                                                                                                                                                                                                                                         |
+| The job list can't be read, or doesn't reach back far enough          | The kept batch stays as it is until a later settling                                                                | As before                                                                                                                                                                                                                                 |
+| The settling hits `429 TOO_MANY_REQUESTS`                             | It stops; the rest waits for the next connect, dialog or press (not within 30 s)                                    | —                                                                                                                                                                                                                                         |
+| Confirm pressed while the allowance is being read                     | Nothing; the button reads "Checking your allowance…" and is busy                                                    | The button, until the read answers                                                                                                                                                                                                        |
 | `GET /billing` fails                                                  | Enrich sends nothing until a read answers                                                                           | The error, with **Retry**; the confirm button can't be pressed                                                                                                                                                                            |
-| The current import is still running                                   | Both actions do nothing                                                                                             | "An import is still enriching and processing products. Wait until it finishes."                                                                                                                                                           |
+| The current import is still running                                   | Both actions do nothing; the page and the dialog read the import again on each visit and opening                    | "An import is still enriching and processing products. Wait until it finishes." and **See the import**                                                                                                                                    |
+| The current import is still being looked up                           | Both actions do nothing until the read answers                                                                      | —                                                                                                                                                                                                                                         |
+| The current import can't be looked up                                 | Both actions are usable                                                                                             | —                                                                                                                                                                                                                                         |
 | The socket was down when a job ended                                  | The next connect reads the job and lets it go                                                                       | Its products stay "on their way" until then                                                                                                                                                                                               |
-| The session ends, or another account's session replaces it            | Every kept batch and recorded job is cleared                                                                        | —                                                                                                                                                                                                                                         |
+| Sign-out here or in another tab, or another account's session         | Every kept batch and recorded job is cleared                                                                        | —                                                                                                                                                                                                                                         |
+| The session expires and the same account signs back in                | Everything is kept                                                                                                  | —                                                                                                                                                                                                                                         |
 | The first batch is refused                                            | Nothing started                                                                                                     | The sentence starts "Nothing was sent."                                                                                                                                                                                                   |
 | Another tab or a pipeline spent the allowance meanwhile               | Relay fails that batch whole (the job succeeds; its products read “Couldn't enrich” with Relay's allowance message) | The products' own status, after the refetch                                                                                                                                                                                               |
 | Pressed twice fast, or both actions                                   | The second press does nothing                                                                                       | —                                                                                                                                                                                                                                         |
@@ -163,21 +198,23 @@ be refused or lose its answer.
 
 - The record of jobs is per tab. Another tab, or a script with an API key, can still spend the
   allowance between the dialog's read and the run; Relay then fails that batch whole.
-- Batch boundaries aren't shown. A lost-answer batch holds its products until every one of them is
-  ticked again (they stay ticked after the press that lost it, so pressing again does it), or until
-  the session ends.
+- Batch boundaries aren't shown. A lost-answer batch holds its products until a settling finds out
+  what Relay did with it, every one of its products is ticked again, or a sign-out. Settling reads
+  at most 300 jobs of that type back: under a flood of newer jobs, a batch further down stays held.
 - While the socket stays down, a job that ended keeps its products "on their way" until the next
-  connect reads it.
-- An AI job that ended keeps holding its products' share of the allowance until billing is read
-  again; the dialog reads it on each opening.
+  connect, dialog or images press reads it (not within 30 s of the last).
+- An AI job holds its products' share of the allowance until a billing read started 10 s after it
+  began, or after it ended. A worker slower than that to take it leaves the read short, and Relay
+  then fails the batch past the allowance whole, as with another tab's spending.
 
 ## Security & privacy
 
 - Nothing new is exposed: the request carries the account's own SKUs. Spending is bounded by the
-  allowance read when the dialog opens, less this tab's own unfinished sends, and by Relay's own
-  whole-batch refusal.
+  allowance read when the dialog opens, less this tab's own sends that read can't include, and by
+  Relay's own whole-batch refusal.
 - Keys in session storage are random UUIDs bound to SKU lists; they grant nothing. Job ids and SKU
-  lists are the account's own, and are cleared when its session ends in the tab.
+  lists are the account's own, are stored with its id, and are cleared on a sign-out or when
+  another account's session appears in the tab.
 
 ## Implementation
 
@@ -186,12 +223,15 @@ be refused or lose its answer.
   rule), `ui/selection-bar.tsx`, the checkbox column in `products-table.tsx` and `product-row.tsx`;
   `src/features/process-products` — `config/product-actions.ts` (batch sizes and caps),
   `lib/plan-send.ts` (`planSend`: the batches and every hold), `lib/outcome-message.ts`,
-  `model/product-batches.ts` (kept batches and recorded jobs, their storage, and the reactions to
-  job events and connects), `model/use-process-products.ts` (the run), `ui/product-actions.tsx`,
+  `model/product-batches.ts` (kept batches and recorded jobs, their owner, their storage, and the
+  reactions to job events), `model/settle-product-batches.ts` (the settling against Relay's jobs),
+  `model/use-process-products.ts` (the run), `ui/product-actions.tsx`,
   `ui/enrich-confirm.tsx`, `ui/process-outcome.tsx`. `useSubmitJob` (`src/entities/job`),
-  `useGetBilling` (`src/entities/billing`). `src/app/providers/realtime/realtime-connection.ts`
+  `useGetBilling` (`src/entities/billing`), `readJobsPage` (`src/entities/job`), `useCurrentPipeline`
+  (`src/features/find-current-pipeline`). `src/app/providers/realtime/realtime-connection.ts`
   passes job events and connects on; `src/app/providers/forget-product-batches-on-session-change.tsx`
-  clears everything when the session ends.
+  claims the batches for the signed-in account and clears them on a sign-out.
 - **API:** `POST /jobs` with `ai.enrich` / `image.process`
-  ([api.md](../relay/api.md)), `GET /billing`. What Relay does with each batch:
+  ([api.md](../relay/api.md)), `GET /billing`, `GET /jobs?type=` and `GET /jobs/:id` (settling),
+  `GET /pipelines/:id` (the import gate). What Relay does with each batch:
   [domain.md](../relay/domain.md) and [enrichment.md](../relay/enrichment.md).
