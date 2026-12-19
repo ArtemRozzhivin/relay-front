@@ -174,6 +174,8 @@ What the API can feed today:
 - **Recent activity**: `GET /jobs?limit=20`, kept live by the socket.
 - **Failed jobs**: `GET /jobs/dead-letters?limit=100` → the count of items, or "100+" when
   `nextCursor` is set, linking to `/failed`.
+- **Jobs running now**: `GET /jobs?status=RUNNING&limit=100`, counted the same way.
+- **Products in the store, AI products this month**: `usage` against `limits` from `GET /billing`.
 - **Quick actions**: New import, Products.
 
 What it can't, and must not fake: jobs in the last 24 hours, success rate, average duration, AI

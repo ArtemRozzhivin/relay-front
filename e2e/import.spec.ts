@@ -138,7 +138,7 @@ test.describe('Import', () => {
 		).toHaveAttribute('href', pipelineUrl);
 
 		await mainNav(page).getByRole('link', { name: 'Overview' }).click();
-		const current = page.getByRole('region', { name: 'Current pipeline' });
+		const current = page.getByRole('region', { name: 'Latest pipeline' });
 		await expect(current).toContainText('Completed');
 		await expect(
 			current.getByRole('link', { name: 'View pipeline' }),
