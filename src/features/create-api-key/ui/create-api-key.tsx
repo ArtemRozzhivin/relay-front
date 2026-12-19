@@ -47,7 +47,17 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 		) : null;
 
 	return (
-		<div className={cn('flex flex-col items-start gap-2', className)}>
+		<div className={cn('flex items-center gap-3', className)}>
+			{hint === null ? null : (
+				<Text
+					id={hintId}
+					size="xs"
+					variant="secondary"
+					className="max-w-64 lg:text-right"
+				>
+					{hint}
+				</Text>
+			)}
 			<Button
 				type="button"
 				onClick={() => setIsOpen(true)}
@@ -58,17 +68,6 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 				<Plus aria-hidden="true" />
 				New key
 			</Button>
-			{hint !== null || isLoading ? (
-				<Text
-					id={hintId}
-					size="sm"
-					variant="secondary"
-					// The hint's two lines, held while the list and the plan load, so the hint that usually comes moves nothing.
-					className={cn(isLoading && 'min-h-10')}
-				>
-					{hint}
-				</Text>
-			) : null}
 			{/* Mounted only while open: closing unmounts the dialog, and the secret in its state with it. */}
 			{isOpen ? (
 				<CreateApiKeyDialog

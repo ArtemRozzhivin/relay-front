@@ -92,7 +92,7 @@ describe('ApiKeysPage', () => {
 		expect(await screen.findByText('No API keys yet')).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Create a key with “New key” to let your own scripts call Relay.',
+				'A key lets a script, such as your store’s sync, work with your catalogue. Create your first one with New key.',
 			),
 		).toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -222,9 +222,10 @@ describe('ApiKeysPage', () => {
 			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
 		);
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(
-			within(keysSection()).getByRole('link', { name: 'upgrade' }),
-		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+		expect(screen.getByRole('link', { name: 'upgrade' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.SETTINGS.BILLING,
+		);
 	});
 
 	it('WHEN a Pro account uses 2 of its 5 keys THEN "New key" is enabled beside them', async () => {
@@ -251,7 +252,7 @@ describe('ApiKeysPage', () => {
 		);
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(
-			within(keysSection()).queryByRole('link', { name: 'upgrade' }),
+			screen.queryByRole('link', { name: 'upgrade' }),
 		).not.toBeInTheDocument();
 	});
 
@@ -517,13 +518,13 @@ describe('ApiKeysPage', () => {
 		expect(list.calls()).toBe(1);
 	});
 
-	it('WHEN the page shows THEN rotation is explained beside the list', async () => {
+	it('WHEN the page shows THEN rotation is explained above the list', async () => {
 		answerList([[]]);
 		renderPage();
 
 		expect(
 			within(keysSection()).getByText(
-				/To rotate a key, create the new one, move your scripts to it, then revoke the old one\. At your plan's limit, revoke the old key first/,
+				'To rotate a key, create the new one, move your scripts to it, then revoke the old one.',
 			),
 		).toBeInTheDocument();
 		await screen.findByText('No API keys yet');

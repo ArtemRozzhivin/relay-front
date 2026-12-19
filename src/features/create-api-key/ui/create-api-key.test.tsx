@@ -363,6 +363,44 @@ describe('CreateApiKey', () => {
 		).toBeEnabled();
 	});
 
+	it('WHEN the secret shows THEN the dialog names the new key and its scopes beside it, and says to keep it safe', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+
+		expect(within(secretDialog).getByText('Shop sync')).toBeVisible();
+		expect(
+			within(
+				within(secretDialog).getByRole('list', { name: 'Scopes' }),
+			).getAllByRole('listitem'),
+		).toHaveLength(1);
+		expect(
+			within(secretDialog).getByText(/Keep it somewhere safe/),
+		).toHaveTextContent(
+			"Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one.",
+		);
+	});
+
+	it('WHEN a scope option is pressed beside its box, on its description THEN the box is ticked, and the box keeps the scope alone as its name', async () => {
+		answerList([[]]);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await user.click(
+			within(form).getByText(
+				'Read jobs, pipelines and products (the GET requests).',
+			),
+		);
+
+		const read = within(form).getByRole('checkbox', { name: 'Read' });
+		expect(read).toBeChecked();
+		expect(read).toHaveAccessibleDescription(
+			'Read jobs, pipelines and products (the GET requests).',
+		);
+	});
+
 	it('WHEN the user clicks outside the secret dialog THEN it stays open with the secret', async () => {
 		answerList([[], [CREATED_AS_LISTED]]);
 		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
