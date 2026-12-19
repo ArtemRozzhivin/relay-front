@@ -123,14 +123,19 @@ be refused or lose its answer.
   touches only the batches it sends, so a lost-answer batch outlives presses that don't tick all
   its products, presses of other products, and presses with nothing to send. A dialog whose plan
   finds a kept batch's products all ticked and none left to do lets its key go on showing.
-- **Settling lost-answer batches.** Each kept batch records when it was first kept. On every
-  socket connect, on opening the dialog with AI batches kept, and on pressing **Process images**
-  with image batches kept, the tab reads `GET /jobs?type={type}&limit=100` newest first, page by
-  page, until a job created more than 5 minutes (clock skew) before the oldest kept batch, at most
-  3 pages. A job with the batch's key: the batch becomes a recorded job under that id (a final one
-  only holds allowance until billing is read again). No such job, and the read reached back far
-  enough: the batch is forgotten, once it was kept 2 minutes ago or more (a request this tab gave
-  up on may still be committing). A batch whose request is out right now is left to its answer.
+- **Settling lost-answer batches.** Each kept batch records when it was first kept and when it
+  last went. On every socket connect, on opening the dialog with AI batches kept, and on pressing
+  **Process images** with image batches kept, the tab reads `GET /jobs?type={type}&limit=100`
+  newest first, page by page, until a job created more than 5 minutes (clock skew) before the
+  oldest kept batch, at most 3 pages. A job with the batch's key: the batch becomes a recorded job
+  under that id (a final one only holds allowance until billing is read again). No such job: the
+  batch is forgotten only if the pages read reach back past 5 minutes before that batch was first
+  kept (judged for each batch, so one further back holds no newer one), and its last send was 2
+  minutes ago or more (a request this tab gave up on, a replay's included, may still be
+  committing). A batch whose request is out right now is left to its answer.
+- An answer, or a settling's job list, that lands after the batches were cleared (a sign-out, or
+  another account) is dropped: the batches remember the account they were sent under, and nothing
+  is written for another or for none.
 - A kept batch goes again only whole and under its key, so Relay replays it (`202`,
   `replayed: true`) instead of starting it twice. If the replayed job has already ended
   (`SUCCEEDED`, `DEAD_LETTERED`, `CANCELLED`), nothing would run: the batch goes once more, at
@@ -176,7 +181,7 @@ be refused or lose its answer.
 | Pressed again right after a send the allowance cut short              | The AI jobs just sent are taken off what's left, so nothing past it goes                                            | "No AI products free right now" — "The rest of this month’s AI products are set aside for products already on their way, …"                                                                                                               |
 | This tab's AI jobs are running when the dialog opens                  | Each is held until a billing read started 10 s after its first `RUNNING` event; after that, usage has it            | "{n} more are set aside for products already on their way." for the ones still held                                                                                                                                                       |
 | A lost-answer batch's job was committed by Relay                      | The next settling finds its key in the job list and records it under that job; it's freed when the job ends         | Its products are "on their way" until then; no allowance held once billing is read after the end                                                                                                                                          |
-| A lost-answer batch was never committed                               | The next settling, 2 minutes or more after it was kept, finds no job with its key and forgets it                    | —                                                                                                                                                                                                                                         |
+| A lost-answer batch was never committed                               | The next settling, 2 minutes or more after its last send, finds no job with its key and forgets it                  | —                                                                                                                                                                                                                                         |
 | The job list can't be read, or doesn't reach back far enough          | The kept batch stays as it is until a later settling                                                                | As before                                                                                                                                                                                                                                 |
 | The settling hits `429 TOO_MANY_REQUESTS`                             | It stops; the rest waits for the next connect, dialog or press (not within 30 s)                                    | —                                                                                                                                                                                                                                         |
 | Confirm pressed while the allowance is being read                     | Nothing; the button reads "Checking your allowance…" and is busy                                                    | The button, until the read answers                                                                                                                                                                                                        |
@@ -186,6 +191,7 @@ be refused or lose its answer.
 | The current import can't be looked up                                 | Both actions are usable                                                                                             | —                                                                                                                                                                                                                                         |
 | The socket was down when a job ended                                  | The next connect reads the job and lets it go                                                                       | Its products stay "on their way" until then                                                                                                                                                                                               |
 | Sign-out here or in another tab, or another account's session         | Every kept batch and recorded job is cleared                                                                        | —                                                                                                                                                                                                                                         |
+| A send's answer lands after a sign-out cleared the batches            | Dropped: nothing is recorded, and the run stops                                                                     | —                                                                                                                                                                                                                                         |
 | The session expires and the same account signs back in                | Everything is kept                                                                                                  | —                                                                                                                                                                                                                                         |
 | The first batch is refused                                            | Nothing started                                                                                                     | The sentence starts "Nothing was sent."                                                                                                                                                                                                   |
 | Another tab or a pipeline spent the allowance meanwhile               | Relay fails that batch whole (the job succeeds; its products read “Couldn't enrich” with Relay's allowance message) | The products' own status, after the refetch                                                                                                                                                                                               |
@@ -200,7 +206,11 @@ be refused or lose its answer.
   allowance between the dialog's read and the run; Relay then fails that batch whole.
 - Batch boundaries aren't shown. A lost-answer batch holds its products until a settling finds out
   what Relay did with it, every one of its products is ticked again, or a sign-out. Settling reads
-  at most 300 jobs of that type back: under a flood of newer jobs, a batch further down stays held.
+  at most 300 jobs of that type back: under a flood of newer jobs, a batch further down stays held
+  (newer batches are still settled). A request that Relay takes more than 2 minutes to commit
+  after its answer was lost, or a clock more than 5 minutes ahead of Relay's with 100 newer jobs
+  of that type in between, can still let a committed batch be forgotten and its products sent
+  again.
 - While the socket stays down, a job that ended keeps its products "on their way" until the next
   connect, dialog or images press reads it (not within 30 s of the last).
 - An AI job holds its products' share of the allowance until a billing read started 10 s after it

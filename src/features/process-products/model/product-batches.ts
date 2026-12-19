@@ -9,7 +9,7 @@ import { isRecord, isUuid } from '@/shared/lib';
 import type { ProductJobType } from '../config';
 import type { Batch } from '../lib';
 
-export type KeptBatch = Batch & { keptAt: number };
+export type KeptBatch = Batch & { keptAt: number; lastSentAt: number };
 
 export type SentJob = {
 	id: string;
@@ -63,7 +63,8 @@ const isKeptBatch = (value: unknown): value is KeptBatch =>
 	typeof value.key === 'string' &&
 	isUuid(value.key) &&
 	isSkuList(value.skus) &&
-	isTime(value.keptAt);
+	isTime(value.keptAt) &&
+	isTime(value.lastSentAt);
 
 const isSentJob = (value: unknown): value is SentJob =>
 	isRecord(value) &&
@@ -158,6 +159,7 @@ export const isSending = (key: string): boolean => sending.has(key);
 // Kept before it goes, so a reload while it is out replays its key; a replay keeps its first time.
 export function startSending(type: ProductJobType, batch: Batch): void {
 	sending.add(batch.key);
+	const now = Date.now();
 	withKept(type, (kept) => {
 		const earlier = kept.find(({ key }) => key === batch.key);
 		return [
@@ -165,7 +167,8 @@ export function startSending(type: ProductJobType, batch: Batch): void {
 			{
 				skus: batch.skus,
 				key: batch.key,
-				keptAt: earlier?.keptAt ?? Date.now(),
+				keptAt: earlier?.keptAt ?? now,
+				lastSentAt: now,
 			},
 		];
 	});

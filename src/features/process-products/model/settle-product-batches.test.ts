@@ -8,9 +8,11 @@ import type { Job, JobStatus } from '@/entities/job';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
+import { deferred } from '@/__tests__/async';
 import { fakeUuid, job } from '@/__tests__/fixtures';
 
 import {
+	claimProductBatches,
 	forgetProductBatches,
 	getProductBatches,
 	recordSentJob,
@@ -23,6 +25,7 @@ import {
 } from './settle-product-batches';
 
 const MINUTE = 60_000;
+const VIEWER = '2a8d5e1f-7b3c-4d9e-8f0a-1b2c3d4e5f60';
 const NOW = Date.parse('2026-12-18T10:00:00.000Z');
 
 const settle = () => settleProductBatches(makeStore().dispatch);
@@ -208,6 +211,104 @@ describe('settleProductBatches · batches whose answer was lost', () => {
 
 		expect(reads).toHaveLength(3);
 		expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
+	});
+
+	it('WHEN an old batch is sent again and that answer is lost too THEN it isn’t forgotten until a request could no longer be committing, counted from that send', async () => {
+		vi.setSystemTime(NOW - 10 * MINUTE);
+		const key = keepLost('ai.enrich', ['SKU-1']);
+		vi.setSystemTime(NOW);
+		startSending('ai.enrich', { skus: ['SKU-1'], key });
+		stopSending('ai.enrich', key, { keep: true });
+		vi.setSystemTime(NOW + 5_000);
+		serveJobList([
+			[job({ type: 'ai.enrich', createdAt: created(20 * MINUTE) })],
+		]);
+
+		await settle();
+		expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
+
+		forgetSettleTimingForTests();
+		vi.setSystemTime(NOW + 3 * MINUTE);
+		await settle();
+		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([]);
+	});
+
+	it('WHEN one batch is further back than the pages read THEN a newer one the pages do cover is still forgotten', async () => {
+		vi.setSystemTime(NOW - 60 * MINUTE);
+		const old = keepLost('ai.enrich', ['OLD-1']);
+		vi.setSystemTime(NOW - 10 * MINUTE);
+		keepLost('ai.enrich', ['NEW-1']);
+		vi.setSystemTime(NOW);
+		const reads = serveJobList([
+			[job({ type: 'ai.enrich', createdAt: created(5 * MINUTE) })],
+			[job({ type: 'ai.enrich', createdAt: created(20 * MINUTE) })],
+			[job({ type: 'ai.enrich', createdAt: created(30 * MINUTE) })],
+			[job({ type: 'ai.enrich', createdAt: created(40 * MINUTE) })],
+		]);
+
+		await settle();
+
+		expect(reads).toHaveLength(3);
+		expect(
+			getProductBatches().kept['ai.enrich'].map((batch) => batch.key),
+		).toStrictEqual([old]);
+	});
+
+	it('WHEN Relay’s clock is a few minutes behind this one THEN its job made just before the batch was kept is still found', async () => {
+		vi.setSystemTime(NOW - 10 * MINUTE);
+		const key = keepLost('ai.enrich', ['SKU-1']);
+		vi.setSystemTime(NOW);
+		const committed = job({
+			type: 'ai.enrich',
+			status: 'QUEUED',
+			idempotencyKey: key,
+			createdAt: created(14 * MINUTE),
+		});
+		serveJobList([
+			[job({ type: 'ai.enrich', createdAt: created(12 * MINUTE) })],
+			[committed],
+		]);
+		serveJobReads(() => 'QUEUED');
+
+		await settle();
+
+		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([]);
+		expect(getProductBatches().sent).toStrictEqual([
+			expect.objectContaining({ id: committed.id, skus: ['SKU-1'] }),
+		]);
+	});
+
+	it('WHEN the batches are cleared by a sign-out while the job list is out THEN what it finds is not recorded', async () => {
+		claimProductBatches(VIEWER);
+		vi.setSystemTime(NOW - 10 * MINUTE);
+		const key = keepLost('ai.enrich', ['SKU-1']);
+		vi.setSystemTime(NOW);
+		const listed = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async () => {
+				await listed.promise;
+				return ok(
+					page([
+						job({
+							type: 'ai.enrich',
+							idempotencyKey: key,
+							createdAt: created(MINUTE),
+						}),
+					]),
+				);
+			}),
+		);
+
+		const settling = settle();
+		forgetProductBatches();
+		listed.resolve();
+		await settling;
+
+		expect(getProductBatches()).toStrictEqual({
+			owner: null,
+			kept: { 'ai.enrich': [], 'image.process': [] },
+			sent: [],
+		});
 	});
 
 	it('WHEN its request is still out THEN the reading leaves it to the answer', async () => {

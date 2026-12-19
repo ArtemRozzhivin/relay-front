@@ -21,6 +21,7 @@ import { renderHookWithProviders } from '@/__tests__/test-utils';
 import { PRODUCT_ACTION_LIMITS, type ProductAction } from '../config';
 import { planSend, type SendPlan } from '../lib';
 import {
+	claimProductBatches,
 	forgetProductBatches,
 	getProductBatches,
 	noteProductJobEvent,
@@ -131,6 +132,36 @@ describe('useProcessProducts', () => {
 			expect(onSettled).toHaveBeenCalledWith(skus(count));
 		},
 	);
+
+	it('WHEN the account signs out while a batch is out THEN its answer is recorded for no one, and nothing more goes', async () => {
+		claimProductBatches('2a8d5e1f-7b3c-4d9e-8f0a-1b2c3d4e5f60');
+		const first = deferred();
+		const sent = serveJobs(async (entry, index) => {
+			if (index === 0) await first.promise;
+			return accepted(entry, index);
+		});
+		const { result } = renderProcess();
+
+		let run: Promise<void> | undefined;
+		act(() => {
+			run = result.current.send('enrich', () =>
+				planFor('enrich', skus(30).map(todo)),
+			);
+		});
+		await waitFor(() => expect(sent).toHaveLength(1));
+		forgetProductBatches();
+		await act(async () => {
+			first.resolve();
+			await run;
+		});
+
+		expect(sent).toHaveLength(1);
+		expect(getProductBatches()).toStrictEqual({
+			owner: null,
+			kept: { 'ai.enrich': [], 'image.process': [] },
+			sent: [],
+		});
+	});
 
 	it('WHEN a batch is out THEN the next waits for its answer', async () => {
 		const first = deferred();

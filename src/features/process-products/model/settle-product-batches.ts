@@ -32,7 +32,7 @@ const JOBS_PAGE_SIZE = 100;
 const MAX_JOB_PAGES = 3;
 // Relay's clock and this one disagree a little: read back this far before the oldest kept batch.
 const CLOCK_SKEW_MS = 5 * 60_000;
-// A request this tab gave up on may still be committing; only after this does "not found" mean never.
+// A request given up on may still be committing: "not found" means never only this long after the last send.
 const UNCOMMITTED_AFTER_MS = 2 * 60_000;
 
 let running: Promise<void> | null = null;
@@ -82,14 +82,16 @@ async function recheckSentJobs(dispatch: JobDispatch): Promise<Reading> {
 	return 'read';
 }
 
-type JobsSince = { byKey: Map<string, Job>; isComplete: boolean };
+// Every job of the type created after `readBackTo` is in `byKey`.
+type JobsRead = { byKey: Map<string, Job>; readBackTo: number };
 
 async function readJobsSince(
 	dispatch: JobDispatch,
 	type: ProductJobType,
 	since: number,
-): Promise<JobsSince | 'unread' | 'rate-limited'> {
+): Promise<JobsRead | 'unread' | 'rate-limited'> {
 	const byKey = new Map<string, Job>();
+	let readBackTo = Number.POSITIVE_INFINITY;
 	let cursor: string | undefined;
 	for (let page = 0; page < MAX_JOB_PAGES; page += 1) {
 		const { data, error } = await dispatch(
@@ -98,24 +100,28 @@ async function readJobsSince(
 				{ subscribe: false, forceRefetch: true },
 			),
 		);
-		if (data === undefined)
+		if (data === undefined) {
 			return isRateLimited(error) ? 'rate-limited' : 'unread';
+		}
 
 		for (const job of data.items) byKey.set(job.idempotencyKey, job);
+		if (data.nextCursor === null) {
+			return { byKey, readBackTo: Number.NEGATIVE_INFINITY };
+		}
 		const oldest = data.items.at(-1);
-		const isPastSince =
-			oldest !== undefined && Date.parse(oldest.createdAt) < since;
-		if (data.nextCursor === null || isPastSince)
-			return { byKey, isComplete: true };
+		if (oldest !== undefined) readBackTo = Date.parse(oldest.createdAt);
+		if (readBackTo < since) return { byKey, readBackTo };
 		cursor = data.nextCursor;
 	}
-	return { byKey, isComplete: false };
+	return { byKey, readBackTo };
 }
+
+const createdSince = (batch: KeptBatch): number => batch.keptAt - CLOCK_SKEW_MS;
 
 function settleKept(
 	type: ProductJobType,
 	kept: readonly KeptBatch[],
-	{ byKey, isComplete }: JobsSince,
+	{ byKey, readBackTo }: JobsRead,
 ): void {
 	const now = Date.now();
 	for (const batch of kept) {
@@ -124,31 +130,39 @@ function settleKept(
 		if (job !== undefined) {
 			forgetBatch(type, batch.key);
 			recordSentJob(type, job, batch.skus);
-		} else if (isComplete && now - batch.keptAt >= UNCOMMITTED_AFTER_MS) {
+		} else if (
+			readBackTo < createdSince(batch) &&
+			now - batch.lastSentAt >= UNCOMMITTED_AFTER_MS
+		) {
 			forgetBatch(type, batch.key);
 		}
 	}
 }
 
 // A lost answer leaves a key Relay may or may not have used: its own job list says which.
-async function reconcileKept(dispatch: JobDispatch): Promise<Reading> {
+async function reconcileKept(
+	dispatch: JobDispatch,
+	owner: string | null,
+): Promise<Reading> {
 	for (const type of PRODUCT_JOB_TYPES) {
 		const kept = getProductBatches().kept[type].filter(
 			(batch) => !isSending(batch.key),
 		);
 		if (kept.length === 0) continue;
 
-		const since =
-			Math.min(...kept.map((batch) => batch.keptAt)) - CLOCK_SKEW_MS;
+		const since = Math.min(...kept.map(createdSince));
 		const jobs = await readJobsSince(dispatch, type, since);
 		if (jobs === 'rate-limited') return 'rate-limited';
+		// Signed out, or another account, while the list was out: what it found isn't this tab's now.
+		if (getProductBatches().owner !== owner) return 'read';
 		if (jobs !== 'unread') settleKept(type, kept, jobs);
 	}
 	return 'read';
 }
 
 async function settle(dispatch: JobDispatch): Promise<void> {
-	if ((await reconcileKept(dispatch)) === 'rate-limited') return;
+	const { owner } = getProductBatches();
+	if ((await reconcileKept(dispatch, owner)) === 'rate-limited') return;
 	await recheckSentJobs(dispatch);
 }
 

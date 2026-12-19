@@ -884,7 +884,9 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   every other press. It goes again only whole and under its key, and its SKUs go in no other batch
   meanwhile; settle it against `GET /jobs?type=` (newest first, each job has its `idempotencyKey`)
   back to when it was kept, less a few minutes of clock skew: found, it becomes a recorded job;
-  not found, it never committed, so forget it. A replay (`replayed: true`) of a job that already
+  not found, judged for each batch against how far back the pages reached and only a couple of
+  minutes after its **last** send (a replay may still be committing), it never committed, so
+  forget it. Drop any answer that lands after the batches were cleared for a sign-out. A replay (`replayed: true`) of a job that already
   ended starts nothing: send it once more under a new key. Record each job a press starts until its
   final socket event, and skip its SKUs on the next press: Relay has no per-product guard, and
   takes an AI job's allowance just after a worker starts it, so subtract those until a billing

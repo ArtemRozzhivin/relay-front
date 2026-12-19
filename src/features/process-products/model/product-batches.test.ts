@@ -57,7 +57,9 @@ describe('product batches', () => {
 		expect(reloaded.getProductBatches()).toStrictEqual({
 			owner: VIEWER,
 			kept: {
-				'ai.enrich': [{ skus: ['A-1'], key: KEY, keptAt: 1_000 }],
+				'ai.enrich': [
+					{ skus: ['A-1'], key: KEY, keptAt: 1_000, lastSentAt: 1_000 },
+				],
 				'image.process': [],
 			},
 			sent: [
@@ -72,7 +74,7 @@ describe('product batches', () => {
 		});
 	});
 
-	it('WHEN a batch goes again or is let go THEN only that key changes, and a replay keeps the time it was first kept', () => {
+	it('WHEN a batch goes again or is let go THEN only that key changes, and a replay keeps the time it was first kept and notes when it last went', () => {
 		startSending('ai.enrich', { skus: ['A-1'], key: KEY });
 		stopSending('ai.enrich', KEY, { keep: true });
 		startSending('ai.enrich', { skus: ['C-1'], key: OTHER_KEY });
@@ -81,8 +83,8 @@ describe('product batches', () => {
 		startSending('ai.enrich', { skus: ['A-1'], key: KEY });
 
 		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([
-			{ skus: ['C-1'], key: OTHER_KEY, keptAt: 1_000 },
-			{ skus: ['A-1'], key: KEY, keptAt: 1_000 },
+			{ skus: ['C-1'], key: OTHER_KEY, keptAt: 1_000, lastSentAt: 1_000 },
+			{ skus: ['A-1'], key: KEY, keptAt: 1_000, lastSentAt: 5_000 },
 		]);
 
 		stopSending('ai.enrich', KEY, { keep: false });

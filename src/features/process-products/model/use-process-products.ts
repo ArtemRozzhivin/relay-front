@@ -20,6 +20,7 @@ import {
 } from '../lib';
 import {
 	forgetBatch,
+	getProductBatches,
 	recordSentJob,
 	startSending,
 	stopSending,
@@ -97,6 +98,7 @@ export function useProcessProducts({
 				let photoResets = 0;
 				let failure: SendFailure | null = null;
 				let next = 0;
+				const { owner } = getProductBatches();
 				// One at a time: a refusal then stops the rest, and nothing is sent past Relay's caps.
 				while (next < batches.length && isMounted()) {
 					setProgress({
@@ -111,6 +113,11 @@ export function useProcessProducts({
 						payload: { skus: batch.skus },
 						idempotencyKey: batch.key,
 					});
+					// A sign-out or another account cleared the batches meanwhile: the answer is no one's here.
+					if (getProductBatches().owner !== owner) {
+						stopSending(type, batch.key, { keep: false });
+						break;
+					}
 					if (!answer.ok) {
 						failure = toSendFailure(answer.error);
 						if (answer.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
