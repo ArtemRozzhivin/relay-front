@@ -386,10 +386,10 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 
 ## OVER: overview `/` (build step 7)
 
-- **OVER-01** · Must · `screens.md` § Overview. **Current pipeline**: the newest `import.csv` job with a `pipelineId`, from `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` → a pipeline card with its stages (the PIPE-02..05 derivation, reused), linking to the pipeline page.
+- **OVER-01** · Must · `screens.md` § Overview. **Current pipeline**: the newest `import.csv` job with a `pipelineId`, from `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` → the latest pipeline on the relay track (the PIPE-02..05 derivation, reused) while it runs or for 7 days after it finished, linking to the pipeline page.
 - **OVER-02** · Must · `screens.md` § Overview. **Recent activity**: `GET /jobs?limit=20`, kept live by the socket (RT-08/RT-10).
 - **OVER-03** · Must · `screens.md` § Overview. **Failed jobs**: `GET /jobs/dead-letters?limit=100` → the item count, or "100+" when `nextCursor` is set, linking to `/failed`.
-- **OVER-04** · Must · `screens.md` § Overview. **Quick actions**: New import, Products.
+- **OVER-04** · Must · `screens.md` § Overview. **Figures strip**: products in the store and AI products this month against the plan (`GET /billing`), jobs running now (`GET /jobs?status=RUNNING&limit=100`, "100+" past it) and failed jobs (OVER-03), each a link to its page; New import in the page header.
 - **OVER-05** · Must · `screens.md` § Overview, `relay/README.md` § Notes on the stack. **Never** show or fake: jobs in the last 24 h, success rate, average duration, AI spend, a throughput chart, queue depth. No empty cards, no chart library.
 - **OVER-06** · Must · `integration.md` § Realtime. Live: the pipeline card refetches while `RUNNING` (RT-11); the failed count follows dead-letter list invalidations; reconnect refetches all.
 - **OVER-07** · Must (derived). Empty states: no pipeline yet → a prompt to start an import; no activity yet; zero failed jobs.
