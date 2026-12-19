@@ -16,11 +16,17 @@ interface UseGetPipelineReturn {
 	refetch: () => void;
 }
 
+interface UseGetPipelineOptions {
+	refetchOnMountOrArgChange?: boolean;
+}
+
 export function useGetPipeline(
 	id: string | null | undefined,
+	{ refetchOnMountOrArgChange = false }: UseGetPipelineOptions = {},
 ): UseGetPipelineReturn {
 	const { currentData, isFetching, error, refetch } = useGetPipelineQuery(
 		id ? id : skipToken,
+		{ refetchOnMountOrArgChange },
 	);
 
 	const refetchStarted = useCallback(() => {

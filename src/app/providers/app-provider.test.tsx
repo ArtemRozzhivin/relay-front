@@ -7,10 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AppStore, useAppSelector } from '@/app/store';
 
 import {
+	claimProductBatches,
 	forgetProductBatches,
 	getProductBatches,
-	keepBatch,
 	recordSentJob,
+	startSending,
+	stopSending,
 } from '@/features/process-products/model/product-batches';
 
 import { selectSessionStatus, signedIn, signedOut } from '@/entities/session';
@@ -232,21 +234,18 @@ describe('AppProvider', () => {
 		);
 	});
 
-	it.each([
-		['the session ends', (store: AppStore) => store.dispatch(signedOut())],
-		[
-			'the session expires',
-			(store: AppStore) => store.dispatch(sessionEnded({ reason: 'expired' })),
-		],
-		[
-			"another account's session replaces it",
-			(store: AppStore) =>
-				store.dispatch(signedIn(viewer({ id: crypto.randomUUID() }))),
-		],
-	])(
-		'WHEN %s THEN the products’ kept batch keys and sent jobs are gone from memory and the tab’s storage',
-		(_when, change) => {
-			forgetProductBatches();
+	describe('the products’ kept batch keys and sent jobs', () => {
+		const ACCOUNT = '2a8d5e1f-7b3c-4d9e-8f0a-1b2c3d4e5f60';
+		const storedKeys = () =>
+			Object.keys(window.sessionStorage).filter((key) =>
+				key.startsWith('relay.product-batches.'),
+			);
+		const NONE = {
+			kept: { 'ai.enrich': [], 'image.process': [] },
+			sent: [],
+		};
+
+		function renderApp(): () => AppStore {
 			let store!: AppStore;
 			render(
 				<AppProvider>
@@ -257,34 +256,142 @@ describe('AppProvider', () => {
 					/>
 				</AppProvider>,
 			);
-			act(() => {
-				store.dispatch(signedIn(viewer()));
-			});
-			keepBatch('ai.enrich', {
+			return () => store;
+		}
+
+		function sendSome(): void {
+			startSending('ai.enrich', {
 				skus: ['SKU-1'],
 				key: '0b8e3c1a-5f7e-4a51-9a39-2f0c8f6d1e77',
 			});
-			recordSentJob('image.process', '6f1c2b9e-3a4d-4e8f-9b1a-2c3d4e5f6a7b', [
-				'SKU-2',
-			]);
+			stopSending('ai.enrich', '0b8e3c1a-5f7e-4a51-9a39-2f0c8f6d1e77', {
+				keep: true,
+			});
+			recordSentJob(
+				'image.process',
+				{ id: '6f1c2b9e-3a4d-4e8f-9b1a-2c3d4e5f6a7b', status: 'QUEUED' },
+				['SKU-2'],
+			);
+		}
 
-			const keptKeys = () =>
-				Object.keys(window.sessionStorage).filter((key) =>
-					key.startsWith('relay.product-batches.'),
-				);
-			expect(keptKeys()).toHaveLength(2);
+		beforeEach(() => {
+			forgetProductBatches();
+		});
+
+		it.each([
+			[
+				'the account signs out',
+				(store: AppStore) => store.dispatch(signedOut()),
+			],
+			[
+				'the account signs out in another tab',
+				(store: AppStore) =>
+					store.dispatch(sessionEnded({ reason: 'signed-out-elsewhere' })),
+			],
+			[
+				"another account's session replaces it",
+				(store: AppStore) =>
+					store.dispatch(signedIn(viewer({ id: crypto.randomUUID() }))),
+			],
+		])(
+			'WHEN %s THEN they are gone from memory and the tab’s storage',
+			(_when, change) => {
+				const store = renderApp();
+				act(() => {
+					store().dispatch(signedIn(viewer({ id: ACCOUNT })));
+				});
+				sendSome();
+				expect(storedKeys()).toHaveLength(3);
+
+				act(() => {
+					change(store());
+				});
+
+				expect(getProductBatches()).toMatchObject(NONE);
+				expect(
+					storedKeys().filter((key) => !key.endsWith('.owner')),
+				).toStrictEqual([]);
+			},
+		);
+
+		it('WHEN the session expires and the same account signs back in THEN they are kept', () => {
+			const store = renderApp();
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: ACCOUNT })));
+			});
+			sendSome();
 
 			act(() => {
-				change(store);
+				store().dispatch(sessionEnded({ reason: 'expired' }));
+			});
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: ACCOUNT })));
 			});
 
-			expect(getProductBatches()).toStrictEqual({
-				kept: { 'ai.enrich': [], 'image.process': [] },
-				sent: [],
+			expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
+			expect(getProductBatches().sent).toHaveLength(1);
+		});
+
+		it('WHEN the session expires and another account signs in THEN they are gone', () => {
+			const store = renderApp();
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: ACCOUNT })));
 			});
-			expect(keptKeys()).toStrictEqual([]);
-		},
-	);
+			sendSome();
+
+			act(() => {
+				store().dispatch(sessionEnded({ reason: 'expired' }));
+			});
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: crypto.randomUUID() })));
+			});
+
+			expect(getProductBatches()).toMatchObject(NONE);
+		});
+
+		it('WHEN the token is refreshed for the same account THEN they are kept', () => {
+			const store = renderApp();
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: ACCOUNT })));
+			});
+			sendSome();
+
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: ACCOUNT })));
+			});
+
+			expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
+			expect(getProductBatches().sent).toHaveLength(1);
+		});
+
+		it('WHEN the page loads with no session yet, then its account’s session THEN they are kept', () => {
+			claimProductBatches(ACCOUNT);
+			sendSome();
+			const store = renderApp();
+
+			act(() => {
+				store().dispatch(signedOut());
+			});
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: ACCOUNT })));
+			});
+
+			expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
+			expect(getProductBatches().sent).toHaveLength(1);
+		});
+
+		it('WHEN the page loads into another account’s session than the one they were sent under THEN they are gone', () => {
+			claimProductBatches(ACCOUNT);
+			sendSome();
+			const store = renderApp();
+
+			act(() => {
+				store().dispatch(signedIn(viewer({ id: crypto.randomUUID() })));
+			});
+
+			expect(getProductBatches()).toMatchObject(NONE);
+		});
+	});
 
 	it('WHEN the gate hides the page THEN a toast still shows', async () => {
 		gate.open = false;

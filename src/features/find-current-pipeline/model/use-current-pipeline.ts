@@ -16,13 +16,25 @@ interface UseCurrentPipelineReturn {
 	isLoading: boolean;
 	error: RelayError | null;
 	refetch: () => void;
+	recheck: () => void;
 }
 
-export function useCurrentPipeline(): UseCurrentPipelineReturn {
-	const imports = useJobs(IMPORTS, { limit: NEWEST_IMPORTS });
+interface UseCurrentPipelineOptions {
+	refetchOnMount?: boolean;
+}
+
+export function useCurrentPipeline({
+	refetchOnMount = false,
+}: UseCurrentPipelineOptions = {}): UseCurrentPipelineReturn {
+	const imports = useJobs(IMPORTS, {
+		limit: NEWEST_IMPORTS,
+		refetchOnMountOrArgChange: refetchOnMount,
+	});
 	// TODO(M1): replace with GET /pipelines when relay-api adds it
 	const importJob = imports.jobs.find((job) => job.pipelineId !== null) ?? null;
-	const current = useGetPipeline(importJob?.pipelineId);
+	const current = useGetPipeline(importJob?.pipelineId, {
+		refetchOnMountOrArgChange: refetchOnMount,
+	});
 	const pipeline = current.pipeline ?? null;
 
 	return {
@@ -36,6 +48,10 @@ export function useCurrentPipeline(): UseCurrentPipelineReturn {
 			imports.refetch();
 			// A list answer naming the same pipeline reuses its cached (failed) entry.
 			if (current.error) current.refetch();
+		},
+		recheck: () => {
+			imports.refetch();
+			current.refetch();
 		},
 	};
 }

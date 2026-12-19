@@ -10,33 +10,42 @@ import {
 
 import type { Product } from '@/entities/product';
 
-import { Button, Text } from '@/shared/ui';
+import { Button, Text, TextLink } from '@/shared/ui';
 
 import { PROCESS_PRODUCTS_COPY as COPY } from '../config';
 import { planSend, type SendPlan } from '../lib';
 import type { UseProcessProductsReturn } from '../model';
-import { skusOnTheirWay, useProductBatches } from '../model/product-batches';
+import { getProductBatches, skusOnTheirWay } from '../model/product-batches';
+import { useSettleProductBatches } from '../model/settle-product-batches';
 import { EnrichConfirm } from './enrich-confirm';
+
+// An import's own AI and image batches would overlap these and spend the allowance unseen.
+export type ImportRun = {
+	status: 'running' | 'loading' | 'none';
+	href: string | null;
+	recheck: () => void;
+};
 
 type ProductActionsProps = {
 	selected: readonly Product[];
 	process: UseProcessProductsReturn;
-	// An import's own AI and image batches would overlap these and spend the allowance unseen.
-	isImportRunning?: boolean;
+	importRun?: ImportRun;
 	returnFocusTo?: RefObject<HTMLElement | null>;
 };
 
 export function ProductActions({
 	selected,
 	process,
-	isImportRunning = false,
+	importRun,
 	returnFocusTo,
 }: ProductActionsProps): JSX.Element {
 	const { sending, isBlocked, send } = process;
-	const batches = useProductBatches();
+	const settle = useSettleProductBatches();
 	const [isConfirming, setIsConfirming] = useState(false);
 	const reasonId = useId();
-	const isDisabled = isBlocked || isImportRunning;
+	const isImportRunning = importRun?.status === 'running';
+	const isDisabled =
+		isBlocked || (importRun !== undefined && importRun.status !== 'none');
 
 	// A fast answer can end the run between the two clicks of a double click.
 	const isIgnored = (event: MouseEvent): boolean =>
@@ -44,17 +53,19 @@ export function ProductActions({
 
 	const confirm = (plan: SendPlan): void => {
 		setIsConfirming(false);
-		void send(plan);
+		void send('enrich', () => plan);
 	};
 
 	const processImages = (): void => {
-		void send(
-			planSend('images', selected, {
+		void send('images', async () => {
+			if (getProductBatches().kept['image.process'].length > 0) await settle();
+			const batches = getProductBatches();
+			return planSend('images', selected, {
 				aiProductsLeft: null,
 				kept: batches.kept['image.process'],
 				onTheirWay: skusOnTheirWay(batches, 'image.process'),
-			}),
-		);
+			});
+		});
 	};
 
 	// aria-disabled rather than disabled: a button that keeps focus while its batches go out.
@@ -63,6 +74,12 @@ export function ProductActions({
 			{isImportRunning ? (
 				<Text id={reasonId} as="span" variant="secondary">
 					{COPY.importRunning}
+					{importRun.href === null ? null : (
+						<>
+							{' '}
+							<TextLink href={importRun.href}>{COPY.seeImport}</TextLink>
+						</>
+					)}
 				</Text>
 			) : null}
 			<Button
@@ -73,7 +90,10 @@ export function ProductActions({
 				aria-busy={sending === 'enrich'}
 				aria-describedby={isImportRunning ? reasonId : undefined}
 				onClick={(event) => {
-					if (!isIgnored(event)) setIsConfirming(true);
+					if (isIgnored(event)) return;
+					// An import started since the page read it would overlap what this sends.
+					importRun?.recheck();
+					setIsConfirming(true);
 				}}
 			>
 				{COPY.enrich}

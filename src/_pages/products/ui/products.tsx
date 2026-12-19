@@ -7,6 +7,7 @@ import { Upload } from 'lucide-react';
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 import {
 	hasProcessOutcome,
+	type ImportRun,
 	ProcessAnnouncer,
 	ProcessOutcome,
 	ProductActions,
@@ -82,7 +83,20 @@ export function ProductsPage(): JSX.Element {
 	const hasSelection = selection.selected.length > 0;
 	const process = useProcessProducts({ onSettled: selection.deselect });
 	const onExpired = useRefetchOnExpiry(refetch);
-	const processing = areProductsProcessing(useCurrentPipeline());
+	// A cached pipeline the socket missed the end of would hold the actions: read it on each visit.
+	const currentPipeline = useCurrentPipeline({ refetchOnMount: true });
+	const processing = areProductsProcessing(currentPipeline);
+	const importRun: ImportRun = {
+		status: processing
+			? 'running'
+			: currentPipeline.isLoading
+				? 'loading'
+				: 'none',
+		href: currentPipeline.pipeline
+			? ROUTING_PATH.PIPELINE_DETAILS(currentPipeline.pipeline.id)
+			: null,
+		recheck: currentPipeline.recheck,
+	};
 	const { opened, open, close } = useOpenProduct(products);
 	const searchInput = useRef<HTMLInputElement>(null);
 	const canClearFilters =
@@ -238,7 +252,7 @@ export function ProductsPage(): JSX.Element {
 							<ProductActions
 								selected={selection.selected}
 								process={process}
-								isImportRunning={processing}
+								importRun={importRun}
 								returnFocusTo={selectAll}
 							/>
 						}

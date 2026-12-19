@@ -31,6 +31,11 @@ export const PROCESS_PRODUCTS_COPY = {
 	dismiss: 'Dismiss',
 	seeJobs: 'See them in Jobs',
 	checkingAllowance: 'Checking how many AI products are left this month…',
+	checkingConfirm: 'Checking your allowance…',
+	allHeldTitle: 'No AI products free right now',
+	allHeld:
+		'The rest of this month’s AI products are set aside for products already on their way, so nothing is sent: send these when those jobs finish.',
+	seeImport: 'See the import',
 	allowanceUnknown:
 		'How many AI products are left this month couldn’t be checked, so nothing is sent until it is.',
 	allowanceError: 'Couldn’t check the AI allowance',

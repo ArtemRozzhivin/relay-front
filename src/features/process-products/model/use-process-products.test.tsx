@@ -26,6 +26,7 @@ import {
 	noteProductJobEvent,
 	skusOnTheirWay,
 } from './product-batches';
+import { forgetSettleTimingForTests } from './settle-product-batches';
 import { useProcessProducts } from './use-process-products';
 
 type Sent = { type: string; skus: string[]; key: string | null };
@@ -89,7 +90,7 @@ function renderProcess() {
 	);
 	const send = async (action: ProductAction, items: Product[]) => {
 		await act(async () => {
-			await rendered.result.current.send(planFor(action, items));
+			await rendered.result.current.send(action, () => planFor(action, items));
 		});
 	};
 	return { ...rendered, onSettled, send };
@@ -97,6 +98,7 @@ function renderProcess() {
 
 beforeEach(() => {
 	forgetProductBatches();
+	forgetSettleTimingForTests();
 });
 
 describe('useProcessProducts', () => {
@@ -140,7 +142,9 @@ describe('useProcessProducts', () => {
 
 		let run: Promise<void> | undefined;
 		act(() => {
-			run = result.current.send(planFor('enrich', skus(30).map(todo)));
+			run = result.current.send('enrich', () =>
+				planFor('enrich', skus(30).map(todo)),
+			);
 		});
 		await waitFor(() => expect(sent).toHaveLength(1));
 		await new Promise((done) => setTimeout(done, 50));

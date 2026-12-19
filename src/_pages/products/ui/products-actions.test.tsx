@@ -3,8 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { forgetProductBatches } from '@/features/process-products';
+import { type AppStore, makeStore } from '@/app/store';
 
+import { forgetProductBatches } from '@/features/process-products';
+import { forgetSettleTimingForTests } from '@/features/process-products/model/settle-product-batches';
+
+import type { Pipeline } from '@/entities/pipeline';
 import type { Product } from '@/entities/product';
 
 import {
@@ -17,6 +21,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
+import { deferred } from '@/__tests__/async';
 import {
 	billing,
 	job,
@@ -75,14 +80,14 @@ function serveBilling(aiProductsUsed: number): void {
 	);
 }
 
-async function renderPage(items: Product[]) {
+async function renderPage(items: Product[], store?: AppStore) {
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, () =>
 			ok(pageWithTotal(items)),
 		),
 	);
 	const user = userEvent.setup();
-	const rendered = renderWithProviders(<ProductsPage />);
+	const rendered = renderWithProviders(<ProductsPage />, { store });
 	await screen.findByRole('table', { name: 'Products' });
 	return { ...rendered, user };
 }
@@ -113,6 +118,7 @@ const outcomeStatus = () =>
 
 beforeEach(() => {
 	forgetProductBatches();
+	forgetSettleTimingForTests();
 });
 
 describe('ProductsPage, Enrich with AI', () => {
@@ -284,14 +290,12 @@ describe('ProductsPage, Enrich with AI', () => {
 		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
 
 		const again = await screen.findByRole('dialog', {
-			name: 'No AI products left this month',
+			name: 'No AI products free right now',
 		});
 		await waitFor(() =>
-			expect(
-				within(again).getByText(
-					'3 more are set aside for products already on their way.',
-				),
-			).toBeInTheDocument(),
+			expect(again).toHaveAccessibleDescription(
+				'The rest of this month’s AI products are set aside for products already on their way, so nothing is sent: send these when those jobs finish.',
+			),
 		);
 		expect(
 			within(again).queryByRole('button', { name: /^Enrich \d/ }),
@@ -300,32 +304,43 @@ describe('ProductsPage, Enrich with AI', () => {
 	});
 });
 
-describe('ProductsPage, while an import runs', () => {
-	it('WHEN the current import is still running THEN both actions are unavailable, say why, and send nothing', async () => {
+function serveImport(answer: () => Response | Promise<Response>) {
+	server.use(http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, answer));
+}
+
+function serveImportOf(current: Pipeline): () => number {
+	let reads = 0;
+	serveImport(() =>
+		ok(
+			page([
+				job({
+					type: 'import.csv',
+					status: 'SUCCEEDED',
+					pipelineId: current.id,
+				}),
+			]),
+		),
+	);
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(current.id)}`, () => {
+			reads += 1;
+			return ok(current);
+		}),
+	);
+	return () => reads;
+}
+
+describe('ProductsPage, the latest import', () => {
+	it('WHEN it is still running THEN both actions are unavailable, say why with a link to it, and send nothing', async () => {
 		const running = pipeline({ status: 'RUNNING' });
-		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () =>
-				ok(
-					page([
-						job({
-							type: 'import.csv',
-							status: 'SUCCEEDED',
-							pipelineId: running.id,
-						}),
-					]),
-				),
-			),
-			http.get(`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(running.id)}`, () =>
-				ok(running),
-			),
-		);
+		serveImportOf(running);
 		const sent = serveJobs();
 		const { user } = await renderPage(skus(2).map(todo));
 
 		await user.click(selectAllBox());
 
 		const reason =
-			'An import is still enriching and processing products. Wait until it finishes.';
+			'An import is still enriching and processing products. Wait until it finishes. See the import';
 		const enrich = screen.getByRole('button', { name: 'Enrich with AI' });
 		const images = screen.getByRole('button', { name: 'Process images' });
 		await waitFor(() =>
@@ -334,12 +349,118 @@ describe('ProductsPage, while an import runs', () => {
 		expect(images).toHaveAttribute('aria-disabled', 'true');
 		expect(enrich).toHaveAccessibleDescription(reason);
 		expect(images).toHaveAccessibleDescription(reason);
+		expect(
+			screen.getByRole('link', { name: 'See the import' }),
+		).toHaveAttribute('href', ROUTING_PATH.PIPELINE_DETAILS(running.id));
 
 		await user.click(enrich);
 		await user.click(images);
 
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(sent).toHaveLength(0);
+	});
+
+	it('WHEN the page is opened again, and when the dialog opens THEN the import is read again, so one the socket missed the end of holds nothing', async () => {
+		const finished = pipeline({ status: 'COMPLETED' });
+		const reads = serveImportOf(finished);
+		const store = makeStore();
+		const first = await renderPage(skus(1).map(todo), store);
+		await waitFor(() => expect(reads()).toBe(1));
+		first.unmount();
+
+		const { user } = await renderPage(skus(1).map(todo), store);
+		await waitFor(() => expect(reads()).toBe(2));
+
+		await user.click(box('SKU-1'));
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		await waitFor(() => expect(reads()).toBe(3));
+	});
+
+	it('WHEN it is still being looked up THEN both actions wait, with nothing to explain', async () => {
+		const lookup = deferred();
+		serveImport(async () => {
+			await lookup.promise;
+			return ok(page([]));
+		});
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(1).map(todo));
+
+		await user.click(box('SKU-1'));
+		const images = screen.getByRole('button', { name: 'Process images' });
+
+		expect(images).toHaveAttribute('aria-disabled', 'true');
+		expect(images).not.toHaveAccessibleDescription();
+		await user.click(images);
+		expect(sent).toHaveLength(0);
+
+		lookup.resolve();
+		await waitFor(() =>
+			expect(images).toHaveAttribute('aria-disabled', 'false'),
+		);
+	});
+
+	it('WHEN it can’t be looked up THEN both actions stay available: Relay’s caps and the allowance still hold', async () => {
+		serveImport(() => fail(500, 'INTERNAL_ERROR', 'Internal server error'));
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(1).map(todo));
+
+		await user.click(box('SKU-1'));
+		const images = screen.getByRole('button', { name: 'Process images' });
+		await waitFor(() =>
+			expect(images).toHaveAttribute('aria-disabled', 'false'),
+		);
+		await user.click(images);
+
+		await expectOutcome(/^Image processing started for 1 product in 1 job\./);
+		expect(sent).toHaveLength(1);
+	});
+});
+
+describe('ProductsPage, products already on their way', () => {
+	it('WHEN images are pressed again for products whose job hasn’t ended THEN nothing goes and they are said to be on their way', async () => {
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+		await expectOutcome(/^Image processing started for 2 products in 1 job\./);
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+
+		await expectOutcome('Nothing was sent. 2 were already on their way.');
+		expect(sent).toHaveLength(1);
+	});
+
+	it('WHEN enrichment is pressed again for products whose job hasn’t ended THEN the dialog skips them as on their way', async () => {
+		const sent = serveJobs();
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+		const dialog = await screen.findByRole('dialog', {
+			name: 'Enrich 2 products with AI?',
+		});
+		const confirm = within(dialog).getByRole('button', {
+			name: /Enrich 2 products|Checking your allowance…/,
+		});
+		await waitFor(() =>
+			expect(confirm).toHaveAccessibleName('Enrich 2 products'),
+		);
+		await user.click(confirm);
+		await expectOutcome(/^Enrichment started for 2 products in 1 job\./);
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		const again = await screen.findByRole('dialog', {
+			name: 'Nothing to enrich',
+		});
+		expect(again).toHaveAccessibleDescription(
+			'2 already on their way are skipped.',
+		);
+		expect(sent).toHaveLength(1);
 	});
 });
 

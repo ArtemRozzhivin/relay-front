@@ -33,10 +33,16 @@ import {
 import { planSend, type SendPlan } from '../lib';
 import {
 	aiProductsOnHold,
+	forgetBatch,
 	forgetSettledJobs,
+	getProductBatches,
 	skusOnTheirWay,
 	useProductBatches,
 } from '../model/product-batches';
+import {
+	useIsSettling,
+	useSettleProductBatches,
+} from '../model/settle-product-batches';
 
 type EnrichConfirmProps = {
 	open: boolean;
@@ -80,21 +86,32 @@ export function EnrichConfirm({
 	onClose,
 	onConfirm,
 }: EnrichConfirmProps): JSX.Element {
-	const { billing, fetchedAt, isFetching, error, refetch } = useGetBilling();
+	const { billing, requestedAt, isFetching, error, refetch } = useGetBilling();
 	const batches = useProductBatches();
+	const settle = useSettleProductBatches();
+	const isSettling = useIsSettling();
 
 	// Usage moves in other tabs and imports too: each opening reads it again.
 	useEffect(() => {
-		if (open) refetch();
-	}, [open, refetch]);
+		if (!open) return;
+		if (getProductBatches().kept['ai.enrich'].length === 0) {
+			refetch();
+			return;
+		}
+		// Read after the settling, so the usage of a lost batch's job that has ended frees its hold.
+		void settle().then(refetch);
+	}, [open, refetch, settle]);
+
+	const isChecking =
+		isFetching || isSettling || (billing === undefined && error === null);
+	const hasAllowance = billing !== undefined && !isChecking && error === null;
+	const billingReadAt = hasAllowance ? requestedAt : undefined;
 
 	useEffect(() => {
-		if (fetchedAt !== undefined) forgetSettledJobs(fetchedAt);
-	}, [fetchedAt]);
+		if (billingReadAt !== undefined) forgetSettledJobs(billingReadAt);
+	}, [billingReadAt]);
 
-	const isChecking = isFetching || (billing === undefined && error === null);
-	const hasAllowance = billing !== undefined && !isChecking && error === null;
-	const sentOnHold = aiProductsOnHold(batches, fetchedAt);
+	const sentOnHold = aiProductsOnHold(batches, billingReadAt);
 	const plan = planSend('enrich', selected, {
 		aiProductsLeft:
 			billing === undefined
@@ -115,9 +132,23 @@ export function EnrichConfirm({
 		billing.plan === 'FREE' &&
 		billing.billingEnabled;
 	const onHold = sentOnHold + plan.keptOnHold;
+	// Usage alone leaves room: it is this tab's own sends, not the month, that hold the rest.
+	const isAllHeld =
+		hasAllowance &&
+		plan.products === 0 &&
+		plan.overAllowance > 0 &&
+		billing.usage.aiProducts < billing.limits.aiProductsPerMonth &&
+		onHold > 0;
+	const settledKeys = plan.settledKeys.join(' ');
+
+	useEffect(() => {
+		if (!open || settledKeys === '') return;
+		for (const key of settledKeys.split(' ')) forgetBatch('ai.enrich', key);
+	}, [open, settledKeys]);
 
 	let title = enrichTitle(plan.products);
 	if (isNothingToDo) title = COPY.nothingToEnrich;
+	else if (isAllHeld) title = COPY.allHeldTitle;
 	else if (plan.products === 0) title = COPY.noAllowanceLeft;
 
 	const skipped = [
@@ -135,13 +166,14 @@ export function EnrichConfirm({
 	let description: string = COPY.checkingAllowance;
 	if (isNothingToDo) description = skipped.join(' ');
 	else if (error !== null && !isChecking) description = COPY.allowanceUnknown;
+	else if (isAllHeld) description = COPY.allHeld;
 	else if (hasAllowance) description = describeAllowance(plan, billing);
 
 	const notes = isNothingToDo
 		? []
 		: [
 				blockedReason,
-				hasAllowance && onHold > 0 ? setAside(onHold) : null,
+				hasAllowance && onHold > 0 && !isAllHeld ? setAside(onHold) : null,
 				plan.overBatchCap > 0
 					? overBatchCap('enrich', plan.overBatchCap)
 					: null,
@@ -175,7 +207,7 @@ export function EnrichConfirm({
 								if (canSend) onConfirm(plan);
 							}}
 						>
-							{enrichConfirm(plan.products)}
+							{isChecking ? COPY.checkingConfirm : enrichConfirm(plan.products)}
 						</Button>
 					)}
 				</>

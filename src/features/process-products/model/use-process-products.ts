@@ -18,7 +18,12 @@ import {
 	type SendPlan,
 	toSendFailure,
 } from '../lib';
-import { forgetBatch, keepBatch, recordSentJob } from './product-batches';
+import {
+	forgetBatch,
+	recordSentJob,
+	startSending,
+	stopSending,
+} from './product-batches';
 
 // Every failure shows in the outcome, so the entity hook toasts none.
 const HANDLED_CODES: readonly string[] = [
@@ -42,7 +47,10 @@ export interface UseProcessProductsReturn {
 	outcome: SendOutcome | null;
 	waitSeconds: number;
 	isBlocked: boolean;
-	send: (plan: SendPlan) => Promise<void>;
+	send: (
+		action: ProductAction,
+		makePlan: () => SendPlan | Promise<SendPlan>,
+	) => Promise<void>;
 	dismiss: () => void;
 }
 
@@ -73,9 +81,13 @@ export function useProcessProducts({
 	const answers = useRef(0);
 
 	const send = useCallback(
-		async (plan: SendPlan): Promise<void> => {
-			await run(plan.action, async () => {
-				const { type } = PRODUCT_ACTION_LIMITS[plan.action];
+		async (
+			action: ProductAction,
+			makePlan: () => SendPlan | Promise<SendPlan>,
+		): Promise<void> => {
+			await run(action, async () => {
+				const plan = await makePlan();
+				const { type } = PRODUCT_ACTION_LIMITS[action];
 				for (const key of plan.settledKeys) forgetBatch(type, key);
 				setOutcome(null);
 
@@ -93,8 +105,7 @@ export function useProcessProducts({
 						total: batches.length,
 					});
 					const batch = batches[next];
-					// Kept before it goes, so a reload while it is out replays its key.
-					keepBatch(type, { skus: batch.skus, key: batch.key });
+					startSending(type, batch);
 					const answer = await submitJob({
 						type,
 						payload: { skus: batch.skus },
@@ -105,18 +116,20 @@ export function useProcessProducts({
 						if (answer.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
 							waitOut(answer.error.retryAfterSeconds);
 						}
-						if (!keepsKey(answer.error, batch)) forgetBatch(type, batch.key);
+						stopSending(type, batch.key, {
+							keep: keepsKey(answer.error, batch),
+						});
 						break;
 					}
 
-					forgetBatch(type, batch.key);
+					stopSending(type, batch.key, { keep: false });
 					const job = answer.data;
 					// The lost answer's job has already ended, so nothing would run: send them as a new job.
 					if (batch.replay && job.replayed && isJobFinal(job.status)) {
 						batches[next] = { ...batch, key: randomUuid(), replay: false };
 						continue;
 					}
-					if (!isJobFinal(job.status)) recordSentJob(type, job.id, batch.skus);
+					recordSentJob(type, job, batch.skus);
 					sent.push(...batch.skus);
 					products += batch.products;
 					photoResets += batch.photoResets;
