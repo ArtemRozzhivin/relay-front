@@ -28,6 +28,60 @@ function renderPreview(header: string[], rows: string[][]) {
 const imageLink = () =>
 	screen.getByRole('link', { name: `${IMAGE} (opens in a new tab)` });
 
+const headings = () =>
+	screen.getAllByRole('columnheader').map((heading) => heading.textContent);
+
+describe('CsvPreview headings', () => {
+	it('WHEN the header names the columns Relay reads THEN each heading reads its label, in the order of the file', () => {
+		renderPreview(
+			['price', 'imageUrl', 'sku', 'description', 'name', 'currency'],
+			[['9.50', IMAGE, 'A-1', 'Glazed', 'Mug', 'EUR']],
+		);
+
+		expect(headings()).toStrictEqual([
+			'Price',
+			'Image',
+			'SKU',
+			'Description',
+			'Name',
+			'Currency',
+		]);
+	});
+
+	it("WHEN a column isn't one Relay reads THEN its heading keeps the file's own name", () => {
+		renderPreview(
+			['sku', 'name', 'price', 'currency', 'Brand', 'image url', 'constructor'],
+			[['A-1', 'Mug', '9.50', 'EUR', 'Acme', IMAGE, 'x']],
+		);
+
+		expect(headings()).toStrictEqual([
+			'SKU',
+			'Name',
+			'Price',
+			'Currency',
+			'Brand',
+			'image url',
+			'constructor',
+		]);
+	});
+
+	it('WHEN the header writes a column in another case or with spaces around it THEN it reads the label all the same, as Relay matches it', () => {
+		renderPreview(
+			['SKU', ' Name ', 'PRICE', 'Currency', 'DeScRiPtIoN', ' ImageURL '],
+			[['A-1', 'Mug', '9.50', 'EUR', 'Glazed', IMAGE]],
+		);
+
+		expect(headings()).toStrictEqual([
+			'SKU',
+			'Name',
+			'Price',
+			'Currency',
+			'Description',
+			'Image',
+		]);
+	});
+});
+
 describe('CsvPreview images', () => {
 	it('WHEN a row has an image link THEN its cell shows the picture, which opens the link in a new tab without the page address, instead of the link text', () => {
 		renderPreview(
