@@ -40,6 +40,25 @@ describe('EnrichmentStatus', () => {
 		expect(shownTags()).toStrictEqual(['stoneware', 'mug', 'handmade']);
 	});
 
+	it('WHEN the tags are asked for as a line THEN they stay a list named Tags, in one line of text joined by commas', () => {
+		renderWithProviders(
+			<EnrichmentStatus
+				enrichment={readyEnrichment({
+					category: 'kitchen',
+					tags: ['stoneware', 'mug', 'handmade'],
+				})}
+				tagsAs="line"
+			/>,
+		);
+
+		expect(screen.getByText('Kitchen')).toHaveAttribute('data-slot', 'badge');
+		const list = screen.getByRole('list', { name: 'Tags' });
+		expect(list).toHaveTextContent('stoneware, mug, handmade');
+		expect(list).toHaveClass('truncate');
+		expect(shownTags()).toStrictEqual(['stoneware, ', 'mug, ', 'handmade']);
+		expect(list.querySelector('[data-slot="badge"]')).toBeNull();
+	});
+
 	it('WHEN a READY enrichment has no tags THEN the category alone', () => {
 		renderWithProviders(
 			<EnrichmentStatus

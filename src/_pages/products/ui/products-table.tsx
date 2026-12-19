@@ -2,6 +2,7 @@ import type { JSX, Ref } from 'react';
 
 import type { Product } from '@/entities/product';
 
+import { cn } from '@/shared/lib';
 import {
 	Checkbox,
 	Table,
@@ -51,7 +52,12 @@ export function ProductsTable({
 						/>
 					</TableHead>
 					{PRODUCTS_TABLE_COLUMNS.map((column) => (
-						<TableHead key={column}>{column}</TableHead>
+						<TableHead
+							key={column}
+							className={cn(column === 'Price' && 'text-right')}
+						>
+							{column}
+						</TableHead>
 					))}
 				</TableRow>
 			</TableHeader>

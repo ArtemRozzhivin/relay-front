@@ -73,11 +73,12 @@ function SeoListingLine({ field, text }: SeoListingLineProps): JSX.Element {
 
 type SeoListingProps = {
 	seo: ProductSeo;
+	className?: string;
 };
 
-export function SeoListing({ seo }: SeoListingProps): JSX.Element {
+export function SeoListing({ seo, className }: SeoListingProps): JSX.Element {
 	return (
-		<div className="flex flex-col gap-3">
+		<section className={cn('flex flex-col gap-3', className)}>
 			<H3>{COPY.seoListing}</H3>
 			<div className="flex flex-col gap-1 rounded-lg border border-border p-4">
 				<SeoListingLine
@@ -89,6 +90,6 @@ export function SeoListing({ seo }: SeoListingProps): JSX.Element {
 					text={withoutHiddenCharacters(seo.description)}
 				/>
 			</div>
-		</div>
+		</section>
 	);
 }
