@@ -16,7 +16,6 @@ import {
 	type PipelineStage,
 } from '../lib';
 import { useImportQuiet } from '../model';
-import { CompactStages } from './compact-stages';
 import { BatchStageBody, ImportStageBody, StageDetail } from './stage-bodies';
 import { StageSection } from './stage-section';
 
@@ -24,7 +23,6 @@ export type PipelineStagesProps = {
 	pipeline: Pipeline;
 	importJob?: Job | null;
 	importJobLoading?: boolean;
-	variant?: 'full' | 'compact';
 	summaryAction?: ReactNode;
 	record?: PipelineSummary | null;
 	heading?: ReactNode;
@@ -37,14 +35,13 @@ type DetailsSection = {
 };
 
 /**
- * The full variant shows what each stage did, leaving out what `record` (the summary the page
- * shows) already says, and renders nothing, `heading` included, when nothing is left.
+ * Shows what each stage did, leaving out what `record` (the summary the page shows) already
+ * says, and renders nothing, `heading` included, when nothing is left.
  */
 export function PipelineStages({
 	pipeline,
 	importJob,
 	importJobLoading = false,
-	variant = 'full',
 	summaryAction,
 	record = null,
 	heading,
@@ -52,16 +49,6 @@ export function PipelineStages({
 }: PipelineStagesProps): JSX.Element | null {
 	const stages = derivePipelineStages(pipeline, importJob);
 	const finishing = useImportQuiet(stages.import.job);
-
-	if (variant === 'compact') {
-		return (
-			<CompactStages
-				stages={stages}
-				finishing={finishing}
-				className={className}
-			/>
-		);
-	}
 
 	const importScope = importDetailsScope(
 		stages.import,
