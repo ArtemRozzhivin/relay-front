@@ -4,7 +4,8 @@
 
 A pipeline is one catalog import followed by its AI and image batches and a summary, shown as
 four stages: **Import → AI enrichment ∥ Images → Summary**. The pipeline page (`/pipelines/[id]`)
-shows them in full; the overview's current-pipeline card shows them compact. It is complex because
+draws them on the relay track and shows each stage's details below it; the Pipelines list draws
+each run on a mini track; the overview's current-pipeline card shows them compact. It is complex because
 the stages are derived from two sources that update at different times (the pipeline's per-status
 counts and the import job), the run moves on its own through hundreds of job events that don't
 name their pipeline, its final status is a record that later retries don't change while its counts
@@ -49,7 +50,7 @@ sources into four stages, each with a state, a badge (label and tone) and one li
 isn't `pipeline.importJobId` is ignored. Without one, the status comes from
 `pipeline.jobs['import.csv']`.
 
-| Import job                        | Badge     | Full card shows                                                                                                      | Compact line                             |
+| Import job                        | Badge     | Its section shows                                                                                                    | Compact line                             |
 | --------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `QUEUED`                          | Waiting   | —                                                                                                                    | —                                        |
 | `QUEUED` after a failed attempt   | Retrying  | "Attempt {n} failed: {message}"                                                                                      | The same                                 |
@@ -62,7 +63,7 @@ isn't `pipeline.importJobId` is ignored. Without one, the status comes from
 
 The sample bad rows sit in a disclosure, closed until the user opens it: up to 10 rows appearing
 when the import job lands would push the batch stages, the summary and the failed batches' Retry
-buttons down. While the import job loads, the card holds placeholders for the body its status (from
+buttons down. While the import job loads, its section holds placeholders for the body its status (from
 the counts) brings: a bar and a line while it runs; the three facts while it is Done, plus the
 disclosure and the download unless the final pipeline's summary counts no invalid row; a few lines
 when it failed; one when cancelled; nothing while it waits.
@@ -157,7 +158,7 @@ fan-out writes anything (`:618-620`). Either way the [table above](#1-the-stages
   pipeline, and the pipeline ends `COMPLETED_WITH_ERRORS`. Neither does a retry of it: a job hands
   on only while it still holds its place in the pipeline, which its first finish gives up
   (`job-transition.service.ts:618-620`). So while `jobs['image.process']` counts one, AI enrichment
-  notes "Products from a failed image batch weren’t enriched." under its line (the full card only,
+  notes "Products from a failed image batch weren’t enriched." under its line (the full details only,
   like the PIPE-14 note), or, when it had no batch, reads **Not started** with that as its line
   (the compact card too). The bar's `aria-valuetext` stays the batches line.
 - **Once the pipeline is final or has a `pipeline.finalize` job**, an image batch still `QUEUED`
@@ -193,6 +194,39 @@ So `COMPLETED_WITH_ERRORS` can come with `failedBatches: 0` in both stages: a ba
 dead-lettered and was retried to success before the last batch finished, or an import that failed
 after it fanned out. The dashboard shows the status the API gives and the stages from the live
 counts; it never derives or "corrects" one from another.
+
+#### On the relay track
+
+`relayTrackOf(stages)` (`src/widgets/pipeline-stages/lib`) turns the four derived stages into what
+`RelayTrack` draws; it adds no state of its own.
+
+- **A node** has its stage's state, except a Retrying import, which is between attempts and so
+  moves (amber, like its badge). Running is amber and pulses (still under reduced motion), Done
+  green with a check, Failed red with a cross, Done with errors half green and half red, Cancelled
+  grey, Waiting a ring, Nothing to do and Not started a dashed ring.
+- **A segment** carries the work into the stage it ends at: amber while that stage runs, solid once
+  it finished, dashed while it waits, and dashed whenever either end had nothing to do or never
+  started. Where two segments share a line (the import's, the summary's), the stronger one draws it.
+- **Its words:** the full track writes each stage's title and short status (its badge label; for a
+  running batch stage "{done} of {total} batches", or "{done} batches so far" while images hand
+  batches on). The mini track writes nothing: its name, and the tooltip it shows on hover or
+  focus, give each stage's badge label and, for a batch stage, its batches line.
+
+#### Once the summary is the record
+
+A final pipeline's `summary` is shown below the stages, and the stage details leave out what it
+already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline-stages/lib`):
+
+- **Import**, when it is Done and `summary.import` holds its counts (the job's own result, read
+  when the summary was written): only the sample bad rows and **Download error report** stay, and
+  the section goes when `summary.import.invalid` is 0 or the job can't be read. A failed or
+  cancelled import, or one that succeeded only after its pipeline failed (`summary.import` null),
+  keeps everything.
+- **A batch stage**, when its live counts are the summary's (no batch unfinished, `total` =
+  `batches`, `failed` = `failedBatches`, or no batch and `batches` 0): only why it never started
+  and the failed-image-batch note stay, and the section goes without them. A batch retried since
+  moves the counts away from the summary, and the stage shows its live details again.
+- A stage left alone spans the panel; with nothing left, the panel and its heading go.
 
 ### 2. Live behaviour
 
@@ -291,7 +325,7 @@ counts; it never derives or "corrects" one from another.
 | Case                                                                                                       | Expected behavior                                                                                                       | User sees                                                      |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The badge, and placeholders where the body will be             |
-| The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | The badge only: no rows, no samples, no download               |
+| The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | Its state only: no rows, no samples, no download               |
 | The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                  |
 | A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary **Failed** |
 | The import fails before the start's answer is handled (an all-bad file, an idle worker)                    | The answer shows, then a read brings `FAILED` ([`realtime.md`](realtime.md) R8)                                         | Running, then "This pipeline failed"                           |
@@ -420,7 +454,8 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
     `scanFailedBatches`, `scanAiCost` (lib, the stop rules); the scan limits (config). Route file
     `app/(dashboard)/pipelines/[id]/page.tsx`.
   - `src/widgets/pipeline-stages` — `PipelineStages` (`variant: 'full' | 'compact'`,
-    `summaryAction`); `derivePipelineStages` (lib); `useImportQuiet` (model).
+    `summaryAction`), `RelayTrack` (`size: 'full' | 'mini'`); `derivePipelineStages`,
+    `relayTrackOf` (lib); `useImportQuiet` (model).
   - From `@/entities/pipeline`: `countBatchStage`, `deadLetteredCount`, `isSummaryStepFailed`
     (the stage's badge and the page's Retry share it), `isPipelineFinal`, `pipelineStatusView`;
     `refreshUnfinishedPipelines` (R8).

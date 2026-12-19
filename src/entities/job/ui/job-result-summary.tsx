@@ -22,6 +22,7 @@ import { SkuList } from './sku-list';
 type JobResultSummaryProps = {
 	job: Job;
 	collapseSamples?: boolean;
+	hideFacts?: boolean;
 	className?: string;
 };
 
@@ -103,6 +104,7 @@ function InvalidSamples({
 export function JobResultSummary({
 	job,
 	collapseSamples = false,
+	hideFacts = false,
 	className,
 }: JobResultSummaryProps): JSX.Element | null {
 	const summary = resultSummary(job);
@@ -112,7 +114,7 @@ export function JobResultSummary({
 
 	return (
 		<div className={cn('flex flex-col gap-4', className)}>
-			<FactList facts={facts} />
+			{hideFacts ? null : <FactList facts={facts} />}
 			{deduplicated ? (
 				<Text className="font-medium">{JOB_RESULT_COPY.deduplicated}</Text>
 			) : null}

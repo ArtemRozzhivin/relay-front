@@ -26,6 +26,19 @@ const NON_TEXT_PAIRS: Array<[string, string]> = [
 		CONTROL_EDGES.map((edge): [string, string] => [surface, edge]),
 	),
 ];
+// The relay track's marks on its card (and a hovered row): nodes, lines, the running node's edge,
+// and the glyphs cut out of a node in the card's colour, the same pair the other way round.
+const TRACK_SURFACES = ['--card', '--muted'];
+const TRACK_MARKS = [
+	'--success-text',
+	'--destructive-text',
+	'--muted-foreground',
+	'--control-border',
+	'--signal-text',
+];
+const TRACK_PAIRS: Array<[string, string]> = TRACK_SURFACES.flatMap((surface) =>
+	TRACK_MARKS.map((mark): [string, string] => [surface, mark]),
+);
 const EDGED_CONTROLS = [
 	'input',
 	'textarea',
@@ -253,6 +266,15 @@ describe.each([
 		},
 	);
 
+	it.each(TRACK_PAIRS)(
+		`WHEN the relay track draws on %s in %s THEN the mark keeps at least ${AA_NON_TEXT}:1`,
+		(surface, mark) => {
+			expect(
+				contrast(resolve(tokens, surface), resolve(tokens, mark)),
+			).toBeGreaterThanOrEqual(AA_NON_TEXT);
+		},
+	);
+
 	it.each(BUTTON_COLORS)(
 		`WHEN a solid %s button is at rest or hovered THEN its label keeps at least ${AA_SMALL_TEXT}:1`,
 		(color) => {
@@ -300,6 +322,26 @@ describe('the control edges', () => {
 			for (const edge of edges) expect(CONTROL_EDGES).toContain(edge);
 		},
 	);
+});
+
+describe('the relay track', () => {
+	it('WHEN it paints a node, a line or a glyph THEN the colour is a guarded mark, the card, or the amber the running node edges', () => {
+		const source = readFileSync(
+			path.resolve(
+				process.cwd(),
+				'src/widgets/pipeline-stages/ui/relay-track.tsx',
+			),
+			'utf8',
+		);
+		const paints = new Set(
+			[...source.matchAll(/\b(?:fill|stroke)-([a-z][\w-]*)/g)]
+				.map(([, token]) => token)
+				.filter((token) => !['none', 'card', 'signal'].includes(token)),
+		);
+
+		expect(paints.size).toBeGreaterThan(0);
+		for (const token of paints) expect(TRACK_MARKS).toContain(`--${token}`);
+	});
 });
 
 describe('the solid button', () => {

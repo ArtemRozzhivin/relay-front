@@ -78,10 +78,14 @@ this page, filter included, after signing in.
 
 The title "Pipelines", a note under it, "Every Import and enrich run, newest first, with how far
 each one got.", and **New import** beside the title. Then the Status filter, and the list of
-pipelines, newest first: each row shows when the pipeline was created, its status, its AI
-enrichment and Images stages, the products its import saved and the rows it rejected, and **View
-pipeline**. **Load more** sits under the list while older pipelines remain. The list never says how
-many pipelines there are in total.
+pipelines, newest first: each row shows when the pipeline was created, its status, its stages on
+a small relay track, the products its import saved and the rows it rejected, and **View
+pipeline**. The track is the pipeline's shape: Import, which splits into AI enrichment and Images,
+which meet again at the Summary; each stage is a dot that is amber and pulses while it moves (still
+when the computer asks for reduced motion), green with the work done, red when it failed, half green
+and half red when some of its batches failed, and an empty ring while it waits. **Load more** sits
+under the list while older pipelines remain. The list never says how many pipelines there are in
+total.
 
 While the page is open, the list follows its pipelines live: when a job of a pipeline moves (a
 batch starts, makes progress, finishes or fails), the list reloads by itself within a few seconds;
@@ -92,16 +96,15 @@ The browser tab reads "Pipelines · Relay".
 
 ## Fields, filters & statuses
 
-| Name          | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                |
-| ------------- | ------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Filter | Optional    | **Any status** (the default), Running, Completed, Completed with errors or Failed. One at a time. Kept in the address                                                                                                                                                                                          |
-| Created       | Column | Always      | How long ago the pipeline was started ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                                                         |
-| Status        | Column | Always      | **Running**, **Completed**, **Completed with errors** or **Failed**, as on the pipeline's page. "Summary step failed" under Running when the last step, which writes the summary, failed                                                                                                                       |
-| AI enrichment | Column | Always      | The stage's state, as on the pipeline's page: Waiting, Running, Done, Done with errors, Failed, Nothing to do or Not started. While batches exist, a bar and "{done} of {total} batches done" (", {n} failed" when some failed), or "{done} batches done so far" with no bar while images are still being made |
-| Images        | Column | Always      | The same, for the image batches                                                                                                                                                                                                                                                                                |
-| Imported      | Column | Conditional | The products the import saved, once the pipeline has finished. Empty while it runs, and for a Failed pipeline, whose import saved nothing                                                                                                                                                                      |
-| Invalid rows  | Column | Conditional | The rows the import rejected, under the same condition. Which rows and why: on the pipeline's page                                                                                                                                                                                                             |
-| Details       | Column | Always      | **View pipeline**, a link to the pipeline's page                                                                                                                                                                                                                                                               |
+| Name         | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                                                          |
+| ------------ | ------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status       | Filter | Optional    | **Any status** (the default), Running, Completed, Completed with errors or Failed. One at a time. Kept in the address                                                                                                                                                                                                                                    |
+| Created      | Column | Always      | How long ago the pipeline was started ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                                                                                                   |
+| Status       | Column | Always      | **Running**, **Completed**, **Completed with errors** or **Failed**, as on the pipeline's page. "Summary step failed" under Running when the last step, which writes the summary, failed                                                                                                                                                                 |
+| Stages       | Column | Always      | The four stages on a mini relay track, with no words. Hovering it, or focusing it with the keyboard, lists each stage's state, as on the pipeline's page, and for AI enrichment and Images their batches: "AI enrichment Running, 2 of 6 batches done" (", {n} failed" when some failed; "{done} batches done so far" while images are still being made) |
+| Imported     | Column | Conditional | The products the import saved, once the pipeline has finished. Empty while it runs, and for a Failed pipeline, whose import saved nothing                                                                                                                                                                                                                |
+| Invalid rows | Column | Conditional | The rows the import rejected, under the same condition. Which rows and why: on the pipeline's page                                                                                                                                                                                                                                                       |
+| Details      | Column | Always      | **View pipeline**, a link to the pipeline's page                                                                                                                                                                                                                                                                                                         |
 
 ## States & messages
 
@@ -121,7 +124,8 @@ The browser tab reads "Pipelines · Relay".
 
 **Retry** loads the list again. The table is announced to screen readers as "Pipelines", and each
 **View pipeline** names its row for them ("View pipeline for the pipeline started 3 minutes ago").
-Each stage's bar is named after it ("AI enrichment progress"). After a filter change, what the list
+Each row's track is an image named with every stage's state ("Import: Done. AI enrichment: Running,
+2 of 6 batches done. Images: Done, 3 of 3 batches done. Summary: Waiting."). After a filter change, what the list
 now shows is read out to them once it loads ("2 pipelines shown, more to load.", "No pipelines to
 show.").
 
@@ -129,8 +133,8 @@ show.").
 
 - One status at a time; no filter by date, file or text, and no other order than newest first.
 - No total: the page never says how many pipelines there are, only whether there are more to load.
-- A row shows the stages' batches, not their products: how many products were enriched or imaged,
-  and the AI cost, are on the pipeline's page.
+- A row's track counts the stages' batches, not their products: how many products were enriched or
+  imaged, and the AI cost, are on the pipeline's page.
 - The list follows its pipelines by reloading the loaded pages, each counting as one request
   against the account's 300 a minute, shared by every open tab; that is why a busy run moves the
   rows every few seconds rather than at once. Past the limit, "Too many requests" counts the wait
@@ -141,8 +145,8 @@ show.").
 
 - **Code:** `src/_pages/pipelines` — `PipelinesPage` (`ui/pipelines.tsx`) composes the page's own
   `PipelinesFilterBar`, `PipelinesTable` and the two empty states (`ui/pipelines-empty-state.tsx`).
-  Each `PipelineRow` reuses `PipelineBatchStage` from `src/widgets/pipeline-stages`, the batch
-  stage of the pipeline page's derivation without its longer notes. The filter comes from
+  Each `PipelineRow` draws `RelayTrack size="mini"` from `src/widgets/pipeline-stages`, built on the
+  pipeline page's stage derivation. The filter comes from
   `usePipelinesFilters` (`model/`): nuqs `useQueryState('status', parseAsStringLiteral(PIPELINE_STATUSES))`.
   Route file `app/(dashboard)/pipelines/page.tsx`. The navigation entry sits right after Overview in
   `src/widgets/app-shell/config/nav-items.ts`; `activeNavHref`'s longest-match rule makes it the

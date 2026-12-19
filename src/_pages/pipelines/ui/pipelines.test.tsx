@@ -115,7 +115,7 @@ describe('PipelinesPage', () => {
 		expect(statusFilter()).toHaveTextContent('Any status');
 	});
 
-	it('WHEN pipelines load THEN each row shows when it was created, its status, its AI enrichment and Images progress, the products it imported, and a link named after it', async () => {
+	it('WHEN pipelines load THEN each row shows when it was created, its status, its stages on a mini track named with each one’s state, the products it imported, and a link named after it', async () => {
 		const createdAt = minutesAgo(3);
 		const completed = pipeline({ status: 'COMPLETED', createdAt });
 		const running = pipeline({
@@ -140,33 +140,16 @@ describe('PipelinesPage', () => {
 		).toStrictEqual([
 			'Created',
 			'Status',
-			'AI enrichment',
-			'Images',
+			'Stages',
 			'Imported',
 			'Invalid rows',
 			'Details',
 		]);
 		const link = 'View pipeline for the pipeline started 3 minutes ago';
 		expect(rows().map(cellsOf)).toStrictEqual([
-			[
-				'3 minutes ago',
-				'Running',
-				'Running2 of 6 batches done',
-				'Done3 of 3 batches done',
-				'',
-				'',
-				link,
-			],
-			[
-				'3 minutes ago',
-				'Completed',
-				'Done6 of 6 batches done',
-				'Done3 of 3 batches done',
-				'118',
-				'2',
-				link,
-			],
-			['3 minutes ago', 'Failed', 'Not started', 'Not started', '', '', link],
+			['3 minutes ago', 'Running', '', '', '', link],
+			['3 minutes ago', 'Completed', '', '118', '2', link],
+			['3 minutes ago', 'Failed', '', '', '', link],
 		]);
 		expect(viewLinks().map((each) => each.getAttribute('href'))).toStrictEqual(
 			[running, completed, failed].map(({ id }) =>
@@ -174,10 +157,31 @@ describe('PipelinesPage', () => {
 			),
 		);
 		expect(
-			within(rows()[0]).getByRole('progressbar', {
-				name: 'AI enrichment progress',
-			}),
-		).toHaveAttribute('aria-valuenow', '33');
+			rows().map((row) =>
+				within(row).getByRole('img').getAttribute('aria-label'),
+			),
+		).toStrictEqual([
+			'Import: Done. AI enrichment: Running, 2 of 6 batches done. Images: Done, 3 of 3 batches done. Summary: Waiting.',
+			'Import: Done. AI enrichment: Done, 6 of 6 batches done. Images: Done, 3 of 3 batches done. Summary: Completed.',
+			'Import: Failed. AI enrichment: Not started. Images: Not started. Summary: Failed.',
+		]);
+	});
+
+	it('WHEN a row’s mini track is focused THEN a tooltip lists its stages', async () => {
+		answerPipelines(() => ({
+			items: [pipeline({ status: 'COMPLETED', createdAt: minutesAgo(3) })],
+		}));
+		const { user } = renderPage();
+		await screen.findByRole('table', { name: 'Pipelines' });
+		const time = within(rows()[0]).getByText('3 minutes ago');
+		act(() => time.parentElement?.focus());
+
+		await user.tab();
+
+		expect(within(rows()[0]).getByRole('img')).toHaveFocus();
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(
+			'Import DoneAI enrichment Done, 6 of 6 batches doneImages Done, 3 of 3 batches doneSummary Completed',
+		);
 	});
 
 	it('WHEN a running pipeline’s summary step failed THEN its status says so under the badge', async () => {
@@ -510,6 +514,9 @@ describe('PipelinesPage', () => {
 		});
 
 		await waitFor(() => expect(cellsOf(rows()[0])[1]).toBe('Completed'));
+		expect(within(rows()[0]).getByRole('img')).toHaveAccessibleName(
+			/Summary: Completed\.$/,
+		);
 		expect(searches).toStrictEqual(['', '']);
 	});
 

@@ -10,15 +10,13 @@ export function PipelineSkeleton(): JSX.Element {
 	return (
 		<div>
 			<LoadingAnnouncer label={COPY.loading} />
-			<div aria-hidden="true" className="flex flex-col gap-6">
-				<Skeleton className="h-10 w-48" />
-				<FactListSkeleton count={SKELETON_FACTS} />
-				<Skeleton className="h-40 w-full" />
-				<div className="grid gap-4 md:grid-cols-2">
-					<Skeleton className="h-32" />
-					<Skeleton className="h-32" />
+			<div aria-hidden="true" className="flex flex-col gap-4">
+				<Skeleton className="h-8 w-48" />
+				<div className="flex flex-col gap-4 rounded-lg border border-border p-4">
+					<Skeleton className="h-24 w-full" />
+					<FactListSkeleton count={SKELETON_FACTS} />
 				</div>
-				<Skeleton className="h-20 w-full" />
+				<Skeleton className="mt-2 h-56 w-full rounded-lg" />
 			</div>
 		</div>
 	);
