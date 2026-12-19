@@ -154,7 +154,9 @@ Required on `POST /jobs` and `POST /pipelines`; nothing else takes it.
   request is retried (a timeout, a double click). Never make a new one per fetch attempt: that turns
   a retry into a second job.
 - The same key with the same body answers `202` with the original job or pipeline and
-  `replayed: true`. Treat that as success.
+  `replayed: true`. Treat that as success, but read its `status`: a replay long after the lost
+  answer can bring back a job that has already ended (failed, dead-lettered, cancelled), and
+  nothing runs again under that key.
 - The same key with a different body: `422 IDEMPOTENCY_KEY_REUSED`. Missing or blank:
   `400 IDEMPOTENCY_KEY_REQUIRED`. Starting with `pipeline:`: `400 IDEMPOTENCY_KEY_RESERVED`.
 - Keys never expire, and each account has its own.

@@ -874,15 +874,20 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
   request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a
   resend keeps the key.
-- **One press, many jobs** (Products' bulk actions, `src/features/process-products`): split the
-  SKUs into batches of the type's limit and give each batch its own key when the press plans it
-  (`randomUuid`, `@/shared/lib`), not one key for the press. Send them one at a time inside
-  `useSingleFlight`, and stop at the first refusal: a parallel burst would overrun Relay's
-  unfinished-job caps, and a refusal must stop what comes after it. Keep the unsent batches with
-  their keys in session storage per job type, and send a kept batch first, with its key, when a
-  later press asks for all of its SKUs again: a batch whose answer was lost then replays. Give a
-  batch a new key only after `IDEMPOTENCY_KEY_REUSED`. Report what started and what didn't, and
-  leave the unsent where the user can send them again; never resend on a timer.
+- **One press, many jobs** (Products' bulk actions, `src/features/process-products`): plan the
+  batches in one pure function, each with its own key (`randomUuid`, `@/shared/lib`), never one key
+  for the press, and cap their count there, so what the dialog promises is what goes. Send them one
+  at a time inside `useSingleFlight`, and stop at the first refusal: a parallel burst would overrun
+  Relay's unfinished-job caps, and a refusal must stop what comes after it. Keep a batch, with its
+  key, in session storage from just before its request until an answer settles it, and **merge**
+  that list: a press touches only the batches it sends, so a batch whose answer was lost outlives
+  every other press. It goes again only whole and under its key, and its SKUs go in no other batch
+  meanwhile. A replay (`replayed: true`) of a job that already ended starts nothing: send it once
+  more under a new key. Record each job a press starts until its final socket event, re-read on
+  every connect, and skip its SKUs on the next press: Relay has no per-product guard, and counts an
+  AI job against the allowance only when a worker starts it, so subtract those until billing is
+  read after the job ends. Clear all of it when the session ends. Report what started and what
+  didn't, and leave the unsent where the user can send them again; never resend on a timer.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
