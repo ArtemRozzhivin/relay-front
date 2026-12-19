@@ -347,7 +347,7 @@ describe('PipelinePage: the import job — PIPE-01, X-STATE-01', () => {
 });
 
 describe('PipelinePage: the import job loading', () => {
-	it('WHEN the import job is still loading THEN the Import stage holds placeholders until it lands, and the summary below doesn’t wait for it', async () => {
+	it('WHEN a finished pipeline’s import job is still loading THEN the Import section holds placeholders for the samples and the download only, and the summary below doesn’t wait for it', async () => {
 		const subject = pipeline({ status: 'COMPLETED' });
 		const importJob = deferred();
 		answerPipeline(() => subject);
@@ -367,12 +367,19 @@ describe('PipelinePage: the import job loading', () => {
 		const stage = stageItem('Import');
 		expect(
 			stage.querySelectorAll('[aria-hidden="true"] [data-slot="skeleton"]'),
-		).toHaveLength(5);
-		expect(within(stage).queryByText('Imported')).toBeNull();
+		).toHaveLength(2);
 
 		importJob.resolve();
 
-		expect(await within(stage).findByText('Imported')).toBeInTheDocument();
+		expect(
+			await within(stage).findByRole('button', {
+				name: 'Download error report',
+			}),
+		).toBeInTheDocument();
+		expect(within(stage).getByRole('group')).toHaveTextContent(
+			'Sample bad rows',
+		);
+		expect(within(stage).queryByText('Imported')).toBeNull();
 		expect(stage.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
 	});
 });
@@ -449,7 +456,7 @@ describe('PipelinePage: rate limited — X-429-01', () => {
 });
 
 describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16', () => {
-	it('WHEN a finished pipeline loads THEN the header, the import job’s stage and the summary show', async () => {
+	it('WHEN a finished pipeline loads THEN the header, the summary and only what the summary lacks of each stage show', async () => {
 		const subject = pipeline({ status: 'COMPLETED_WITH_ERRORS' });
 		const importGets = answerImportJob(subject);
 		answerPipeline(() => subject);
@@ -481,12 +488,24 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 			screen.getByRole('link', { name: 'View import job' }),
 		).toHaveAttribute('href', `/jobs/${subject.importJobId}`);
 
-		await waitFor(() =>
-			expect(
-				within(stageItem('Import')).getByText('Imported'),
-			).toBeInTheDocument(),
-		);
+		const importStage = stageItem('Import');
+		expect(
+			await within(importStage).findByRole('button', {
+				name: 'Download error report',
+			}),
+		).toBeInTheDocument();
+		expect(within(importStage).queryByText('Imported')).toBeNull();
 		expect(importGets).toStrictEqual([subject.importJobId]);
+		expect(stageItem('AI enrichment')).toHaveTextContent(
+			/^AI enrichmentProducts from a failed image batch weren’t enriched\.$/,
+		);
+		expect(
+			within(screen.getByRole('list', { name: 'Stage details' })).queryByRole(
+				'heading',
+				{ name: 'Images' },
+			),
+		).toBeNull();
+		expect(screen.getAllByText('Imported')).toHaveLength(1);
 
 		const summary = screen.getByRole('region', { name: 'Summary' });
 		expect(
@@ -496,6 +515,38 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 		).toBeInTheDocument();
 		expect(within(summary).getByText('98')).toBeInTheDocument();
 		expect(within(summary).getByText('79')).toBeInTheDocument();
+	});
+
+	it('WHEN a run finished cleanly THEN the summary is its only record: no stage details and no Stages heading', async () => {
+		const subject = pipeline({
+			status: 'COMPLETED',
+			summary: {
+				...pipelineSummary('COMPLETED'),
+				import: { rows: 118, imported: 118, invalid: 0 },
+			},
+		});
+		const importGets = answerImportJob(
+			subject,
+			importOf(subject, {
+				result: { rows: 118, imported: 118, invalid: 0, invalidSamples: [] },
+			}),
+		);
+		answerPipeline(() => subject);
+		answerAiJobs([[aiBatch(null, OLDER)]]);
+
+		renderPage(subject.id);
+
+		const summary = await screen.findByRole('region', { name: 'Summary' });
+		expect(within(summary).getAllByText('Batches')).toHaveLength(2);
+		await waitFor(() => expect(importGets).toHaveLength(1));
+		await settle();
+		expect(
+			screen.queryByRole('list', { name: 'Stage details' }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', { level: 2, name: 'Stages' }),
+		).not.toBeInTheDocument();
+		expect(screen.getAllByText('Rows read')).toHaveLength(1);
 	});
 
 	it('WHEN the pipeline is running THEN there is no summary, no finish time and no AI cost scan', async () => {

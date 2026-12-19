@@ -212,6 +212,22 @@ counts; it never derives or "corrects" one from another.
   batches on). The mini track writes nothing: its name, and the tooltip it shows on hover or
   focus, give each stage's badge label and, for a batch stage, its batches line.
 
+#### Once the summary is the record
+
+A final pipeline's `summary` is shown below the stages, and the stage details leave out what it
+already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline-stages/lib`):
+
+- **Import**, when it is Done and `summary.import` holds its counts (the job's own result, read
+  when the summary was written): only the sample bad rows and **Download error report** stay, and
+  the section goes when `summary.import.invalid` is 0 or the job can't be read. A failed or
+  cancelled import, or one that succeeded only after its pipeline failed (`summary.import` null),
+  keeps everything.
+- **A batch stage**, when its live counts are the summary's (no batch unfinished, `total` =
+  `batches`, `failed` = `failedBatches`, or no batch and `batches` 0): only why it never started
+  and the failed-image-batch note stay, and the section goes without them. A batch retried since
+  moves the counts away from the summary, and the stage shows its live details again.
+- A stage left alone spans the panel; with nothing left, the panel and its heading go.
+
 ### 2. Live behaviour
 
 - **Refetching** ([`realtime.md`](realtime.md) R8, RT-11, PIPE-08): on **any** `job.updated`, every

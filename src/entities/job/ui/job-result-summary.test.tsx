@@ -78,6 +78,20 @@ describe('JobResultSummary', () => {
 		expect(factValue('Invalid rows')).toBe('2');
 	});
 
+	it('WHEN the facts are hidden THEN only the samples show', () => {
+		renderWithProviders(
+			<JobResultSummary
+				job={job({ type: 'import.csv', status: 'SUCCEEDED' })}
+				collapseSamples
+				hideFacts
+			/>,
+		);
+
+		expect(screen.queryByRole('term')).not.toBeInTheDocument();
+		expect(screen.queryByText('Invalid rows')).not.toBeInTheDocument();
+		expect(screen.getByRole('group')).toHaveTextContent('Sample bad rows');
+	});
+
 	it('WHEN an import had no bad rows THEN no sample table is shown', () => {
 		renderWithProviders(
 			<JobResultSummary

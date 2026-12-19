@@ -168,19 +168,6 @@ describe('PipelineStages: the import stage while its job loads', () => {
 		expect(within(stage).queryByRole('button')).not.toBeInTheDocument();
 	});
 
-	it('WHEN the finished pipeline’s summary counts no invalid rows THEN the placeholders stand in for the facts only', () => {
-		const subject = pipeline({
-			status: 'COMPLETED',
-			summary: {
-				...pipelineSummary('COMPLETED'),
-				import: { rows: 3, imported: 3, invalid: 0 },
-			},
-		});
-		renderWithProviders(<PipelineStages pipeline={subject} importJobLoading />);
-
-		expect(placeholders(stageItem('Import'))).toHaveLength(3);
-	});
-
 	it('WHEN the import runs and its job is loading THEN a placeholder stands in for the bar and rows read', () => {
 		renderWithProviders(
 			<PipelineStages pipeline={running()} importJobLoading />,
@@ -404,6 +391,173 @@ describe('PipelineStages: the details beside the track', () => {
 		expect(stageItem('Summary')).toHaveTextContent(
 			/^SummaryWriting the summary$/,
 		);
+	});
+});
+
+describe('PipelineStages: once the summary is the record', () => {
+	const heading = <h2>Stages</h2>;
+
+	it('WHEN a run finished cleanly THEN nothing renders, its heading included', () => {
+		const subject = pipeline({
+			status: 'COMPLETED',
+			summary: {
+				...pipelineSummary('COMPLETED'),
+				import: { rows: 118, imported: 118, invalid: 0 },
+			},
+		});
+		const { container } = renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, {
+					status: 'SUCCEEDED',
+					result: { rows: 118, imported: 118, invalid: 0, invalidSamples: [] },
+				})}
+				record={subject.summary}
+				heading={heading}
+			/>,
+		);
+
+		expect(container).toBeEmptyDOMElement();
+	});
+
+	it('WHEN the import had bad rows THEN its section keeps the samples and the download, not the counts, and the matching batch stages go', () => {
+		const subject = pipeline({ status: 'COMPLETED' });
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, { status: 'SUCCEEDED' })}
+				record={subject.summary}
+				heading={heading}
+			/>,
+		);
+
+		expect(
+			screen.getByRole('heading', { level: 2, name: 'Stages' }),
+		).toBeInTheDocument();
+		const details = screen.getByRole('list', { name: 'Stage details' });
+		expect(
+			within(details)
+				.getAllByRole('heading')
+				.map((title) => title.textContent),
+		).toStrictEqual(['Import']);
+		const stage = stageItem('Import');
+		expect(within(stage).queryByText('Imported')).not.toBeInTheDocument();
+		expect(within(stage).getByRole('group')).toHaveTextContent(
+			'Sample bad rows',
+		);
+		expect(
+			within(stage).getByRole('button', { name: 'Download error report' }),
+		).toBeInTheDocument();
+		expect(stage).toHaveClass('md:col-span-2');
+	});
+
+	it('WHEN the finished import’s job is loading THEN placeholders stand in for the samples and the download only', () => {
+		const subject = pipeline({ status: 'COMPLETED' });
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJobLoading
+				record={subject.summary}
+			/>,
+		);
+
+		expect(
+			stageItem('Import').querySelectorAll('[data-slot="skeleton"]'),
+		).toHaveLength(2);
+	});
+
+	it('WHEN the finished import’s job failed to load THEN nothing of it is left to show', () => {
+		const subject = pipeline({ status: 'COMPLETED' });
+		const { container } = renderWithProviders(
+			<PipelineStages pipeline={subject} record={subject.summary} />,
+		);
+
+		expect(container).toBeEmptyDOMElement();
+	});
+
+	it('WHEN an image batch failed THEN AI enrichment keeps only its note, across the panel', () => {
+		const subject = pipeline({
+			status: 'COMPLETED_WITH_ERRORS',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 6 },
+				'image.process': { SUCCEEDED: 2, DEAD_LETTERED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+			summary: {
+				import: { rows: 118, imported: 118, invalid: 0 },
+				enrich: { batches: 6, failedBatches: 0, enriched: 79, failed: 0 },
+				images: { batches: 3, failedBatches: 1, processed: 79, failed: 2 },
+			},
+		});
+		renderWithProviders(
+			<PipelineStages pipeline={subject} record={subject.summary} />,
+		);
+
+		const stage = stageItem('AI enrichment');
+		expect(stage).toHaveTextContent(
+			/^AI enrichmentProducts from a failed image batch weren’t enriched\.$/,
+		);
+		expect(stage).toHaveClass('md:col-span-2');
+		expect(stage).not.toHaveClass('border-t');
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', { name: 'Images' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN a batch is retried after the pipeline finished THEN its stage shows the live counts beside the record', () => {
+		const subject = pipeline({
+			status: 'COMPLETED',
+			jobs: {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 5, RUNNING: 1 },
+				'image.process': { SUCCEEDED: 3 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			},
+		});
+		renderWithProviders(
+			<PipelineStages pipeline={subject} record={subject.summary} />,
+		);
+
+		const stage = stageItem('AI enrichment');
+		expect(
+			within(stage).getByRole('progressbar', {
+				name: 'AI enrichment progress',
+			}),
+		).toBeInTheDocument();
+		expect(within(stage).getByText('5 of 6 batches done')).toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', { name: 'Images' }),
+		).not.toBeInTheDocument();
+	});
+
+	it('WHEN the import failed THEN the reason stays and both batch stages keep why they never started, side by side', () => {
+		const subject = pipeline({ status: 'FAILED' });
+		renderWithProviders(
+			<PipelineStages
+				pipeline={subject}
+				importJob={importOf(subject, {
+					status: 'DEAD_LETTERED',
+					error: jobError('TERMINAL_FAILURE', {
+						message: 'The file has no sku, price column',
+					}),
+				})}
+				record={subject.summary}
+			/>,
+		);
+
+		const notStarted =
+			'The import didn’t finish, so no batches were handed out.';
+		expect(stageItem('AI enrichment')).toHaveTextContent(notStarted);
+		expect(stageItem('Images')).toHaveTextContent(notStarted);
+		expect(stageItem('Images')).toHaveClass('border-t', 'md:border-l');
+		expect(stageItem('Images')).not.toHaveClass('md:col-span-2');
+		expect(
+			within(stageItem('Import')).getByText(
+				'The file has no sku, price column',
+			),
+		).toBeInTheDocument();
 	});
 });
 
