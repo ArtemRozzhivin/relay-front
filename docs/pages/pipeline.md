@@ -27,11 +27,15 @@ the overview, and right after **Import and enrich** starts one.
 
 - **Starts from:** a link to the pipeline, usually right after starting an import.
 - **Goal:** see how far the run has got.
-- **Steps:** watch the four stages: **Import**, then **AI enrichment** and **Images** side by side,
-  then **Summary**. Nothing needs pressing: the page updates by itself while the pipeline runs.
-- **Result:** the import shows the rows read so far, then what it imported; the two batch stages
-  show "{done} of {total} batches done" (", {n} failed" when some failed) with a bar; the summary
-  stage shows "Writing the summary" once the last batch is done, then the final status. Photos
+- **Steps:** watch the relay track under the title: **Import**, which splits into **AI
+  enrichment** and **Images**, which meet again at the **Summary**. The stage that is moving is
+  amber and pulses, and so is the line leading into it. Nothing needs pressing: the page updates
+  by itself while the pipeline runs.
+- **Result:** the track moves from stage to stage, each one's state beside its name ("2 of 6
+  batches" while a batch stage runs). Below it, the import shows the rows read so far, then what
+  it imported; the two batch stages show "{done} of {total} batches done" (", {n} failed" when
+  some failed) with a bar; the summary stage shows "Writing the summary" once the last batch is
+  done, then the track shows the final status. Photos
   come first: a product whose image is still to be made is enriched once its image has been tried
   (from its text when the image failed), so while image batches run, AI enrichment reads "Waiting
   for images. A product with a photo is enriched once its image is tried." until its first batch,
@@ -92,12 +96,19 @@ the overview, and right after **Import and enrich** starts one.
 
 ## What's on the page
 
-The trail "Pipelines / Pipeline" at the top, then the title "Pipeline" with the pipeline's status, then when it was created, when it finished (once
-it has), a **View import job** link and its Reference with a copy button. A failed pipeline then
+The trail "Pipelines / Pipeline" at the top, then the title "Pipeline" with the pipeline's status.
+Under it, one panel: the relay track, the run's four stages drawn as the pipeline's shape (Import,
+which splits into AI enrichment and Images side by side, which meet again at the Summary), each
+with its name and state; then when the pipeline was created, when it finished (once it has), a
+**View import job** link and its Reference with a copy button. On the track a stage that moves is
+amber and pulses (still when the computer asks for reduced motion), a finished one is green with a
+check, a failed one red with a cross, one where some batches failed half green and half red with
+"!", a cancelled import grey, and a stage still to come an empty ring on a dashed line. A failed pipeline then
 shows "This pipeline failed" with **Start a new import**. On the Free plan, once this month's AI
 allowance is used, a banner follows: "This month's AI allowance is used. Upgrade for 5,000 a
-month.", the second sentence a link to Billing. Below come the four stages as cards:
-Import across the top, AI enrichment and Images side by side, Summary across the bottom. Once the
+month.", the second sentence a link to Billing. Below comes one panel with what each stage did:
+Import across the top, AI enrichment and Images side by side, and Summary across the bottom only
+while the summary is being written or its step failed. Once the
 pipeline has finished, its Summary follows. Whenever an AI or image batch of it has failed for
 good, **Failed batches** comes last: a table for AI enrichment and one for Images, each row with
 **Retry**, under two notes about what a retry changes and the limits it counts against.
@@ -109,6 +120,7 @@ The browser tab reads "Pipeline · Relay".
 | Name                | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status              | Status | Always      | **Running**, **Completed** (everything succeeded the first time), **Completed with errors** (some batch, or the import, failed or was cancelled; it stays so after they are retried), **Failed** (the import failed before handing out any batch). A status the dashboard doesn't know shows as Relay names it                                                      |
+| Relay track         | Status | Always      | The four stages, Import, then AI enrichment and Images side by side, then Summary, each with its state: a batch stage that runs reads "{done} of {total} batches" ("{done} batches so far" while images are still being made), every other state its name as below. The moving stage and the line into it are amber                                                 |
 | Created             | Field  | Always      | Date and time the pipeline started, in the computer's time zone                                                                                                                                                                                                                                                                                                     |
 | Finished            | Field  | Conditional | Date and time it finished; only once it is no longer running                                                                                                                                                                                                                                                                                                        |
 | Import              | Field  | Always      | **View import job**: the import's own page                                                                                                                                                                                                                                                                                                                          |
@@ -155,9 +167,9 @@ The browser tab reads "Pipeline · Relay".
 | AI allowance used      | Free plan, and this month's AI products have reached the allowance                            | "This month's AI allowance is used. Upgrade for 5,000 a month." under the header; with billing off on Relay, only "This month's AI allowance is used." It appears without a reload when an AI batch that used the last of it finishes                                                                                                                                                               |
 | Plan unknown           | the plan is still loading, or can't be loaded                                                 | no banner, and no error or placeholder for it: the rest of the page is unaffected                                                                                                                                                                                                                                                                                                                   |
 
-The stages are announced to screen readers as "Pipeline stages", under a "Stages" heading only
-they get; the tables as "Failed AI
-enrichment batches" and "Failed image batches", and a batch's **Retry** names it ("Retry the AI
+The track is announced to screen readers as the list "Pipeline stages", each stage with its state
+("Import Done"); the panel under it as "Stage details", under a "Stages" heading only they get; the
+tables as "Failed AI enrichment batches" and "Failed image batches", and a batch's **Retry** names it ("Retry the AI
 enrichment job that failed 5 minutes ago"). A change of the pipeline's status while the page
 is open is read out once, politely ("Pipeline status: Completed with errors"), and so is "Finishing
 import…" when it appears. When a **Retry** or **Download error report** goes away after use, keyboard
@@ -194,8 +206,9 @@ focus moves to the nearest control before it instead of being lost.
 
 ## For developers
 
-- **Code:** `src/_pages/pipeline` composes `PipelineStages` (`src/widgets/pipeline-stages`, the
-  summary step's Retry passed as `summaryAction`), `DeadLettersTable` and
+- **Code:** `src/_pages/pipeline` composes `RelayTrack` (in `PipelineHeader`, with the import
+  job) and `PipelineStages` (`src/widgets/pipeline-stages`, the summary step's Retry passed as
+  `summaryAction`), `DeadLettersTable` and
   `DeadLettersTableSkeleton` (`src/widgets/dead-letters-table`, with `showPipelineLink={false}`,
   which drops the Pipeline column) and `RetryJobButton` (`src/features/retry-job`). The header and
   summary facts use `FactList` from `@/shared/ui`. The scans are `usePipelineFailedBatches`
