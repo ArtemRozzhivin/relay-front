@@ -42,11 +42,14 @@ import** quick action, and **Import your first CSV** on an empty Products page.
   Space) and pick a file.
 - **Result:** "Checking the file…", then either the preview with "File checked: {file}. Choose
   Import and enrich or Import only." under the buttons, or a message under the drop zone saying why
-  the file was refused (below). The preview shows the file's name, the header row and up to the
-  first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. An http or https
-  link in the imageUrl column (its header in any case) shows as the picture instead, 48 px square,
-  opening the link in a new tab; a picture that doesn't load shows a broken-image mark and the
-  link's text. Screen readers hear each picture as its link followed by "(opens in a new tab)". They
+  the file was refused (below). The preview shows the file's name, the columns and up to the
+  first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. The columns keep
+  the file's order. Each column Relay reads is headed in plain words, whatever its case or the
+  spaces around it in the file: sku as SKU, name as Name, price as Price, currency as Currency,
+  description as Description and imageUrl as Image; any other column keeps the file's own name.
+  An http or https link in the imageUrl column shows as the picture instead, 48 px square, opening
+  the link in a new tab; a picture that doesn't load shows a broken-image mark and the link's
+  text. Screen readers hear each picture as its link followed by "(opens in a new tab)". They
   also hear the drop zone described as "Chosen file: {file}.", and the table's caption: "The header
   and the first {n} rows of the file." ("…the first row…" for one row, "The header row of the file."
   for none). Nothing is sent to Relay for a refused file, so it doesn't use an upload.

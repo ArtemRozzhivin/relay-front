@@ -220,7 +220,7 @@ describe('StartImport', () => {
 
 		const table = await screen.findByRole('table');
 		expect(
-			screen.getByRole('columnheader', { name: 'description' }),
+			screen.getByRole('columnheader', { name: 'Description' }),
 		).toBeInTheDocument();
 		expect(screen.getByRole('cell', { name: '<b>Mug</b>' })).toBeVisible();
 		expect(table.querySelector('b')).toBeNull();

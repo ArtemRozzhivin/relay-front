@@ -18,7 +18,12 @@ import {
 	previewCaption,
 	START_IMPORT_COPY,
 } from '../config';
-import { type CheckedCsv, isImageUrlColumn, previewImageUrl } from '../lib';
+import {
+	type CheckedCsv,
+	csvColumnLabel,
+	isImageUrlColumn,
+	previewImageUrl,
+} from '../lib';
 import { CsvImageCell } from './csv-image-cell';
 
 // Wrapped, not cut: a tooltip is out of reach of the keyboard and touch, and the table scrolls anyway.
@@ -56,7 +61,7 @@ export const CsvPreview = memo(function CsvPreview({
 					<TableRow>
 						{columns.map((cell, column) => (
 							<TableHead key={column} className={WRAPPED_CELL}>
-								{cell}
+								{csvColumnLabel(cell)}
 							</TableHead>
 						))}
 					</TableRow>
