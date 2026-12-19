@@ -1,4 +1,4 @@
-import { type Plan, PLAN_NAMES } from '@/entities/billing';
+import { type Plan, PLAN_NAMES, PRO_OFFER } from '@/entities/billing';
 
 import {
 	API_ERROR_CODES,
@@ -20,10 +20,23 @@ export const BILLING_COPY = {
 	testMode: 'Test mode',
 	testModeNote:
 		'No real money moves: pay with the card 4242 4242 4242 4242, any future date and any CVC.',
+	manageNote:
+		"Change your card, see invoices or cancel on Stripe's billing page.",
 	usage: 'Usage',
 	aiProducts: 'AI products this month',
 	products: 'Products in the store',
 	apiKeys: 'Active API keys',
+	overLimit: "Over the plan's limit",
+	compare: 'Compare plans',
+	compareDescription: `What upgrading to ${PLAN_NAMES.PRO} changes.`,
+	compareLimit: 'Limit',
+	yourPlan: 'Your plan',
+	compareRows: {
+		aiProducts: 'AI products a month',
+		products: 'Products in the store',
+		apiKeys: 'Active API keys',
+	},
+	proPrice: PRO_OFFER.price,
 } as const;
 
 export const planTitle = (plan: Plan): string => `${PLAN_NAMES[plan]} plan`;
@@ -36,6 +49,9 @@ export const proUntil = (iso: string): string =>
 
 export const resetsOn = (iso: string): string =>
 	`Resets on ${formatUtcDate(iso)}`;
+
+export const usageAmount = (used: number, limit: number): string =>
+	`${formatCount(used)} of ${formatCount(limit)}`;
 
 const upgradeFor = (offer: string): string =>
 	`Upgrade to ${PLAN_NAMES.PRO} for ${offer}.`;

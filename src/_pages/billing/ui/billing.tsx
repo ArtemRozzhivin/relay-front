@@ -6,10 +6,11 @@ import { rateLimitWait } from '@/shared/api';
 import { ErrorState, PageShell, StatusAnnouncer } from '@/shared/ui';
 
 import { BILLING_COPY as COPY } from '../config';
+import { planCardView } from '../lib';
 import { type UpgradeNotice, useBillingPage } from '../model';
 import { BillingSkeleton } from './billing-skeleton';
+import { ComparePlans } from './compare-plans';
 import { PlanCard } from './plan-card';
-import { UsageCard } from './usage-card';
 
 const UPGRADE_ANNOUNCEMENTS: Record<NonNullable<UpgradeNotice>, string> = {
 	upgrading: COPY.upgrading,
@@ -48,7 +49,9 @@ function BillingContent(): JSX.Element {
 						upgradeNotice={upgradeNotice}
 						onAlreadySubscribed={startUpgrading}
 					/>
-					<UsageCard billing={billing} />
+					{planCardView(billing).canUpgrade ? (
+						<ComparePlans billing={billing} />
+					) : null}
 				</>
 			)}
 		</>
