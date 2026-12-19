@@ -13,12 +13,19 @@ import {
 	product,
 	productEnrichment,
 	productImage,
+	readyEnrichment,
 	submittedJob,
 } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
-import type { ProductAction } from '../config';
-import { planSend } from '../lib';
+import { PRODUCT_ACTION_LIMITS, type ProductAction } from '../config';
+import { planSend, type SendPlan } from '../lib';
+import {
+	forgetProductBatches,
+	getProductBatches,
+	noteProductJobEvent,
+	skusOnTheirWay,
+} from './product-batches';
 import { useProcessProducts } from './use-process-products';
 
 type Sent = { type: string; skus: string[]; key: string | null };
@@ -65,6 +72,16 @@ const todo = (sku: string): Product =>
 		enrichment: productEnrichment('PENDING'),
 	});
 
+function planFor(action: ProductAction, items: Product[]): SendPlan {
+	const { type } = PRODUCT_ACTION_LIMITS[action];
+	const batches = getProductBatches();
+	return planSend(action, items, {
+		aiProductsLeft: null,
+		kept: batches.kept[type],
+		onTheirWay: skusOnTheirWay(batches, type),
+	});
+}
+
 function renderProcess() {
 	const onSettled = vi.fn();
 	const rendered = renderHookWithProviders(() =>
@@ -72,14 +89,14 @@ function renderProcess() {
 	);
 	const send = async (action: ProductAction, items: Product[]) => {
 		await act(async () => {
-			await rendered.result.current.send(planSend(action, items, null));
+			await rendered.result.current.send(planFor(action, items));
 		});
 	};
 	return { ...rendered, onSettled, send };
 }
 
 beforeEach(() => {
-	window.sessionStorage.clear();
+	forgetProductBatches();
 });
 
 describe('useProcessProducts', () => {
@@ -123,7 +140,7 @@ describe('useProcessProducts', () => {
 
 		let run: Promise<void> | undefined;
 		act(() => {
-			run = result.current.send(planSend('enrich', skus(30).map(todo), null));
+			run = result.current.send(planFor('enrich', skus(30).map(todo)));
 		});
 		await waitFor(() => expect(sent).toHaveLength(1));
 		await new Promise((done) => setTimeout(done, 50));
@@ -266,6 +283,126 @@ describe('useProcessProducts', () => {
 
 		expect(sent).toHaveLength(2);
 		expect(sent[1].key).not.toBe(sent[0].key);
+	});
+
+	it('WHEN products this tab sent are pressed again before their job ends THEN they are skipped as on their way, and go again once it has ended', async () => {
+		const sent = serveJobs();
+		const { result, send, onSettled } = renderProcess();
+
+		await send('enrich', skus(5).map(todo));
+		await send('enrich', skus(5).map(todo));
+
+		expect(sent).toHaveLength(1);
+		expect(result.current.outcome).toMatchObject({ jobs: 0, onTheirWay: 5 });
+		expect(onSettled).toHaveBeenLastCalledWith(skus(5));
+
+		const [{ id }] = getProductBatches().sent;
+		noteProductJobEvent({
+			id,
+			status: 'DEAD_LETTERED',
+			attempts: 5,
+			updatedAt: '2026-12-18T10:00:00.000Z',
+		});
+		await send('enrich', skus(5).map(todo));
+
+		expect(sent).toHaveLength(2);
+		expect(sent[1].key).not.toBe(sent[0].key);
+	});
+
+	it('WHEN a batch got no answer THEN its key outlives an unrelated press and an empty one, its products wait for the whole batch, and then it replays with that key', async () => {
+		const sent = serveJobs((entry, index) =>
+			index === 0 ? HttpResponse.error() : accepted(entry, index),
+		);
+		const { result, send, onSettled } = renderProcess();
+		const other = ['OTHER-1', 'OTHER-2'].map(todo);
+		const done = product({
+			sku: 'DONE-1',
+			imageUrl: 'https://shop.example/done.jpg',
+			image: productImage('READY'),
+		});
+
+		await send('images', skus(10).map(todo));
+		await send('images', other);
+		await send('images', [done]);
+		await send('images', skus(10).slice(0, 4).map(todo));
+
+		expect(sent.map((entry) => entry.skus)).toStrictEqual([
+			skus(10),
+			['OTHER-1', 'OTHER-2'],
+		]);
+		expect(result.current.outcome).toMatchObject({ jobs: 0, unsettled: 4 });
+		expect(onSettled).toHaveBeenLastCalledWith([]);
+
+		await send('images', skus(10).map(todo));
+
+		expect(sent).toHaveLength(3);
+		expect(sent[2]).toStrictEqual(sent[0]);
+		expect(getProductBatches().kept['image.process']).toStrictEqual([]);
+	});
+
+	it('WHEN a kept batch replays a job that has already ended THEN it goes once more under a new key, and counts as started', async () => {
+		const sent = serveJobs((entry, index) => {
+			if (index === 0) return HttpResponse.error();
+			if (index === 1) {
+				return ok(
+					submittedJob({
+						type: 'ai.enrich',
+						status: 'SUCCEEDED',
+						replayed: true,
+					}),
+					{ status: 202 },
+				);
+			}
+			return accepted(entry, index);
+		});
+		const { result, send } = renderProcess();
+
+		await send('enrich', skus(5).map(todo));
+		await send('enrich', skus(5).map(todo));
+
+		expect(sent).toHaveLength(3);
+		expect(sent[1].key).toBe(sent[0].key);
+		expect(sent[2].key).not.toBe(sent[0].key);
+		expect(sent[2].skus).toStrictEqual(skus(5));
+		expect(result.current.outcome).toMatchObject({
+			sentProducts: 5,
+			jobs: 1,
+			failure: null,
+		});
+		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([]);
+	});
+
+	it('WHEN a run stops after some batches THEN the photo warning counts the enriched products that were sent', async () => {
+		serveJobs((entry, index) =>
+			index === 1
+				? fail(
+						429,
+						'TOO_MANY_UNFINISHED_JOBS',
+						'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
+					)
+				: accepted(entry, index),
+		);
+		const { result, send } = renderProcess();
+		const enriched = (sku: string): Product =>
+			product({
+				sku,
+				imageUrl: `https://shop.example/${sku}.jpg`,
+				image: productImage('PENDING'),
+				enrichment: readyEnrichment(),
+			});
+
+		await send('images', [
+			...skus(30).map(enriched),
+			...['A', 'B'].flatMap((prefix) =>
+				Array.from({ length: 35 }, (_, at) => todo(`${prefix}-${at + 1}`)),
+			),
+		]);
+
+		expect(result.current.outcome).toMatchObject({
+			jobs: 1,
+			failure: { kind: 'cap' },
+			photoResets: 30,
+		});
 	});
 
 	it('WHEN every selected product is already done THEN nothing is sent, and they settle', async () => {

@@ -2,28 +2,23 @@
 
 import { useCallback, useRef, useState } from 'react';
 
-import { useSubmitJob } from '@/entities/job';
+import { isJobFinal, useSubmitJob } from '@/entities/job';
 
-import { CLIENT_ERROR_CODES } from '@/shared/api';
+import { CLIENT_ERROR_CODES, isOutcomeUnknown } from '@/shared/api';
 import { API_ERROR_CODES } from '@/shared/config';
 import { randomUuid } from '@/shared/lib';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
+import type { RelayError } from '@/shared/types';
 
+import { PRODUCT_ACTION_LIMITS, type ProductAction } from '../config';
 import {
-	PRODUCT_ACTION_LIMITS,
-	type ProductAction,
-	type ProductJobType,
-} from '../config';
-import {
-	type Batch,
-	keepBatches,
-	readKeptBatches,
+	type PlannedBatch,
 	type SendFailure,
 	type SendOutcome,
 	type SendPlan,
-	toBatches,
 	toSendFailure,
 } from '../lib';
+import { forgetBatch, keepBatch, recordSentJob } from './product-batches';
 
 // Every failure shows in the outcome, so the entity hook toasts none.
 const HANDLED_CODES: readonly string[] = [
@@ -51,6 +46,11 @@ export interface UseProcessProductsReturn {
 	dismiss: () => void;
 }
 
+// A refused request says nothing of an earlier one under the same key, which may have started a job.
+const keepsKey = (error: RelayError, batch: PlannedBatch): boolean =>
+	isOutcomeUnknown(error) ||
+	(batch.replay && error.code === API_ERROR_CODES.TOO_MANY_REQUESTS);
+
 export const hasProcessOutcome = ({
 	progress,
 	outcome,
@@ -71,27 +71,18 @@ export function useProcessProducts({
 	const [progress, setProgress] = useState<SendProgress | null>(null);
 	const [outcome, setOutcome] = useState<SendOutcome | null>(null);
 	const answers = useRef(0);
-	// Mirrors the tab's storage, for when that storage can't be written.
-	const kept = useRef<Partial<Record<ProductJobType, Batch[]>>>({});
-
-	const keep = useCallback((type: ProductJobType, batches: Batch[]): void => {
-		kept.current[type] = batches;
-		keepBatches(type, batches);
-	}, []);
 
 	const send = useCallback(
 		async (plan: SendPlan): Promise<void> => {
 			await run(plan.action, async () => {
-				const { type, batchSize } = PRODUCT_ACTION_LIMITS[plan.action];
-				const batches = toBatches(
-					plan.skus,
-					batchSize,
-					kept.current[type] ?? readKeptBatches(type),
-				);
-				keep(type, batches);
+				const { type } = PRODUCT_ACTION_LIMITS[plan.action];
+				for (const key of plan.settledKeys) forgetBatch(type, key);
 				setOutcome(null);
 
+				const batches = [...plan.batches];
 				const sent: string[] = [];
+				let products = 0;
+				let photoResets = 0;
 				let failure: SendFailure | null = null;
 				let next = 0;
 				// One at a time: a refusal then stops the rest, and nothing is sent past Relay's caps.
@@ -102,6 +93,8 @@ export function useProcessProducts({
 						total: batches.length,
 					});
 					const batch = batches[next];
+					// Kept before it goes, so a reload while it is out replays its key.
+					keepBatch(type, { skus: batch.skus, key: batch.key });
 					const answer = await submitJob({
 						type,
 						payload: { skus: batch.skus },
@@ -112,38 +105,52 @@ export function useProcessProducts({
 						if (answer.error.code === API_ERROR_CODES.TOO_MANY_REQUESTS) {
 							waitOut(answer.error.retryAfterSeconds);
 						}
-						// Relay holds that key for another request: these SKUs need a new one.
-						if (answer.error.code === API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED) {
-							batches[next] = { ...batch, key: randomUuid() };
-						}
+						if (!keepsKey(answer.error, batch)) forgetBatch(type, batch.key);
 						break;
 					}
+
+					forgetBatch(type, batch.key);
+					const job = answer.data;
+					// The lost answer's job has already ended, so nothing would run: send them as a new job.
+					if (batch.replay && job.replayed && isJobFinal(job.status)) {
+						batches[next] = { ...batch, key: randomUuid(), replay: false };
+						continue;
+					}
+					if (!isJobFinal(job.status)) recordSentJob(type, job.id, batch.skus);
 					sent.push(...batch.skus);
+					products += batch.products;
+					photoResets += batch.photoResets;
 					next += 1;
-					keep(type, batches.slice(next));
 				}
-				const unsent = batches.slice(next);
-				keep(type, unsent);
 
 				answers.current += 1;
 				setProgress(null);
 				setOutcome({
 					action: plan.action,
-					sentProducts: sent.length,
+					sentProducts: products,
 					jobs: next,
 					failure,
-					unsent: unsent.reduce((sum, batch) => sum + batch.skus.length, 0),
+					unsent: batches
+						.slice(next)
+						.reduce((sum, batch) => sum + batch.products, 0),
 					alreadyDone: plan.alreadyDone.length,
 					withoutImage: plan.withoutImage.length,
+					onTheirWay: plan.onTheirWay.length,
+					unsettled: plan.unsettled.length,
 					overAllowance: plan.overAllowance,
 					overBatchCap: plan.overBatchCap,
-					photoResets: failure === null ? plan.photoResets : 0,
+					photoResets,
 					answerId: answers.current,
 				});
-				onSettled([...sent, ...plan.alreadyDone, ...plan.withoutImage]);
+				onSettled([
+					...sent,
+					...plan.alreadyDone,
+					...plan.withoutImage,
+					...plan.onTheirWay,
+				]);
 			});
 		},
-		[run, isMounted, submitJob, waitOut, keep, onSettled],
+		[run, isMounted, submitJob, waitOut, onSettled],
 	);
 
 	const dismiss = useCallback((): void => setOutcome(null), []);

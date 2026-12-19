@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, RefObject } from 'react';
+import { type JSX, type RefObject, useEffect } from 'react';
 
 import {
 	type Billing,
@@ -10,91 +10,143 @@ import {
 } from '@/entities/billing';
 import type { Product } from '@/entities/product';
 
+import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { formatUtcDate } from '@/shared/lib';
-import { Button, Modal, Text, TextLink } from '@/shared/ui';
+import { Button, ErrorState, Modal, Text, TextLink } from '@/shared/ui';
 
 import {
 	allowanceUsed,
 	alreadyEnriched,
+	alreadyOnTheirWay,
 	enrichConfirm,
 	enrichOverAllowance,
 	enrichTitle,
 	enrichUses,
 	overBatchCap,
+	pastAllowance,
 	PROCESS_PRODUCTS_COPY as COPY,
+	setAside,
 	upgradeOffer,
+	waitingForUnanswered,
 } from '../config';
 import { planSend, type SendPlan } from '../lib';
+import {
+	aiProductsOnHold,
+	forgetSettledJobs,
+	skusOnTheirWay,
+	useProductBatches,
+} from '../model/product-batches';
 
 type EnrichConfirmProps = {
 	open: boolean;
 	selected: readonly Product[];
+	blockedReason: string | null;
 	// A send that empties the selection takes the opener away before the dialog has closed.
 	returnFocusTo?: RefObject<HTMLElement | null>;
 	onClose: () => void;
 	onConfirm: (plan: SendPlan) => void;
 };
 
-const aiProductsLeft = (billing: Billing): number =>
-	Math.max(0, billing.limits.aiProductsPerMonth - billing.usage.aiProducts);
-
-function describe(
-	plan: SendPlan,
-	billing: Billing | undefined,
-	isLoading: boolean,
-): string {
-	if (isLoading) return COPY.checkingAllowance;
-	if (billing === undefined) return COPY.allowanceUnknown;
-
+function describeAllowance(plan: SendPlan, billing: Billing): string {
 	const planName = PLAN_NAMES[billing.plan];
-	const left = aiProductsLeft(billing);
+	const left = plan.aiProductsLeft ?? 0;
 	const resetsOn = formatUtcDate(billing.usage.aiResetsAt);
-	if (plan.skus.length === 0) {
+	const jobs = plan.batches.length;
+
+	if (plan.products === 0) {
 		return allowanceUsed(billing.limits.aiProductsPerMonth, planName, resetsOn);
 	}
-	return plan.overAllowance > 0
+	if (plan.overAllowance === 0) {
+		return enrichUses(plan.products, jobs, left, planName);
+	}
+	// With the job cap holding products back too, the allowance alone doesn't explain what is sent.
+	return plan.overBatchCap === 0
 		? enrichOverAllowance(
-				plan.skus.length,
+				plan.products,
 				plan.overAllowance,
 				left,
 				planName,
 				resetsOn,
 			)
-		: enrichUses(plan.skus.length, plan.batchCount, left, planName);
+		: `${enrichUses(plan.products, jobs, left, planName)} ${pastAllowance(plan.overAllowance, resetsOn)}`;
 }
 
 export function EnrichConfirm({
 	open,
 	selected,
+	blockedReason,
 	returnFocusTo,
 	onClose,
 	onConfirm,
 }: EnrichConfirmProps): JSX.Element {
-	const { billing, isLoading } = useGetBilling();
-	const plan = planSend(
-		'enrich',
-		selected,
-		billing === undefined ? null : aiProductsLeft(billing),
-	);
-	const isNothingToDo = plan.skus.length === 0 && plan.overAllowance === 0;
-	const canSend = plan.skus.length > 0 && !isLoading;
+	const { billing, fetchedAt, isFetching, error, refetch } = useGetBilling();
+	const batches = useProductBatches();
+
+	// Usage moves in other tabs and imports too: each opening reads it again.
+	useEffect(() => {
+		if (open) refetch();
+	}, [open, refetch]);
+
+	useEffect(() => {
+		if (fetchedAt !== undefined) forgetSettledJobs(fetchedAt);
+	}, [fetchedAt]);
+
+	const isChecking = isFetching || (billing === undefined && error === null);
+	const hasAllowance = billing !== undefined && !isChecking && error === null;
+	const sentOnHold = aiProductsOnHold(batches, fetchedAt);
+	const plan = planSend('enrich', selected, {
+		aiProductsLeft:
+			billing === undefined
+				? null
+				: billing.limits.aiProductsPerMonth -
+					billing.usage.aiProducts -
+					sentOnHold,
+		kept: batches.kept['ai.enrich'],
+		onTheirWay: skusOnTheirWay(batches, 'ai.enrich'),
+	});
+	const isNothingToDo =
+		plan.products === 0 && plan.overAllowance === 0 && plan.overBatchCap === 0;
+	const canSend = plan.products > 0 && hasAllowance && blockedReason === null;
 	// With billing off nothing can upgrade, so the offer would lead nowhere.
 	const canUpgrade =
+		hasAllowance &&
 		plan.overAllowance > 0 &&
-		billing?.plan === 'FREE' &&
+		billing.plan === 'FREE' &&
 		billing.billingEnabled;
+	const onHold = sentOnHold + plan.keptOnHold;
 
-	let title = enrichTitle(plan.skus.length);
+	let title = enrichTitle(plan.products);
 	if (isNothingToDo) title = COPY.nothingToEnrich;
-	else if (plan.skus.length === 0) title = COPY.noAllowanceLeft;
+	else if (plan.products === 0) title = COPY.noAllowanceLeft;
 
-	const notes = [
-		plan.overBatchCap > 0 ? overBatchCap('enrich', plan.overBatchCap) : null,
-		plan.alreadyDone.length > 0 && !isNothingToDo
+	const skipped = [
+		plan.unsettled.length > 0
+			? waitingForUnanswered(plan.unsettled.length)
+			: null,
+		plan.onTheirWay.length > 0
+			? alreadyOnTheirWay(plan.onTheirWay.length)
+			: null,
+		plan.alreadyDone.length > 0
 			? alreadyEnriched(plan.alreadyDone.length)
 			: null,
 	].filter((note) => note !== null);
+
+	let description: string = COPY.checkingAllowance;
+	if (isNothingToDo) description = skipped.join(' ');
+	else if (error !== null && !isChecking) description = COPY.allowanceUnknown;
+	else if (hasAllowance) description = describeAllowance(plan, billing);
+
+	const notes = isNothingToDo
+		? []
+		: [
+				blockedReason,
+				hasAllowance && onHold > 0 ? setAside(onHold) : null,
+				plan.overBatchCap > 0
+					? overBatchCap('enrich', plan.overBatchCap)
+					: null,
+				...skipped,
+			].filter((note) => note !== null);
 
 	return (
 		<Modal
@@ -102,11 +154,7 @@ export function EnrichConfirm({
 			onClose={onClose}
 			returnFocusTo={returnFocusTo}
 			title={title}
-			description={
-				isNothingToDo
-					? alreadyEnriched(plan.alreadyDone.length)
-					: describe(plan, billing, isLoading)
-			}
+			description={description}
 			align="left"
 			footer={
 				<>
@@ -116,23 +164,32 @@ export function EnrichConfirm({
 						color="secondary"
 						onClick={onClose}
 					>
-						{plan.skus.length === 0 ? COPY.close : COPY.cancel}
+						{plan.products === 0 ? COPY.close : COPY.cancel}
 					</Button>
-					{plan.skus.length === 0 ? null : (
+					{plan.products === 0 ? null : (
 						<Button
 							type="button"
 							aria-disabled={!canSend}
-							aria-busy={isLoading}
+							aria-busy={isChecking}
 							onClick={() => {
 								if (canSend) onConfirm(plan);
 							}}
 						>
-							{enrichConfirm(plan.skus.length)}
+							{enrichConfirm(plan.products)}
 						</Button>
 					)}
 				</>
 			}
 		>
+			{error !== null && !isChecking ? (
+				<ErrorState
+					title={COPY.allowanceError}
+					message={error.message}
+					requestId={error.requestId}
+					retryAfterSeconds={rateLimitWait(error)}
+					onRetry={refetch}
+				/>
+			) : null}
 			{notes.length > 0 || canUpgrade ? (
 				<div className="flex flex-col gap-2">
 					{notes.map((note) => (

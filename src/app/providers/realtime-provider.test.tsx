@@ -12,6 +12,12 @@ import {
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import {
+	forgetProductBatches,
+	getProductBatches,
+	recordSentJob,
+} from '@/features/process-products/model/product-batches';
+
 import { billingApi } from '@/entities/billing';
 import {
 	type Job,
@@ -766,6 +772,20 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 		expect(reads).toHaveLength(1);
 		expect(selectLoadedJobListPages(store.getState())).toBe(2);
 	});
+
+	it('WHEN the socket connects THEN each job this tab sent for products, still on its way, is read again, and one that ended meanwhile is let go', async () => {
+		forgetProductBatches();
+		const ended = job({ type: 'image.process', status: 'SUCCEEDED' });
+		recordSentJob('image.process', ended.id, ['SKU-1']);
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(ended.id)}`, () => ok(ended)),
+		);
+		await renderRealtime();
+
+		lastFakeSocket().simulateConnect();
+
+		await vi.waitFor(() => expect(getProductBatches().sent).toStrictEqual([]));
+	});
 });
 
 describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
@@ -1239,6 +1259,27 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 			expect(reads).toStrictEqual([]);
 		},
 	);
+
+	it('WHEN a job this tab sent for products ends THEN its products are no longer on their way', async () => {
+		forgetProductBatches();
+		const out = job({ type: 'image.process', status: 'RUNNING' });
+		await renderRealtime();
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		recordSentJob('image.process', out.id, ['SKU-1']);
+
+		socket.serverEmit(
+			'job.updated',
+			jobUpdatedEvent(out, { status: 'RUNNING' }),
+		);
+		expect(getProductBatches().sent).toHaveLength(1);
+		socket.serverEmit(
+			'job.updated',
+			jobUpdatedEvent(out, { status: 'SUCCEEDED', updatedAt: LATER }),
+		);
+
+		expect(getProductBatches().sent).toStrictEqual([]);
+	});
 
 	it('WHEN a cached image batch succeeds THEN the products refresh and billing does not', async () => {
 		const store = makeStore(signedInState());

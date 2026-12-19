@@ -12,9 +12,11 @@ import {
 	skippedAlreadyEnriched,
 	skippedHasImage,
 	skippedNoImageLink,
+	skippedOnTheirWay,
 	started,
 	UNSENT_WHEN,
 	unsentKept,
+	waitingForUnanswered,
 } from '../config';
 
 export type SendFailure =
@@ -30,6 +32,8 @@ export type SendOutcome = {
 	unsent: number;
 	alreadyDone: number;
 	withoutImage: number;
+	onTheirWay: number;
+	unsettled: number;
 	overAllowance: number;
 	overBatchCap: number;
 	photoResets: number;
@@ -77,6 +81,9 @@ export function outcomeMessage(outcome: SendOutcome): string {
 		parts.push(failureText(outcome, failure));
 		parts.push(unsentKept(outcome.unsent, UNSENT_WHEN[failure.kind]));
 	}
+	if (outcome.unsettled > 0) {
+		parts.push(waitingForUnanswered(outcome.unsettled));
+	}
 	if (outcome.overAllowance > 0) {
 		parts.push(keptOverAllowance(outcome.overAllowance));
 	}
@@ -89,6 +96,9 @@ export function outcomeMessage(outcome: SendOutcome): string {
 				? skippedAlreadyEnriched(outcome.alreadyDone)
 				: skippedHasImage(outcome.alreadyDone),
 		);
+	}
+	if (outcome.onTheirWay > 0) {
+		parts.push(skippedOnTheirWay(outcome.onTheirWay));
 	}
 	if (outcome.withoutImage > 0) {
 		parts.push(skippedNoImageLink(outcome.withoutImage));

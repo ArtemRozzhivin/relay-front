@@ -238,6 +238,7 @@ export function ProductsPage(): JSX.Element {
 							<ProductActions
 								selected={selection.selected}
 								process={process}
+								isImportRunning={processing}
 								returnFocusTo={selectAll}
 							/>
 						}

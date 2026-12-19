@@ -31,14 +31,21 @@ export const PROCESS_PRODUCTS_COPY = {
 	dismiss: 'Dismiss',
 	seeJobs: 'See them in Jobs',
 	checkingAllowance: 'Checking how many AI products are left this month…',
-	allowanceUnknown: `How many AI products are left this month couldn’t be checked. Products past the allowance come back as ${COULD_NOT_ENRICH}.`,
+	allowanceUnknown:
+		'How many AI products are left this month couldn’t be checked, so nothing is sent until it is.',
+	allowanceError: 'Couldn’t check the AI allowance',
 	nothingToEnrich: 'Nothing to enrich',
 	noAllowanceLeft: 'No AI products left this month',
 	nothingSent: 'Nothing was sent.',
 	capReached: (action: ProductAction): string =>
 		`Relay is already working on ${formatCount(PRODUCT_ACTION_LIMITS[action].maxBatches)} ${ACTION_JOBS[action]}, the most it takes at once.`,
 	rateLimited: 'Relay is taking too many requests right now.',
+	importRunning:
+		'An import is still enriching and processing products. Wait until it finishes.',
 } as const;
+
+const staySelected = (products: number): string =>
+	`${productCount(products)} ${products === 1 ? 'stays' : 'stay'} selected`;
 
 const ACTION_STARTED: Record<ProductAction, string> = {
 	enrich: 'Enrichment',
@@ -68,6 +75,12 @@ export const enrichOverAllowance = (
 ): string =>
 	`Only ${formatCount(left)} AI products are left on your ${plan} plan this month, so ${formatCount(sent)} are sent and the other ${formatCount(over)} stay selected: sent past the allowance, they would come back as ${COULD_NOT_ENRICH}. It resets on ${resetsOn}.`;
 
+export const pastAllowance = (over: number, resetsOn: string): string =>
+	`The other ${productCount(over)} ${over === 1 ? 'is' : 'are'} past this month’s AI allowance and ${over === 1 ? 'stays' : 'stay'} selected: sent, ${over === 1 ? 'it' : 'they'} would come back as ${COULD_NOT_ENRICH}. It resets on ${resetsOn}.`;
+
+export const setAside = (products: number): string =>
+	`${formatCount(products)} more ${products === 1 ? 'is' : 'are'} set aside for products already on their way.`;
+
 export const allowanceUsed = (
 	limit: number,
 	plan: string,
@@ -76,10 +89,16 @@ export const allowanceUsed = (
 	`Your ${plan} plan’s ${formatCount(limit)} AI products for this month are used, so nothing is sent: products past the allowance come back as ${COULD_NOT_ENRICH}. It resets on ${resetsOn}.`;
 
 export const overBatchCap = (action: ProductAction, over: number): string =>
-	`Relay works on at most ${formatCount(PRODUCT_ACTION_LIMITS[action].maxBatches)} ${ACTION_JOBS[action]} at once, so ${productCount(over)} stay selected for when these finish.`;
+	`Relay works on at most ${formatCount(PRODUCT_ACTION_LIMITS[action].maxBatches)} ${ACTION_JOBS[action]} at once, so ${staySelected(over)} for when these finish.`;
 
 export const alreadyEnriched = (products: number): string =>
 	`${formatCount(products)} already enriched ${products === 1 ? 'is' : 'are'} skipped.`;
+
+export const alreadyOnTheirWay = (products: number): string =>
+	`${formatCount(products)} already on ${products === 1 ? 'its' : 'their'} way ${products === 1 ? 'is' : 'are'} skipped.`;
+
+export const waitingForUnanswered = (products: number): string =>
+	`${staySelected(products)}: an earlier send with ${products === 1 ? 'it' : 'them'} got no answer and may have started, so ${products === 1 ? 'it goes' : 'they go'} again only with every product of that send selected.`;
 
 export const upgradeOffer = (perMonth: number): string =>
 	`Upgrade for ${formatCount(perMonth)} a month`;
@@ -110,7 +129,10 @@ export const UNSENT_WHEN = {
 } as const;
 
 export const keptOverAllowance = (products: number): string =>
-	`${productCount(products)} stay selected: this month’s AI allowance doesn’t cover them.`;
+	`${staySelected(products)}: this month’s AI allowance doesn’t cover ${products === 1 ? 'it' : 'them'}.`;
+
+export const skippedOnTheirWay = (products: number): string =>
+	`${formatCount(products)} ${products === 1 ? 'was' : 'were'} already on ${products === 1 ? 'its' : 'their'} way.`;
 
 export const skippedAlreadyEnriched = (products: number): string =>
 	`${formatCount(products)} ${products === 1 ? 'was' : 'were'} already enriched.`;

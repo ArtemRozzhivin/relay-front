@@ -1,5 +1,10 @@
 import type { AppStore } from '@/app/store';
 
+import {
+	noteProductJobEvent,
+	recheckSentProductJobs,
+} from '@/features/process-products';
+
 import { refreshBillingOnJobEvent } from '@/entities/billing';
 import {
 	applyJobEvent,
@@ -175,6 +180,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 		// An answer out across this connect may predate events the socket never heard.
 		countSocketConnect();
 		batcher.flush(CONNECT_TAGS);
+		void recheckSentProductJobs(store.dispatch);
 	}
 
 	// Our own disconnect() never gets here: close() removes this listener first.
@@ -210,6 +216,7 @@ export function openRealtimeConnection(store: AppStore): RealtimeConnection {
 			...refreshProductsOnJobEvent(event, cachedType),
 			...refreshBillingOnJobEvent(event, cachedType),
 		]);
+		noteProductJobEvent(event);
 	}
 
 	function onReconnectFailed(): void {
