@@ -3,6 +3,7 @@ export * from './csv-column-label';
 export * from './estimate-csv-rows';
 export * from './is-file-readable';
 export * from './is-same-file';
+export * from './preview-column-kind';
 export * from './preview-image-url';
 export * from './read-csv-preview';
 export * from './start-import-failure';

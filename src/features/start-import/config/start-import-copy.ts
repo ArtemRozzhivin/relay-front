@@ -10,6 +10,7 @@ export const START_IMPORT_COPY = {
 	severalFiles: 'Drop one file at a time.',
 	checking: 'Checking the file…',
 	previewTitle: 'Preview',
+	showFullText: 'Show full text',
 	opensInNewTab: ' (opens in a new tab)',
 	noRows: 'The file has a header row but no products under it.',
 	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,
@@ -54,6 +55,21 @@ export function previewCaption(rows: number): string {
 
 export function rowsPastLimitNote(limit: number): string {
 	return `Rows past your plan's ${formatCount(limit)} are skipped and listed in the error report.`;
+}
+
+export function previewRowsNote(
+	shown: number,
+	total: number | null,
+	isEstimate: boolean,
+): string | null {
+	if (shown === 0) return null;
+	const first = shown === 1 ? 'First row' : `First ${shown}`;
+	if (total === null || (isEstimate && total <= shown)) {
+		return shown === 1 ? first : `${first} rows`;
+	}
+	if (total <= shown)
+		return total === 1 ? '1 row' : `${formatCount(total)} rows`;
+	return `${first} of ${isEstimate ? 'about ' : ''}${formatCount(total)} rows`;
 }
 
 export function moreColumnsNote(hidden: number): string {
