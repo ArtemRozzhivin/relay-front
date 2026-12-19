@@ -61,13 +61,17 @@ export const JobRow = memo(function JobRow({ job }: JobRowProps): JSX.Element {
 				<JobStatusBadge job={job} className="max-w-xs" />
 			</TableCell>
 			<TableCell>
-				<JobProgressBar job={job} className="max-w-xs min-w-40" />
+				<JobProgressBar
+					job={job}
+					bar="while-moving"
+					className="max-w-xs min-w-40"
+				/>
 			</TableCell>
 			<TableCell>
-				<AttemptsLabel job={job} />
+				<AttemptsLabel job={job} className="text-muted-foreground" />
 			</TableCell>
 			<TableCell>
-				<RelativeTime iso={job.createdAt} />
+				<RelativeTime iso={job.createdAt} className="text-muted-foreground" />
 			</TableCell>
 			<TableCell>
 				{job.pipelineId === null ? null : (

@@ -87,6 +87,16 @@ describe('progressView — X-PROG-01, docs/relay/domain.md § Progress', () => {
 		).toMatchObject({ kind: 'count', label: '1,001 rows read' });
 	});
 
+	it('WHEN an import has read one row THEN "1 row read"', () => {
+		expect(
+			progressView({
+				type: 'import.csv',
+				status: 'SUCCEEDED',
+				progress: { processed: 1 },
+			}),
+		).toMatchObject({ kind: 'count', label: '1 row read' });
+	});
+
 	it.each<[Input['progress'], number]>([
 		[{ processed: 2, total: 3 }, 66],
 		[{ processed: 12, total: 10 }, 100],
