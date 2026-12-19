@@ -41,7 +41,7 @@ Covers FAIL-03, FAIL-07..11 and FAIL-15..17, with FAIL-05/06 and JOB-08/10 throu
 1. When `/failed` opens, the page asks for each reason's count with a dry run:
    `POST /jobs/retry { errorCode, dryRun: true }` → `remaining`. That is three calls of the ten a
    minute.
-2. The counts are labelled "by reason; other filters not applied": they ignore the type and dates.
+2. The counts say "Counts cover every type and date.": they ignore the type and dates.
 3. A count that loaded is kept for 60 seconds after the page closes, so coming back from a job's
    details within a minute shows it again without a call, however old it is. A count that never
    loaded (its first call failed) is asked again every time the page opens. One that loaded and
