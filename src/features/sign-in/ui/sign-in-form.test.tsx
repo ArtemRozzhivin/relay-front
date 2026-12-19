@@ -215,6 +215,12 @@ describe('SignInForm', () => {
 		fillAndSubmit('seller@example.com');
 		await screen.findByRole('alert');
 		expect(status).toBeEmptyDOMElement();
+		expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
+		// The countdown's interval starts in an effect; under load it can still be pending here.
+		await act(async () => {});
 
 		act(() => vi.advanceTimersByTime(2000));
 		expect(status).toHaveTextContent('You can try again now.');
