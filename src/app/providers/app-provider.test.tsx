@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type AppStore, useAppSelector } from '@/app/store';
 
-import { selectSessionStatus, signedIn } from '@/entities/session';
+import {
+	forgetProductBatches,
+	getProductBatches,
+	keepBatch,
+	recordSentJob,
+} from '@/features/process-products/model/product-batches';
+
+import { selectSessionStatus, signedIn, signedOut } from '@/entities/session';
 
 import { selectSocketStatus, sessionEnded } from '@/shared/api';
 import { toast, useModal } from '@/shared/ui';
@@ -224,6 +231,60 @@ describe('AppProvider', () => {
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
 		);
 	});
+
+	it.each([
+		['the session ends', (store: AppStore) => store.dispatch(signedOut())],
+		[
+			'the session expires',
+			(store: AppStore) => store.dispatch(sessionEnded({ reason: 'expired' })),
+		],
+		[
+			"another account's session replaces it",
+			(store: AppStore) =>
+				store.dispatch(signedIn(viewer({ id: crypto.randomUUID() }))),
+		],
+	])(
+		'WHEN %s THEN the products’ kept batch keys and sent jobs are gone from memory and the tab’s storage',
+		(_when, change) => {
+			forgetProductBatches();
+			let store!: AppStore;
+			render(
+				<AppProvider>
+					<CapturesStore
+						onStore={(appStore) => {
+							store = appStore;
+						}}
+					/>
+				</AppProvider>,
+			);
+			act(() => {
+				store.dispatch(signedIn(viewer()));
+			});
+			keepBatch('ai.enrich', {
+				skus: ['SKU-1'],
+				key: '0b8e3c1a-5f7e-4a51-9a39-2f0c8f6d1e77',
+			});
+			recordSentJob('image.process', '6f1c2b9e-3a4d-4e8f-9b1a-2c3d4e5f6a7b', [
+				'SKU-2',
+			]);
+
+			const keptKeys = () =>
+				Object.keys(window.sessionStorage).filter((key) =>
+					key.startsWith('relay.product-batches.'),
+				);
+			expect(keptKeys()).toHaveLength(2);
+
+			act(() => {
+				change(store);
+			});
+
+			expect(getProductBatches()).toStrictEqual({
+				kept: { 'ai.enrich': [], 'image.process': [] },
+				sent: [],
+			});
+			expect(keptKeys()).toStrictEqual([]);
+		},
+	);
 
 	it('WHEN the gate hides the page THEN a toast still shows', async () => {
 		gate.open = false;
