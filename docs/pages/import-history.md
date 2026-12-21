@@ -69,8 +69,8 @@ this page after signing in.
 The title "Imports", with "Every CSV you’ve imported, newest first, with how each run went.", and
 **New import** on the right. Below comes the list, in a panel: each row shows when the import was
 created (in bold, the row's subject), the kind of import, its status, the rows it imported and the
-invalid rows, the file in grey, and a link to open it. A running import's status is the only amber
-on the page. **Load more** sits at the foot of the panel while older imports remain. The page never says how many imports
+invalid rows, the file in grey, and a link to open it. Only work in flight (Running, Retrying) is
+amber. **Load more** sits at the foot of the panel while older imports remain. The page never says how many imports
 there are in total.
 
 Nothing loads by itself except live news: when an import changes status or a new one starts, the

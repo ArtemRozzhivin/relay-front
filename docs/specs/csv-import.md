@@ -486,9 +486,10 @@ screen readers hear the shared "You can try again now."
   - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `isWaiting`,
     `lastStartUnsure`, `isBusy`, `canStart`, `canRetrySubmit`, `isResending`, `chooseFiles`,
     `start`, `cancelUpload` and `retrySubmit`; the states in `start-import-state.ts`.
-  - `ui/` — `StartImport({ runningPipelineId?, storeCapacity?, className? })`, the slice's public
-    component: the drop zone (`CsvDropZone`), the preview (`CsvPreview`), the store-limit note, the
-    two Start buttons, status, progress, the failure and Try again. The page passes the
+  - `ui/` — `StartImport({ header?, runningPipelineId?, storeCapacity?, className? })`, the slice's
+    public component, one panel: the optional header, the drop zone (`CsvDropZone`), the
+    store-limit note, the two Start buttons, status, progress, the failure and Try again, then the
+    preview (`CsvPreview`) at its foot. The page passes its store usage as `header`, the
     current-pipeline lookup's running id, and `{ products, limit }` from `GET /billing` (or `null`).
   - Entities: `upload` (`createUploadSlip`, untracked), `pipeline` (`startPipeline`), `job`
     (`submitJob`).
