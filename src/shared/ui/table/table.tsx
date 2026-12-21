@@ -14,7 +14,7 @@ function Table({ className, scrollRegionLabel, ...props }: TableProps) {
 			role={scrollRegionLabel ? 'region' : undefined}
 			aria-label={scrollRegionLabel}
 			tabIndex={scrollRegionLabel ? 0 : undefined}
-			className="relative w-full overflow-x-auto focus-visible:-outline-offset-2"
+			className="relative w-full scroll-shadow-x overflow-x-auto focus-visible:-outline-offset-2"
 		>
 			<table
 				data-slot="table"

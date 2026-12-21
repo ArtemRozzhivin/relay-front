@@ -327,6 +327,57 @@
 	--btn-muted: color-mix(in oklch, var(--destructive) 10%, transparent);
 }
 
+/*
+ * Sideways scroll shadows: a phone draws no scrollbar, so a box that scrolls sideways shades each
+ * edge it can still scroll past. Driven by its own scroll: a box with nothing to scroll has no
+ * timeline, so it stays unshaded, and a browser without scroll-driven animations shows no shadow.
+ */
+@property --scroll-shadow-start {
+	syntax: '<color>';
+	inherits: false;
+	initial-value: transparent;
+}
+
+@property --scroll-shadow-end {
+	syntax: '<color>';
+	inherits: false;
+	initial-value: transparent;
+}
+
+@keyframes scroll-shadow-x {
+	from {
+		--scroll-shadow-start: transparent;
+		--scroll-shadow-end: var(--scroll-shadow);
+	}
+	5% {
+		--scroll-shadow-start: var(--scroll-shadow);
+	}
+	95% {
+		--scroll-shadow-end: var(--scroll-shadow);
+	}
+	to {
+		--scroll-shadow-start: var(--scroll-shadow);
+		--scroll-shadow-end: transparent;
+	}
+}
+
+@utility scroll-shadow-x {
+	--scroll-shadow: color-mix(in oklch, var(--foreground) 16%, transparent);
+	background-image:
+		linear-gradient(to right, var(--scroll-shadow-start), transparent),
+		linear-gradient(to left, var(--scroll-shadow-end), transparent);
+	background-position:
+		left center,
+		right center;
+	background-size: calc(var(--spacing) * 3) 100%;
+	background-repeat: no-repeat;
+
+	@supports (animation-timeline: scroll()) {
+		animation: scroll-shadow-x linear both;
+		animation-timeline: scroll(self inline);
+	}
+}
+
 /* Toasts. Sonner injects its own theme variables after this sheet, as
    [data-sonner-toaster][data-sonner-theme]: the :root prefix outranks them. */
 :root [data-sonner-toaster][data-sonner-theme] {
