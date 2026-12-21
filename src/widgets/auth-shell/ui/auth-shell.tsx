@@ -6,15 +6,13 @@ import { Logo, Text } from '@/shared/ui';
 import { AUTH_SHELL_COPY } from '../config';
 import { RelayMotif } from './relay-motif';
 
-const FACT_ALIGN = ['text-left', 'text-center', 'text-right'] as const;
-
-// Top-aligned in a fixed box: the title stays put as errors appear, level with the statement.
+// At least 24rem, top-aligned: the title stays level with the statement; taller content moves it.
 const CONTENT_BOX = 'lg:min-h-96';
 
 function BrandPanel(): JSX.Element {
 	return (
 		<div className="hidden min-w-0 p-3 lg:flex">
-			{/* pt-11 pb-5 centre its box over the same band as the form's, below the logo row. */}
+			{/* Mirrors the form column: pt-11 = its py-8 + the 24px logo row − p-3; pb-5 = py-8 − p-3. */}
 			<div className="flex min-w-0 flex-1 flex-col justify-center rounded-lg bg-background px-12 pt-11 pb-5">
 				<div
 					className={cn(
@@ -31,8 +29,11 @@ function BrandPanel(): JSX.Element {
 					<div className="flex flex-col gap-4">
 						<RelayMotif />
 						<ul className="grid grid-cols-3 gap-6">
-							{AUTH_SHELL_COPY.facts.map((fact, index) => (
-								<li key={fact} className={FACT_ALIGN[index]}>
+							{AUTH_SHELL_COPY.facts.map((fact) => (
+								<li
+									key={fact}
+									className="text-center first:text-left last:text-right"
+								>
 									<Text variant="secondary" className="text-balance">
 										{fact}
 									</Text>

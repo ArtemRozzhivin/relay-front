@@ -1,9 +1,8 @@
 import type { JSX } from 'react';
 
-import { cn } from '@/shared/lib';
-
-// The logo's lane, drawn the relay track's way: fixed curves, so only the straight runs stretch.
+// The logo's lane drawn large: fixed-width bends, so only the straight runs stretch with the panel.
 const BAND = {
+	height: 96,
 	mid: 48,
 	upper: 6,
 	lower: 90,
@@ -22,7 +21,7 @@ function Run({
 	className: string;
 }): JSX.Element {
 	return (
-		<svg className={cn('h-24', className)}>
+		<svg height={BAND.height} className={className}>
 			{ys.map((y) => (
 				<line
 					key={y}
@@ -51,7 +50,7 @@ function Bend({ to }: { to: 'lanes' | 'merge' }): JSX.Element {
 				);
 
 	return (
-		<svg width={curve} className="h-24 shrink-0">
+		<svg width={curve} height={BAND.height} className="shrink-0">
 			{paths.map((d) => (
 				<path key={d} d={d} strokeWidth={BAND.stroke} className={LINE} />
 			))}
@@ -59,11 +58,11 @@ function Bend({ to }: { to: 'lanes' | 'merge' }): JSX.Element {
 	);
 }
 
-function Node({ className }: { className: string }): JSX.Element {
+function MotifNode({ className }: { className: string }): JSX.Element {
 	const size = BAND.node * 2;
 
 	return (
-		<svg width={size} className="h-24 shrink-0">
+		<svg width={size} height={BAND.height} className="shrink-0">
 			<circle
 				cx={BAND.node}
 				cy={BAND.mid}
@@ -74,16 +73,16 @@ function Node({ className }: { className: string }): JSX.Element {
 	);
 }
 
-export function RelayMotif({ className }: { className?: string }): JSX.Element {
+export function RelayMotif(): JSX.Element {
 	return (
-		<div aria-hidden="true" className={cn('flex h-24', className)}>
-			<Node className="fill-primary" />
+		<div aria-hidden="true" className="flex h-24">
+			<MotifNode className="fill-primary" />
 			<Run ys={[BAND.mid]} className="min-w-6 flex-1" />
 			<Bend to="lanes" />
 			<Run ys={[BAND.upper, BAND.lower]} className="min-w-12 flex-2" />
 			<Bend to="merge" />
 			<Run ys={[BAND.mid]} className="min-w-6 flex-1" />
-			<Node className="fill-signal" />
+			<MotifNode className="fill-signal" />
 		</div>
 	);
 }
