@@ -1,10 +1,11 @@
 import { formatCount, nounFor } from '@/shared/lib';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config/pipeline-stages-copy';
-import type {
-	DerivedPipelineStages,
-	PipelineStage,
-	PipelineStageState,
+import {
+	type DerivedPipelineStages,
+	isBatchStage,
+	type PipelineStage,
+	type PipelineStageState,
 } from './derive-pipeline-stages';
 
 export type TrackSegmentState = 'done' | 'moving' | 'pending';
@@ -17,8 +18,17 @@ export type TrackStop = {
 	fullStatus: string;
 };
 
+export type TrackStopKey = keyof DerivedPipelineStages;
+
+export const TRACK_ORDER: readonly TrackStopKey[] = [
+	'import',
+	'enrich',
+	'images',
+	'summary',
+];
+
 export type RelayTrackModel = {
-	stops: Record<keyof DerivedPipelineStages, TrackStop>;
+	stops: Record<TrackStopKey, TrackStop>;
 	segments: {
 		importToEnrich: TrackSegmentState;
 		importToImages: TrackSegmentState;
@@ -29,6 +39,9 @@ export type RelayTrackModel = {
 };
 
 const SKIPPED: readonly PipelineStageState[] = ['nothing-to-do', 'not-started'];
+
+export const isSkipped = (state: PipelineStageState): boolean =>
+	SKIPPED.includes(state);
 
 const FINISHED: readonly PipelineStageState[] = [
 	'done',
@@ -50,7 +63,7 @@ function nodeState(stage: PipelineStage): PipelineStageState {
 
 function shortStatus(stage: PipelineStage): string {
 	if (
-		(stage.key !== 'enrich' && stage.key !== 'images') ||
+		!isBatchStage(stage) ||
 		stage.state !== 'running' ||
 		stage.counts === null
 	) {
@@ -69,9 +82,7 @@ function shortStatus(stage: PipelineStage): string {
 
 function fullStatus(stage: PipelineStage): string {
 	const counted =
-		(stage.key === 'enrich' || stage.key === 'images') &&
-		stage.counts !== null &&
-		stage.detail !== null;
+		isBatchStage(stage) && stage.counts !== null && stage.detail !== null;
 	return counted ? `${stage.label}, ${stage.detail}` : stage.label;
 }
 
@@ -87,7 +98,7 @@ function stopOf(stage: PipelineStage): TrackStop {
 
 // A segment carries the work into the stage it ends at, so that stage decides its state.
 function segment(from: TrackStop, to: TrackStop): TrackSegmentState {
-	if (SKIPPED.includes(from.state) || SKIPPED.includes(to.state)) {
+	if (isSkipped(from.state) || isSkipped(to.state)) {
 		return 'pending';
 	}
 	if (to.state === 'running') return 'moving';
@@ -118,8 +129,8 @@ export function relayTrackOf(stages: DerivedPipelineStages): RelayTrackModel {
 			enrichToSummary: segment(stops.enrich, stops.summary),
 			imagesToSummary: segment(stops.images, stops.summary),
 		},
-		label: [stops.import, stops.enrich, stops.images, stops.summary]
-			.map((stop) => COPY.trackStopLabel(stop.title, stop.fullStatus))
-			.join(' '),
+		label: TRACK_ORDER.map((key) =>
+			COPY.trackStopLabel(stops[key].title, stops[key].fullStatus),
+		).join(' '),
 	};
 }
