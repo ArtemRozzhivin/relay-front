@@ -11,6 +11,11 @@ import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { NotFoundPage } from './not-found';
 
+// Vitest resolves next/dynamic to the Pages Router's loader; the App Router ships this one.
+vi.mock('next/dynamic', async () => ({
+	default: (await import('next/dist/shared/lib/app-dynamic')).default,
+}));
+
 vi.mock('next/navigation', () => ({
 	usePathname: () => '/no-such-page',
 	useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),

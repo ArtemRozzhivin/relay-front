@@ -54,6 +54,7 @@ checkers and search engines treat it as a page that doesn't exist.
 | Loading               | the page opens or is reloaded, until the session is known; signed in, until the navigation has loaded | "Loading..." with a spinner over the whole page                                                                                 |
 | Not found, signed in  | signed in, at an address the dashboard doesn't have                                                   | "Page not found" — "The page you're looking for doesn't exist, or it was moved." and **Back to Overview**, inside the dashboard |
 | Not found, signed out | the session has ended, or the address is one the dashboard never checks                               | the same message and link, without the navigation                                                                               |
+| Navigation not loaded | signed in, and the navigation's code failed to download                                               | the same message and link, without the navigation                                                                               |
 | Sign in first         | never signed in in this browser, at an address the dashboard checks                                   | Sign in; after signing in, this page                                                                                            |
 
 ## Known limitations
@@ -74,7 +75,11 @@ checkers and search engines treat it as a page that doesn't exist.
   (`ssr: false`, `PageLoading` while it loads). Next ships the root not-found's client code with
   every route's first load, `/login` and `/register` included, so a static import put the whole
   dashboard shell (its menus, Radix and floating-ui) on the sign-in pages. Signed in, the 404 keeps
-  the loader a moment longer while the shell's chunk arrives.
+  the loader a moment longer while the shell's chunk arrives. If that chunk fails, the loader
+  resolves to the page without the shell: in the App Router `next/dynamic` is `React.lazy`, so a
+  rejection would reach `AppProvider`'s error boundary and stay cached for every later 404 in the
+  tab. The tests load `next/dynamic` from `next/dist/shared/lib/app-dynamic`, since Vitest
+  resolves the Pages Router's.
 - **Why two route files:** Next answers `404` only for an unmatched URL, rendered as its
   `/_not-found` route under the root layout, outside the `(dashboard)` layout, so `NotFoundPage`
   brings the shell itself. A page's `notFound()` (or a catch-all route calling it) answers `200`:
