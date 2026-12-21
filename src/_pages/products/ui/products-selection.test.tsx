@@ -15,8 +15,6 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { ProductsPage } from './products';
 
-// The bar hides the search and filters while a selection exists, so the rule that a search or
-// filter change empties it is checked on useProductSelection itself.
 const BAG = product({ sku: 'FW-BACKPACK-01', name: 'Navy backpack' });
 const MUG = product({ sku: 'MUG-01', name: 'Stoneware mug' });
 const LAMP = product({ sku: 'LAMP-3', name: 'Desk lamp' });

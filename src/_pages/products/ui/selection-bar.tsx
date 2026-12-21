@@ -6,6 +6,7 @@ import { useFocusRescue } from '@/shared/lib/hooks';
 import { Button, Text } from '@/shared/ui';
 
 import { PRODUCTS_COPY, selectedCount } from '../config';
+import { useSelectionBarHeight } from '../model';
 
 type SelectionBarProps = {
 	count: number;
@@ -24,13 +25,16 @@ export function SelectionBar({
 }: SelectionBarProps): JSX.Element {
 	// Emptying the selection removes these controls under the focused one: the list's own box takes it.
 	const rescueFocus = useFocusRescue<HTMLDivElement>('control', returnFocusTo);
+	const measure = useSelectionBarHeight();
 
 	// Sticky at the panel's foot, in the flow: once scrolled to the end, it sits under Load more
 	// instead of over it.
 	return (
 		<div
+			ref={measure}
 			role="region"
 			aria-label={PRODUCTS_COPY.selection}
+			data-slot="selection-bar"
 			className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-card px-4 py-3"
 		>
 			{count > 0 ? (

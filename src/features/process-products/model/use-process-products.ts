@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { isJobFinal, useSubmitJob } from '@/entities/job';
 
-import { CLIENT_ERROR_CODES, isOutcomeUnknown } from '@/shared/api';
+import { EVERY_ERROR_CODE, isOutcomeUnknown } from '@/shared/api';
 import { API_ERROR_CODES } from '@/shared/config';
 import { randomUuid } from '@/shared/lib';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
@@ -25,12 +25,6 @@ import {
 	startSending,
 	stopSending,
 } from './product-batches';
-
-// Every failure shows in the outcome, so the entity hook toasts none.
-const HANDLED_CODES: readonly string[] = [
-	...Object.values(API_ERROR_CODES),
-	CLIENT_ERROR_CODES.UNKNOWN_ERROR,
-];
 
 export type SendProgress = {
 	action: ProductAction;
@@ -70,7 +64,7 @@ export const hasProcessOutcome = ({
 export function useProcessProducts({
 	onSettled,
 }: UseProcessProductsOptions): UseProcessProductsReturn {
-	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
+	const { submitJob } = useSubmitJob({ handledCodes: EVERY_ERROR_CODE });
 	const {
 		remaining: waitSeconds,
 		isBlocked: isWaiting,

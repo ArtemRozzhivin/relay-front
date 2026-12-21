@@ -1,19 +1,21 @@
 'use client';
 
-import { type JSX, type RefObject, useEffect } from 'react';
+import type { JSX, RefObject } from 'react';
 
-import {
-	type Billing,
-	PLAN_NAMES,
-	PRO_OFFER,
-	useGetBilling,
-} from '@/entities/billing';
+import { type Billing, PLAN_NAMES, PRO_OFFER } from '@/entities/billing';
 import type { Product } from '@/entities/product';
 
 import { rateLimitWait } from '@/shared/api';
 import { ROUTING_PATH } from '@/shared/config';
 import { formatUtcDate } from '@/shared/lib';
-import { Button, ErrorState, Modal, Text, TextLink } from '@/shared/ui';
+import {
+	Button,
+	ErrorState,
+	Modal,
+	StatusAnnouncer,
+	Text,
+	TextLink,
+} from '@/shared/ui';
 
 import {
 	allowanceUsed,
@@ -30,24 +32,13 @@ import {
 	upgradeOffer,
 	waitingForUnanswered,
 } from '../config';
-import { planSend, type SendPlan } from '../lib';
-import {
-	aiProductsOnHold,
-	forgetBatch,
-	forgetSettledJobs,
-	getProductBatches,
-	skusOnTheirWay,
-	useProductBatches,
-} from '../model/product-batches';
-import {
-	useIsSettling,
-	useSettleProductBatches,
-} from '../model/settle-product-batches';
+import type { SendPlan } from '../lib';
+import { type ImportRun, useEnrichPlan } from '../model/use-enrich-plan';
 
 type EnrichConfirmProps = {
 	open: boolean;
 	selected: readonly Product[];
-	blockedReason: string | null;
+	importStatus: ImportRun['status'];
 	// A send that empties the selection takes the opener away before the dialog has closed.
 	returnFocusTo?: RefObject<HTMLElement | null>;
 	onClose: () => void;
@@ -81,73 +72,38 @@ function describeAllowance(plan: SendPlan, billing: Billing): string {
 export function EnrichConfirm({
 	open,
 	selected,
-	blockedReason,
+	importStatus,
 	returnFocusTo,
 	onClose,
 	onConfirm,
 }: EnrichConfirmProps): JSX.Element {
-	const { billing, requestedAt, isFetching, error, refetch } = useGetBilling();
-	const batches = useProductBatches();
-	const settle = useSettleProductBatches();
-	const isSettling = useIsSettling();
+	const {
+		plan,
+		allowance,
+		error,
+		isChecking,
+		isImportRunning,
+		isAllHeld,
+		onHold,
+		canSend,
+		retry,
+	} = useEnrichPlan({ open, selected, importStatus });
 
-	// Usage moves in other tabs and imports too: each opening reads it again.
-	useEffect(() => {
-		if (!open) return;
-		if (getProductBatches().kept['ai.enrich'].length === 0) {
-			refetch();
-			return;
-		}
-		// Read after the settling, so the usage of a lost batch's job that has ended frees its hold.
-		void settle().then(refetch);
-	}, [open, refetch, settle]);
-
-	const isChecking =
-		isFetching || isSettling || (billing === undefined && error === null);
-	const hasAllowance = billing !== undefined && !isChecking && error === null;
-	const billingReadAt = hasAllowance ? requestedAt : undefined;
-
-	useEffect(() => {
-		if (billingReadAt !== undefined) forgetSettledJobs(billingReadAt);
-	}, [billingReadAt]);
-
-	const sentOnHold = aiProductsOnHold(batches, billingReadAt);
-	const plan = planSend('enrich', selected, {
-		aiProductsLeft:
-			billing === undefined
-				? null
-				: billing.limits.aiProductsPerMonth -
-					billing.usage.aiProducts -
-					sentOnHold,
-		kept: batches.kept['ai.enrich'],
-		onTheirWay: skusOnTheirWay(batches, 'ai.enrich'),
-	});
 	const isNothingToDo =
 		plan.products === 0 && plan.overAllowance === 0 && plan.overBatchCap === 0;
-	const canSend = plan.products > 0 && hasAllowance && blockedReason === null;
+	// This tab's own unfinished jobs fill Relay's places: no allowance figure explains it.
+	const isCapFull =
+		plan.products === 0 && plan.overAllowance === 0 && plan.overBatchCap > 0;
 	// With billing off nothing can upgrade, so the offer would lead nowhere.
 	const canUpgrade =
-		hasAllowance &&
+		allowance !== null &&
 		plan.overAllowance > 0 &&
-		billing.plan === 'FREE' &&
-		billing.billingEnabled;
-	const onHold = sentOnHold + plan.keptOnHold;
-	// Usage alone leaves room: it is this tab's own sends, not the month, that hold the rest.
-	const isAllHeld =
-		hasAllowance &&
-		plan.products === 0 &&
-		plan.overAllowance > 0 &&
-		billing.usage.aiProducts < billing.limits.aiProductsPerMonth &&
-		onHold > 0;
-	const settledKeys = plan.settledKeys.join(' ');
-
-	useEffect(() => {
-		if (!open || settledKeys === '') return;
-		for (const key of settledKeys.split(' ')) forgetBatch('ai.enrich', key);
-	}, [open, settledKeys]);
+		allowance.plan === 'FREE' &&
+		allowance.billingEnabled;
 
 	let title = enrichTitle(plan.products);
 	if (isNothingToDo) title = COPY.nothingToEnrich;
+	else if (isCapFull) title = COPY.capFullTitle;
 	else if (isAllHeld) title = COPY.allHeldTitle;
 	else if (plan.products === 0) title = COPY.noAllowanceLeft;
 
@@ -165,20 +121,26 @@ export function EnrichConfirm({
 
 	let description: string = COPY.checkingAllowance;
 	if (isNothingToDo) description = skipped.join(' ');
+	else if (isCapFull) description = overBatchCap('enrich', plan.overBatchCap);
 	else if (error !== null && !isChecking) description = COPY.allowanceUnknown;
 	else if (isAllHeld) description = COPY.allHeld;
-	else if (hasAllowance) description = describeAllowance(plan, billing);
+	else if (allowance !== null) description = describeAllowance(plan, allowance);
 
 	const notes = isNothingToDo
 		? []
 		: [
-				blockedReason,
-				hasAllowance && onHold > 0 && !isAllHeld ? setAside(onHold) : null,
-				plan.overBatchCap > 0
+				isImportRunning ? COPY.importRunning : null,
+				allowance !== null && onHold > 0 && !isAllHeld
+					? setAside(onHold)
+					: null,
+				plan.overBatchCap > 0 && !isCapFull
 					? overBatchCap('enrich', plan.overBatchCap)
 					: null,
 				...skipped,
 			].filter((note) => note !== null);
+
+	// Focus lands on Close while the check is out, so the plan that follows is read out once it's in.
+	const heard = isChecking ? '' : [title, description, ...notes].join(' ');
 
 	return (
 		<Modal
@@ -213,13 +175,14 @@ export function EnrichConfirm({
 				</>
 			}
 		>
+			<StatusAnnouncer message={heard} />
 			{error !== null && !isChecking ? (
 				<ErrorState
 					title={COPY.allowanceError}
 					message={error.message}
 					requestId={error.requestId}
 					retryAfterSeconds={rateLimitWait(error)}
-					onRetry={refetch}
+					onRetry={retry}
 				/>
 			) : null}
 			{notes.length > 0 || canUpgrade ? (
@@ -232,7 +195,10 @@ export function EnrichConfirm({
 					{canUpgrade ? (
 						<Text>
 							<TextLink href={ROUTING_PATH.SETTINGS.BILLING}>
-								{upgradeOffer(PRO_OFFER.limits.aiProductsPerMonth)}
+								{upgradeOffer(
+									PLAN_NAMES.PRO,
+									PRO_OFFER.limits.aiProductsPerMonth,
+								)}
 							</TextLink>
 						</Text>
 					) : null}

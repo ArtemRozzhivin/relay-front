@@ -104,7 +104,11 @@ describe('IncompleteSignOutNotice', () => {
 			recordSignOutOutcome(outcome);
 
 			expect(window.sessionStorage.length).toBe(1);
-			expect(window.sessionStorage.getItem(INCOMPLETE_SIGN_OUT_KEY)).toBe(kind);
+			expect(
+				JSON.parse(
+					window.sessionStorage.getItem(INCOMPLETE_SIGN_OUT_KEY) ?? '',
+				),
+			).toBe(kind);
 		},
 	);
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 
-import { randomUuid } from '../validation';
+import { randomUuid } from '../browser';
 
 export type IdempotencyKey = {
 	get: () => string;

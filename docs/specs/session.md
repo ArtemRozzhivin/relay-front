@@ -277,7 +277,7 @@ and sign out again." Otherwise `revoked: false` shows "You're signed out here, b
 out your other devices. Sign in and sign out again to end them." ([Copy](#copy)).
 
 **Where the warning waits.** The sign-out control records the outcome, and only its kind
-(`'cookie'` or `'revocation'`), in `sessionStorage` under `relay.incomplete-sign-out`: this tab
+(`'cookie'` or `'revocation'`, as JSON), in `sessionStorage` under `relay.incomplete-sign-out`: this tab
 only, never the URL or the store, and no credential. The sign-out feature reads it when its code
 loads and deletes it once shown. `IncompleteSignOutNotice` renders on `/login` and at the top of
 the app shell's content, above the page; whichever mounts first shows it, once. _Why not memory:
@@ -619,6 +619,7 @@ the feature that shows it.
 | A signed-in page is restored from the back/forward cache after a sign-out in another tab                                             | `pageshow` with `persisted` → the refresh runs at once: the cookie was cleared, so `401` → `'signed-out'` → `sessionEnded({ reason: 'expired' })`. With a live cookie the token is renewed                                                                                                                    | "Your session has ended. Please sign in again.", or nothing                                        |
 | A modal is open when the session ends                                                                                                | `ModalRenderer` sits outside `SessionGate`, so the page's unmount leaves the modal. `CloseModalsOnSessionChange` closes every modal when the status becomes `signed-out`                                                                                                                                      | The modal closes; `/login`                                                                         |
 | Another account's token arrives without a sign-out (a tab missed the broadcast)                                                      | The runtime resets the cache, as for any change of user; `RequireSession` keys the page by the viewer's id, so it mounts again with nothing of the last account's state; `CloseModalsOnSessionChange` closes every modal                                                                                      | The new account's page, no modal                                                                   |
+| Products' per-tab record of sends when the session ends or another account's replaces it                                             | `ForgetProductBatchesOnSessionChange` clears every `relay.product-batches.*` key on a sign-out, here or in another tab, and when another account claims the tab. An expiry keeps them for the same account ([product-actions.md](product-actions.md#rules--invariants))                                       | Nothing                                                                                            |
 | A hidden tab passes its refresh time                                                                                                 | The timer may fire late; on becoming visible the overdue refresh runs; a request before that meets `401` and refreshes                                                                                                                                                                                        | Nothing                                                                                            |
 | The API's access-token lifetime is two minutes or less                                                                               | Refresh half the lifetime after receipt instead of 60 s before its end                                                                                                                                                                                                                                        | Nothing                                                                                            |
 | The browser's clock is off from the API's, ahead or behind, by any amount                                                            | No effect: timers and "still valid" count the token's lifetime from its receipt on this clock, and never compare `exp` with it. One refresh per lifetime, as usual                                                                                                                                            | Nothing                                                                                            |
@@ -639,8 +640,13 @@ the feature that shows it.
 - **Token storage.** The refresh token is in an `HttpOnly` cookie, so a script injected into the
   page can't read it, and the access token, which a script could use, dies with the tab within 15
   minutes. Review grep: no `localStorage`, `sessionStorage` or `credentials: 'include'` in session
-  code. The one `sessionStorage` key in the app is the sign-out warning's
-  ([§7](#7-sign-out-all-devices)): a kind string, never a token.
+  code. The one `sessionStorage` key in session code is the sign-out warning's
+  ([§7](#7-sign-out-all-devices)): a kind string, never a token. Two other features keep data in
+  the tab's `sessionStorage`, never a token: the Playground's kept request
+  (`relay.test-job-intent.<type>`), and Products' per-tab record of sends
+  (`relay.product-batches.*`: the account's SKUs, job ids, Idempotency-Keys and its user id),
+  cleared on a sign-out or another account's session and kept across an expiry the same account
+  signs back into ([product-actions.md](product-actions.md#rules--invariants)).
 - **Cross-site requests.** `SameSite=Lax` keeps the cookie off cross-site `POST`s, and every handler
   refuses an `Origin` that isn't the app's own, a missing one included.
 - **JWT decoding.** The handlers and the browser decode token payloads without verifying them: the
@@ -884,17 +890,18 @@ each handler in `src/features/session-server/model/`:
 
 Built by F2.3, in `src/app/providers/`:
 
-| File                                 | What it does                                                                                                                                                                                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session-gate.tsx`                   | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. Private to `app-provider.tsx`      |
-| `session/use-session-runtime.ts`     | Starts the runtime on mount, stops it on unmount; settles the start-up answer into the slice; `retry` for the Retry button                                                                    |
-| `session/startup-refresh.ts`         | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                          |
-| `session/session-runtime.ts`         | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React |
-| `session/proactive-refresh-delay.ts` | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                          |
-| `session/startup-unavailable.tsx`    | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                             |
-| `require-session.tsx`                | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                |
-| `redirect-if-signed-in.tsx`          | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))` at once, with no refresh, `next` read with nuqs. Used by `app/(auth)/layout.tsx`             |
-| `close-modals-on-session-change.tsx` | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `app-provider.tsx`                 |
+| File                                           | What it does                                                                                                                                                                                                                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session-gate.tsx`                             | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. Private to `app-provider.tsx`                                          |
+| `session/use-session-runtime.ts`               | Starts the runtime on mount, stops it on unmount; settles the start-up answer into the slice; `retry` for the Retry button                                                                                                        |
+| `session/startup-refresh.ts`                   | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                                                              |
+| `session/session-runtime.ts`                   | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React                                     |
+| `session/proactive-refresh-delay.ts`           | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                                                              |
+| `session/startup-unavailable.tsx`              | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                                                                 |
+| `require-session.tsx`                          | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                                                    |
+| `redirect-if-signed-in.tsx`                    | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))` at once, with no refresh, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                                 |
+| `close-modals-on-session-change.tsx`           | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `app-provider.tsx`                                                     |
+| `forget-product-batches-on-session-change.tsx` | `ForgetProductBatchesOnSessionChange`: claims Products' per-tab record of sends for the signed-in viewer (another account's record is cleared), clears it on a sign-out, keeps it across an expiry. Private to `app-provider.tsx` |
 
 **No children on the server.** `SessionGate` renders `PageLoading` during SSR and static
 prerendering, and on the client until the start-up refresh has settled: its phase starts as
@@ -958,7 +965,9 @@ sign-out already ended this one.
 or changes account would leave its modals open. `CloseModalsOnSessionChange`, inside `ModalProvider`,
 closes them all when the status becomes `signed-out` or the viewer's id changes. `RequireSession`
 keys its children by the viewer's id, so a dashboard page never carries one account's state into
-another's.
+another's. `ForgetProductBatchesOnSessionChange`, beside it, does the same for Products' per-tab
+record of sends, which outlives the page: cleared on a sign-out or another account's claim, kept
+across an expiry.
 
 **Tests** (`src/app/providers/*.test.tsx`, `session/*.test.ts`): the loader while the refresh is
 pending; a session → the page, signed in as the token's user; `401` → signed out with no reason;

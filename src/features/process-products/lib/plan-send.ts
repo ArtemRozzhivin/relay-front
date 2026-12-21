@@ -31,6 +31,8 @@ export type SendContext = {
 	aiProductsLeft: number | null;
 	kept: readonly Batch[];
 	onTheirWay: ReadonlySet<string>;
+	// This tab's own jobs of the type that haven't finished: each holds one of Relay's places.
+	unfinishedJobs: number;
 };
 
 const hasNothingToDo = (action: ProductAction, product: Product): boolean =>
@@ -52,7 +54,11 @@ export function planSend(
 	selected: readonly Product[],
 	context: SendContext,
 ): SendPlan {
-	const { batchSize, maxBatches } = PRODUCT_ACTION_LIMITS[action];
+	const { batchSize } = PRODUCT_ACTION_LIMITS[action];
+	const maxBatches = Math.max(
+		0,
+		PRODUCT_ACTION_LIMITS[action].maxBatches - context.unfinishedJobs,
+	);
 	const alreadyDone: string[] = [];
 	const withoutImage: string[] = [];
 	const onTheirWay: string[] = [];

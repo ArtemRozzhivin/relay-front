@@ -2,12 +2,31 @@
 
 import { useSyncExternalStore } from 'react';
 
-import { isJobFinal, type Job, type JobUpdatedEvent } from '@/entities/job';
+import {
+	isJobFinal,
+	type Job,
+	type JobStatus,
+	type JobUpdatedEvent,
+} from '@/entities/job';
 
-import { isRecord, isUuid } from '@/shared/lib';
+import {
+	isRecord,
+	isUuid,
+	readSessionJson,
+	writeSessionJson,
+} from '@/shared/lib';
 
-import type { ProductJobType } from '../config';
-import type { Batch } from '../lib';
+import {
+	ALLOWANCE_TAKEN_WITHIN_MS,
+	BATCH_JOB_TYPES,
+	EARLY_STATUS_KEPT_MS,
+	MAX_EARLY_STATUSES,
+	PRODUCT_ACTION_LIMITS,
+	type ProductAction,
+	type ProductJobType,
+} from '../config';
+import type { Batch, SendContext } from '../lib';
+import { batchState, STORAGE_PREFIX } from './batch-state';
 
 export type KeptBatch = Batch & { keptAt: number; lastSentAt: number };
 
@@ -25,30 +44,22 @@ export type ProductBatches = {
 	sent: readonly SentJob[];
 };
 
-export const PRODUCT_JOB_TYPES: readonly ProductJobType[] = [
-	'ai.enrich',
-	'image.process',
-];
-
-// A worker takes the allowance moments after it starts a job; a billing read this long after includes it.
-const ALLOWANCE_TAKEN_WITHIN_MS = 10_000;
-
 // Per tab: a reload must still replay an unanswered batch's key and count the jobs this tab started.
-const keptKey = (type: ProductJobType): string =>
-	`relay.product-batches.${type}`;
-const SENT_KEY = 'relay.product-batches.sent';
-const OWNER_KEY = 'relay.product-batches.owner';
+const keptKey = (type: ProductJobType): string => `${STORAGE_PREFIX}${type}`;
+const SENT_KEY = `${STORAGE_PREFIX}sent`;
+const OWNER_KEY = `${STORAGE_PREFIX}owner`;
 
-const NONE: ProductBatches = {
-	owner: null,
-	kept: { 'ai.enrich': [], 'image.process': [] },
-	sent: [],
-};
+const byType = <T>(
+	value: (type: ProductJobType) => T,
+): Record<ProductJobType, T> =>
+	Object.fromEntries(
+		BATCH_JOB_TYPES.map((type) => [type, value(type)]),
+	) as Record<ProductJobType, T>;
 
-let state: ProductBatches | null = null;
+const NONE: ProductBatches = { owner: null, kept: byType(() => []), sent: [] };
+
 const listeners = new Set<() => void>();
-// Out right now: the answer, not a reading of Relay's jobs, settles these.
-const sending = new Set<string>();
+const { sending, earlyStatuses } = batchState;
 
 const isTime = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isFinite(value);
@@ -66,66 +77,54 @@ const isKeptBatch = (value: unknown): value is KeptBatch =>
 	isTime(value.keptAt) &&
 	isTime(value.lastSentAt);
 
+const isBatchJobType = (value: unknown): value is ProductJobType =>
+	BATCH_JOB_TYPES.some((type) => type === value);
+
 const isSentJob = (value: unknown): value is SentJob =>
 	isRecord(value) &&
 	typeof value.id === 'string' &&
 	isUuid(value.id) &&
-	PRODUCT_JOB_TYPES.some((type) => type === value.type) &&
+	isBatchJobType(value.type) &&
 	isSkuList(value.skus) &&
 	(value.startedAt === null || isTime(value.startedAt)) &&
 	(value.finishedAt === null || isTime(value.finishedAt));
-
-function read(key: string): unknown {
-	try {
-		return JSON.parse(window.sessionStorage.getItem(key) ?? 'null');
-	} catch {
-		return null;
-	}
-}
 
 const readList = <T>(
 	key: string,
 	isItem: (value: unknown) => value is T,
 ): T[] => {
-	const stored = read(key);
+	const stored = readSessionJson(key);
 	return Array.isArray(stored) ? stored.filter(isItem) : [];
 };
 
-function write(key: string, value: unknown): void {
-	try {
-		const isEmpty =
-			value === null || (Array.isArray(value) && value.length === 0);
-		if (isEmpty) window.sessionStorage.removeItem(key);
-		else window.sessionStorage.setItem(key, JSON.stringify(value));
-	} catch {
-		// Private mode or a full quota: the list then lives in this page's memory alone.
-	}
-}
+const writeList = (key: string, list: readonly unknown[]): void =>
+	writeSessionJson(key, list.length === 0 ? null : list);
 
 function load(): ProductBatches {
-	const owner = read(OWNER_KEY);
+	const owner = readSessionJson(OWNER_KEY);
 	return {
 		owner: typeof owner === 'string' ? owner : null,
-		kept: {
-			'ai.enrich': readList(keptKey('ai.enrich'), isKeptBatch),
-			'image.process': readList(keptKey('image.process'), isKeptBatch),
-		},
+		kept: byType((type) => readList(keptKey(type), isKeptBatch)),
 		sent: readList(SENT_KEY, isSentJob),
 	};
 }
 
 export function getProductBatches(): ProductBatches {
-	state ??= load();
-	return state;
+	batchState.record ??= load();
+	return batchState.record;
 }
 
 function commit(next: ProductBatches): void {
-	state = next;
-	write(OWNER_KEY, next.owner);
-	for (const type of PRODUCT_JOB_TYPES) write(keptKey(type), next.kept[type]);
-	write(SENT_KEY, next.sent);
+	batchState.record = next;
+	writeSessionJson(OWNER_KEY, next.owner);
+	for (const type of BATCH_JOB_TYPES) writeList(keptKey(type), next.kept[type]);
+	writeList(SENT_KEY, next.sent);
 	for (const listener of listeners) listener();
 }
+
+const sameItems = <T>(next: readonly T[], current: readonly T[]): boolean =>
+	next.length === current.length &&
+	next.every((item, at) => item === current[at]);
 
 function withKept(
 	type: ProductJobType,
@@ -133,24 +132,14 @@ function withKept(
 ): void {
 	const current = getProductBatches();
 	const kept = change(current.kept[type]);
-	if (
-		kept.length === current.kept[type].length &&
-		kept.every((batch, at) => batch === current.kept[type][at])
-	) {
-		return;
-	}
+	if (sameItems(kept, current.kept[type])) return;
 	commit({ ...current, kept: { ...current.kept, [type]: kept } });
 }
 
 function withSent(change: (sent: readonly SentJob[]) => SentJob[]): void {
 	const current = getProductBatches();
 	const sent = change(current.sent);
-	if (
-		sent.length === current.sent.length &&
-		sent.every((job, at) => job === current.sent[at])
-	) {
-		return;
-	}
+	if (sameItems(sent, current.sent)) return;
 	commit({ ...current, sent });
 }
 
@@ -187,13 +176,49 @@ export function forgetBatch(type: ProductJobType, key: string): void {
 	withKept(type, (kept) => kept.filter((batch) => batch.key !== key));
 }
 
+const progress = (status: JobStatus): number => {
+	if (isJobFinal(status)) return 2;
+	return status === 'RUNNING' ? 1 : 0;
+};
+
+function rememberEarlyStatus(id: string, status: JobStatus): void {
+	const kept = earlyStatuses.get(id);
+	if (kept !== undefined && progress(kept.status) > progress(status)) return;
+
+	earlyStatuses.delete(id);
+	// performance.now(), not Date.now(): a system clock change mustn't expire a status.
+	const now = performance.now();
+	earlyStatuses.set(id, { status, at: now });
+	for (const [oldest, { at }] of earlyStatuses) {
+		const isStale =
+			now - at >= EARLY_STATUS_KEPT_MS ||
+			earlyStatuses.size > MAX_EARLY_STATUSES;
+		if (!isStale) break;
+		earlyStatuses.delete(oldest);
+	}
+}
+
+function takeEarlyStatus(id: string): JobStatus | undefined {
+	const kept = earlyStatuses.get(id);
+	earlyStatuses.delete(id);
+	if (kept === undefined) return undefined;
+	return performance.now() - kept.at < EARLY_STATUS_KEPT_MS
+		? kept.status
+		: undefined;
+}
+
 export function recordSentJob(
 	type: ProductJobType,
 	job: Pick<Job, 'id' | 'status'>,
 	skus: string[],
 ): void {
 	const now = Date.now();
-	const hasEnded = isJobFinal(job.status);
+	const early = takeEarlyStatus(job.id);
+	const status =
+		early !== undefined && progress(early) > progress(job.status)
+			? early
+			: job.status;
+	const hasEnded = isJobFinal(status);
 	// Only the allowance outlives an image job, and an AI job's figure waits for the next billing read.
 	if (hasEnded && type === 'image.process') return;
 
@@ -203,7 +228,7 @@ export function recordSentJob(
 			id: job.id,
 			type,
 			skus,
-			startedAt: job.status === 'QUEUED' ? null : now,
+			startedAt: status === 'QUEUED' ? null : now,
 			finishedAt: hasEnded ? now : null,
 		},
 	]);
@@ -213,7 +238,7 @@ export function forgetSentJob(id: string): void {
 	withSent((sent) => sent.filter((job) => job.id !== id));
 }
 
-export function noteJobStatus(id: string, status: Job['status']): void {
+export function noteJobStatus(id: string, status: JobStatus): void {
 	const now = Date.now();
 	withSent((sent) =>
 		sent.flatMap((job): SentJob[] => {
@@ -231,7 +256,13 @@ export function noteJobStatus(id: string, status: Job['status']): void {
 }
 
 export function noteProductJobEvent(event: JobUpdatedEvent): void {
-	noteJobStatus(event.id, event.status);
+	const isRecorded = getProductBatches().sent.some(
+		(job) => job.id === event.id,
+	);
+	if (isRecorded) noteJobStatus(event.id, event.status);
+	else if (event.type === undefined || isBatchJobType(event.type)) {
+		rememberEarlyStatus(event.id, event.status);
+	}
 }
 
 // The first moment a billing read that began then shows the job's products as used.
@@ -249,7 +280,7 @@ export function aiProductsOnHold(
 ): number {
 	return batches.sent
 		.filter((job) => {
-			if (job.type !== 'ai.enrich') return false;
+			if (job.type !== PRODUCT_ACTION_LIMITS.enrich.type) return false;
 			const from = countedFrom(job);
 			return (
 				from === null || billingReadAt === undefined || billingReadAt < from
@@ -267,18 +298,29 @@ export function forgetSettledJobs(billingReadAt: number): void {
 	);
 }
 
-export function skusOnTheirWay(
+export const unfinishedJobs = (
 	batches: ProductBatches,
 	type: ProductJobType,
-): Set<string> {
-	return new Set(
-		batches.sent
-			.filter((job) => job.type === type && job.finishedAt === null)
-			.flatMap((job) => job.skus),
-	);
+): SentJob[] =>
+	batches.sent.filter((job) => job.type === type && job.finishedAt === null);
+
+export function sendContextFor(
+	batches: ProductBatches,
+	action: ProductAction,
+	aiProductsLeft: number | null,
+): SendContext {
+	const { type } = PRODUCT_ACTION_LIMITS[action];
+	const unfinished = unfinishedJobs(batches, type);
+	return {
+		aiProductsLeft,
+		kept: batches.kept[type],
+		onTheirWay: new Set(unfinished.flatMap((job) => job.skus)),
+		unfinishedJobs: unfinished.length,
+	};
 }
 
 export function forgetProductBatches(): void {
+	earlyStatuses.clear();
 	commit(NONE);
 }
 

@@ -11,7 +11,7 @@ import {
 	getProductBatches,
 	noteProductJobEvent,
 	recordSentJob,
-	skusOnTheirWay,
+	sendContextFor,
 	startSending,
 	stopSending,
 } from './product-batches';
@@ -31,13 +31,15 @@ const event = (id: string, status: JobStatus) => ({
 
 const queued = (id: string) => ({ id, status: 'QUEUED' as const });
 
+const onTheirWay = (action: 'enrich' | 'images') =>
+	sendContextFor(getProductBatches(), action, null).onTheirWay;
+
 const storedKeys = () =>
 	Object.keys(window.sessionStorage).filter((key) =>
 		key.startsWith('relay.product-batches.'),
 	);
 
 beforeEach(() => {
-	forgetProductBatches();
 	vi.useFakeTimers({ toFake: ['Date'], now: 1_000 });
 });
 
@@ -95,15 +97,48 @@ describe('product batches', () => {
 
 	it('WHEN an image job ends THEN its products are no longer on their way', () => {
 		recordSentJob('image.process', queued(IMAGE_JOB), ['B-1', 'B-2']);
-		expect(skusOnTheirWay(getProductBatches(), 'image.process')).toStrictEqual(
-			new Set(['B-1', 'B-2']),
-		);
+		expect(onTheirWay('images')).toStrictEqual(new Set(['B-1', 'B-2']));
 
 		noteProductJobEvent(event(IMAGE_JOB, 'RUNNING'));
 		expect(getProductBatches().sent).toHaveLength(1);
 
 		noteProductJobEvent(event(IMAGE_JOB, 'DEAD_LETTERED'));
 		expect(getProductBatches().sent).toStrictEqual([]);
+	});
+
+	it('WHEN a job’s events land before the answer that names it THEN the job is recorded as far along as they say', () => {
+		noteProductJobEvent({
+			...event(IMAGE_JOB, 'SUCCEEDED'),
+			type: 'image.process',
+		});
+		noteProductJobEvent(event(AI_JOB, 'RUNNING'));
+
+		recordSentJob('image.process', queued(IMAGE_JOB), ['B-1']);
+		recordSentJob('ai.enrich', queued(AI_JOB), ['A-1']);
+
+		expect(onTheirWay('images').size).toBe(0);
+		expect(getProductBatches().sent).toStrictEqual([
+			expect.objectContaining({ id: AI_JOB, startedAt: 1_000 }),
+		]);
+	});
+
+	it('WHEN another type’s job ends before any answer THEN it isn’t kept for one', () => {
+		noteProductJobEvent({ ...event(IMAGE_JOB, 'SUCCEEDED'), type: 'MOCK' });
+
+		recordSentJob('image.process', queued(IMAGE_JOB), ['B-1']);
+
+		expect(onTheirWay('images')).toStrictEqual(new Set(['B-1']));
+	});
+
+	it('WHEN this tab’s own jobs of a type haven’t finished THEN the send context counts them', () => {
+		recordSentJob('ai.enrich', queued(AI_JOB), ['A-1']);
+		recordSentJob('ai.enrich', queued(OTHER_KEY), ['A-2']);
+		noteProductJobEvent(event(OTHER_KEY, 'SUCCEEDED'));
+		recordSentJob('image.process', queued(IMAGE_JOB), ['B-1']);
+
+		expect(
+			sendContextFor(getProductBatches(), 'enrich', null).unfinishedJobs,
+		).toBe(1);
 	});
 
 	it('WHEN an AI job starts THEN it holds the allowance only until billing is read some seconds after, the worker having taken it by then', () => {
@@ -114,7 +149,7 @@ describe('product batches', () => {
 		noteProductJobEvent(event(AI_JOB, 'RUNNING'));
 
 		const batches = getProductBatches();
-		expect(skusOnTheirWay(batches, 'ai.enrich').size).toBe(3);
+		expect(onTheirWay('enrich').size).toBe(3);
 		expect(aiProductsOnHold(batches, undefined)).toBe(3);
 		expect(aiProductsOnHold(batches, 3_000)).toBe(3);
 		expect(aiProductsOnHold(batches, 12_000)).toBe(0);
@@ -130,7 +165,7 @@ describe('product batches', () => {
 		noteProductJobEvent(event(AI_JOB, 'SUCCEEDED'));
 
 		const batches = getProductBatches();
-		expect(skusOnTheirWay(batches, 'ai.enrich').size).toBe(0);
+		expect(onTheirWay('enrich').size).toBe(0);
 		expect(aiProductsOnHold(batches, 1_500)).toBe(3);
 		expect(aiProductsOnHold(batches, 2_500)).toBe(0);
 

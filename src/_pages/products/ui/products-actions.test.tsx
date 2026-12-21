@@ -1,16 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
-
-import { forgetProductBatches } from '@/features/process-products';
-import { forgetSettleTimingForTests } from '@/features/process-products/model/settle-product-batches';
 
 import type { Pipeline } from '@/entities/pipeline';
 import type { Product } from '@/entities/product';
 
+import { api } from '@/shared/api';
 import {
 	apiUrl,
 	fail,
@@ -21,55 +19,19 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { deferred } from '@/__tests__/async';
-import {
-	billing,
-	job,
-	pipeline,
-	product,
-	productEnrichment,
-	productImage,
-	submittedJob,
-} from '@/__tests__/fixtures';
+import { deferred, settle } from '@/__tests__/async';
+import { billing, job, pipeline, product } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
+import {
+	acceptJob,
+	keepLost,
+	serveJobs,
+	skus,
+	todo,
+} from '@/__tests__/product-batches';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { ProductsPage } from './products';
-
-type Sent = { type: string; skus: string[] };
-
-const todo = (sku: string): Product =>
-	product({
-		sku,
-		name: `Product ${sku}`,
-		imageUrl: `https://shop.example/${sku}.jpg`,
-		image: productImage('PENDING'),
-		enrichment: productEnrichment('PENDING'),
-	});
-
-const skus = (count: number): string[] =>
-	Array.from({ length: count }, (_, index) => `SKU-${index + 1}`);
-
-function serveJobs(
-	answer: (sent: Sent, index: number) => Response = ({ type, skus: asked }) =>
-		ok(submittedJob({ type: type as 'ai.enrich', payload: { skus: asked } }), {
-			status: 202,
-		}),
-): Sent[] {
-	const sent: Sent[] = [];
-	server.use(
-		http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async ({ request }) => {
-			const body = (await request.json()) as {
-				type: string;
-				payload: { skus: string[] };
-			};
-			const entry = { type: body.type, skus: body.payload.skus };
-			sent.push(entry);
-			return answer(entry, sent.length - 1);
-		}),
-	);
-	return sent;
-}
 
 function serveBilling(aiProductsUsed: number): void {
 	const base = billing();
@@ -116,11 +78,6 @@ const outcomeStatus = () =>
 				/started|sent/.test(status.textContent ?? ''),
 		);
 
-beforeEach(() => {
-	forgetProductBatches();
-	forgetSettleTimingForTests();
-});
-
 describe('ProductsPage, Enrich with AI', () => {
 	it('WHEN two rows are picked and the dialog confirmed THEN their SKUs go in one ai.enrich job, the outcome is read out in the bar with a link to those jobs, and the selection clears', async () => {
 		const announcements = watchLiveRegions();
@@ -152,7 +109,7 @@ describe('ProductsPage, Enrich with AI', () => {
 		);
 		expect(box('SKU-1')).not.toBeChecked();
 		expect(box('SKU-3')).not.toBeChecked();
-		expect(sent).toStrictEqual([
+		expect(sent).toMatchObject([
 			{ type: 'ai.enrich', skus: ['SKU-1', 'SKU-3'] },
 		]);
 		const message = 'Enrichment started for 2 products in 1 job.';
@@ -189,7 +146,9 @@ describe('ProductsPage, Enrich with AI', () => {
 			),
 		);
 		expect(
-			within(dialog).getByRole('link', { name: 'Upgrade for 5,000 a month' }),
+			within(dialog).getByRole('link', {
+				name: 'Upgrade to Pro for 5,000 AI products a month',
+			}),
 		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
 
 		await user.click(
@@ -197,7 +156,7 @@ describe('ProductsPage, Enrich with AI', () => {
 		);
 
 		await expectOutcome(/^Enrichment started for 3 products in 1 job\./);
-		expect(sent).toStrictEqual([
+		expect(sent).toMatchObject([
 			{ type: 'ai.enrich', skus: ['SKU-1', 'SKU-2', 'SKU-3'] },
 		]);
 		expect(shownOutcome()).toHaveTextContent(
@@ -377,6 +336,44 @@ describe('ProductsPage, the latest import', () => {
 		await waitFor(() => expect(reads()).toBe(3));
 	});
 
+	it('WHEN the dialog’s re-read of the import is still out THEN its confirm waits for it, and sends once none is found running', async () => {
+		const finished = pipeline({ status: 'COMPLETED' });
+		serveImportOf(finished);
+		serveBilling(0);
+		const { user } = await renderPage(skus(1).map(todo));
+		await user.click(box('SKU-1'));
+		const enrich = screen.getByRole('button', { name: 'Enrich with AI' });
+		await waitFor(() =>
+			expect(enrich).toHaveAttribute('aria-disabled', 'false'),
+		);
+		const reread = deferred();
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(finished.id)}`,
+				async () => {
+					await reread.promise;
+					return ok(finished);
+				},
+			),
+		);
+
+		await user.click(enrich);
+		const dialog = await screen.findByRole('dialog', {
+			name: 'Enrich 1 product with AI?',
+		});
+		await settle();
+
+		const confirm = within(dialog).getByRole('button', {
+			name: 'Checking your allowance…',
+		});
+		expect(confirm).toHaveAttribute('aria-disabled', 'true');
+
+		reread.resolve();
+		await waitFor(() =>
+			expect(confirm).toHaveAttribute('aria-disabled', 'false'),
+		);
+	});
+
 	it('WHEN it is still being looked up THEN both actions wait, with nothing to explain', async () => {
 		const lookup = deferred();
 		serveImport(async () => {
@@ -479,7 +476,7 @@ describe('ProductsPage, Process images', () => {
 			'Image processing started for 2 products in 1 job. 1 had no image link.',
 		);
 		expect(screen.queryByRole('dialog')).toBeNull();
-		expect(sent).toStrictEqual([
+		expect(sent).toMatchObject([
 			{ type: 'image.process', skus: ['SKU-1', 'SKU-2'] },
 		]);
 		expect(bar()).not.toHaveTextContent('selected');
@@ -494,9 +491,7 @@ describe('ProductsPage, Process images', () => {
 						'TOO_MANY_UNFINISHED_JOBS',
 						'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
 					)
-				: ok(submittedJob({ type: 'image.process', payload: entry }), {
-						status: 202,
-					}),
+				: acceptJob(entry, index),
 		);
 		const { user } = await renderPage(skus(60).map(todo));
 
@@ -504,7 +499,7 @@ describe('ProductsPage, Process images', () => {
 		await user.click(screen.getByRole('button', { name: 'Process images' }));
 
 		await expectOutcome(
-			'Image processing started for 50 products in 1 job. Relay is already working on 50 image jobs, the most it takes at once. 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
+			'Image processing started for 50 products in 1 job. Too many jobs of this type are unfinished. Try again when one of them finishes. 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
 		);
 		expect(sent).toHaveLength(2);
 		expect(bar()).toHaveTextContent('10 selected');
@@ -525,7 +520,7 @@ describe('ProductsPage, Process images', () => {
 		await user.click(screen.getByRole('button', { name: 'Process images' }));
 
 		await expectOutcome(
-			'Nothing was sent. Relay is taking too many requests right now. 2 products weren’t sent and stay selected: send them once the wait is over.',
+			'Nothing was sent. Too many requests — try again shortly. 2 products weren’t sent and stay selected: send them once the wait is over.',
 		);
 		expect(screen.getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 30 s.',
@@ -550,5 +545,63 @@ describe('ProductsPage, Process images', () => {
 			/^Nothing was sent\. Can't reach Relay\. Check your connection\. Job 1 may have started: sending it again won’t start it twice\. 2 products weren’t sent and stay selected: send them again\.$/,
 		);
 		expect(bar()).toHaveTextContent('2 selected');
+	});
+});
+
+describe('ProductsPage, while the actions wait', () => {
+	it('WHEN products are ticked THEN billing isn’t read, until the Enrich dialog opens', async () => {
+		let reads = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.BILLING.GET}`, () => {
+				reads += 1;
+				return ok(billing());
+			}),
+		);
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(box('SKU-1'));
+		await settle();
+		expect(reads).toBe(0);
+
+		await user.click(screen.getByRole('button', { name: 'Enrich with AI' }));
+
+		await screen.findByRole('dialog', { name: 'Enrich 1 product with AI?' });
+		await waitFor(() => expect(reads).toBe(1));
+	});
+
+	it('WHEN a refetch takes a product out of the list while kept image batches are settled THEN Process images sends only the products still shown', async () => {
+		keepLost('image.process', ['OLD-1']);
+		const listed = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async ({ request }) => {
+				const type = new URL(request.url).searchParams.get('type');
+				if (type === 'image.process') await listed.promise;
+				return ok(page([]));
+			}),
+		);
+		const sent = serveJobs();
+		const store = makeStore();
+		const { user } = await renderPage(skus(2).map(todo), store);
+		await user.click(selectAllBox());
+		const refetched = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.PRODUCTS.LIST}`, async () => {
+				await refetched.promise;
+				return ok(pageWithTotal([todo('SKU-1')]));
+			}),
+		);
+		store.dispatch(api.util.invalidateTags(['Product']));
+
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+		refetched.resolve();
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('checkbox', { name: 'Select SKU-2' }),
+			).toBeNull(),
+		);
+		listed.resolve();
+
+		await expectOutcome(/^Image processing started for 1 product in 1 job\./);
+		expect(sent).toMatchObject([{ type: 'image.process', skus: ['SKU-1'] }]);
 	});
 });

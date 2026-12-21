@@ -85,8 +85,7 @@ type CurrentPipelineCardProps = {
 export function CurrentPipelineCard({
 	className,
 }: CurrentPipelineCardProps): JSX.Element {
-	const { pipeline, importJob, isLoading, error, refetch } =
-		useCurrentPipeline();
+	const { pipeline, importJob, isLoading, error, retry } = useCurrentPipeline();
 
 	return (
 		<SectionCard
@@ -106,7 +105,7 @@ export function CurrentPipelineCard({
 				data={pipeline}
 				isLoading={isLoading}
 				error={error}
-				onRetry={refetch}
+				onRetry={retry}
 				loading={<CurrentPipelineSkeleton />}
 				empty={<NoPipelineYet />}
 			>

@@ -13,13 +13,11 @@ import {
 import { type AppStore, makeStore } from '@/app/store';
 
 import {
-	forgetProductBatches,
 	getProductBatches,
 	recordSentJob,
 	startSending,
 	stopSending,
 } from '@/features/process-products/model/product-batches';
-import { forgetSettleTimingForTests } from '@/features/process-products/model/settle-product-batches';
 
 import { billingApi } from '@/entities/billing';
 import {
@@ -114,8 +112,6 @@ beforeEach(() => {
 		toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'],
 	});
 	setAccessToken(TOKEN);
-	forgetProductBatches();
-	forgetSettleTimingForTests();
 });
 
 afterEach(() => {
@@ -778,19 +774,25 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 		expect(selectLoadedJobListPages(store.getState())).toBe(2);
 	});
 
-	it('WHEN the socket connects THEN each job this tab sent for products, still on its way, is read again, and one that ended meanwhile is let go', async () => {
+	it('WHEN the socket connects THEN the jobs this tab sent for products, still on their way, are looked up in their type’s list, and one that ended meanwhile is let go', async () => {
 		const ended = job({ type: 'image.process', status: 'SUCCEEDED' });
 		recordSentJob('image.process', { id: ended.id, status: 'QUEUED' }, [
 			'SKU-1',
 		]);
+		const lookups: string[] = [];
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(ended.id)}`, () => ok(ended)),
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				const type = new URL(request.url).searchParams.get('type');
+				if (type !== null) lookups.push(type);
+				return ok(page(type === 'image.process' ? [ended] : []));
+			}),
 		);
 		await renderRealtime();
 
 		lastFakeSocket().simulateConnect();
 
 		await vi.waitFor(() => expect(getProductBatches().sent).toStrictEqual([]));
+		expect(lookups).toStrictEqual(['image.process']);
 	});
 
 	it('WHEN the socket connects THEN a batch whose answer was lost is looked up among its type’s jobs, and joins the jobs on their way when Relay has it', async () => {
@@ -810,9 +812,6 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 				if (type !== null) lookups.push(type);
 				return ok(page(type === 'ai.enrich' ? [committed] : []));
 			}),
-			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(committed.id)}`, () =>
-				ok(committed),
-			),
 		);
 		await renderRealtime();
 

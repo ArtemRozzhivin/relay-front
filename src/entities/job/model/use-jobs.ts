@@ -23,7 +23,7 @@ interface UseJobsReturn {
 	isLoadingMore: boolean;
 	isRefreshing: boolean;
 	error: RelayError | null;
-	refetch: () => void;
+	refetch: () => Promise<void>;
 }
 
 export function useJobs(
@@ -58,8 +58,8 @@ export function useJobs(
 		isLoadingMore: isFetchingNextPage,
 		isRefreshing: isFetching && !isFetchingNextPage,
 		error: error ? getRelayError(error) : null,
-		refetch: () => {
-			void refetch();
+		refetch: async () => {
+			await refetch();
 		},
 	};
 }

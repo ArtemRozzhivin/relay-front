@@ -28,6 +28,7 @@ const context = (overrides: Partial<SendContext> = {}): SendContext => ({
 	aiProductsLeft: null,
 	kept: [],
 	onTheirWay: new Set(),
+	unfinishedJobs: 0,
 	...overrides,
 });
 
@@ -104,6 +105,37 @@ describe('planSend', () => {
 		expect(sentSkus(plan)).toStrictEqual(skus(200));
 		expect(plan.batches).toHaveLength(10);
 		expect(plan.overBatchCap).toBe(30);
+	});
+
+	it.each([
+		['enrich', 8, 2, 40],
+		['enrich', 10, 0, 0],
+		['images', 49, 1, 50],
+	] as const)(
+		'WHEN %s is asked while this tab has %i of its jobs unfinished THEN only %i batches go, so the press never plans past Relay’s cap',
+		(action, unfinishedJobs, batches, products) => {
+			const plan = planSend(
+				action,
+				skus(200).map(pending),
+				context({ unfinishedJobs }),
+			);
+
+			expect(plan.batches).toHaveLength(batches);
+			expect(plan.products).toBe(products);
+			expect(plan.overBatchCap).toBe(200 - products);
+		},
+	);
+
+	it('WHEN this tab has more unfinished jobs than the cap THEN nothing goes, and nothing is counted as past the allowance', () => {
+		const plan = planSend(
+			'enrich',
+			skus(5).map(pending),
+			context({ unfinishedJobs: 12, aiProductsLeft: 100 }),
+		);
+
+		expect(plan.batches).toStrictEqual([]);
+		expect(plan.overBatchCap).toBe(5);
+		expect(plan.overAllowance).toBe(0);
 	});
 
 	it('WHEN both the allowance and the cap hold products back THEN each is counted for its own', () => {

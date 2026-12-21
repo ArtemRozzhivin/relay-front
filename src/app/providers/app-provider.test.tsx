@@ -8,7 +8,6 @@ import { type AppStore, useAppSelector } from '@/app/store';
 
 import {
 	claimProductBatches,
-	forgetProductBatches,
 	getProductBatches,
 	recordSentJob,
 	startSending,
@@ -273,10 +272,6 @@ describe('AppProvider', () => {
 				['SKU-2'],
 			);
 		}
-
-		beforeEach(() => {
-			forgetProductBatches();
-		});
 
 		it.each([
 			[

@@ -1,5 +1,9 @@
 import { getErrorMessage, isOutcomeUnknown } from '@/shared/api';
-import { API_ERROR_CODES } from '@/shared/config';
+import {
+	API_ERROR_CODES,
+	RATE_LIMIT_FALLBACK_MESSAGE,
+	resolveErrorCopy,
+} from '@/shared/config';
 import type { RelayError } from '@/shared/types';
 
 import {
@@ -37,7 +41,7 @@ export type SendOutcome = {
 	overAllowance: number;
 	overBatchCap: number;
 	photoResets: number;
-	// Counts the answers, so one that repeats the last one's text is still a new announcement.
+	// Counts the answers, so one that repeats the last one's text is read out again.
 	answerId: number;
 };
 
@@ -58,9 +62,11 @@ export function toSendFailure(error: RelayError): SendFailure {
 function failureText(outcome: SendOutcome, failure: SendFailure): string {
 	switch (failure.kind) {
 		case 'cap':
-			return PROCESS_PRODUCTS_COPY.capReached(outcome.action);
+			// Not Relay's own message: it names the job type by its code and asks for "this one".
+			return resolveErrorCopy(API_ERROR_CODES.TOO_MANY_UNFINISHED_JOBS);
 		case 'rate-limit':
-			return PROCESS_PRODUCTS_COPY.rateLimited;
+			// The wait itself counts down beside it.
+			return RATE_LIMIT_FALLBACK_MESSAGE;
 		case 'error':
 			return failure.mayHaveStarted
 				? `${failure.message} ${mayHaveStarted(outcome.jobs + 1)}`

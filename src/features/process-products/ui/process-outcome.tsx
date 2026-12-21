@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { rateLimitMessage, ROUTING_PATH } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
-import { Button, Notice, Text, TextLink } from '@/shared/ui';
+import { Button, Notice, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
 
 import {
 	PROCESS_PRODUCTS_COPY as COPY,
@@ -22,7 +22,7 @@ type ProcessOutcomeProps = {
 };
 
 // Mount it where it stays while the outcome comes and goes: a live region that appears with its
-// text already inside isn't read out.
+// text already inside isn't read out. Read when a run starts and when it ends, not on every batch.
 export function ProcessAnnouncer({
 	process: { progress, outcome },
 }: Pick<ProcessOutcomeProps, 'process'>): JSX.Element {
@@ -33,13 +33,7 @@ export function ProcessAnnouncer({
 				: outcomeMessage(outcome)
 			: sending(progress.action, progress.total);
 
-	// Read when a run starts and when it ends, not on every batch; aria-live spelled out, as a
-	// closing dialog aria-hides everything else but [aria-live].
-	return (
-		<span role="status" aria-live="polite" className="sr-only">
-			{heard}
-		</span>
-	);
+	return <StatusAnnouncer message={heard} messageKey={outcome?.answerId} />;
 }
 
 export function ProcessOutcome({

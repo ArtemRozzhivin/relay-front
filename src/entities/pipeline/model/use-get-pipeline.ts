@@ -13,7 +13,7 @@ interface UseGetPipelineReturn {
 	pipeline: Pipeline | undefined;
 	isLoading: boolean;
 	error: RelayError | null;
-	refetch: () => void;
+	refetch: () => Promise<void>;
 }
 
 interface UseGetPipelineOptions {
@@ -29,9 +29,9 @@ export function useGetPipeline(
 		{ refetchOnMountOrArgChange },
 	);
 
-	const refetchStarted = useCallback(() => {
+	const refetchStarted = useCallback(async () => {
 		// RTK throws when a skipped query is refetched.
-		if (id) void refetch();
+		if (id) await refetch();
 	}, [id, refetch]);
 
 	return {
