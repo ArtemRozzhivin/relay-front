@@ -1007,8 +1007,10 @@ sign-in on the page; nothing but the loader and no redirect before the start-up 
 the status, then the form for `signed-out` or the redirect for `signed-in`. With `passThrough`:
 the page at once, told the answer isn't in until it is, the "Can't reach Relay" page on `503`, the
 page again during a Retry, and `renderToString` → the page, no loader and no request;
-`AppProvider` passes `/login` and `/register` through and no other address; `AuthShell` on the
-server → the title, the statement and the facts, with the loader in place of the page.
+`AppProvider` passes `/login` and `/register` through and no other address; every route page the
+gate passes through (`app/pass-through-pages.test.tsx`) shows the loader and no form, input or
+button before the start-up answer; `AuthShell` on the server → the title, the statement and the
+facts, with the loader in place of the page.
 
 ## Open questions
 
