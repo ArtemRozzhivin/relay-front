@@ -1,5 +1,5 @@
 export * from './check-csv-file';
-export * from './csv-column-label';
+export * from './csv-column-headings';
 export * from './estimate-csv-rows';
 export * from './is-file-readable';
 export * from './is-same-file';

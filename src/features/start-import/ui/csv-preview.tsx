@@ -1,5 +1,6 @@
 import { type JSX, memo } from 'react';
 
+import { cn } from '@/shared/lib';
 import {
 	H2,
 	Table,
@@ -20,7 +21,7 @@ import {
 } from '../config';
 import {
 	type CheckedCsv,
-	csvColumnLabel,
+	csvColumnHeadings,
 	isImageUrlColumn,
 	previewImageUrl,
 } from '../lib';
@@ -40,9 +41,13 @@ export const CsvPreview = memo(function CsvPreview({
 	csv,
 }: CsvPreviewProps): JSX.Element {
 	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
+	// From every cell: a column past the preview's last can still be the one Relay reads instead.
+	const headings = csvColumnHeadings(csv.header.cells);
 	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
-	const isImageColumn = columns.map(isImageUrlColumn);
+	const isImageColumn = columns.map(
+		(cell, column) => headings[column].isImported && isImageUrlColumn(cell),
+	);
 
 	return (
 		// Not a landmark itself: the table's scroll region is the one named Preview.
@@ -59,11 +64,31 @@ export const CsvPreview = memo(function CsvPreview({
 				</TableCaption>
 				<TableHeader>
 					<TableRow>
-						{columns.map((cell, column) => (
-							<TableHead key={column} className={WRAPPED_CELL}>
-								{csvColumnLabel(cell)}
-							</TableHead>
-						))}
+						{columns.map((_, column) => {
+							const { label, isImported } = headings[column];
+
+							return (
+								<TableHead
+									key={column}
+									className={cn(WRAPPED_CELL, !isImported && 'font-normal')}
+								>
+									{label}
+									{isImported ? null : (
+										<>
+											{' '}
+											<Text
+												as="span"
+												size="xs"
+												variant="secondary"
+												className="block"
+											>
+												{START_IMPORT_COPY.notImported}
+											</Text>
+										</>
+									)}
+								</TableHead>
+							);
+						})}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -77,7 +102,13 @@ export const CsvPreview = memo(function CsvPreview({
 									: null;
 
 								return (
-									<TableCell key={column} className={WRAPPED_CELL}>
+									<TableCell
+										key={column}
+										className={cn(
+											WRAPPED_CELL,
+											!headings[column].isImported && 'text-muted-foreground',
+										)}
+									>
 										{imageUrl === null ? (
 											cell
 										) : (

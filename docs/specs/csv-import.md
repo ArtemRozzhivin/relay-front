@@ -95,8 +95,14 @@ preview, as text.
 
 - **Known columns read in plain words.** A header Relay reads, matched as the API matches it
   (trimmed, in any case), is headed with its label from `CSV_COLUMN_LABELS`: SKU, Name, Price,
-  Currency, Description, Image (`imageUrl`). Any other header shows as the file writes it, and the
-  columns keep the file's order.
+  Currency, Description, Image (`imageUrl`), the names `PRODUCT_FIELD_LABELS` gives the Products
+  page too. The columns keep the file's order.
+- **Columns Relay ignores are marked.** Any other header shows as the file writes it, in a lighter
+  heading with "not imported" under it (part of its name for screen readers), its cells greyed. So
+  a file's own `Image` column can't pass for the `imageUrl` one. When two headers name one column
+  (`name` and `Name`), the API fills each row column by column and keeps the last, so every
+  earlier one is marked the same way and its links don't show as pictures
+  (`csvColumnHeadings`, over all the header's cells, not only the 24 shown).
 - **Image links show as pictures.** In a column whose header is `imageUrl` in any case, as the
   API matches it, a cell that parses as an http or https URL of up to 2 000 characters (the API's
   limit) shows as a 48 px picture linking to it in a new tab (`rel="noreferrer"`); every other
@@ -453,7 +459,7 @@ readers hear the shared "You can try again now."
     `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
     buttons' names, which the Imports page's Kind column uses.
   - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview` (with `estimateCsvRows`),
-    `csvColumnLabel`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
+    `csvColumnHeadings`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
     `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
   - `api/` — `uploadToPresignedPost`, `toUploadPercent`.
   - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `isWaiting`,

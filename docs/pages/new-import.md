@@ -46,10 +46,13 @@ import** quick action, and **Import your first CSV** on an empty Products page.
   first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. The columns keep
   the file's order. Each column Relay reads is headed in plain words, whatever its case or the
   spaces around it in the file: sku as SKU, name as Name, price as Price, currency as Currency,
-  description as Description and imageUrl as Image; any other column keeps the file's own name.
-  An http or https link in the imageUrl column shows as the picture instead, 48 px square, opening
-  the link in a new tab; a picture that doesn't load shows a broken-image mark and the link's
-  text. Screen readers hear each picture as its link followed by "(opens in a new tab)". They
+  description as Description and imageUrl as Image. A column Relay doesn't read keeps the file's
+  own name in a lighter heading with "not imported" under it, and its cells are greyed; so is the
+  earlier of two columns with one name (sku and SKU), since Relay reads the last. Screen readers
+  hear the heading as "{name} not imported". An http or https link in the imageUrl column Relay
+  reads shows as the picture instead, 48 px square, opening the link in a new tab; a picture that
+  doesn't load shows a broken-image mark and the link's text. Screen readers hear each picture as
+  its link followed by "(opens in a new tab)". They
   also hear the drop zone described as "Chosen file: {file}.", and the table's caption: "The header
   and the first {n} rows of the file." ("…the first row…" for one row, "The header row of the file."
   for none). Nothing is sent to Relay for a refused file, so it doesn't use an upload.
