@@ -129,7 +129,7 @@ export function ImportStageBody({
 	if (scope === 'beyond-record') {
 		return (
 			<>
-				<JobResultSummary job={job} collapseSamples hideFacts />
+				<JobResultSummary job={job} collapseSamples factsAs="none" />
 				<DownloadErrorReportButton job={job} className="self-start" />
 			</>
 		);

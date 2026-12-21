@@ -83,7 +83,7 @@ describe('JobResultSummary', () => {
 			<JobResultSummary
 				job={job({ type: 'import.csv', status: 'SUCCEEDED' })}
 				collapseSamples
-				hideFacts
+				factsAs="none"
 			/>,
 		);
 
