@@ -3302,6 +3302,141 @@
 				"tags": ["Products"]
 			}
 		},
+		"/products/export": {
+			"get": {
+				"description": "Every product the filters match, as `GET /products` lists them, with no page size. Columns, in order: `sku`, `name`, `price`, `currency`, `description`, `imageUrl`, `enrichmentStatus`, `category`, `tags`, `brand`, `color`, `material`, `size`, `gender`, `ageGroup`, `seoTitle`, `seoDescription`, `generatedDescription`, `imageStatus`. The first six are the import's, so the file imports back as it is. The enrichment's columns are empty unless `enrichmentStatus` is `READY`; `tags` are joined by `, `; `imageStatus` is empty for a product without an `imageUrl`. A cell starting with `=`, `+`, `-` or `@` is written with a `'` before it, so a spreadsheet does not run it as a formula; the import takes it off again.",
+				"operationId": "ProductsController_export",
+				"parameters": [
+					{
+						"name": "q",
+						"required": false,
+						"in": "query",
+						"schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+					},
+					{
+						"name": "priceMin",
+						"required": false,
+						"in": "query",
+						"description": "Products priced at this many cents or more, in their own currency",
+						"schema": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 999999999,
+							"description": "Products priced at this many cents or more, in their own currency"
+						}
+					},
+					{
+						"name": "priceMax",
+						"required": false,
+						"in": "query",
+						"description": "Products priced at this many cents or less, in their own currency",
+						"schema": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 999999999,
+							"description": "Products priced at this many cents or less, in their own currency"
+						}
+					},
+					{
+						"name": "currency",
+						"required": false,
+						"in": "query",
+						"description": "Products priced in this ISO 4217 currency",
+						"schema": {
+							"description": "Products priced in this ISO 4217 currency",
+							"type": "string",
+							"pattern": "^[A-Za-z]{3}$"
+						}
+					},
+					{
+						"name": "enrichment",
+						"required": false,
+						"in": "query",
+						"description": "Products whose enrichment the list reports in one of these states: `PENDING` includes one made from text or a photo the product has since replaced. Repeat it to give more than one",
+						"schema": {
+							"description": "Products whose enrichment the list reports in one of these states: `PENDING` includes one made from text or a photo the product has since replaced. Repeat it to give more than one",
+							"anyOf": [
+								{ "type": "string", "enum": ["PENDING", "READY", "FAILED"] },
+								{
+									"minItems": 1,
+									"type": "array",
+									"items": {
+										"type": "string",
+										"enum": ["PENDING", "READY", "FAILED"]
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "category",
+						"required": false,
+						"in": "query",
+						"description": "Products enriched, for what they have now, into one of these categories. Repeat it to give more than one",
+						"schema": {
+							"description": "Products enriched, for what they have now, into one of these categories. Repeat it to give more than one",
+							"anyOf": [
+								{
+									"type": "string",
+									"enum": [
+										"apparel",
+										"footwear",
+										"accessories",
+										"beauty",
+										"home",
+										"kitchen",
+										"electronics",
+										"toys",
+										"sports",
+										"books",
+										"food",
+										"other"
+									]
+								},
+								{
+									"minItems": 1,
+									"type": "array",
+									"items": {
+										"type": "string",
+										"enum": [
+											"apparel",
+											"footwear",
+											"accessories",
+											"beauty",
+											"home",
+											"kitchen",
+											"electronics",
+											"toys",
+											"sports",
+											"books",
+											"food",
+											"other"
+										]
+									}
+								}
+							]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The file: UTF-8 with a byte order mark, named `products-YYYY-MM-DD.csv` in `Content-Disposition`",
+						"content": { "text/csv": { "schema": { "type": "string" } } }
+					},
+					"default": {
+						"description": "A failure; `error.code` says which",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+							}
+						}
+					}
+				},
+				"security": [{ "session": [] }, { "apiKey": [] }],
+				"summary": "The account's catalog as one CSV file, by sku",
+				"tags": ["Products"]
+			}
+		},
 		"/uploads": {
 			"post": {
 				"operationId": "UploadsController_create",
@@ -3933,7 +4068,7 @@
 	},
 	"info": {
 		"title": "Relay API",
-		"description": "Relay runs a seller's catalog work in the background: CSV imports, product images, AI\ncategories, tags, attributes and SEO copy, and pipelines that chain them. A request is accepted at once and the work\nruns after it — poll `GET /jobs/{id}` or `GET /pipelines/{id}` for how it goes.\n\n## Signing in\n\nEvery route but registering, logging in and refreshing a session takes\n`Authorization: Bearer <token>`, with one of:\n\n- **A session**: the `accessToken` `POST /auth/login` returns. It lasts 15 minutes; renew it with\n  `POST /auth/refresh`. For a person.\n- **An API key**: `relay_…`, made with `POST /api-keys` while signed in. It lasts until revoked,\n  and its secret is shown once, when it is made. For a seller's own system. An account holds as\n  many keys switched on as its plan allows (below). A `read` key makes the `GET` requests of\n  jobs, pipelines and products; a `write` key the `POST`s of jobs, pipelines and uploads. A key\n  is never accepted by `/auth`, `/api-keys` or `/billing`. A downgrade switches off the keys\n  past the plan's limit, newest first: they answer `403 API_KEY_DISABLED` until an upgrade\n  switches them back on.\n\n## Plans\n\nAn account is on Free until it subscribes to Pro through `POST /billing/checkout`. `GET /billing`\nshows the plan, its limits and what the account has used.\n\n| | Free | Pro |\n| --- | --- | --- |\n| Products in the store | 500 | 5 000 |\n| Products sent to the AI in a month (UTC) | 100 | 5 000 |\n| API keys switched on | 1 | 5 |\n\nAn AI batch the month's allowance cannot hold is refused whole: its products fail with why, and\nthe allowance is not touched. So are they when the server's AI budget for the day is spent.\n\n## Every request that starts work takes an `Idempotency-Key`\n\n`POST /jobs` and `POST /pipelines` require the header. Send the same key again — after a timeout,\nsay — and you get the job the first request made, with `replayed: true`, never a second one. The\nsame key with a different body is `422 IDEMPOTENCY_KEY_REUSED`. A key may not begin with\n`pipeline:`.\n\n## Answers\n\nA success is `{ success: true, data, requestId }`; a failure is\n`{ success: false, error: { code, message, details? }, requestId }`, `error.code` saying which.\n`details` comes with `400 VALIDATION_FAILED`, one message for each thing wrong. Quote the\n`requestId` — also in the `X-Request-Id` header — when asking about a request. Send an\n`X-Request-Id` of your own, up to 128 letters, digits and `_.:-`, and it is used instead.\n\nToo many requests is `429` with a `Retry-After` in seconds. Too much unfinished work is `429`\ntoo, without one: an account holds at most 3 imports, 50 image batches and 10 AI batches queued\nor running, and runs one pipeline at a time. A place frees when one of them finishes; a\npipeline's own batches take none. A store holds at most its plan's products: an import reports a\nrow for a new one past that as invalid, with why, and imports the rest.\n\nLists are paged by cursor: pass the `nextCursor` a page returns as `?cursor=`, until it is\n`null`. Jobs and pipelines come newest first, products by `sku`, and dead letters in the\norder they died, oldest first.",
+		"description": "Relay runs a seller's catalog work in the background: CSV imports, product images, AI\ncategories, tags, attributes and SEO copy, and pipelines that chain them. A request is accepted at once and the work\nruns after it — poll `GET /jobs/{id}` or `GET /pipelines/{id}` for how it goes.\n\n## Signing in\n\nEvery route but registering, logging in and refreshing a session takes\n`Authorization: Bearer <token>`, with one of:\n\n- **A session**: the `accessToken` `POST /auth/login` returns. It lasts 15 minutes; renew it with\n  `POST /auth/refresh`. For a person.\n- **An API key**: `relay_…`, made with `POST /api-keys` while signed in. It lasts until revoked,\n  and its secret is shown once, when it is made. For a seller's own system. An account holds as\n  many keys switched on as its plan allows (below). A `read` key makes the `GET` requests of\n  jobs, pipelines and products; a `write` key the `POST`s of jobs, pipelines and uploads. A key\n  is never accepted by `/auth`, `/api-keys` or `/billing`. A downgrade switches off the keys\n  past the plan's limit, newest first: they answer `403 API_KEY_DISABLED` until an upgrade\n  switches them back on.\n\n## Plans\n\nAn account is on Free until it subscribes to Pro through `POST /billing/checkout`. `GET /billing`\nshows the plan, its limits and what the account has used.\n\n| | Free | Pro |\n| --- | --- | --- |\n| Products in the store | 500 | 5 000 |\n| Products sent to the AI in a month (UTC) | 100 | 5 000 |\n| API keys switched on | 1 | 5 |\n\nAn AI batch the month's allowance cannot hold is refused whole: its products fail with why, and\nthe allowance is not touched. So are they when the server's AI budget for the day is spent.\n\n## Every request that starts work takes an `Idempotency-Key`\n\n`POST /jobs` and `POST /pipelines` require the header. Send the same key again — after a timeout,\nsay — and you get the job the first request made, with `replayed: true`, never a second one. The\nsame key with a different body is `422 IDEMPOTENCY_KEY_REUSED`. A key may not begin with\n`pipeline:`.\n\n## Answers\n\nA success is `{ success: true, data, requestId }`; a failure is\n`{ success: false, error: { code, message, details? }, requestId }`, `error.code` saying which.\n`details` comes with `400 VALIDATION_FAILED`, one message for each thing wrong. Quote the\n`requestId` — also in the `X-Request-Id` header — when asking about a request. Send an\n`X-Request-Id` of your own, up to 128 letters, digits and `_.:-`, and it is used instead.\n\nToo many requests is `429` with a `Retry-After` in seconds. Too much unfinished work is `429`\ntoo, without one: an account holds at most 3 imports, 50 image batches and 10 AI batches queued\nor running, and runs one pipeline at a time. A place frees when one of them finishes; a\npipeline's own batches take none. A store holds at most its plan's products: an import reports a\nrow for a new one past that as invalid, with why, and imports the rest.\n\nLists are paged by cursor: pass the `nextCursor` a page returns as `?cursor=`, until it is\n`null`. Jobs and pipelines come newest first, products by `sku`, and dead letters in the\norder they died, oldest first. The whole catalog also comes as one CSV file from\n`GET /products/export`, under the list's filters, and imports back as it is.",
 		"version": "1",
 		"contact": {}
 	},
