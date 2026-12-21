@@ -11,6 +11,8 @@ import {
 	pickableJobTypes,
 } from '@/entities/job';
 
+import { JOBS_FILTER_PARAMS } from '@/shared/config';
+
 interface UseJobsFiltersReturn {
 	filters: GetJobsFilters;
 	hasFilters: boolean;
@@ -28,7 +30,9 @@ export function useJobsFilters(): UseJobsFiltersReturn {
 		}),
 		[types],
 	);
-	const [{ status, type }, setFilters] = useQueryStates(parsers);
+	const [{ status, type }, setFilters] = useQueryStates(parsers, {
+		urlKeys: JOBS_FILTER_PARAMS,
+	});
 
 	return {
 		filters: { status: status ?? undefined, type: type ?? undefined },

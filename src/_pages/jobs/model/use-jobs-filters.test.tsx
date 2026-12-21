@@ -2,6 +2,8 @@ import { act, waitFor } from '@testing-library/react';
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { jobsHref, ROUTING_PATH } from '@/shared/config';
+
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import { useJobsFilters } from './use-jobs-filters';
@@ -25,6 +27,20 @@ describe('useJobsFilters', () => {
 			type: 'ai.enrich',
 		});
 		expect(result.current.hasFilters).toBe(true);
+	});
+
+	it("WHEN the page opens from a link jobsHref built THEN its filters are the link's", () => {
+		const href = new URL(
+			jobsHref({ status: 'DEAD_LETTERED', type: 'image.process' }),
+			'http://localhost',
+		);
+		const { result } = renderFilters(href.search);
+
+		expect(href.pathname).toBe(ROUTING_PATH.JOBS);
+		expect(result.current.filters).toStrictEqual({
+			status: 'DEAD_LETTERED',
+			type: 'image.process',
+		});
 	});
 
 	it('WHEN the URL holds unknown values THEN they are dropped and there are no filters', () => {

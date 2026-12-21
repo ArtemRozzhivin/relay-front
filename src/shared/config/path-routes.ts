@@ -22,3 +22,22 @@ export const ROUTING_PATH = {
 		API_KEYS: '/admin/api-keys',
 	},
 } as const;
+
+export const JOBS_FILTER_PARAMS = {
+	status: 'status',
+	type: 'type',
+} as const;
+
+export type JobsLinkFilters = Partial<
+	Record<keyof typeof JOBS_FILTER_PARAMS, string>
+>;
+
+export function jobsHref(filters: JobsLinkFilters): string {
+	const search = new URLSearchParams();
+	for (const [key, param] of Object.entries(JOBS_FILTER_PARAMS)) {
+		const value = filters[key as keyof JobsLinkFilters];
+		if (value) search.set(param, value);
+	}
+	const query = search.toString();
+	return query ? `${ROUTING_PATH.JOBS}?${query}` : ROUTING_PATH.JOBS;
+}

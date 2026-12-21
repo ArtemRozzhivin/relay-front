@@ -4,7 +4,7 @@ import { allowanceView, PLAN_NAMES, useGetBilling } from '@/entities/billing';
 import { type GetJobsFilters, useDeadLetters, useJobs } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import { ROUTING_PATH } from '@/shared/config';
+import { jobsHref, ROUTING_PATH } from '@/shared/config';
 import { formatCappedCount } from '@/shared/lib';
 import type { RelayError } from '@/shared/types';
 
@@ -126,7 +126,7 @@ export function useOverviewFigures(): OverviewFigures {
 		{
 			key: 'running',
 			label: COPY.running,
-			href: `${ROUTING_PATH.JOBS}?status=${RUNNING.status}`,
+			href: jobsHref(RUNNING),
 			state: runningSource.state,
 			value: formatCappedCount(running.jobs.length, running.hasMore),
 			limitText: null,
