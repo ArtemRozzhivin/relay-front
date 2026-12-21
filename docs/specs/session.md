@@ -94,8 +94,10 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
 
 ### 3. Start-up (every page load, once per tab)
 
-1. `SessionGate` shows `PageLoading` while the status is `unknown`. It never renders its children on
-   the server, nor before this step settles.
+1. `SessionGate` shows `PageLoading` while the status is `unknown`. It never renders a dashboard
+   page on the server, nor before this step settles. `/login` and `/register` render at once, on
+   the server too: their `AuthShell` shows the logo, the title and the brand panel, and keeps a
+   loader in the form's place until this step settles (§9).
 2. It calls `refreshSession()` once per tab. A module-level guard keeps it to one even when React
    Strict Mode runs the effect twice (a second call would spend a second refresh token, R4).
 3. The answer decides the status:
@@ -106,11 +108,12 @@ Covers SESSION-01..21, AUTH-01..12, SHELL-05, SHELL-07, RT-03 and RT-13
    - **`'unavailable'`** → `startupUnavailable`: a full page with the H1 "Can't reach Relay" (also
      the tab's title while it shows), "Can't reach Relay. Check your connection." and **Retry**,
      which calls `refreshSession()` again. When that fails too, the page comes back with focus on
-     **Retry**. Never the sign-in page (SESSION-14).
+     **Retry**. Never the sign-in page (SESSION-14): on `/login` and `/register` too, this page
+     replaces the whole page.
 
-The gate wraps `/login` and `/register` too: with no cookie the refresh handler answers `401`
-without calling the API, so the form appears at once; with a live cookie the user is signed in and
-sent on (AUTH-11).
+The start-up refresh runs on `/login` and `/register` too: with no cookie the refresh handler
+answers `401` without calling the API, so the form replaces its loader at once; with a live cookie
+the user is signed in and sent on (AUTH-11).
 
 ### 4. Staying signed in
 
@@ -343,8 +346,9 @@ path>`, no message (the user did it themselves).
   `/login`, `/register`, `/api/*`, `/_next/*`, `/samples/*` and files.
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
   `router.replace(withReturnPath('/login', pathname + search))` (SHELL-07).
-- **`RedirectIfSignedIn`** (`/login`, `/register`): status `signed-in` →
-  `router.replace(safeReturnPath(next))` (AUTH-11), at once, with no refresh first. _Why no
+- **`RedirectIfSignedIn`** (`/login`, `/register`, inside `AuthShell`): once the start-up refresh
+  has answered, status `signed-in` → `router.replace(safeReturnPath(next))` (AUTH-11), at once,
+  with no refresh first; the form only for `signed-out`, the loader in its place otherwise. _Why no
   cookie check: a tab arrives there signed in only by a client navigation (Back, Forward, a link),
   since a page load starts the tab again and its start-up refresh has just proved the cookie. Even
   with the cookie gone, the router's fetch of `next` is no page load, so the proxy lets it through
@@ -746,8 +750,11 @@ commit the line numbers below point into:
     alike (a `429` wait, `VALIDATION_FAILED` under the fields).
   - `src/features/session-server` — the handlers' logic (F2.1, ADR 0002);
     `app/api/session/{login,refresh,logout}/route.ts`; `proxy.ts` at the repo root.
-  - `src/app/providers/{session-gate,require-session,redirect-if-signed-in}.tsx` and
-    `src/app/providers/session/**` — start-up, timers, the channel listener, the guards (F2.3).
+  - `src/app/providers/{session-gate,require-session}.tsx` and
+    `src/app/providers/session/**` — start-up, timers, the channel listener, the guards (F2.3);
+    `src/entities/session/model/startup-settled.ts` — whether the start-up refresh has answered,
+    which the gate provides; `src/widgets/auth-shell/ui/redirect-if-signed-in.tsx` — the guard of
+    `/login` and `/register`.
   - `src/features/{sign-in,register,sign-out}` — the forms, the sign-out controls (`SignOutButton`,
     `useSignOut`, one sign-out per tab) and `IncompleteSignOutNotice`, which `/login` and the app
     shell render; the first to mount shows this tab's pending warning, once (F2.4–F2.6).
@@ -890,30 +897,37 @@ each handler in `src/features/session-server/model/`:
 
 Built by F2.3, in `src/app/providers/`:
 
-| File                                           | What it does                                                                                                                                                                                                                      |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session-gate.tsx`                             | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. Private to `app-provider.tsx`                                          |
-| `session/use-session-runtime.ts`               | Starts the runtime on mount, stops it on unmount; settles the start-up answer into the slice; `retry` for the Retry button                                                                                                        |
-| `session/startup-refresh.ts`                   | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                                                              |
-| `session/session-runtime.ts`                   | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React                                     |
-| `session/proactive-refresh-delay.ts`           | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                                                              |
-| `session/startup-unavailable.tsx`              | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                                                                 |
-| `require-session.tsx`                          | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                                                    |
-| `redirect-if-signed-in.tsx`                    | `RedirectIfSignedIn`: `children` unless `signed-in`; then `router.replace(safeReturnPath(next))` at once, with no refresh, `next` read with nuqs. Used by `app/(auth)/layout.tsx`                                                 |
-| `close-modals-on-session-change.tsx`           | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `app-provider.tsx`                                                     |
-| `forget-product-batches-on-session-change.tsx` | `ForgetProductBatchesOnSessionChange`: claims Products' per-tab record of sends for the signed-in viewer (another account's record is cleared), clears it on a sign-out, keeps it across an expiry. Private to `app-provider.tsx` |
+| File                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session-gate.tsx`                             | `SessionGate`: `PageLoading` until the start-up refresh settles (and during a Retry), the "Can't reach Relay" page on `unavailable`, otherwise `children`. With `passThrough` (`app-provider.tsx` sets it on `/login` and `/register`), `children` from the first render, the server's included, except on `unavailable`. Its children read `useStartupSettled()`: `true` once the start-up refresh has settled, `false` before and during a Retry. Private to `app-provider.tsx` |
+| `session/use-session-runtime.ts`               | Starts the runtime on mount, stops it on unmount; settles the start-up answer into the slice; `retry` for the Retry button                                                                                                                                                                                                                                                                                                                                                        |
+| `session/startup-refresh.ts`                   | The module-level start-up guard: `refreshOnStartup()` returns the tab's one start-up promise, its answer kept without the token; `retryStartupRefresh()` replaces it                                                                                                                                                                                                                                                                                                              |
+| `session/session-runtime.ts`                   | `startSessionRuntime(store)`: holder subscriber, proactive timer, `visibilitychange`, `pageshow`, channel listener and the reaction to every move to `signed-out`. Plain TypeScript, no React                                                                                                                                                                                                                                                                                     |
+| `session/proactive-refresh-delay.ts`           | `max(lifetime − PROACTIVE_REFRESH_LEAD_MS, lifetime / 2)`, capped at 2³¹ − 1 ms (a longer `setTimeout` fires at once, which would refresh in a loop)                                                                                                                                                                                                                                                                                                                              |
+| `session/startup-unavailable.tsx`              | The full page: `ErrorState` with the H1 "Can't reach Relay", `NETWORK_ERROR_MESSAGE` and **Retry**; sets the tab's title; focuses Retry when it returns after one                                                                                                                                                                                                                                                                                                                 |
+| `require-session.tsx`                          | `RequireSession`: `children` only when `signed-in`; on `signed-out`, `router.replace(withReturnPath('/login', pathname + search))`, read from `window.location` at that moment                                                                                                                                                                                                                                                                                                    |
+| `redirect-if-signed-in.tsx`                    | Now in `src/widgets/auth-shell/ui/`. `RedirectIfSignedIn`: the loader in the form's place until the start-up refresh has settled; then `children` when `signed-out`, and on `signed-in` `router.replace(safeReturnPath(next))` at once, with no refresh, `next` read with nuqs. `AuthShell` wraps every sign-in page's content in it                                                                                                                                              |
+| `close-modals-on-session-change.tsx`           | `CloseModalsOnSessionChange`: inside `ModalProvider`, calls `closeAllModals()` when the status becomes `signed-out` or the viewer's id changes. Private to `app-provider.tsx`                                                                                                                                                                                                                                                                                                     |
+| `forget-product-batches-on-session-change.tsx` | `ForgetProductBatchesOnSessionChange`: claims Products' per-tab record of sends for the signed-in viewer (another account's record is cleared), clears it on a sign-out, keeps it across an expiry. Private to `app-provider.tsx`                                                                                                                                                                                                                                                 |
 
-**No children on the server.** `SessionGate` renders `PageLoading` during SSR and static
-prerendering, and on the client until the start-up refresh has settled: its phase starts as
-`pending` and only the start-up answer moves it on, in an effect, which never runs on the server.
+**No session-dependent content on the server.** On a dashboard route `SessionGate` renders
+`PageLoading` during SSR and static prerendering, and on the client until the start-up refresh has
+settled: its phase starts as `pending` and only the start-up answer moves it on, in an effect,
+which never runs on the server. On `/login` and `/register` it renders its children from the
+start, so their HTML holds `AuthShell`'s logo, title and panel, which are the same for everyone;
+`RedirectIfSignedIn` keeps the loader in the form's place until the answer, from a `<Suspense>`
+fallback in the built HTML (it reads `next`, which a static page can't know) and then from its own
+check on the client, so no form shows that could be sent before the session is known.
 _Why: the session exists only in this tab's memory (the access token) and an `HttpOnly` cookie
 that only the refresh handler may spend. The server can't refresh without spending the cookie the
 browser is about to use (SESSION-15), so whatever it rendered below the gate would be a guess: the
 dashboard flashed to a signed-out visitor, or the sign-in form to a signed-in one. Rendering
 nothing below the gate on the server also keeps every nuqs and `useSearchParams` reader under it out
 of static prerendering, which would otherwise fail `next build` without a `<Suspense>` boundary
-(`docs/STRUCTURE.md` → Next.js integration)._ The guards rely on it: they render below the gate, so
-they never run on the server either.
+(`docs/STRUCTURE.md` → Next.js integration)._ `RequireSession` relies on it: it renders below the
+gate, so it never runs on the server either; `RedirectIfSignedIn`, which does, sits inside
+`<Suspense>` and waits for `useStartupSettled()`, never for the status alone, which a token or a
+broadcast can set before the start-up answer.
 
 **Start-up.** The gate's effect calls `refreshOnStartup()`. The promise lives at module scope, so
 Strict Mode's second mount, or any later gate in the tab, gets the same one and sends nothing; the
@@ -987,7 +1001,12 @@ after the session ended, a gate mounted after the token changed refreshes that t
 the token, after a retry too; a modal open under `RequireSession` closes when the session ends;
 `RequireSession`'s encoded `next`, also after the start-up refresh answers `401`;
 `RedirectIfSignedIn` to a safe `next` at once with no refresh, to `/` for unsafe ones, and after a
-sign-in on the page.
+sign-in on the page; nothing but the loader and no redirect before the start-up answer, whatever
+the status, then the form for `signed-out` or the redirect for `signed-in`. With `passThrough`:
+the page at once, told the answer isn't in until it is, the "Can't reach Relay" page on `503`, the
+page again during a Retry, and `renderToString` → the page, no loader and no request;
+`AppProvider` passes `/login` and `/register` through and no other address; `AuthShell` on the
+server → the title, the statement and the facts, with the loader in place of the page.
 
 ## Open questions
 

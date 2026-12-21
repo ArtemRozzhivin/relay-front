@@ -1,9 +1,11 @@
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, Suspense } from 'react';
 
 import { cn } from '@/shared/lib';
-import { Logo, Text } from '@/shared/ui';
+import { H1, Logo, Text } from '@/shared/ui';
 
 import { AUTH_SHELL_COPY } from '../config';
+import { AuthFormLoading } from './auth-form-loading';
+import { RedirectIfSignedIn } from './redirect-if-signed-in';
 import { RelayMotif } from './relay-motif';
 
 // At least 24rem, top-aligned: the title stays level with the statement; taller content moves it.
@@ -47,7 +49,9 @@ function BrandPanel(): JSX.Element {
 	);
 }
 
-export function AuthShell({ children }: { children: ReactNode }): JSX.Element {
+export type AuthShellProps = { title: string; children: ReactNode };
+
+export function AuthShell({ title, children }: AuthShellProps): JSX.Element {
 	return (
 		<main className="grid min-h-dvh bg-card lg:grid-cols-2">
 			<div className="flex min-w-0 flex-col px-6 py-8 sm:px-10">
@@ -58,7 +62,13 @@ export function AuthShell({ children }: { children: ReactNode }): JSX.Element {
 					</Text>
 				</div>
 				<div className="mx-auto flex w-full max-w-sm flex-1 flex-col pt-10 lg:justify-center lg:pt-0">
-					<div className={CONTENT_BOX}>{children}</div>
+					<div className={cn('flex flex-col gap-6', CONTENT_BOX)}>
+						<H1>{title}</H1>
+						{/* The guard reads the URL, so a static build renders this fallback in its place. */}
+						<Suspense fallback={<AuthFormLoading />}>
+							<RedirectIfSignedIn>{children}</RedirectIfSignedIn>
+						</Suspense>
+					</div>
 				</div>
 			</div>
 			<BrandPanel />

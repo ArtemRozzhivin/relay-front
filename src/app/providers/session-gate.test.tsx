@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
 
-import { signedIn } from '@/entities/session';
+import { signedIn, useStartupSettled } from '@/entities/session';
 
 import {
 	api,
@@ -88,6 +88,22 @@ function renderGate(options: Parameters<typeof renderWithProviders>[1] = {}) {
 	return renderWithProviders(
 		<SessionGate>
 			<p>Overview</p>
+		</SessionGate>,
+		options,
+	);
+}
+
+function StartupProbe() {
+	return <p>{`Start-up answered: ${useStartupSettled() ? 'yes' : 'no'}`}</p>;
+}
+
+function renderPassThrough(
+	options: Parameters<typeof renderWithProviders>[1] = {},
+) {
+	return renderWithProviders(
+		<SessionGate passThrough>
+			<p>Sign in</p>
+			<StartupProbe />
 		</SessionGate>,
 		options,
 	);
@@ -276,6 +292,93 @@ describe('SessionGate at start-up', () => {
 		expect(html).not.toContain('Overview');
 		await quietPeriod();
 		expect(requests).toHaveLength(0);
+	});
+});
+
+describe('SessionGate passing a page through', () => {
+	it('WHEN the start-up refresh is pending THEN the page renders at once, told the answer is not in, and told once it is', async () => {
+		const answered = deferred();
+		const requests = answerRefreshes(async () => {
+			await answered.promise;
+			return signedOutAnswer();
+		});
+
+		const { store } = renderPassThrough();
+
+		expect(screen.getByText('Sign in')).toBeVisible();
+		expect(screen.getByText('Start-up answered: no')).toBeVisible();
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		await waitFor(() => expect(requests).toHaveLength(1));
+
+		answered.resolve();
+
+		expect(await screen.findByText('Start-up answered: yes')).toBeVisible();
+		expect(store.getState().session.status).toBe('signed-out');
+	});
+
+	it("WHEN the start-up refresh answers 503 THEN the full Can't reach Relay page replaces the page", async () => {
+		answerRefreshes(unavailableAnswer);
+
+		renderPassThrough();
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			NETWORK_ERROR_MESSAGE,
+		);
+		expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
+		expect(screen.queryByText('Sign in')).not.toBeInTheDocument();
+	});
+
+	it('WHEN Retry is clicked THEN the page comes back, told the answer is not in until the new one is', async () => {
+		const user = userEvent.setup();
+		const answered = deferred();
+		answerRefreshes(unavailableAnswer, async () => {
+			await answered.promise;
+			return signedOutAnswer();
+		});
+		const { store } = renderPassThrough();
+		await screen.findByRole('button', { name: 'Retry' });
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+		expect(await screen.findByText('Sign in')).toBeVisible();
+		expect(screen.getByText('Start-up answered: no')).toBeVisible();
+
+		answered.resolve();
+
+		expect(await screen.findByText('Start-up answered: yes')).toBeVisible();
+		expect(store.getState().session.status).toBe('signed-out');
+	});
+
+	it('WHEN it renders on the server THEN the HTML holds the page, told the answer is not in, and no refresh is sent', async () => {
+		const requests = answerRefreshes(session());
+
+		const html = renderToString(
+			<Provider store={makeStore()}>
+				<SessionGate passThrough>
+					<p>Sign in</p>
+					<StartupProbe />
+				</SessionGate>
+			</Provider>,
+		);
+
+		expect(html).toContain('Sign in');
+		expect(html).toContain('Start-up answered: no');
+		expect(html).not.toContain('Loading');
+		await quietPeriod();
+		expect(requests).toHaveLength(0);
+	});
+
+	it('WHEN the gate holds a page instead THEN the page, once shown, is told the answer is in', async () => {
+		answerRefreshes(session());
+
+		renderWithProviders(
+			<SessionGate>
+				<StartupProbe />
+			</SessionGate>,
+			{ startupSettled: false },
+		);
+
+		expect(await screen.findByText('Start-up answered: yes')).toBeVisible();
 	});
 });
 

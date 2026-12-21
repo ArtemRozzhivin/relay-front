@@ -134,14 +134,16 @@ describe('LoginPage', () => {
 		await signOutWithLogoutAnswer(() => HttpResponse.error());
 
 		vi.resetModules();
-		const { LoginPage: ReloadedLoginPage } = await import('./login');
-		const first = renderPage({ Page: ReloadedLoginPage });
+		// The reload's shell would read its own copy of the start-up context, which these providers don't set.
+		const { LoginContent: ReloadedLoginContent } =
+			await import('./login-content');
+		const first = renderPage({ Page: ReloadedLoginContent });
 
 		expect(screen.getByRole('alert')).toHaveTextContent(INCOMPLETE_SIGN_OUT);
 		expect(window.sessionStorage.length).toBe(0);
 		first.unmount();
 
-		renderPage({ Page: ReloadedLoginPage });
+		renderPage({ Page: ReloadedLoginContent });
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 

@@ -120,7 +120,7 @@ zod schema in `features/<f>/model/<f>.schema.ts` (reuse `emailSchema` / `passwor
 - **Data is fetched on the client.** Server Components, route files, `proxy.ts` and render code never call the API. The only server code that does is `features/session-server` (the session route handlers): it may import `@/shared/config`, `@/shared/lib`, `@/shared/types` and **types only** from entities; an ESLint override refuses `@/shared/api`, `@/shared/ui` and `@/shared/lib/hooks` in its source files. Its `*.test.ts` files (node environment) are outside the guard and import MSW from `@/shared/api/msw`. Route files under `app/api/session/*` only re-export its handlers.
 - Handlers read `request.cookies` and write `response.cookies`, never `cookies()` from `next/headers`. `proxy.ts` sits at the repo root (not `src/`) and never calls the API.
 - `params` and `searchParams` are Promises: `params: Promise<{ id: string }>`, `const { id } = await params`. Client components below a page use `useParams()`. The old synchronous shape builds, then reads `undefined`.
-- A component reading nuqs or `useSearchParams` renders below `SessionGate` (which never renders children on the server) or inside `<Suspense>`; otherwise `next build` fails on a prerendered page.
+- A component reading nuqs or `useSearchParams` renders below `SessionGate` on a dashboard page (where it never renders children on the server) or inside `<Suspense>` (as `AuthShell` does on `/login` and `/register`, which the gate passes through); otherwise `next build` fails on a prerendered page.
 - No `rewrites()` or proxy to the Relay API: the browser calls `NEXT_PUBLIC_API_URL` directly, set before `next build`.
 
 ## Styling & typography
