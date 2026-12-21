@@ -32,7 +32,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, waitForCountdown } from '@/__tests__/async';
 import {
 	fakeUuid,
 	job,
@@ -814,6 +814,7 @@ describe('ProductsPage', () => {
 		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(30_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');

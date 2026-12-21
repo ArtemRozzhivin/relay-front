@@ -716,6 +716,7 @@ describe('RedriveButton: rate limits', () => {
 		expect(resume).toHaveAttribute('aria-disabled', 'true');
 		await waitFor(() => expect(resume).toHaveFocus());
 		expect(error).not.toHaveBeenCalled();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(29_000));
 		expect(screen.getByRole('timer')).toHaveTextContent(

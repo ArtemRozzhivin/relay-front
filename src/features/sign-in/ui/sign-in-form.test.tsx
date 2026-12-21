@@ -191,6 +191,7 @@ describe('SignInForm', () => {
 		expect(button).toHaveFocus();
 		await user.keyboard('{Enter}');
 		fireEvent.submit(button);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(6000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 1 s.');

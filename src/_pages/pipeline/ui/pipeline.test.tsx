@@ -24,7 +24,7 @@ import { api, countJobEvent } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import {
 	billing,
 	BILLING_STATES,
@@ -397,6 +397,7 @@ describe('PipelinePage: rate limited — X-429-01', () => {
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		const before = gets.length;
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(12_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
@@ -425,6 +426,7 @@ describe('PipelinePage: rate limited — X-429-01', () => {
 		expect(
 			within(alert).getByRole('button', { name: 'Retry' }),
 		).toHaveAttribute('aria-disabled', 'true');
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(5_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 20 s.');

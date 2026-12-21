@@ -17,7 +17,22 @@ export function deferred<T = void>(): Deferred<T> {
 export const settle = (): Promise<void> =>
 	new Promise((done) => setTimeout(done, 50));
 
+// useRetryAfterCountdown's tick: jsdom's animation frames and relative times tick on the fake setInterval too.
+const COUNTDOWN_TICK_MS = 250;
+
+type FakeTimer = { interval?: number };
+
+// @sinonjs/fake-timers, behind vi.useFakeTimers, hangs its clock on each method it fakes.
+function fakeTimers(): FakeTimer[] {
+	const faked = setInterval as unknown as {
+		clock?: { timers?: Record<string, FakeTimer> };
+	};
+	return Object.values(faked.clock?.timers ?? {});
+}
+
 // A countdown starts its interval in an effect, which can still be pending once its message shows.
 export async function waitForCountdown(): Promise<void> {
-	await vi.waitUntil(() => vi.getTimerCount() > 0);
+	await vi.waitUntil(() =>
+		fakeTimers().some(({ interval }) => interval === COUNTDOWN_TICK_MS),
+	);
 }

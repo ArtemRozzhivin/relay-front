@@ -1321,11 +1321,19 @@ The harness (C10), all from `@/__tests__/test-utils` unless named:
 | The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library                    |
 | `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                                      |
 | An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                                |
-| A 429 countdown run forward   | `await waitForCountdown()` from `@/__tests__/async` before the first `vi.advanceTimersByTime` (fake `setInterval`, real `setTimeout`): the countdown's interval starts in an effect, which can lag its message     |
+| A 429 countdown run forward   | `await waitForCountdown()` from `@/__tests__/async` before the first `vi.advanceTimersByTime` (fake `setInterval`, real `setTimeout`) that moves a countdown an answer started (below)                             |
 | Answers in turn               | `const next = inSequence(answers)` and `next()` per request (the last answer repeats), with the `Answer` type, from `@/__tests__/sequence`, never a local copy                                                     |
 | API key tests                 | `answerList`, `LOST_ANSWERS` (outcome unknown), `spyOnOutputs()` and `TOAST_METHODS` (where a secret could leak) from `@/__tests__/api-keys`, never a local copy                                                   |
 | Products' sent batches        | `keepLost`, `todo`, `skus` and `serveJobs` (a lost-answer batch kept, products to send, their SKUs, Relay's job list) from `@/__tests__/product-batches`, never a local copy                                       |
 | A file the page saves         | `stubDownloads()` from `@/__tests__/downloads`: fake object URLs and recorded `<a download>` clicks (`saved`, `revoked`, `savedText(file)`); fake `setTimeout`, or the 40 s revoke outlives the test               |
+
+A countdown an answer started (a 429 awaited with `findBy*`, `waitFor` or user-event) starts its
+interval in an effect, which can still be pending once its message shows, so a clock moved at once
+can find nothing to tick. `waitForCountdown()` waits for the countdown's own 250 ms interval, not
+for any timer: jsdom's animation frames, which RTK's batched notifications use, and a relative
+time's clock run on the fake `setInterval` too. A countdown started inside `act` (`render`,
+`rerender`, `renderHook` then `act(() => start())`, `await act(() => …)` around the request) needs
+none: `act` runs effects before it returns. Later clock moves in the same test need none either.
 
 After each test the setup resets the handlers, the token holder, the in-flight refresh, the job
 events kept for a job not yet cached, Products' per-tab record of sends and its settling timers

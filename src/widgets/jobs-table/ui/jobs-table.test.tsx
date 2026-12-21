@@ -24,6 +24,7 @@ import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
 import { EmptyState } from '@/shared/ui';
 
+import { waitForCountdown } from '@/__tests__/async';
 import { fakeUuid, job, jobError } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -640,6 +641,7 @@ describe('JobsTable', () => {
 		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(20_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 10 s.');
@@ -685,6 +687,7 @@ describe('JobsTable', () => {
 		).toHaveAttribute('aria-disabled', 'true');
 		expect(loadMore).toHaveAttribute('aria-disabled', 'true');
 		expect(screen.getByText('Mock job')).toBeInTheDocument();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 44 s.');

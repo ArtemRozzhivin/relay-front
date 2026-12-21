@@ -22,7 +22,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { settle, waitForCountdown } from '@/__tests__/async';
 import { job, type JobFixture, pipeline } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -415,6 +415,7 @@ describe('ImportHistoryPage', () => {
 		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(30_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
@@ -452,6 +453,7 @@ describe('ImportHistoryPage', () => {
 		).toHaveAttribute('aria-live', 'off');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(20_000));
 		expect(row).toHaveTextContent('Too many requests — try again shortly.');

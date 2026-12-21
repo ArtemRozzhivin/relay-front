@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import { fakeUuid, startedPipeline, uploadSlip } from '@/__tests__/fixtures';
 import {
 	installNodeFormData,
@@ -466,6 +466,7 @@ describe('StartImport', () => {
 			'Too many requests — try again in 3 s.',
 		);
 		expect(countdown).toHaveAttribute('aria-live', 'off');
+		await waitForCountdown();
 		act(() => vi.advanceTimersByTime(1000));
 		expect(countdown).toHaveTextContent(
 			'Too many requests — try again in 2 s.',

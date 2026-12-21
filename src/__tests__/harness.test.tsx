@@ -368,6 +368,16 @@ describe('waitForCountdown', () => {
 
 		expect(vi.getTimerCount()).toBe(1);
 	});
+
+	it("WHEN another interval already runs, as jsdom's animation frames do, THEN it still waits for the countdown's", async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		setInterval(() => {}, 1000 / 60);
+		setTimeout(() => setInterval(() => {}, 250), 20);
+
+		await waitForCountdown();
+
+		expect(vi.getTimerCount()).toBe(2);
+	});
 });
 
 describe('the navigator.locks fake', () => {

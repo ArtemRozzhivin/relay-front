@@ -23,7 +23,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, waitForCountdown } from '@/__tests__/async';
 import { pipeline } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -283,6 +283,7 @@ describe('PipelinesPage', () => {
 		const retry = within(alert).getByRole('button', { name: 'Retry' });
 		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(30_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');

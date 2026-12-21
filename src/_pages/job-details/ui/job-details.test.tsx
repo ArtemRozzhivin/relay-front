@@ -20,7 +20,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { formatDateTime } from '@/shared/lib';
 
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import {
 	fakeUuid,
 	FIXTURE_TIMES,
@@ -288,6 +288,7 @@ describe('JobDetailsPage: finding the job', () => {
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		const before = reads.length;
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(20_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
