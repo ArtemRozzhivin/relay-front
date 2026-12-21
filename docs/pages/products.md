@@ -13,8 +13,9 @@ Lists the account's catalogue, by SKU, with each product's thumbnail, price, cat
 its owner can see what the imports produced, which images and categories are ready, and why any
 failed. A search, and filters by AI enrichment, category and price, find products anywhere in it.
 A product's dialog adds what the AI read and wrote about it: its attributes, a search listing, and
-a description where the product has none, to copy into the store. Ticked products can be sent to
-the AI, or have their images made, without an import.
+a description where the product has none, to copy into the store. **Export CSV** downloads what
+the list shows, the AI's work included, as one file for the store or for the next import. Ticked
+products can be sent to the AI, or have their images made, without an import.
 
 ## Access
 
@@ -131,6 +132,23 @@ this page after signing in.
 - **Blocked when:** the product isn't enriched yet, or its enrichment failed: there is nothing to
   copy.
 
+### Export the list as a CSV
+
+- **Starts from:** **Export CSV**, top right, beside **New import**.
+- **Goal:** take the catalogue, with what the AI wrote, to the store or a spreadsheet, or edit it
+  and import it again.
+- **Steps:** set the search and filters, if any, then press **Export CSV**.
+- **Result:** the browser saves one file, named by Relay (`products-2026-12-21.csv`, the day in
+  UTC), with every product the list's search and filters match, not just the loaded ones, by SKU.
+  "Exported {file name}." confirms it, and screen readers hear it. The file has the import's six
+  columns first, so it imports back as it is, then the AI enrichment's columns and the image's
+  status.
+- **Next:** open it in a spreadsheet, or import it back from New import: a row left unchanged
+  changes nothing.
+- **Blocked when:** the list shows no products ("No products to export." beside the button); a
+  wait Relay asked for is running; an export is already on its way. A price typed that can't be
+  used doesn't block it: the file holds the last valid filters, the ones the list shows.
+
 ### Select products
 
 - **Starts from:** the box at the start of a row, labelled "Select {SKU}", or the box in the
@@ -227,7 +245,7 @@ this page after signing in.
 ## What's on the page
 
 The title "Products", with "Your catalogue by SKU, with the category, tags and image each product
-has so far.", and **New import** on the right. Under it, one panel. At its top, one toolbar: the
+has so far.", and **Export CSV** and **New import** on the right. Under it, one panel. At its top, one toolbar: the
 search, the filters (**AI enrichment**, **Category**, **Price** from **Min** to **Max**, and
 **Clear filters** once one is set) and, at its end, how many products the catalogue holds ("1,240
 products") or, with a search or a filter on, how many match ("12 match"). On a wide screen they
@@ -318,6 +336,7 @@ it, so they are neither shown, counted nor copied.
 | Max price      | Filter | Optional      | Shown as Max. As Min price, for products priced at it or less; not below Min price                                                                                                                                                                                                                                                                      |
 | Clear filters  | Button | Conditional   | Beside the filters once one is set or a price is typed: empties AI enrichment, Category and both prices, not the search                                                                                                                                                                                                                                 |
 | Filters        | Button | Narrow screen | Folds the filters away under the search and unfolds them; shows how many are set ("Filters 2", read out as "Filters 2 set"). Hidden on a wide screen, where the filters always show                                                                                                                                                                     |
+| Export CSV     | Button | Always        | In the header, before **New import**: downloads every product the search and filters match as one CSV file. Can't be pressed while the list shows no products, while an export is on its way, or while a wait runs; the reason shows beside it                                                                                                          |
 | Count          | Text   | Conditional   | At the end of the toolbar, beside **Filters** on a narrow screen: the catalogue's size ("1,240 products"), or with a search or a filter on how many match ("12 match", "1 matches", "None match"). Read out to screen readers as it changes                                                                                                             |
 | Product        | Column | Always        | The thumbnail, in a small square it fills, beside the name, which opens the product's dialog and is cut short when long, and the SKU under the name. A placeholder when there is no image yet; a broken-image placeholder when the image failed, whose reason shows when hovered. The seller's own image link is never shown. The list is sorted by SKU |
 | Price          | Column | Always        | The price in the product's currency ("€89.99"), aligned right                                                                                                                                                                                                                                                                                           |
@@ -364,6 +383,12 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 | Refused: too many jobs     | Relay already runs the most jobs of that type it takes               | "…" then Relay's own message (by default "Too many jobs of this type are unfinished. Try again when one of them finishes.") and "{K} products weren’t sent and stay selected: send them when some of those jobs finish."                                                                                                                                                                                                                                                                                                        |
 | Refused: too many requests | Relay asks to wait                                                   | "… Too many requests — try again shortly. {K} products weren’t sent and stay selected: send them once the wait is over." and "Too many requests — try again in {N} s.", counting down; both actions can't be pressed until it ends                                                                                                                                                                                                                                                                                              |
 | No answer                  | a job gets no answer, or a server error                              | "… Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}") "Job {i} may have started: sending it again won’t start it twice. {K} products weren’t sent and stay selected: send them again."                                                                                                                                                                                                                                                                                              |
+| Exporting                  | **Export CSV** is pressed                                            | the button reads "Exporting…", busy, and can't be pressed again until the file is in; screen readers hear "Exporting…"                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Exported                   | the file is in                                                       | the browser saves it, and "Exported {file name}." shows and is read out                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Nothing to export          | the list shows no products                                           | **Export CSV** can't be pressed, with "No products to export." beside it                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Export: too many requests  | Relay asks to wait (10 exports a minute)                             | "Too many requests — try again in {N} s." beside **Export CSV**, counting down, read out when it starts; the button can't be pressed until it ends, then screen readers hear "You can try again now." With no wait given: "Too many requests — try again shortly."                                                                                                                                                                                                                                                              |
+| Export failed              | Relay answers with an error                                          | nothing is saved; the shared message, such as "Something went wrong. Reference: {reference}", or "Can't reach Relay. Check your connection." with no answer at all                                                                                                                                                                                                                                                                                                                                                              |
+| Export stopped             | the file breaks off before its end                                   | nothing is saved; "The export stopped before its end, so no file was saved. Try again."                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | No attributes              | the AI found none of the six attributes                              | "No attributes in the text or photo" in the dialog                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
@@ -396,7 +421,13 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   product that isn't enriched yet or failed. A new name, description or photo from an import is what
   makes it ask again.
 - Attributes show only in the dialog: there is no attribute column. Relay can't filter products
-  by attribute, and there is no export of what the AI wrote.
+  by attribute; **Export CSV** has them, one column each.
+- **Export CSV** gives Relay's own columns, in Relay's order: there is no choice of columns or
+  of format. Relay answers at most 10 exports a minute. The whole file arrives before it is saved,
+  with no progress shown meanwhile; a catalogue of 5 000 products is a few MB. A cell that starts
+  with `=`, `+`, `-` or `@` (or a tab, or their full-width forms) comes with a `'` before it, so a
+  spreadsheet doesn't run it as a formula; an import takes it off again, along with a `'` the
+  seller put before one of those characters.
 - The page can't say which AI model answered: Relay doesn't tell.
 - Products enriched before Relay's richer enrichment (17 December 2026) read "Not enriched yet"
   until their next import: Relay asks the AI again for their attributes and search listing.
@@ -575,8 +606,22 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   column through `TableColumnsHeader`'s `leading` cell and `TableSkeleton`'s `hasLeadingColumn`;
   the Price head aligns right through its column's `align`.
   The checkbox cell stops its click from reaching the row.
+- **Export (PROD-20..22):** `ui/export-products-button.tsx` in `PageShell`'s `action`, before
+  **New import**, gets the list's own `listFilters` and `isEmpty` (`total === 0`).
+  `model/use-products-export.ts` runs `useExportProducts` (product entity) through
+  `useSingleFlight`, blocked while `useRetryAfterCountdown` runs, and saves with
+  `saveObjectUrl` (`@/shared/lib`). The entity's `exportProducts` is a mutation on
+  `GET /products/export` whose params come from the same `productFilters` pick as `getProducts`
+  (no `limit`, no `cursor`); how the file is read, named and saved, and why a cut-off one saves
+  nothing, is in [integration.md §4](../relay/integration.md#the-products-export). The hook
+  handles `TOO_MANY_REQUESTS` (a countdown when Relay gives a wait) and `UNKNOWN_ERROR` (a body
+  cut after `200`, `isAnswerCutShort`, gets its own copy); the entity hook toasts the rest, and
+  the network failure comes from `fetchErrorToastMiddleware`. The button is `aria-disabled`, not
+  `disabled`, so it keeps focus while busy. Tests: `ui/products-export.test.tsx`; `stubDownloads`
+  (`@/__tests__/downloads`) stands in for `URL.createObjectURL` and the link's click.
 - **Spec:** [`docs/specs/product-actions.md`](../specs/product-actions.md) — selecting products and
-  sending them to enrichment or image processing. Nothing else on the page writes.
+  sending them to enrichment or image processing. Nothing else on the page writes; the export
+  only reads, so it has no spec.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each
     refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.

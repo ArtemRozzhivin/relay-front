@@ -151,6 +151,9 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   standalone image job doesn't hand its products to enrichment as a pipeline's does, and a photo
   made after an enrichment makes the product read "Not enriched yet" again.
   **spec:** `product-actions.md`.
+- **Export CSV** (api.md §11, 2026-12-21): `GET /products/export` with the list's search and
+  filters, no `limit` or `cursor`, downloads every match as one file, the AI's work included
+  ([integration.md §4](integration.md#the-products-export)). 10 a minute.
 - Gap: no filter by tag, attribute or image status, and no sort choice. A price range compares
   amounts as stored, whatever the currency; `currency` narrows it to one. Don't filter the loaded
   rows instead: the search and filters cover the whole catalogue.

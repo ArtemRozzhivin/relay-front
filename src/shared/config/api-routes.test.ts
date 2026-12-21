@@ -75,6 +75,7 @@ describe('API_ROUTES', () => {
 		expect(API_ROUTES.PIPELINES.CREATE).toBe('/pipelines');
 		expect(API_ROUTES.UPLOADS.CREATE).toBe('/uploads');
 		expect(API_ROUTES.PRODUCTS.LIST).toBe('/products');
+		expect(API_ROUTES.PRODUCTS.EXPORT).toBe('/products/export');
 		expect(API_ROUTES.API_KEYS.LIST).toBe('/api-keys');
 		expect(API_ROUTES.API_KEYS.CREATE).toBe('/api-keys');
 		expect(API_ROUTES.ADMIN.API_KEYS).toStrictEqual({

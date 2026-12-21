@@ -11,6 +11,7 @@ export type HttpMethod = (typeof HTTP_METHODS)[keyof typeof HTTP_METHODS];
 export const HTTP_HEADERS = {
 	REQUEST_ID: 'X-Request-Id',
 	RETRY_AFTER: 'Retry-After',
+	CONTENT_DISPOSITION: 'Content-Disposition',
 } as const;
 
 export const HTTP_STATUS_CODES = {

@@ -51,6 +51,7 @@ import {
 	useProductsSearch,
 	useRefetchOnExpiry,
 } from '../model';
+import { ExportProductsButton } from './export-products-button';
 import { ProductDetailsModal } from './product-details-modal';
 import { NoMatchingProducts, NoProductsYet } from './products-empty-state';
 import { ProductsFilterBar } from './products-filter-bar';
@@ -209,12 +210,15 @@ export function ProductsPage(): JSX.Element {
 			title={PRODUCTS_COPY.title}
 			description={PRODUCTS_COPY.description}
 			action={
-				<Button asChild>
-					<Link href={ROUTING_PATH.IMPORTS.NEW}>
-						<Upload aria-hidden="true" />
-						{PRODUCTS_COPY.newImport}
-					</Link>
-				</Button>
+				<>
+					<ExportProductsButton filters={listFilters} isEmpty={total === 0} />
+					<Button asChild>
+						<Link href={ROUTING_PATH.IMPORTS.NEW}>
+							<Upload aria-hidden="true" />
+							{PRODUCTS_COPY.newImport}
+						</Link>
+					</Button>
+				</>
 			}
 		>
 			{/* Clip, not hidden: hidden makes the panel a scroll container, and the bar would stick to it. */}

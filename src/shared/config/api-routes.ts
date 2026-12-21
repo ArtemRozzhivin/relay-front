@@ -26,6 +26,7 @@ export const API_ROUTES = {
 	},
 	PRODUCTS: {
 		LIST: '/products',
+		EXPORT: '/products/export',
 	},
 	API_KEYS: {
 		LIST: '/api-keys',
