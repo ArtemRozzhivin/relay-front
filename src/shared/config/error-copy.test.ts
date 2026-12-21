@@ -53,7 +53,7 @@ describe('ERROR_COPY', () => {
 
 	it('WHEN the code is TOO_MANY_UNFINISHED_JOBS THEN the API message is shown, its fallback when blank', () => {
 		const message =
-			'At most 3 import.csv jobs can be unfinished at once; send this one when one of them finishes';
+			'At most 3 CSV import jobs can be unfinished at once; try again when one of them finishes';
 
 		expect(resolveErrorCopy('TOO_MANY_UNFINISHED_JOBS', { message })).toBe(
 			message,

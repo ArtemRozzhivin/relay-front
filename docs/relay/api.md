@@ -930,3 +930,9 @@ sections above say on the same point. Every entry below is on the API's `dev` an
     taken under some filters goes on from that sku under others: drop it when the filters change.
   - `400 VALIDATION_FAILED` for `priceMin > priceMax`, a negative, fractional or empty price, an
     unknown or empty `enrichment` or `category`, and any parameter the route doesn't take.
+
+- **2026-12-21 · The unfinished-jobs refusal names the type in words.** The
+  `429 TOO_MANY_UNFINISHED_JOBS` message now reads "At most 3 CSV import jobs can be unfinished at
+  once; try again when one of them finishes" ("image processing", "AI enrichment" for the other
+  two types). Code, status and the absence of `Retry-After` are unchanged; the dashboard still
+  shows the message as it is.

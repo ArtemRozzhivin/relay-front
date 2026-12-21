@@ -17,7 +17,7 @@ import { RetryJobButton } from './retry-job-button';
 
 const LATER = '2026-12-01T09:00:06.000Z';
 const CAP_MESSAGE =
-	'At most 3 import.csv jobs can be unfinished at once; send this one when one of them finishes';
+	'At most 3 CSV import jobs can be unfinished at once; try again when one of them finishes';
 const WARNING =
 	'This pipeline failed before its batches started. Retrying the import saves the products but starts no batches.';
 

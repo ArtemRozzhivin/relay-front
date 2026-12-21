@@ -239,7 +239,7 @@ describe('framework codes never show their message', () => {
 
 	it("WHEN a domain code's copy is 'server-message' THEN the API's message is shown", () => {
 		const message =
-			'At most 10 ai.enrich jobs can be unfinished at once; send this one when one of them finishes';
+			'At most 10 AI enrichment jobs can be unfinished at once; try again when one of them finishes';
 
 		expect(
 			getErrorMessage(
