@@ -213,6 +213,10 @@ type JobUpdated = {
   - **On every `connect`** (the first and each reconnect), refetch what is on screen: events sent
     while disconnected are gone. It goes through the batcher's `flush`, as one invalidation with
     the tags already pending; a separate `invalidateTags` beside it would refetch every list twice.
+    Then settle Products' per-tab record of sent jobs and lost-answer batches
+    ([`product-actions.md`](../specs/product-actions.md#rules--invariants)): per job type with
+    work, at most once per 30 s, its `GET /jobs?type=` list first, then `GET /jobs/:id` only for
+    this tab's unfinished product jobs the list didn't show.
   - **A refused handshake** (`connect_error` with `message === 'unauthorized'`): socket.io-client
     never retries one. If a refresh has replaced the token since the handshake read it, connect
     again at once. Otherwise refresh the session, at most once per 15 s per socket, and connect
@@ -241,7 +245,9 @@ type JobUpdated = {
     moves no row.
   - **Products:** on any `SUCCEEDED` event, refetch the products list if it is on screen,
     batched. (Use the event's `type`, or the cached job's when it has none, to skip `MOCK`,
-    `CHARGE` and `pipeline.finalize`, which write no product.)
+    `CHARGE` and `pipeline.finalize`, which write no product.) Every event also moves Products'
+    record of the jobs this tab sent (`noteProductJobEvent`), which skips their products while
+    they are on their way.
 - **Reactions return tags** (plan, Lead decision L19): the jobs merge above, the pipeline refetch
   and the products refetch each patch what they may and **return** the tags to invalidate; none
   calls `invalidateTags` itself. The realtime provider owns the one batcher: it unions every
@@ -251,7 +257,9 @@ type JobUpdated = {
   never pauses long enough for a debounce to fire.
 - Show the connection state in the header: **Live**, **Reconnecting…**, **Offline**.
 - Don't poll single jobs to make up for missed events: one counter of 300 a minute covers all
-  `GET /jobs/:id` calls from every tab.
+  `GET /jobs/:id` calls from every tab. The one exception is bounded: Products' settling reads this
+  tab's own unfinished product jobs that its job-list read didn't show, on `connect` and before
+  planning, 5 at a time, per job type at most once per 30 s.
 
 ---
 

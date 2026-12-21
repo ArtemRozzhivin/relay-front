@@ -144,6 +144,9 @@ src/app/
                #   invalidation batcher.
                # close-modals-on-session-change: closes every modal on sign-out or a
                #   change of account.
+               # forget-product-batches-on-session-change: claims Products' per-tab
+               #   record of sends for the signed-in account; clears it on a sign-out,
+               #   keeps it across an expiry.
   store/       # makeStore(preloadedState?), root-reducer (api, session,
                #   socketStatus), typed useAppDispatch/useAppSelector for app only
   styles/      # globals.css (Tailwind v4 @theme tokens, status tones)
@@ -190,8 +193,11 @@ src/shared/
             #   guards (isRecord, isText, trimmedText: for reading unknown answers),
             #   form (applyServerFieldErrors, parseValidationDetails, and applyValidationFailure /
             #   applyRateLimitFailure: the form-level line after a 400 or a 429),
-            #   validation/{email,password,uuid}, jwt (decodeJwtPayload, authUserFromToken,
-            #   readNumericClaim),
+            #   validation/{email,password,uuid}, browser/random-uuid (randomUuid: a v4 UUID, also
+            #   outside a secure context), browser/session-json (readSessionJson,
+            #   writeSessionJson: one tab's JSON in sessionStorage; never throw, so private
+            #   mode or a full quota reads as nothing and writes nothing),
+            #   jwt (decodeJwtPayload, authUserFromToken, readNumericClaim),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
             #   money (formatMoney), text/format-number (formatCount, formatShownCount), date (format-date,
             #   format-date-time, format-relative-time, format-duration); all

@@ -103,7 +103,9 @@ be in the prod bucket's CORS rule:
    and the `requestId` for anything unexpected.
 5. **Ids are UUID strings.** Paths have **no `/api` prefix**.
 6. **Every request that starts work carries one `Idempotency-Key` per click**, reused if that
-   request is retried ([api.md §1](api.md#idempotency-key)).
+   request is retried ([api.md §1](api.md#idempotency-key)). A click that sends several jobs (Products'
+   bulk actions) makes one key per job ([PATTERNS.md → Forms](../PATTERNS.md#forms), "One press, many
+   jobs").
 7. **The access token lives in memory; the refresh token in an httpOnly cookie** that only this
    app's session route handlers touch. Refresh one at a time across tabs. No cookies to the API
    ([integration.md §1](integration.md#1-session)).

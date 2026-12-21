@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react';
+import { type JSX, useRef, useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -127,6 +127,26 @@ function QueuedRow({ name }: { name: string }): JSX.Element {
 	);
 }
 
+function ClearSelection(): JSX.Element {
+	const [cleared, setCleared] = useState(false);
+	const selectAll = useRef<HTMLInputElement>(null);
+	const rescueFocus = useFocusRescue<HTMLDivElement>('control', selectAll);
+
+	return (
+		<div>
+			<a href="#filters">Filters</a>
+			{cleared ? null : (
+				<div ref={rescueFocus}>
+					<button type="button" onClick={() => setCleared(true)}>
+						Clear selection
+					</button>
+				</div>
+			)}
+			<input ref={selectAll} type="checkbox" aria-label="Select all" />
+		</div>
+	);
+}
+
 describe('useFocusRescue', () => {
 	it('WHEN a focused control removes itself THEN focus moves to the control before it', async () => {
 		const user = userEvent.setup();
@@ -251,6 +271,19 @@ describe('useFocusRescue', () => {
 
 		await waitFor(() =>
 			expect(screen.getByRole('button', { name: 'Retry first' })).toHaveFocus(),
+		);
+	});
+
+	it('WHEN a preferred control is given and still on the page THEN focus lands there, not on the nearest control', async () => {
+		const user = userEvent.setup();
+		render(<ClearSelection />);
+
+		await user.click(screen.getByRole('button', { name: 'Clear selection' }));
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole('checkbox', { name: 'Select all' }),
+			).toHaveFocus(),
 		);
 	});
 });

@@ -152,9 +152,14 @@ Required on `POST /jobs` and `POST /pipelines`; nothing else takes it.
 
 - Make **one UUID per user intent**, when the user clicks "Start", and reuse it if that same
   request is retried (a timeout, a double click). Never make a new one per fetch attempt: that turns
-  a retry into a second job.
+  a retry into a second job. A press that sends several jobs (Products' bulk actions) makes one key
+  per job, each reused only for that job's retry: one key for the press would make Relay refuse the
+  second job (`422 IDEMPOTENCY_KEY_REUSED`)
+  ([PATTERNS.md → Forms](../PATTERNS.md#forms), "One press, many jobs").
 - The same key with the same body answers `202` with the original job or pipeline and
-  `replayed: true`. Treat that as success.
+  `replayed: true`. Treat that as success, but read its `status`: a replay long after the lost
+  answer can bring back a job that has already ended (`SUCCEEDED`, `DEAD_LETTERED` or
+  `CANCELLED`, any final status), and nothing runs again under that key.
 - The same key with a different body: `422 IDEMPOTENCY_KEY_REUSED`. Missing or blank:
   `400 IDEMPOTENCY_KEY_REQUIRED`. Starting with `pipeline:`: `400 IDEMPOTENCY_KEY_RESERVED`.
 - Keys never expire, and each account has its own.
