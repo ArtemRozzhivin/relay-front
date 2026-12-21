@@ -49,12 +49,12 @@ checkers and search engines treat it as a page that doesn't exist.
 
 ## States & messages
 
-| State                 | When                                                                    | What the user sees                                                                                                              |
-| --------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Loading               | the page opens or is reloaded, until the session is known               | "Loading..." with a spinner over the whole page                                                                                 |
-| Not found, signed in  | signed in, at an address the dashboard doesn't have                     | "Page not found" — "The page you're looking for doesn't exist, or it was moved." and **Back to Overview**, inside the dashboard |
-| Not found, signed out | the session has ended, or the address is one the dashboard never checks | the same message and link, without the navigation                                                                               |
-| Sign in first         | never signed in in this browser, at an address the dashboard checks     | Sign in; after signing in, this page                                                                                            |
+| State                 | When                                                                                                  | What the user sees                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Loading               | the page opens or is reloaded, until the session is known; signed in, until the navigation has loaded | "Loading..." with a spinner over the whole page                                                                                 |
+| Not found, signed in  | signed in, at an address the dashboard doesn't have                                                   | "Page not found" — "The page you're looking for doesn't exist, or it was moved." and **Back to Overview**, inside the dashboard |
+| Not found, signed out | the session has ended, or the address is one the dashboard never checks                               | the same message and link, without the navigation                                                                               |
+| Sign in first         | never signed in in this browser, at an address the dashboard checks                                   | Sign in; after signing in, this page                                                                                            |
 
 ## Known limitations
 
@@ -70,10 +70,15 @@ checkers and search engines treat it as a page that doesn't exist.
   `NotFoundPage`, a client component that wraps it in `AppShell` (`src/widgets/app-shell`) when
   `selectSessionStatus` is `signed-in`. Route files: `app/not-found.tsx` renders `NotFoundPage`;
   `app/(dashboard)/not-found.tsx` renders `NotFoundContent` alone.
+- **The shell loads on demand:** `NotFoundPage` imports `AppShell` with `next/dynamic`
+  (`ssr: false`, `PageLoading` while it loads). Next ships the root not-found's client code with
+  every route's first load, `/login` and `/register` included, so a static import put the whole
+  dashboard shell (its menus, Radix and floating-ui) on the sign-in pages. Signed in, the 404 keeps
+  the loader a moment longer while the shell's chunk arrives.
 - **Why two route files:** Next answers `404` only for an unmatched URL, rendered as its
   `/_not-found` route under the root layout, outside the `(dashboard)` layout, so `NotFoundPage`
   brings the shell itself. A page's `notFound()` (or a catch-all route calling it) answers `200`:
-  `SessionGate` never renders route content on the server, so the server never meets the throw. A
+  `SessionGate` never renders a dashboard route's content on the server, so the server never meets the throw. A
   production build confirmed both: a dashboard catch-all served this page with `200` and no
   `noindex`, as does `/playground` with test jobs off. In the browser, a dashboard page's
   `notFound()` is caught inside the dashboard layout, by the `(dashboard)` group's not-found, which
