@@ -107,7 +107,8 @@ Don't change the API to get these. Build around them as said, and list them for 
   only about `PENDING` or `FAILED` products. A READY one counts as `alreadyReady`.
 - **No filter by category, attribute or status.** `GET /products?q=` searches the sku and name
   only (api.md §11, 2026-12-15).
-- **No export of the enriched fields.**
+- **The enriched fields export only as a file.** `GET /products/export` (api.md §11, 2026-12-21)
+  has a column for each, filled for a READY enrichment only; Relay still can't write them to a store.
 - **No way to tell which model answered.** The deployed server runs Claude Haiku 5.5. Locally it is
   whatever `../relay-api/.env` says, possibly the built-in fake (§2).
 

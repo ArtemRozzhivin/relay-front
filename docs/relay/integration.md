@@ -321,6 +321,30 @@ bytes, and an Excel "CSV UTF-8" file starts with a 3-byte BOM.
 then `window.location.assign(url)`: S3 serves it as a file download (`import-errors.csv`), so the
 page stays where it is. Don't `fetch()` it: that would need another bucket CORS rule.
 
+### The products export
+
+`GET /products/export` (api.md §11, 2026-12-21) answers the file itself, not a link to it, and
+needs the `Authorization` header. So not a link or `window.location.assign`: a navigation can't
+carry the Bearer token (the access token lives in memory, never in a cookie), it would skip the
+refresh on `401`, and a failure would open Relay's JSON instead of showing the dashboard's copy.
+
+- **Through the base query.** The `exportProducts` endpoint (product entity) is an RTK Query
+  mutation on the `GET`, so it gets the token, the refresh and the error mapping of every other
+  request, and nothing caches it. Its `responseHandler` (`readFileOrEnvelope`, `@/shared/api`)
+  reads a `2xx` as a `Blob` and anything else as the JSON envelope, as the default handler would.
+- **Saved from an object URL.** `transformResponse` turns the `Blob` into `URL.createObjectURL`
+  (the store takes serializable values only) and reads the name from `Content-Disposition`
+  (`attachmentFileName`: `filename*`, then `filename`, reduced to a bare name), or falls back to
+  `products-YYYY-MM-DD.csv` dated in UTC as Relay does. `saveObjectUrl` (`@/shared/lib`) clicks a
+  `<a download>` in the document and revokes the URL 40 s later: some browsers read it after the
+  click returns.
+- **A cut-off file saves nothing.** The body is read whole before anything is saved. A stream cut
+  after `200` makes the base query's read fail, a `PARSING_ERROR` with `originalStatus: 200`,
+  which `getRelayError` maps to an unknown error with status 200 (`isAnswerCutShort`): the page
+  says the export stopped before its end. No partial `Blob` is ever made into a URL.
+- The whole file is held in memory once it arrives (the base query also reads a clone of the body
+  as text for its own use): a 5 000-product catalog is a few MB.
+
 ### Product images
 
 - `image.thumb`, `image.medium`, `image.large` are **signed S3 links, valid 1 hour from the

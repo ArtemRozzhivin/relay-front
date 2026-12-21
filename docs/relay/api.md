@@ -184,6 +184,7 @@ counter shared by every open tab**:
 | `POST /auth/refresh`                                              | 60 a minute    |
 | `POST /jobs`, `POST /pipelines`, `POST /jobs/:id/retry`           | 60 a minute    |
 | `POST /jobs/retry` (bulk)                                         | 10 a minute    |
+| `GET /products/export`                                            | 10 a minute    |
 | `POST /uploads`                                                   | 10 a minute    |
 | `POST /api-keys`                                                  | **10 an hour** |
 | `POST /admin/api-keys/revoke` (dry runs too)                      | 10 a minute    |
@@ -204,8 +205,8 @@ on events, batched: at most once a second, and once every n seconds for lists wi
   block defaults to the window, `node_modules/@nestjs/throttler/dist/throttler.guard.js:93` and
   `throttler.service.js:135-138`, and `Retry-After` is its remainder, `throttler.guard.js:128-130`).
 - The API also sends `X-RateLimit-Limit`, `-Remaining` and `-Reset`, but its CORS exposes only
-  `X-Request-Id` and `Retry-After`: the browser can't read them, so don't build a "requests left"
-  meter.
+  `X-Request-Id`, `Retry-After` and `Content-Disposition`: the browser can't read them, so don't
+  build a "requests left" meter.
 - The counters live in the API's memory: a restart of the API resets them.
 
 ### Errors every route can return
@@ -664,6 +665,12 @@ Query: `q?`, `priceMin?`, `priceMax?`, `currency?`, `enrichment?`, `category?`, 
 No sort choice, no filter by tag, attribute or image, and no single-product route. A store holds
 at most 500 products on Free and 5 000 on Pro.
 
+### `GET /products/export` — the catalog as one CSV file
+
+Query: `GET /products`' filters, without `limit` or `cursor`. Answers **200** `text/csv`, not the
+envelope: every product the filters match, by sku, named in `Content-Disposition`. Its failures
+are envelopes. Details in §11 (2026-12-21).
+
 ---
 
 ## 7. API keys (for the seller's own scripts)
@@ -935,6 +942,43 @@ sections above say on the same point. Every entry below is on the API's `dev` an
     taken under some filters goes on from that sku under others: drop it when the filters change.
   - `400 VALIDATION_FAILED` for `priceMin > priceMax`, a negative, fractional or empty price, an
     unknown or empty `enrichment` or `category`, and any parameter the route doesn't take.
+
+- **2026-12-21 · `GET /products/export`, the catalog as one CSV file.** On the API's `main` and
+  the live server since 2026-12-21 (relay-api #39, `f814c3f`). A seller takes Relay's work back
+  to their store, or edits the file and imports it again.
+  - **Query:** `q?`, `priceMin?`, `priceMax?`, `currency?`, `enrichment?`, `category?`, exactly as
+    `GET /products` takes them (2026-12-18, above), and-ed alike. No `limit` and no `cursor`: any
+    other parameter is `400 VALIDATION_FAILED`. Every product they match comes, by sku, whatever
+    the plan holds (at most 5 000).
+  - **Answer:** `200`, `Content-Type: text/csv; charset=utf-8`,
+    `Content-Disposition: attachment; filename="products-YYYY-MM-DD.csv"` (the day in UTC). UTF-8
+    with a byte order mark, header row first. No match is a file with the header row only, not an
+    error. Failures before the file starts (`400`, `401`, `403` for a write-only API key,
+    `429 TOO_MANY_REQUESTS` with `Retry-After`, `500`) are the usual JSON envelopes.
+  - **Columns, in order:** `sku`, `name`, `price`, `currency`, `description`, `imageUrl` (the
+    import's six, under its names, so the file imports back as it is), then `enrichmentStatus`,
+    `category`, `tags`, `brand`, `color`, `material`, `size`, `gender`, `ageGroup`, `seoTitle`,
+    `seoDescription`, `generatedDescription`, `imageStatus`. `price` is the main unit with two
+    decimals (`59.00`). The enrichment's columns are empty unless `enrichmentStatus` is `READY`
+    (an answer about text or a photo the product has since replaced is left out); `tags` are
+    joined by `, `; `imageStatus` is empty for a product with no `imageUrl`. No image link is
+    signed.
+  - **Formulas:** a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return, or their
+    full-width forms (`＝`, `＋`, `－`, `＠`), is written with a `'` before it, so a spreadsheet
+    doesn't run it. The import now takes that `'` off again, before those characters only: a
+    seller's own leading `'` before one of them is lost on import. The route's OpenAPI text names
+    only `=`, `+`, `-` and `@`.
+  - **Importing it back:** the import now leaves a product whose row holds the values it already
+    has untouched, `updatedAt` included, so an exported file imported unchanged changes no
+    product.
+  - **10 a minute** per account (§1), a counter of its own.
+  - **Cut off:** the file is streamed 500 products at a time, and the first batch is read before
+    anything is sent, so a failure there is still an envelope. A failure after the answer started
+    cuts the connection: the client sees a download that fails (a body that ends with a network
+    error), never a short file that looks complete, and never an envelope after `200`.
+  - **CORS** now exposes `Content-Disposition`, beside `X-Request-Id` and `Retry-After`, so a
+    page can read the file's name.
+  - How the dashboard downloads it: integration.md §4.
 
 - **2026-12-21 · The unfinished-jobs refusal names the type in words.** The
   `429 TOO_MANY_UNFINISHED_JOBS` message now reads "At most 3 CSV import jobs can be unfinished at
