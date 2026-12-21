@@ -36,7 +36,7 @@ export const NEW_IMPORT_COPY = {
 	rules: [
 		`The first row names the columns: ${REQUIRED_CSV_COLUMNS_TEXT} are required, ${OPTIONAL_CSV_COLUMNS_TEXT} are optional. Any order and any upper or lower case work; other columns are ignored.`,
 		'Relay finds the columns by these names only: rename yours in the file before you upload it.',
-		'Commas separate the columns, not semicolons. Put a cell that holds a comma in double quotes.',
+		'Commas separate the columns, not semicolons. Put a cell that holds a comma or a " in double quotes, and write each " inside it twice.',
 		'price is written like 19.99: up to 7 digits before the point and 2 after, with no thousands separators and no decimal comma.',
 		'currency is a three-letter code, such as EUR or USD.',
 		'imageUrl is a public http or https link, on port 80 or 443 and with no user name or password in it, to a JPEG, PNG, WebP, GIF or AVIF image of up to 10 MB. Links to your own computer or a private network fail.',

@@ -1,14 +1,17 @@
 import {
 	CSV_CHECK_COPY,
+	type CsvColumn,
 	MAX_FILE_BYTES,
 	missingColumnsMessage,
 	REQUIRED_CSV_COLUMNS,
 	type RequiredCsvColumn,
+	strayQuoteMessage,
 } from '../config';
 import { csvColumnOf } from './csv-column-of';
 import {
 	type CsvHeader,
 	type CsvPreview,
+	type CsvStrayQuote,
 	readCsvPreview,
 } from './read-csv-preview';
 
@@ -19,7 +22,8 @@ export type CsvProblem =
 	| { kind: 'unreadable' }
 	| { kind: 'no-header' }
 	| { kind: 'semicolons' }
-	| { kind: 'missing-columns'; missing: RequiredCsvColumn[] };
+	| { kind: 'missing-columns'; missing: RequiredCsvColumn[] }
+	| { kind: 'stray-quote'; line: number; column: CsvColumn | number };
 
 export type CheckedCsv = {
 	header: CsvHeader;
@@ -45,19 +49,24 @@ export async function checkCsvFile(file: File): Promise<CsvFileCheck> {
 		return refuse({ kind: 'unreadable' });
 	}
 
-	const { header, rows, estimatedRows, rowsAreExact } = preview;
+	const { header, rows, estimatedRows, rowsAreExact, strayQuote } = preview;
 	if (header === null) return refuse({ kind: 'no-header' });
 
 	const columns = new Set(header.cells.map(csvColumnOf));
 	const missing = REQUIRED_CSV_COLUMNS.filter((column) => !columns.has(column));
 
-	if (missing.length === 0) {
-		return { ok: true, csv: { header, rows, estimatedRows, rowsAreExact } };
-	}
-	if (header.cells.some((cell) => cell.includes(';'))) {
+	// A semicolon file's quoted header trips the quote rule too, but its separator is what to fix.
+	if (missing.length > 0 && header.cells.some((cell) => cell.includes(';'))) {
 		return refuse({ kind: 'semicolons' });
 	}
-	return refuse({ kind: 'missing-columns', missing });
+	// A quote in the header can be what hides a column's name.
+	if (strayQuote?.inHeader) {
+		return refuse(strayQuoteProblem(strayQuote, header));
+	}
+	if (missing.length > 0) return refuse({ kind: 'missing-columns', missing });
+	if (strayQuote) return refuse(strayQuoteProblem(strayQuote, header));
+
+	return { ok: true, csv: { header, rows, estimatedRows, rowsAreExact } };
 }
 
 export function csvProblemMessage(problem: CsvProblem): string {
@@ -76,7 +85,18 @@ export function csvProblemMessage(problem: CsvProblem): string {
 			return CSV_CHECK_COPY.semicolons;
 		case 'missing-columns':
 			return missingColumnsMessage(problem.missing);
+		case 'stray-quote':
+			return strayQuoteMessage(problem.line, problem.column);
 	}
+}
+
+function strayQuoteProblem(
+	{ line, cell, inHeader }: CsvStrayQuote,
+	header: CsvHeader,
+): CsvProblem {
+	const heading = inHeader ? undefined : header.cells[cell];
+	const column = heading === undefined ? null : csvColumnOf(heading);
+	return { kind: 'stray-quote', line, column: column ?? cell + 1 };
 }
 
 function refuse(problem: CsvProblem): CsvFileCheck {

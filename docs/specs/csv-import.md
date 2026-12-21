@@ -70,6 +70,7 @@ ignored.
 | 4   | The browser can read the first 64 KiB                                                                                                                           | `unreadable`                      | the first 64 KiB, once |
 | 5   | A complete header row exists within those 64 KiB                                                                                                                | `no-header`                       | (same read)            |
 | 6   | The header, split on commas with CSV quoting, BOM stripped, cells trimmed, case ignored, names `sku`, `name`, `price`, `currency`                               | `semicolons` or `missing-columns` | (same read)            |
+| 7   | Every complete row within those 64 KiB, the header included, has its quotes where the API's parser takes them                                                   | `stray-quote`                     | (same read)            |
 
 - **The header is the first line with content**, as the API reads it: blank and whitespace-only
   lines before it are skipped (`relay-api/src/jobs/handlers/import-csv/import-csv.parse.ts`,
@@ -80,7 +81,24 @@ ignored.
 - **Why 64 KiB:** the API fails a whole file with a row over 64 KiB, so a header it accepts always
   ends inside that read. A header that doesn't (too long, or a quote that never closes) is refused
   as `no-header`.
-- Only `sku`, `name`, `price` and `currency` are checked. Prices, currencies, image links and row
+- **Quotes, as the API's parser reads them:** relay-api parses with csv-parse 7 and no
+  `relax_quotes` (`import-csv.parse.ts`), so a misplaced `"` fails the whole import, after the
+  upload spent its slip. A `"` opens a cell only as its first character, after any blanks; inside
+  quotes `""` is one `"`; a closing quote is followed only by blanks, then a comma or the line's
+  end. So `12" Pizza pan` (`INVALID_OPENING_QUOTE`) and `"12" Pizza pan` or `"Mug"s`
+  (`CSV_NON_TRIMABLE_CHAR_AFTER_CLOSING_QUOTE`, `CSV_INVALID_CLOSING_QUOTE`) are refused, and
+  `"12"" Pizza pan"` passes. Blanks are what the parser trims: the whitespace `trim()` removes
+  (spaces, tabs, a no-break space…), but CR and LF, which end a row here. The first such quote in
+  the file is reported: its line, numbered as a text editor numbers it (blank lines and line
+  breaks in quoted cells count; CRLF is one), and its column, by the name Relay reads it under,
+  else by its number (always by number in the header). The check walks every complete row of the
+  read, past the 10 the preview keeps; the row the read cuts and every row past 64 KiB are left to
+  the API, which fails the import as "not valid CSV near line {n}". Order: a semicolon header
+  first (quoted, its `"sku";` trips this rule too, but the separator is what to fix), then a quote
+  in the header (it can hide a column's name), then missing columns, then a quote in a row, as
+  the API reads the header first. One file it would take is refused: a second quoted part after
+  an empty one (`"" "x"`, which csv-parse reads as `x`).
+- Only the header's names and the quotes are checked. Prices, currencies, image links and row
   counts are the API's to judge, row by row, after the upload: bad rows become the import's
   `invalid` count and its error report, not a refused file. The row estimate below only feeds a
   hint; it refuses nothing.
@@ -129,13 +147,14 @@ preview, as text.
   The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
   landmark, under the "Preview" heading (H2).
 
-**Rows and the plan's store limit:** the same read also counts the rows after the header
-(`estimateCsvRows`, `estimatedRows` on the checked file), as the API's parser does: a line break
-inside quotes ends no row, blank lines are none. A file of at most 64 KiB is counted exactly
+**Rows and the plan's store limit:** the parser that reads the preview also counts every complete
+row after the header in the read (`estimatedRows` on the checked file), as the API's parser does: a
+line break inside quotes ends no row, blank lines are none, and a stray quote opens no quoted cell.
+A file of at most 64 KiB is counted exactly
 (`rowsAreExact` on the checked file, which the preview's "about" reads). A larger one is estimated
 from that read alone: its complete rows, scaled by bytes from the read's
-size to the file's (a file of short rows, then long ones, is overestimated, and the reverse
-under-). No complete row within the read gives no estimate. The page passes the store's
+size to the file's (`estimateCsvRows`; a file of short rows, then long ones, is overestimated, and
+the reverse under-). No complete row within the read gives no estimate. The page passes the store's
 `{ products, limit }` from `GET /billing` as `storeCapacity`; when `products + estimatedRows >
 limit`, a note above the Start buttons reads "Rows past your plan's {limit} are skipped and listed in the
 error report." and describes both Start buttons (`aria-describedby`). It warns and never refuses:
@@ -383,6 +402,7 @@ screen readers hear the shared "You can try again now."
 | Check  | `no-header`                                                         | "This file has no header row Relay can read. Its first row must name the columns sku, name, price and currency."                                                                                                           |
 | Check  | `semicolons`                                                        | "This file separates its columns with semicolons. Relay reads commas only: save it again with commas between the columns."                                                                                                 |
 | Check  | `missing-columns`                                                   | "The first row must name the columns sku, name, price and currency. Missing: {columns}." (in the order sku, name, price, currency, joined by ", ")                                                                         |
+| Check  | `stray-quote`                                                       | "Line {n} has a " that Relay can't read, {where}. Put the whole cell in double quotes and write each " inside it twice, as in "12"" Pizza pan"." — {where}: "in the {column} column", else "in column {number}"            |
 | Slip   | `429 TOO_MANY_UPLOADS`                                              | "You've reached today's upload limit (20 in 24 hours)."                                                                                                                                                                    |
 | Slip   | `429 TOO_MANY_REQUESTS`                                             | "Too many requests — try again in {N} s." ("… in {M} min." from 120 s)                                                                                                                                                     |
 | Slip   | no answer, `503`                                                    | "Can't reach Relay. Check your connection."                                                                                                                                                                                |
@@ -408,6 +428,8 @@ screen readers hear the shared "You can try again now."
 | Check  | Semicolon-separated (Excel in many European locales)                                                       | Refused; no request (the API would accept the upload and fail the import)                                                                                                                                                                                                                              | The semicolon copy                                                          |
 | Check  | A required column missing                                                                                  | Refused, naming each missing column; no request                                                                                                                                                                                                                                                        | The missing-columns copy                                                    |
 | Check  | Header longer than 64 KiB, or a quote in it never closes                                                   | Refused as `no-header`; no request                                                                                                                                                                                                                                                                     | The no-header copy                                                          |
+| Check  | A `"` inside an unquoted cell, or text after a closing quote, in a row within the first 64 KiB             | Refused, naming its line and column; no request (the API would accept the upload and fail the import)                                                                                                                                                                                                  | The stray-quote copy                                                        |
+| Check  | The same, in a row past the first 64 KiB or in the row the read cuts                                       | Accepted; the import fails after the upload: "The file is not valid CSV near line {n}: …"                                                                                                                                                                                                              | The preview; then the job's error                                           |
 | Check  | The file was moved, deleted or saved over after it was picked                                              | The read fails, at the check or at Start (one byte is read again before the slip); refused as `unreadable`, back to idle; no slip is spent                                                                                                                                                             | "This file couldn't be read. Choose it again."                              |
 | Check  | Blank lines before the header; a BOM; CRLF; `.CSV`                                                         | Accepted, as the API accepts them                                                                                                                                                                                                                                                                      | The preview                                                                 |
 | Check  | The store's products plus the file's rows (estimated past 64 KiB) exceed the plan's store limit            | Accepted; a note above the Start buttons, describing both of them. Nothing when the plan isn't known (billing loading or failed)                                                                                                                                                                       | "Rows past your plan's {limit} are skipped and listed in the error report." |
@@ -471,8 +493,8 @@ screen readers hear the shared "You can try again now."
     column's label and how the preview draws it (`PreviewColumnKind`), so a new column is one name
     and one entry there, and a missed entry fails type-check. Then `MAX_FILE_MB`, `MAX_FILE_BYTES`,
     `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
-    `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
-    these constants (`REQUIRED_CSV_COLUMNS_TEXT`, `OPTIONAL_CSV_COLUMNS_TEXT`); the screen's copy
+    `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy (`CSV_CHECK_COPY`, `missingColumnsMessage`,
+    `strayQuoteMessage`), whose limits and column names come from these constants (`REQUIRED_CSV_COLUMNS_TEXT`, `OPTIONAL_CSV_COLUMNS_TEXT`); the screen's copy
     (`START_IMPORT_COPY`, `previewCaption`, `moreColumnsNote`, `previewRowsNote`,
     `rowsPastLimitNote`). The slice's
     index also exports `MAX_FILE_MB`, `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, their two
@@ -496,9 +518,11 @@ screen readers hear the shared "You can try again now."
     (`submitJob`).
 - **API:** `POST /uploads` → S3 presigned POST → `POST /pipelines` or `POST /jobs`, the last two with
   `Idempotency-Key` ([`api.md`](../relay/api.md)).
-- **Tests:** `lib/check-csv-file.test.ts`, `lib/read-csv-preview.test.ts`,
-  `lib/estimate-csv-rows.test.ts` (line endings, blank lines, quoted line breaks, a read cut
-  mid-row or mid-quote, the scaling),
+- **Tests:** `lib/check-csv-file.test.ts` (the problems and their order, the stray-quote copy),
+  `lib/read-csv-preview.test.ts` (quoting; the row count: line endings, blank lines, quoted line
+  breaks, a stray quote, a read cut mid-row or mid-quote; stray quotes: in a cell, after a closing
+  quote, in the header, past the preview's rows, CRLF and blank-line numbering, every blank
+  `trim()` removes), `lib/estimate-csv-rows.test.ts` (the scaling),
   `lib/upload-failure-message.test.ts`,
   `api/upload-to-presigned-post.test.ts` (MSW on `https://bucket.test/`, Node's `FormData`, `Blob`
   and `File` per test; jsdom's `Blob` has no `arrayBuffer()`, so a test that reads a `File` calls
