@@ -8,6 +8,7 @@ import type { Pipeline } from '@/entities/pipeline';
 
 import { cn } from '@/shared/lib';
 import {
+	laneBendPath,
 	Skeleton,
 	Text,
 	Tooltip,
@@ -293,12 +294,12 @@ function FullDrawing({ track }: { track: RelayTrackModel }): JSX.Element {
 					paths={[
 						{
 							key: 'enrich',
-							d: `M0 ${mid}C${curve / 2} ${mid} ${curve / 2} ${upper} ${curve} ${upper}`,
+							d: laneBendPath([0, mid], [curve, upper]),
 							state: segments.importToEnrich,
 						},
 						{
 							key: 'images',
-							d: `M0 ${mid}C${curve / 2} ${mid} ${curve / 2} ${lower} ${curve} ${lower}`,
+							d: laneBendPath([0, mid], [curve, lower]),
 							state: segments.importToImages,
 						},
 					]}
@@ -330,12 +331,12 @@ function FullDrawing({ track }: { track: RelayTrackModel }): JSX.Element {
 					paths={[
 						{
 							key: 'enrich',
-							d: `M0 ${upper}C${curve / 2} ${upper} ${curve / 2} ${mid} ${curve} ${mid}`,
+							d: laneBendPath([0, upper], [curve, mid]),
 							state: segments.enrichToSummary,
 						},
 						{
 							key: 'images',
-							d: `M0 ${lower}C${curve / 2} ${lower} ${curve / 2} ${mid} ${curve} ${mid}`,
+							d: laneBendPath([0, lower], [curve, mid]),
 							state: segments.imagesToSummary,
 						},
 					]}
@@ -488,22 +489,22 @@ function MiniTrack({
 							paths={[
 								{
 									key: 'import-enrich',
-									d: `M${start} ${mid}C${start + pull} ${mid} ${centre - pull} ${upper} ${centre} ${upper}`,
+									d: laneBendPath([start, mid], [centre, upper], pull),
 									state: segments.importToEnrich,
 								},
 								{
 									key: 'import-images',
-									d: `M${start} ${mid}C${start + pull} ${mid} ${centre - pull} ${lower} ${centre} ${lower}`,
+									d: laneBendPath([start, mid], [centre, lower], pull),
 									state: segments.importToImages,
 								},
 								{
 									key: 'enrich-summary',
-									d: `M${centre} ${upper}C${centre + pull} ${upper} ${end - pull} ${mid} ${end} ${mid}`,
+									d: laneBendPath([centre, upper], [end, mid], pull),
 									state: segments.enrichToSummary,
 								},
 								{
 									key: 'images-summary',
-									d: `M${centre} ${lower}C${centre + pull} ${lower} ${end - pull} ${mid} ${end} ${mid}`,
+									d: laneBendPath([centre, lower], [end, mid], pull),
 									state: segments.imagesToSummary,
 								},
 							]}

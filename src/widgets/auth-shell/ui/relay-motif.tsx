@@ -1,5 +1,7 @@
 import type { JSX } from 'react';
 
+import { laneBendPath } from '@/shared/ui';
+
 // The logo's lane drawn large: fixed-width bends, so only the straight runs stretch with the panel.
 const BAND = {
 	height: 96,
@@ -39,15 +41,11 @@ function Run({
 
 function Bend({ to }: { to: 'lanes' | 'merge' }): JSX.Element {
 	const { mid, upper, lower, curve } = BAND;
-	const half = curve / 2;
-	const paths =
+	const paths = [upper, lower].map((y) =>
 		to === 'lanes'
-			? [upper, lower].map(
-					(y) => `M0 ${mid}C${half} ${mid} ${half} ${y} ${curve} ${y}`,
-				)
-			: [upper, lower].map(
-					(y) => `M0 ${y}C${half} ${y} ${half} ${mid} ${curve} ${mid}`,
-				);
+			? laneBendPath([0, mid], [curve, y])
+			: laneBendPath([0, y], [curve, mid]),
+	);
 
 	return (
 		<svg width={curve} height={BAND.height} className="shrink-0">
