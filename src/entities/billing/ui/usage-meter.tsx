@@ -1,7 +1,9 @@
 import type { JSX, ReactNode } from 'react';
 
-import { cn, formatCount } from '@/shared/lib';
+import { cn } from '@/shared/lib';
 import { Progress, Text } from '@/shared/ui';
+
+import { allowanceView } from '../lib';
 
 interface UsageMeterProps {
 	label: string;
@@ -16,8 +18,7 @@ export function UsageMeter({
 	limit,
 	note,
 }: UsageMeterProps): JSX.Element {
-	const amount = `${formatCount(used)} of ${formatCount(limit)}`;
-	const isOver = used > limit;
+	const { amount, isOver } = allowanceView(used, limit);
 
 	return (
 		<div className="flex flex-col gap-2">

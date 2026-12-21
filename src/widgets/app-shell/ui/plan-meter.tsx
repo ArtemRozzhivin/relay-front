@@ -3,10 +3,10 @@
 import type { JSX } from 'react';
 import Link from 'next/link';
 
-import { PLAN_NAMES, useGetBilling } from '@/entities/billing';
+import { allowanceView, PLAN_NAMES, useGetBilling } from '@/entities/billing';
 
 import { ROUTING_PATH } from '@/shared/config';
-import { cn, formatCount } from '@/shared/lib';
+import { cn } from '@/shared/lib';
 import { Progress, Text } from '@/shared/ui';
 
 import { PLAN_METER_COPY as COPY } from '../config';
@@ -23,7 +23,7 @@ export function PlanMeter({ className }: PlanMeterProps): JSX.Element | null {
 
 	const used = billing.usage.aiProducts;
 	const limit = billing.limits.aiProductsPerMonth;
-	const isOver = used > limit;
+	const { amount, isOver } = allowanceView(used, limit);
 
 	return (
 		<div className={cn('border-t border-sidebar-border p-3', className)}>
@@ -42,7 +42,7 @@ export function PlanMeter({ className }: PlanMeterProps): JSX.Element | null {
 						variant="secondary"
 						className={cn('tabular-nums', isOver && 'text-destructive-text')}
 					>
-						{`${formatCount(used)} of ${formatCount(limit)}`}
+						{amount}
 					</Text>
 				</span>
 				<Progress

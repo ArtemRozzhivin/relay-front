@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCount, formatShownCount, nounFor } from './format-number';
+import {
+	formatCappedCount,
+	formatCount,
+	formatShownCount,
+	nounFor,
+} from './format-number';
 
 describe('formatCount', () => {
 	it.each([
@@ -11,6 +16,21 @@ describe('formatCount', () => {
 	])('WHEN the count is %d THEN "%s"', (value, expected) => {
 		expect(formatCount(value)).toBe(expected);
 	});
+});
+
+describe('formatCappedCount', () => {
+	it.each([
+		[0, false, '0'],
+		[7, false, '7'],
+		[100, false, '100'],
+		[100, true, '100+'],
+		[1_000, true, '1,000+'],
+	])(
+		'WHEN %d items are loaded and more to load is %s THEN "%s"',
+		(count, hasMore, expected) => {
+			expect(formatCappedCount(count, hasMore)).toBe(expected);
+		},
+	);
 });
 
 describe('nounFor', () => {
