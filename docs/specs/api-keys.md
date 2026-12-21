@@ -99,13 +99,14 @@ carries the scopes message.
 ### 4. The secret, once
 
 1. The dialog becomes "Your new API key", described as "Copy it now. You won't see this key again."
-   It shows the whole secret (`relay_…`, 49 characters) in a monospace block, a **Copy key** button
-   and "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this
+   It shows the key's name and scopes, the whole secret (`relay_…`, 49 characters) in a monospace
+   block, a **Copy key** button and "Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this
    key and create a new one.".
 2. Copy writes the secret to the clipboard and announces "Copied". If the clipboard refuses (or
    doesn't exist), it selects the secret and announces "Couldn't copy. The text is selected: copy
    it by hand." (KEYS-10).
-3. The dialog holds the secret in its own React state and nowhere else. The parent keeps only the
+3. The dialog holds the create answer (the secret, with the key's name and scopes) in its own React
+   state and nowhere else. The parent keeps only the
    new key's **id**, so that "New key" counts that key until the refetched list contains it, even if
    the dialog is closed before the refetch lands.
 
@@ -155,7 +156,12 @@ timer. A reload forgets the countdown; the next try gets the remaining block fro
 While the plan has room, rotation is create, move the scripts, then revoke, and no script stops.
 At the limit (always on Free, with its one key) it is revoke, then create: the API refuses a key
 past the limit, and scripts using the old key fail from the revoke until they get the new secret.
-The page explains both beside the list.
+The description of "Your keys" follows the plan (`useKeyAllowance`): while the plan has room (and
+while it loads or can't load), "To rotate a key, create the new one, move your scripts to it, then
+revoke the old one."; at the limit, "Your plan has no room for another key, so to rotate one, revoke
+the old key first, then create the new one. Scripts using the old key stop working until they get
+the new one." "New key"'s hint says to revoke one too, and the revoke dialog says that what uses the
+key stops working on its very next request.
 
 ### 9. Keys the plan switched off
 
@@ -248,7 +254,7 @@ one, after `revokedAt` and before active (`apiKeyStatus`):
 | Cancel, close, `Escape` or a click outside while the create runs                        | Ignored: the dialog stays open, so the answer's secret has somewhere to show                                                                                         | "Creating…"; Cancel looks disabled                                                                                                             |
 | Double press on "Create key" / "Revoke key"                                             | The button refuses presses from the first until the answer                                                                                                           | "Creating…" / "Revoking…"                                                                                                                      |
 | Dialog closed before the list refetch lands                                             | "New key" counts the new key's id until the list shows it                                                                                                            | The plan's hint, when that key was its last                                                                                                    |
-| `GET /billing` still loading                                                            | "New key" waits, as it waits for the list; the hint keeps its two lines                                                                                              | —                                                                                                                                              |
+| `GET /billing` still loading                                                            | "New key" waits, as it waits for the list; the hint's width is held beside it                                                                                        | —                                                                                                                                              |
 | `GET /billing` fails                                                                    | "New key" is enabled: the API is the authority, and its 429 says why a create is refused. No error on this page                                                      | —                                                                                                                                              |
 | The list refetch after a create fails                                                   | The list keeps its last data; "New key" counts the new key (the safe side) until a later fetch shows it                                                              | The page's list error state                                                                                                                    |
 | The plan's refetch after a revoke fails                                                 | The plan keeps its last `usage.apiKeys`; "New key" stays disabled (the safe side) until a later fetch, such as reopening the page                                    | The plan's hint                                                                                                                                |
@@ -293,8 +299,8 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
 
 ## Implementation
 
-- **Pages:** [`docs/pages/api-keys.md`](../pages/api-keys.md) (F7.3) renders `CreateApiKey` beside the
-  list and `RevokeApiKey` in each row, and links this spec from "For developers".
+- **Pages:** [`docs/pages/api-keys.md`](../pages/api-keys.md) (F7.3) renders `CreateApiKey` as the page
+  header's action and `RevokeApiKey` in each row, and links this spec from "For developers".
 - **Code:**
   - `src/entities/api-key` (F7.1) — `getApiKeys` (item tags + `LIST`), `createApiKey` (invalidates
     `LIST` and `'Billing'` on success, on an unknown outcome and on `TOO_MANY_API_KEYS`, never
@@ -308,8 +314,8 @@ no route that deletes an account. A key revoked in another tab is answered 200, 
   - `src/features/create-api-key` (F7.2) — `CreateApiKey` (the public API: "New key", its hint,
     the countdown, the created key's id, and the dialog mounted only while open and loaded with
     `next/dynamic` on first open, so react-hook-form isn't in the page's first load);
-    `useKeyAllowance` (loading, open, or full with the plan, from `useGetApiKeys` and
-    `useGetBilling`) and `KeyLimitHint` (the plan's hint);
+    `useKeyAllowance` (public too, for the page's rotation tip: loading, open, or full with the
+    plan, from `useGetApiKeys` and `useGetBilling`) and `KeyLimitHint` (the plan's hint);
     `CreateApiKeyDialog` (the secret's state, and the form's model, so it knows to refuse closing
     while the create runs), `CreateApiKeyForm`, `ApiKeySecret`;
     `createApiKeySchema` and `useCreateApiKeyForm` (handles `VALIDATION_FAILED`,

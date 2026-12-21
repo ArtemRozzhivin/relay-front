@@ -35,7 +35,7 @@ export function ApiKeyCells({
 				<ApiKeyPrefix prefix={apiKey.prefix} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyScopes scopes={apiKey.scopes} />
+				<ApiKeyScopes scopes={apiKey.scopes} className="flex-nowrap" />
 			</TableCell>
 			<TableCell>
 				<ApiKeyCreated createdAt={apiKey.createdAt} />

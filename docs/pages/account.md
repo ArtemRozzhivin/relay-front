@@ -45,8 +45,7 @@ comes back to Account after signing in.
 - **Starts from:** an administrator changing the account's role in Relay.
 - **Goal:** see the new role, and the screens it opens or closes.
 - **Steps:** nothing to do: wait for the session to renew, or sign out and in again. The page says
-  "A change to your role shows here after your session next renews (within 15 minutes) or the next
-  time you sign in."
+  "A new role shows here within 15 minutes, or the next time you sign in."
 - **Result:** Role shows the new role, and the navigation shows or hides the administrators'
   entries to match.
 - **Next:** —
@@ -54,11 +53,17 @@ comes back to Account after signing in.
 
 ## What's on the page
 
-The title "Account", with "The account you’re signed in with.", then two cards. **Your details**
-lists the account's email and role, and "Member since" with the account's creation date when it is
-known, followed by the note about role changes. **Sign out** holds the **Sign out (all devices)**
-button with its explanation underneath. There is nothing to edit: no password, email or deletion
-controls.
+The title "Account", with "The account you’re signed in with.", then one panel of two sections.
+Each has its title and a short line of help on the left, and its content on the right (under them
+on a narrow screen):
+
+- **Your details**, with "A new role shows here within 15 minutes, or the next time you sign in.":
+  the account's initial in a circle, as in the user menu, then the email, the role, and "Member
+  since" with the account's creation date when it is known, side by side.
+- **Sign out**, with "Use it after signing in on a shared computer, or if you lose a device.": the
+  **Sign out (all devices)** button with its explanation underneath.
+
+There is nothing to edit: no password, email or deletion controls.
 
 The browser tab reads "Account · Relay".
 
@@ -98,11 +103,13 @@ The browser tab reads "Account · Relay".
 
 ## For developers
 
-- **Code:** `src/_pages/account` reads `selectViewer` and `ROLE_LABELS` from
-  `src/entities/session` and renders `SignOutButton` from `src/features/sign-out` (the button
+- **Code:** `src/_pages/account` reads `selectViewer`, `ROLE_LABELS` and `ViewerAvatar` (the
+  initial in a circle, shared with the user menu) from `src/entities/session` and renders `SignOutButton` from `src/features/sign-out` (the button
   carries the label, the DC15 explanation and the one-sign-out-per-tab flag it shares with the user
-  menu). Route file `app/(dashboard)/settings/page.tsx`; the dashboard layout wraps it in
-  `RequireSession` and `AppShell`.
+  menu). The page is one `Panel` of two labelled sections (`SettingsRow`, local to the page: an
+  `H2` and help on the left, the content on the right from `md`). Route file
+  `app/(dashboard)/settings/page.tsx`; the dashboard layout wraps it in `RequireSession` and
+  `AppShell`.
 - **Data:** no API call of its own. The viewer is `{ id, email, role }` decoded from the access token
   on start-up and on every refresh; `createdAt` comes only from the login answer's `user`, and
   `signedIn` keeps it while the user id stays the same. There is no `GET /auth/me` and

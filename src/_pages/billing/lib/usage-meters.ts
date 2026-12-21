@@ -7,8 +7,14 @@ import {
 	UPGRADE_HINTS,
 } from '../config';
 
+export const USAGE_METER_KEYS = [
+	'ai-products',
+	'products',
+	'api-keys',
+] as const;
+
 export type UsageMeterView = {
-	key: 'ai-products' | 'products' | 'api-keys';
+	key: (typeof USAGE_METER_KEYS)[number];
 	label: string;
 	used: number;
 	limit: number;
