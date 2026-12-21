@@ -14,7 +14,9 @@ interface UseGetBillingOptions {
 
 interface UseGetBillingReturn {
 	billing: Billing | undefined;
+	requestedAt: number | undefined;
 	isLoading: boolean;
+	isFetching: boolean;
 	error: RelayError | null;
 	refetch: () => void;
 }
@@ -23,10 +25,11 @@ export function useGetBilling({
 	pollingInterval = 0,
 }: UseGetBillingOptions = {}): UseGetBillingReturn {
 	// Usage moves on other screens and in other tabs, and no socket event says the plan changed.
-	const { currentData, isFetching, error, refetch } = useGetBillingQuery(
-		undefined,
-		{ refetchOnMountOrArgChange: true, pollingInterval },
-	);
+	const { currentData, startedTimeStamp, isFetching, error, refetch } =
+		useGetBillingQuery(undefined, {
+			refetchOnMountOrArgChange: true,
+			pollingInterval,
+		});
 
 	const refetchBilling = useCallback(() => {
 		void refetch();
@@ -34,7 +37,10 @@ export function useGetBilling({
 
 	return {
 		billing: currentData,
+		// The latest request's start: the data's own only once it has answered, and without an error.
+		requestedAt: startedTimeStamp,
 		isLoading: currentData === undefined && isFetching,
+		isFetching,
 		error: error ? getRelayError(error) : null,
 		refetch: refetchBilling,
 	};

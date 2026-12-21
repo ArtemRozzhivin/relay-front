@@ -34,6 +34,12 @@ export const CLIENT_ERROR_CODES = {
 export type ClientErrorCode =
 	(typeof CLIENT_ERROR_CODES)[keyof typeof CLIENT_ERROR_CODES];
 
+// For a flow that shows every failure itself: as handledCodes, the entity hooks toast none.
+export const EVERY_ERROR_CODE: readonly string[] = [
+	...Object.values(API_ERROR_CODES),
+	CLIENT_ERROR_CODES.UNKNOWN_ERROR,
+];
+
 export type ErrorMessageCopy = string | ((error: RelayError) => string);
 
 export type GetErrorMessageOptions = {

@@ -16,7 +16,7 @@ import { apiUrl, fail, ok, server, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES, ROUTING_PATH } from '@/shared/config';
 import { isUuid } from '@/shared/lib';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, waitForCountdown } from '@/__tests__/async';
 import { jobUpdatedEvent, submittedJob } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { type Answer, inSequence } from '@/__tests__/sequence';
@@ -723,6 +723,7 @@ describe('SubmitTestJob: the rate limit', () => {
 			expect(button).toHaveFocus();
 			expect(button).toHaveAttribute('aria-disabled', 'true');
 			for (const each of buttons()) expect(each).toBeEnabled();
+			await waitForCountdown();
 			act(() => vi.advanceTimersByTime(4000));
 			expect(button).toHaveFocus();
 			act(() => vi.advanceTimersByTime(1000));
@@ -749,6 +750,7 @@ describe('SubmitTestJob: the rate limit', () => {
 		await user.click(submitMock());
 		await within(mockCard()).findByRole('timer');
 		expect(status).toBeEmptyDOMElement();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(2000));
 		expect(sharedStatus()).toBe(status);

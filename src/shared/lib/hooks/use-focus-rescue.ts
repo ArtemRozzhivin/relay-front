@@ -1,6 +1,6 @@
 'use client';
 
-import { type RefCallback, useCallback } from 'react';
+import { type RefCallback, type RefObject, useCallback } from 'react';
 
 import { focusWasLost, land, landingsAround } from './focus-landing';
 
@@ -11,9 +11,12 @@ type FocusLanding = 'control' | 'region';
  * itself once used (a Retry whose job no longer fails, Load more on the last page) or a panel
  * that data replaces (an error state). Focus then moves to the nearest control left around it,
  * or with `'region'` to the nearest region still on the page, instead of falling to the body.
+ * `returnFocusToRef`, when it is still on the page, is tried before either.
  */
 export function useFocusRescue<T extends HTMLElement>(
 	landing: FocusLanding = 'control',
+	// The Ref suffix is how the React Compiler knows its .current may be read in a callback.
+	returnFocusToRef?: RefObject<HTMLElement | null>,
 ): RefCallback<T> {
 	return useCallback(
 		(node: T | null) => {
@@ -38,10 +41,17 @@ export function useFocusRescue<T extends HTMLElement>(
 				const { controls, regions } = landingsAround(node);
 				queueMicrotask(() => {
 					if (node.isConnected || !focusWasLost()) return;
-					land({ controls: landing === 'control' ? controls : [], regions });
+					const first = returnFocusToRef?.current;
+					land({
+						controls: [
+							...(first ? [first] : []),
+							...(landing === 'control' ? controls : []),
+						],
+						regions,
+					});
 				});
 			};
 		},
-		[landing],
+		[landing, returnFocusToRef],
 	);
 }

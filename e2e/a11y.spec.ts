@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expectNoAxeViolations, THEMES } from './support/axe';
 import { TEST_JOB_TYPES } from './support/env';
 import { expect, signIn, test } from './support/fixtures';
-import { pageHeading } from './support/locators';
+import { mainNav, pageHeading } from './support/locators';
 import type { RelayClient } from './support/relay-api';
 
 type SignedOutPage = {
@@ -56,6 +56,15 @@ const PLAYGROUND: SignedInPage = {
 		await expect(
 			page.getByRole('button', { name: 'Submit mock job' }),
 		).toBeVisible();
+	},
+};
+
+const PLAYGROUND_SWITCHED_OFF: SignedInPage = {
+	name: 'Playground (switched off)',
+	path: async () => '/playground',
+	ready: async (page) => {
+		await heading(page, 'Page not found');
+		await expect(mainNav(page)).toHaveCount(1);
 	},
 };
 
@@ -200,9 +209,10 @@ for (const theme of THEMES) {
 			});
 		}
 
-		for (const audited of TEST_JOB_TYPES
-			? [...SIGNED_IN_PAGES, PLAYGROUND]
-			: SIGNED_IN_PAGES) {
+		for (const audited of [
+			...SIGNED_IN_PAGES,
+			TEST_JOB_TYPES ? PLAYGROUND : PLAYGROUND_SWITCHED_OFF,
+		]) {
 			test(`WHEN ${audited.name} is shown in the ${theme} theme THEN axe finds no WCAG 2.2 AA violation`, async ({
 				page,
 				account,

@@ -172,8 +172,7 @@ function StartImportInvite({
 }
 
 export function LatestPipeline(): JSX.Element {
-	const { pipeline, importJob, isLoading, error, refetch } =
-		useCurrentPipeline();
+	const { pipeline, importJob, isLoading, error, retry } = useCurrentPipeline();
 	const now = useNow(RELATIVE_TIME_REFRESH_MS);
 
 	const errorState = error ? (
@@ -181,7 +180,7 @@ export function LatestPipeline(): JSX.Element {
 			message={error.message}
 			requestId={error.requestId}
 			retryAfterSeconds={rateLimitWait(error)}
-			onRetry={refetch}
+			onRetry={retry}
 		/>
 	) : null;
 

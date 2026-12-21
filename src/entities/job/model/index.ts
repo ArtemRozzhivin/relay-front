@@ -11,6 +11,7 @@ export * from './job-error-code';
 export * from './job-status';
 export * from './job-type';
 export * from './job-updated-event';
+export * from './read-jobs';
 export * from './retry-dead-letters';
 export * from './retry-job';
 export * from './select-cached-job-type';

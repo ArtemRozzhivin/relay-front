@@ -158,12 +158,12 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
   `app/(dashboard)/playground/page.tsx`. Nav entry: `src/widgets/app-shell/config/nav-items.ts`.
 - **Flag:** `NEXT_PUBLIC_TEST_JOB_TYPES` (`"true"` or `"false"`, default `false`), read once in
   `src/shared/config/env.ts` and exposed as `TEST_JOB_TYPES_ENABLED`. Off, the route file calls
-  `notFound()` and titles itself `PAGE_TITLES.NOT_FOUND` (the 404 answers `200`: see
+  `notFound()` (shown inside the dashboard layout by `app/(dashboard)/not-found.tsx`) and titles
+  itself `PAGE_TITLES.NOT_FOUND` (the 404 answers `200`: see
   [not-found.md](not-found.md#for-developers)), the nav entry (`testJobTypesOnly`) is filtered out
   by `visibleNavItems`, and `pickableJobTypes()` (`src/entities/job`) drops `MOCK` and `CHARGE`
   from the Jobs and Failed jobs filters. It is built into the bundle, so it is set before
-  `next build`. The API's own switch is
-  `TEST_JOB_TYPES` (`relay-api` branch `feature/hide-test-job-types`, not merged yet): without it,
+  `next build`. The API's own switch is `TEST_JOB_TYPES` (off by default): without it,
   `POST /jobs` answers `400 VALIDATION_FAILED` for both types. Vitest runs with the flag on
   (`vitest.config.mts`); tests of the off state mock `TEST_JOB_TYPES_ENABLED`.
 - **Data:** `POST /jobs` through `useSubmitJob` (`entities/job`), which invalidates `{Job,'LIST'}`
@@ -202,5 +202,5 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
   - Inputs are text fields (`inputMode` numeric or decimal); the schema trims them and turns them
     into numbers, so an empty field fails instead of becoming 0. The ranges mirror the API's
     (`relay-api` `src/jobs/jobs.schema.ts`), whole numbers included.
-  - Every failure shows in the card (`handledCodes` lists all codes); only a network failure also
+  - Every failure shows in the card (`handledCodes` is `EVERY_ERROR_CODE`, `@/shared/api`); only a network failure also
     toasts, from the error middleware.

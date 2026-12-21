@@ -4,21 +4,40 @@ import { type DragEvent, type JSX, useId, useState } from 'react';
 import { cva } from 'class-variance-authority';
 import { FileUp } from 'lucide-react';
 
-import { Text } from '@/shared/ui';
+import { Notice, Text } from '@/shared/ui';
 
 import { chosenFileDescription, START_IMPORT_COPY } from '../config';
 
 const dropZoneVariants = cva(
-	'flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
+	'flex rounded-lg border border-dashed transition-colors has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
 	{
 		variants: {
+			size: {
+				full: 'flex-col items-center gap-3 px-6 py-14 text-center',
+				compact: 'flex-row items-center gap-3 px-4 py-3 text-left',
+			},
 			look: {
-				idle: 'cursor-pointer border-border hover:bg-muted',
-				dragging: 'cursor-pointer border-primary bg-muted',
-				disabled: 'cursor-not-allowed border-border opacity-50',
+				idle: 'cursor-pointer border-control-border/70 hover:border-primary-text hover:bg-accent/60',
+				dragging: 'cursor-pointer border-primary-text bg-accent',
+				invalid:
+					'cursor-pointer border-destructive-text/70 hover:border-destructive-text hover:bg-accent/60',
+				disabled: 'cursor-not-allowed border-control-border/70 opacity-50',
 			},
 		},
-		defaultVariants: { look: 'idle' },
+		defaultVariants: { size: 'full', look: 'idle' },
+	},
+);
+
+const iconTileVariants = cva(
+	'flex shrink-0 items-center justify-center rounded-lg bg-accent text-primary-text',
+	{
+		variants: {
+			size: {
+				full: 'size-11 [&_svg]:size-5',
+				compact: 'size-9 [&_svg]:size-4',
+			},
+		},
+		defaultVariants: { size: 'full' },
 	},
 );
 
@@ -58,7 +77,14 @@ export function CsvDropZone({
 		if (!disabled) onFiles(Array.from(event.dataTransfer.files));
 	};
 
-	const look = disabled ? 'disabled' : isDragging ? 'dragging' : 'idle';
+	const look = disabled
+		? 'disabled'
+		: isDragging
+			? 'dragging'
+			: problem
+				? 'invalid'
+				: 'idle';
+	const size = fileName === null ? 'full' : 'compact';
 	const describedBy = [
 		hintId,
 		fileName === null ? null : fileId,
@@ -71,18 +97,22 @@ export function CsvDropZone({
 		<div className="flex flex-col gap-2">
 			<label
 				htmlFor={inputId}
-				className={dropZoneVariants({ look })}
+				className={dropZoneVariants({ size, look })}
 				onDragOver={onDragOver}
 				onDragLeave={onDragLeave}
 				onDrop={onDrop}
 			>
-				<FileUp aria-hidden className="size-8 text-muted-foreground" />
-				<Text as="span" id={titleId} className="font-medium">
-					{START_IMPORT_COPY.dropTitle}
-				</Text>
-				<Text as="span" id={hintId} size="sm" variant="secondary">
-					{START_IMPORT_COPY.dropHint}
-				</Text>
+				<span aria-hidden className={iconTileVariants({ size })}>
+					<FileUp />
+				</span>
+				<span className="flex min-w-0 flex-col gap-0.5">
+					<Text as="span" id={titleId} className="font-medium">
+						{START_IMPORT_COPY.dropTitle}
+					</Text>
+					<Text as="span" id={hintId} size="xs" variant="secondary">
+						{START_IMPORT_COPY.dropHint}
+					</Text>
+				</span>
 				<input
 					id={inputId}
 					type="file"
@@ -108,14 +138,9 @@ export function CsvDropZone({
 				</span>
 			)}
 			{problem ? (
-				<Text
-					id={problemId}
-					role="alert"
-					size="sm"
-					className="text-destructive-text"
-				>
+				<Notice id={problemId} role="alert" tone="destructive">
 					{problem}
-				</Text>
+				</Notice>
 			) : null}
 		</div>
 	);

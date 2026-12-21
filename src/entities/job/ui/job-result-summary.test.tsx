@@ -53,6 +53,74 @@ describe('JobResultSummary', () => {
 		expect(screen.queryByText('price: bad 12')).not.toBeInTheDocument();
 	});
 
+	it('WHEN the facts show as figures THEN each label still names its value, with the samples under them', () => {
+		renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'import.csv',
+					status: 'SUCCEEDED',
+					result: {
+						rows: 1200,
+						imported: 1188,
+						invalid: 12,
+						invalidSamples: [{ line: 2, reason: 'price: bad' }],
+					},
+				})}
+			/>,
+		);
+
+		expect(factValue('Rows read')).toBe('1,200');
+		expect(factValue('Imported')).toBe('1,188');
+		expect(factValue('Invalid rows')).toBe('12');
+		expect(
+			screen.getByRole('table', { name: 'Sample bad rows' }),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN the facts show as figures THEN a count of bad rows above zero is red, and a charge reference is code', () => {
+		const { unmount } = renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'import.csv',
+					status: 'SUCCEEDED',
+					result: { rows: 3, imported: 3, invalid: 0, invalidSamples: [] },
+				})}
+			/>,
+		);
+		expect(screen.getByText('0')).not.toHaveClass('text-destructive-text');
+		unmount();
+
+		renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'import.csv',
+					status: 'SUCCEEDED',
+					result: { rows: 3, imported: 2, invalid: 1, invalidSamples: [] },
+				})}
+			/>,
+		);
+		expect(screen.getByText('1')).toHaveClass('text-destructive-text');
+	});
+
+	it('WHEN a charge shows as figures THEN its reference is set as code, not as a figure', () => {
+		renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'CHARGE',
+					status: 'SUCCEEDED',
+					result: { charged: 1500, reference: 'inv_1029' },
+				})}
+			/>,
+		);
+
+		expect(screen.getByText('inv_1029')).toHaveClass('font-mono');
+		expect(screen.getByText('1,500 cents')).toHaveClass('font-semibold');
+	});
+
 	it('WHEN the samples are collapsed THEN they sit in a closed disclosure titled Sample bad rows, with the hint and the table inside', () => {
 		renderWithProviders(
 			<JobResultSummary
@@ -129,7 +197,7 @@ describe('JobResultSummary', () => {
 		expect(factValue('Failed')).toBe('1');
 		expect(factValue('Superseded')).toBe('2');
 		expect(factValue('Already done')).toBe('1');
-		const notFound = screen.getByRole('list', { name: 'Skus not found' });
+		const notFound = screen.getByRole('list', { name: 'SKUs not found' });
 		expect(within(notFound).getAllByRole('listitem')).toHaveLength(2);
 		expect(within(notFound).getByText('SKU-404')).toBeInTheDocument();
 	});

@@ -34,6 +34,49 @@ describe('FactList', () => {
 		expect(screen.getByRole('term').parentElement).toHaveClass('col-span-full');
 	});
 
+	it('WHEN the layout is rows THEN each fact is a line with its label beside its value, and a wide one stacks them', () => {
+		render(
+			<FactList
+				layout="rows"
+				facts={[
+					{ key: 'attempts', label: 'Attempts', value: '1 of 5' },
+					{ key: 'reference', label: 'Reference', value: 'abc', wide: true },
+				]}
+			/>,
+		);
+
+		const [attempts, reference] = screen
+			.getAllByRole('term')
+			.map((term) => term.parentElement);
+		expect(attempts?.parentElement).toHaveClass('flex', 'flex-col');
+		expect(attempts?.parentElement).not.toHaveClass('grid');
+		expect(attempts).toHaveClass('items-baseline');
+		expect(attempts).not.toHaveClass('flex-col');
+		expect(reference).toHaveClass('flex-col');
+		expect(reference).not.toHaveClass('col-span-full');
+	});
+
+	it('WHEN the columns are wide-first THEN the first fact takes two of four columns and the rest one each', () => {
+		render(
+			<FactList
+				columns="wide-first"
+				facts={[
+					{ key: 'email', label: 'Email', value: 'ada@example.com' },
+					{ key: 'role', label: 'Role', value: 'Admin' },
+					{ key: 'since', label: 'Member since', value: 'Dec 5, 2026' },
+				]}
+			/>,
+		);
+
+		const [email, role, since] = screen
+			.getAllByRole('term')
+			.map((term) => term.parentElement);
+		expect(email?.parentElement).toHaveClass('grid-cols-1', 'sm:grid-cols-4');
+		expect(email).toHaveClass('sm:col-span-2');
+		expect(role).not.toHaveClass('sm:col-span-2');
+		expect(since).not.toHaveClass('sm:col-span-2');
+	});
+
 	it('WHEN there are no facts THEN nothing renders', () => {
 		const { container } = render(<FactList facts={[]} />);
 

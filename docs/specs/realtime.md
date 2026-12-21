@@ -65,9 +65,15 @@ OVER-06 ([`docs/requirements.md`](../requirements.md)).
    `flush()` followed by a separate invalidation would refetch every list the batcher held a tag for
    twice._ It answers a `connect`, never an event, and is the only time the provider asks for an
    invalidation outside `schedule`. The connect is also counted
-   ([What an answer or a first read can miss](#what-an-answer-or-a-first-read-can-miss)).
+   ([What an answer or a first read can miss](#what-an-answer-or-a-first-read-can-miss)). Then
+   `settleProductBatches(store.dispatch)` settles Products' per-tab record of sent jobs and
+   lost-answer batches ([product-actions.md](product-actions.md#rules--invariants)): for each job
+   type with work, at most once per 30 s, `GET /jobs?type=` (up to 3 pages of 100), then
+   `GET /jobs/:id` only for this tab's unfinished product jobs those pages didn't show, 5 at a
+   time, stopping at the first `429`.
 4. **Every `job.updated`** → counted, then the reactions, then the batcher
-   ([§5](#5-an-event-arrives)).
+   ([§5](#5-an-event-arrives)), then `noteProductJobEvent(event)`, which moves the per-tab record
+   of Products' sent jobs.
 5. **The connection drops** → `reconnecting` (or `offline`); the Manager retries on its own, or the
    provider does after `connect_error 'unauthorized'` ([§4](#4-connect_error)).
 6. **The session leaves `signed-in`** (sign-out, a refresh answering `'signed-out'`, the broadcast)
@@ -108,7 +114,7 @@ Manager** (`socket.io`), never on the socket: a listener on the socket for them 
 
 | Event               | Emitted on            | When                                                                                                                                                                                                                                                                                                 | Effect                                                                                       |
 | ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `connect`           | socket                | The handshake was accepted (first and every reconnect)                                                                                                                                                                                                                                               | `live`; `flush(['Job','Pipeline','Product','Billing'])`, one invalidation                    |
+| `connect`           | socket                | The handshake was accepted (first and every reconnect)                                                                                                                                                                                                                                               | `live`; `flush(['Job','Pipeline','Product','Billing'])`, one invalidation; product settling  |
 | `disconnect`        | socket                | The connection dropped. With `socket.active` true (`transport close`, `ping timeout`, …) the Manager reconnects by itself (`socket.js:155-174`)                                                                                                                                                      | `reconnecting`                                                                               |
 | `disconnect`        | socket                | Reason `io server disconnect`: the server dropped the socket; it won't reconnect by itself (`socket.js:612-615`). The API does so only for a connection that reached the gateway without a user (`relay-api/src/events/events.gateway.ts:67-74`), which its handshake check prevents; handled anyway | `reconnecting`; the provider calls `connect()` after the backoff (§4: 5 s, doubling to 60 s) |
 | `disconnect`        | socket                | Reason `io client disconnect`: our own `disconnect()` on sign-out, emitted only if the socket was connected (`socket.js:647-658`)                                                                                                                                                                    | none: the provider has already set `idle` and removed its listeners                          |
@@ -526,13 +532,17 @@ handler and the account: `relay-api/node_modules/@nestjs/throttler/dist/throttle
 | `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:89`)   | R8: one per mounted, unfinished pipeline per window; up to 3 after an overtaken read   | 60 a minute while such a pipeline is on screen                           |
 | `GET /products` (`relay-api/src/products/products.controller.ts:23`)         | R9: one request per loaded page per window                                             | about 60 a minute (L26)                                                  |
 | `GET /billing` (`relay-api/src/billing/billing.controller.ts:21`)            | R10: one request per mounted `getBilling` per 1 s window (one cache entry, no pages)   | 60 a minute while imports or AI batches finish on a billing screen       |
+| `GET /jobs?type=` and `GET /jobs/:id`, Products' settling                    | up to 3 list pages per job type, then a read per unfinished job the list didn't show   | per type at most once per 30 s; single reads 5 at a time                 |
 | `POST /auth/refresh`, 60 a minute per address, through the Next server (M11) | `connect_error 'unauthorized'`: one refresh, shared with every other caller in the tab | at most one per 15 s per socket; about one a minute while refusals go on |
 | every route above                                                            | each `connect`: one refetch of every mounted query, every loaded page                  | one round per reconnect                                                  |
 
 Each tab's batcher works alone: five tabs each showing a long jobs list can fill `GET /jobs`'s 300
 a minute. A `429` on a refetch keeps the loaded pages (spike S1: a failed refetch keeps them), and
 nothing retries on a timer; the next window or reconnect refetches (X-429-04). Never poll single
-jobs to make up for missed events (RT-14).
+jobs to make up for missed events (RT-14), except the bounded re-read of this tab's own unfinished
+product jobs that Products' settling makes on `connect` and before planning
+([product-actions.md](product-actions.md#rules--invariants)): a job list first, single jobs only
+for those it didn't show.
 
 ### Invariants
 
@@ -544,8 +554,10 @@ jobs to make up for missed events (RT-14).
 - A list row is patched only when its status is unchanged.
 - `live` comes only from the socket's `connect`.
 - **Never:** `GET` a job because an event mentioned it, or poll a job. The exceptions are single
-  reads: R6 for a job that turned final while mounted, and one per action answer that an event
-  made final or that the record may have missed events for.
+  reads: R6 for a job that turned final while mounted, one per action answer that an event made
+  final or that the record may have missed events for, and Products' settling of this tab's own
+  unfinished product jobs its job-list read didn't show (on `connect`, at most once per 30 s per
+  job type, 5 at a time).
 - **Never:** start a read on an entry whose read is already out. Writing an action's answer into
   the entry ends that read for RTK, so the one read that follows supersedes it
   ([An event before the answer](#an-event-before-the-answer)).
@@ -675,10 +687,10 @@ and `connect()`. Every `connect()` the provider makes records the held token as 
 
 | Listener on                                    | Does                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| socket `connect`                               | clears the mark and any retry timer; notes when it connected; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product','Billing'])`                                                                                                                                                                      |
+| socket `connect`                               | clears the mark and any retry timer; notes when it connected; `socketConnected()`; `batcher.flush(['Job','Pipeline','Product','Billing'])`; `settleProductBatches(store.dispatch)` (not awaited)                                                                                                                |
 | socket `disconnect`                            | if it was live: resets the backoff and the refresh limit when it had been up for `SOCKET_STABLE_AFTER_MS` (10 s), and starts a new 30 s mark from now; `socketDisconnected(conditions)`; if `!socket.active` (`io server disconnect`), `connect()` after the backoff                                            |
 | socket `connect_error`                         | re-derive; `'unauthorized'` → [§4](#4-connect_error): token changed since sent → `connect()`; under 15 s since this socket's last refresh → `connect()` after the backoff; else `refreshSession()` → `connect()` / `clearAccessToken()` + `sessionEnded({ reason: 'expired' })` / `connect()` after the backoff |
-| socket `job.updated`                           | `selectCachedJobType` first, then `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`, `refreshBillingOnJobEvent`; the union → `batcher.schedule`                                                                                                                                        |
+| socket `job.updated`                           | `selectCachedJobType` first, then `applyJobEvent`, `refreshUnfinishedPipelines`, `refreshProductsOnJobEvent`, `refreshBillingOnJobEvent`; the union → `batcher.schedule`; then `noteProductJobEvent(event)` (the per-tab record of Products' sent jobs)                                                         |
 | Manager `open`                                 | records the held token as the one the handshake sends (the socket's own `open` listener, which calls `auth()`, runs right after)                                                                                                                                                                                |
 | Manager `reconnect_attempt`, `reconnect_error` | re-derive                                                                                                                                                                                                                                                                                                       |
 | Manager `reconnect_failed`                     | `socketReconnectFailed()`                                                                                                                                                                                                                                                                                       |
@@ -720,4 +732,7 @@ stale token reconnecting without a refresh, and the token counted as sent at the
 `'unavailable'` answers backing off; a sign-out during a wait); the reactions and their windows; the
 two bursts (500 events in 5 s with 3 job pages → at most 2 `{Job,'LIST'}`, at most 6 `GET /jobs`, no
 `GET /jobs/:id`; 100 `SUCCEEDED` in 10 s with 5 product pages → at most 3 `{Product,'LIST'}`; the
-same 100 with billing mounted → at most 10 `'Billing'` invalidations and 10 `GET /billing`).
+same 100 with billing mounted → at most 10 `'Billing'` invalidations and 10 `GET /billing`); and
+Products' record (a connect re-reads this tab's unfinished product jobs and lets go of one that
+ended; a connect looks a lost-answer batch up in its type's job list and records the job Relay
+has under its key; a `job.updated` that ends a recorded job frees its products).

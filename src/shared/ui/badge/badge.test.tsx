@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { Badge, BADGE_TONES } from './badge';
+import { Badge, BADGE_TONES, CountBadge } from './badge';
 
 const STATUS_TONES = BADGE_TONES.filter((tone) => tone !== 'neutral');
 
@@ -73,5 +73,27 @@ describe('Badge', () => {
 		const link = screen.getByRole('link', { name: 'Done' });
 		expect(link).toHaveAttribute('data-tone', 'done');
 		expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+});
+
+describe('CountBadge', () => {
+	it('WHEN no tone is given THEN the count is muted, with no icon', () => {
+		render(<CountBadge>0</CountBadge>);
+
+		const count = screen.getByText('0');
+		expect(count).toHaveClass('bg-muted', 'text-muted-foreground', 'h-5');
+		expect(count.querySelector('svg')).toBeNull();
+	});
+
+	it('WHEN the tone is failed THEN it takes the failed status token pair, with no icon', () => {
+		render(<CountBadge tone="failed">12</CountBadge>);
+
+		const count = screen.getByText('12');
+		expect(count).toHaveClass(
+			'bg-status-failed',
+			'text-status-failed-foreground',
+		);
+		expect(count).toHaveAttribute('data-tone', 'failed');
+		expect(count.querySelector('svg')).toBeNull();
 	});
 });

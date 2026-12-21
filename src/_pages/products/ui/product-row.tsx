@@ -12,21 +12,31 @@ import {
 } from '@/entities/product';
 
 import { useFocusRescue } from '@/shared/lib/hooks';
-import { rowActivation, TableCell, TableRow, Text } from '@/shared/ui';
+import {
+	Checkbox,
+	rowActivation,
+	TableCell,
+	TableRow,
+	Text,
+} from '@/shared/ui';
 
-import { PRODUCTS_COPY } from '../config';
+import { PRODUCTS_COPY, selectProduct } from '../config';
 import { AiMark } from './ai-mark';
 
 type ProductRowProps = {
 	product: Product;
+	selected: boolean;
 	processing: boolean;
+	onSelect: (sku: string, checked: boolean) => void;
 	onOpen: (productId: string) => void;
 	onExpired: () => void;
 };
 
 export const ProductRow = memo(function ProductRow({
 	product,
+	selected,
 	processing,
+	onSelect,
 	onOpen,
 	onExpired,
 }: ProductRowProps): JSX.Element {
@@ -40,9 +50,18 @@ export const ProductRow = memo(function ProductRow({
 	return (
 		<TableRow
 			ref={rescueFocus}
+			data-state={selected ? 'selected' : undefined}
 			className="cursor-pointer"
 			onClick={openFromRow}
 		>
+			{/* A click that misses the box still lands in its cell: it mustn't open the product. */}
+			<TableCell className="w-px" onClick={(event) => event.stopPropagation()}>
+				<Checkbox
+					checked={selected}
+					onCheckedChange={(checked) => onSelect(product.sku, checked === true)}
+					aria-label={selectProduct(product.sku)}
+				/>
+			</TableCell>
 			<TableCell>
 				{/* Decorative here: the product's name is in the same row. */}
 				<ProductThumbnail image={product.image} alt="" onExpired={onExpired} />
