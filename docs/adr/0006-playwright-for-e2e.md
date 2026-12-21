@@ -37,6 +37,8 @@ browsers, not in jsdom:
   address, and must accept the playground's `MOCK` and `CHARGE` jobs (`TEST_JOB_TYPES=true` where
   the API has that switch), which most journeys start for their setup. The worker runs with
   `LLM_PROVIDER=fake`, so the import journey's AI enrichment costs nothing.
+  - _Note, 2026-12-21:_ relay-api's `main` has had the switch since before the commit CI pins, so
+    every API the suite runs against has it: set `TEST_JOB_TYPES=true`.
 - Base URL, API URL and the opt-in switches are environment variables with local defaults, and
   `webServer` reuses a running app locally, so a later CI job can build and start the app itself.
 - Cypress, its config and its support files are removed.
