@@ -156,7 +156,8 @@ src/app/
 ```
 src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
-            #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
+            #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones, CountBadge (a count
+            #   beside a label, muted or failed),
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
             #   CodeBlock (code in a bordered box, wrapping or scrolling, with its copy button),
             #   CopyableReference (a request id or reference with its copy button), toast,
@@ -165,7 +166,8 @@ src/shared/
             #   its loading placeholder; rowActivation, what a click on a clickable row asks for),
             #   RelativeTime ("3 minutes ago" with the date in a tooltip,
             #   refreshed each minute),
-            #   FactList and FactListSkeleton (labelled facts on a grid), DateTime (an instant as <time>),
+            #   FactList and FactListSkeleton (labelled facts on a grid, or one per row with
+            #   layout="rows"), DateTime (an instant as <time>),
             #   StatusBadge (a status badge with its detail as text under it, or read out with the
             #   label and shown on hover), PageShell and PageHeader (a dashboard page's <main>,
             #   padding, Container and its title, description, status and actions), Panel and its
