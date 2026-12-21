@@ -64,14 +64,12 @@ const isCut = (block: HTMLElement): boolean =>
 type CsvPreviewProps = {
 	fileName: string;
 	csv: CheckedCsv;
-	rowsAreEstimated?: boolean;
 };
 
 // Memoised: the upload's progress re-renders the flow, never the file or its preview.
 export const CsvPreview = memo(function CsvPreview({
 	fileName,
 	csv,
-	rowsAreEstimated = false,
 }: CsvPreviewProps): JSX.Element {
 	const [showFullText, setShowFullText] = useState(false);
 	const [hasCutText, setHasCutText] = useState(false);
@@ -87,7 +85,7 @@ export const CsvPreview = memo(function CsvPreview({
 	const rowsNote = previewRowsNote(
 		rows.length,
 		csv.estimatedRows,
-		rowsAreEstimated,
+		!csv.rowsAreExact,
 	);
 
 	useLayoutEffect(() => {

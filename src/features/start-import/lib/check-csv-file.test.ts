@@ -35,6 +35,7 @@ describe('checkCsvFile', () => {
 					},
 					rows: [['A-1', 'Mug', '9.50', 'EUR']],
 					estimatedRows: 1,
+					rowsAreExact: true,
 				},
 			});
 		});
@@ -51,6 +52,7 @@ describe('checkCsvFile', () => {
 
 			expect(check.ok && check.csv.rows).toHaveLength(10);
 			expect(check.ok && check.csv.estimatedRows).toBe(2_500);
+			expect(check.ok && check.csv.rowsAreExact).toBe(true);
 		});
 
 		it('WHEN the file is larger than 64 KiB THEN its rows are estimated from that one read, and the rest is never read', async () => {
@@ -61,6 +63,7 @@ describe('checkCsvFile', () => {
 			const check = await checkCsvFile(file);
 
 			expect(check.ok && check.csv.estimatedRows).toBe(20_000);
+			expect(check.ok && check.csv.rowsAreExact).toBe(false);
 			expect(slice).toHaveBeenCalledExactlyOnceWith(0, PREVIEW_BYTES);
 		});
 

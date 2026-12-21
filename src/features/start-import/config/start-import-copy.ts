@@ -1,4 +1,4 @@
-import { formatCount } from '@/shared/lib';
+import { type CountNoun, formatCount, nounFor } from '@/shared/lib';
 
 import { MAX_FILE_MB } from './csv-file';
 import { IMPORT_CHOICE_LABELS } from './import-choice-labels';
@@ -59,19 +59,25 @@ export function rowsPastLimitNote(limit: number): string {
 	return `Rows past your plan's ${formatCount(limit)} are skipped and listed in the error report.`;
 }
 
+const ROW_NOUN: CountNoun = { one: 'row', other: 'rows' };
+
+const rowCount = (rows: number): string =>
+	`${formatCount(rows)} ${nounFor(rows, ROW_NOUN)}`;
+
 export function previewRowsNote(
 	shown: number,
 	total: number | null,
 	isEstimate: boolean,
 ): string | null {
 	if (shown === 0) return null;
-	const first = shown === 1 ? 'First row' : `First ${shown}`;
-	if (total === null || (isEstimate && total <= shown)) {
-		return shown === 1 ? first : `${first} rows`;
+	// The count can miss rows the preview reads, as with a stray quote, but never holds fewer.
+	const fileRows = total === null ? null : Math.max(total, shown);
+	if (fileRows === null || (isEstimate && fileRows === shown)) {
+		return shown === 1 ? 'First row' : `First ${rowCount(shown)}`;
 	}
-	if (total <= shown)
-		return total === 1 ? '1 row' : `${formatCount(total)} rows`;
-	return `${first} of ${isEstimate ? 'about ' : ''}${formatCount(total)} rows`;
+	if (fileRows === shown) return rowCount(shown);
+	const first = shown === 1 ? 'First row' : `First ${formatCount(shown)}`;
+	return `${first} of ${isEstimate ? 'about ' : ''}${rowCount(fileRows)}`;
 }
 
 export function moreColumnsNote(hidden: number): string {

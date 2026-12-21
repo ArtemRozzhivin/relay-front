@@ -130,8 +130,9 @@ preview, as text.
 
 **Rows and the plan's store limit:** the same read also counts the rows after the header
 (`estimateCsvRows`, `estimatedRows` on the checked file), as the API's parser does: a line break
-inside quotes ends no row, blank lines are none. A file of at most 64 KiB is counted exactly. A
-larger one is estimated from that read alone: its complete rows, scaled by bytes from the read's
+inside quotes ends no row, blank lines are none. A file of at most 64 KiB is counted exactly
+(`rowsAreExact` on the checked file, which the preview's "about" reads). A larger one is estimated
+from that read alone: its complete rows, scaled by bytes from the read's
 size to the file's (a file of short rows, then long ones, is overestimated, and the reverse
 under-). No complete row within the read gives no estimate. The page passes the store's
 `{ products, limit }` from `GET /billing` as `storeCapacity`; when `products + estimatedRows >
@@ -365,7 +366,10 @@ another of today's 20 uploads.") and the running-pipeline hint ("A pipeline is a
 Import and enrich waits until it finishes. Import only still works." + "Open the running pipeline"),
 **Cancel upload**, the may-have-started warning ("Your last start may have gone through. Check Jobs
 before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns",
-"not imported" under an ignored column's heading, and **Show full text** / **Cut long text**.
+"not imported" under an ignored column's heading, **Show full text** / **Cut long text**, and its
+row count (`previewRowsNote`): "First 10 of 87 rows", "First row of about 1,200 rows" when the
+rows past the first 64 KiB are estimated, "3 rows" when every row shows, "First 2 rows" when an
+estimate says no more; never fewer rows than the preview shows.
 While a `TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends,
 screen readers hear the shared "You can try again now."
 
@@ -468,7 +472,8 @@ screen readers hear the shared "You can try again now."
     `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
     `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
     these constants (`REQUIRED_CSV_COLUMNS_TEXT`, `OPTIONAL_CSV_COLUMNS_TEXT`); the screen's copy
-    (`START_IMPORT_COPY`, `previewCaption`, `moreColumnsNote`, `rowsPastLimitNote`). The slice's
+    (`START_IMPORT_COPY`, `previewCaption`, `moreColumnsNote`, `previewRowsNote`,
+    `rowsPastLimitNote`). The slice's
     index also exports `MAX_FILE_MB`, `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, their two
     `…_TEXT` lists and `CsvColumn`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
     buttons' names, which the Imports page's Kind column uses.

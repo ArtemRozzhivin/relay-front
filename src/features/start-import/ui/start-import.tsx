@@ -20,12 +20,7 @@ import {
 	TextLink,
 } from '@/shared/ui';
 
-import {
-	checkedStatus,
-	PREVIEW_BYTES,
-	rowsPastLimitNote,
-	START_IMPORT_COPY,
-} from '../config';
+import { checkedStatus, rowsPastLimitNote, START_IMPORT_COPY } from '../config';
 import {
 	type ImportChoice,
 	type StartImportState,
@@ -291,11 +286,7 @@ export function StartImport({
 			</div>
 
 			{checked ? (
-				<CsvPreview
-					fileName={checked.file.name}
-					csv={checked.csv}
-					rowsAreEstimated={checked.file.size > PREVIEW_BYTES}
-				/>
+				<CsvPreview fileName={checked.file.name} csv={checked.csv} />
 			) : null}
 			<StatusAnnouncer message={isWaiting ? '' : RATE_LIMIT_OVER_MESSAGE} />
 		</Panel>

@@ -17,6 +17,7 @@ function checkedCsv(header: string[], rows: string[][]): CheckedCsv {
 		},
 		rows,
 		estimatedRows: rows.length,
+		rowsAreExact: true,
 	};
 }
 
@@ -220,8 +221,11 @@ describe('CsvPreview header', () => {
 		render(
 			<CsvPreview
 				fileName="products.csv"
-				csv={{ ...checkedCsv(['sku'], [['A-1']]), estimatedRows: 1_200 }}
-				rowsAreEstimated
+				csv={{
+					...checkedCsv(['sku'], [['A-1']]),
+					estimatedRows: 1_200,
+					rowsAreExact: false,
+				}}
 			/>,
 		);
 
@@ -232,6 +236,35 @@ describe('CsvPreview header', () => {
 		renderPreview(['sku'], [['A-1'], ['A-2'], ['A-3']]);
 
 		expect(screen.getByText('3 rows')).toBeVisible();
+	});
+
+	it('WHEN the row count is lower than the rows the preview shows THEN it gives the rows shown', () => {
+		render(
+			<CsvPreview
+				fileName="products.csv"
+				csv={{
+					...checkedCsv(['sku'], [['A-1'], ['A-2'], ['A-3']]),
+					estimatedRows: 1,
+				}}
+			/>,
+		);
+
+		expect(screen.getByText('3 rows')).toBeVisible();
+	});
+
+	it('WHEN an estimated count is lower than the rows the preview shows THEN it says only which rows show', () => {
+		render(
+			<CsvPreview
+				fileName="products.csv"
+				csv={{
+					...checkedCsv(['sku'], [['A-1'], ['A-2']]),
+					estimatedRows: 1,
+					rowsAreExact: false,
+				}}
+			/>,
+		);
+
+		expect(screen.getByText('First 2 rows')).toBeVisible();
 	});
 });
 
