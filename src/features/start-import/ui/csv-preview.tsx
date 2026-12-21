@@ -73,6 +73,8 @@ export const CsvPreview = memo(function CsvPreview({
 }: CsvPreviewProps): JSX.Element {
 	const [showFullText, setShowFullText] = useState(false);
 	const [hasCutText, setHasCutText] = useState(false);
+	// Held from a press until focus leaves: a toggle that vanishes under the keyboard drops focus.
+	const [isToggleHeld, setIsToggleHeld] = useState(false);
 	const tableRef = useRef<HTMLDivElement>(null);
 	// From every cell: a column past the preview's last can still be the one Relay reads instead.
 	const headings = csvColumnHeadings(csv.header.cells).slice(
@@ -125,13 +127,17 @@ export const CsvPreview = memo(function CsvPreview({
 							{rowsNote}
 						</Text>
 					)}
-					{hasCutText ? (
+					{hasCutText || showFullText || isToggleHeld ? (
 						<Button
 							type="button"
 							variant="outline"
 							color="secondary"
 							size="xs"
-							onClick={() => setShowFullText((shown) => !shown)}
+							onClick={() => {
+								setIsToggleHeld(true);
+								setShowFullText((shown) => !shown);
+							}}
+							onBlur={() => setIsToggleHeld(false)}
 						>
 							{showFullText
 								? START_IMPORT_COPY.cutLongText

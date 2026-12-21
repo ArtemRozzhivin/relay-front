@@ -124,7 +124,8 @@ preview, as text.
   `ResizeObserver` on the cells), any cut block whose `scrollHeight` passes its `clientHeight`
   brings **Show full text**. It shows every cell whole and turns into **Cut long text**, which
   cuts them again: a button whose label says what it does next, not a tooltip, so the keyboard and
-  touch reach it. The whole text is always in the cell for screen readers.
+  touch reach it. Once pressed it stays until focus leaves it, so it never vanishes while focused,
+  even when nothing is cut any more. The whole text is always in the cell for screen readers.
   The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
   landmark, under the "Preview" heading (H2).
 

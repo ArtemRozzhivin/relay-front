@@ -326,6 +326,23 @@ describe('CsvPreview cut text', () => {
 		expect(toggle('Show full text')).toBeInTheDocument();
 	});
 
+	it('WHEN Cut long text is pressed and nothing runs past two lines any more THEN the toggle keeps focus until focus moves on, and only then goes', async () => {
+		const user = userEvent.setup();
+		stubLayout();
+		overflowing.add(NAME);
+		renderPreview(['sku', 'name'], [['A-1', NAME]]);
+		await user.click(toggle('Show full text') as HTMLElement);
+		overflowing.clear();
+
+		await user.click(toggle('Cut long text') as HTMLElement);
+
+		expect(toggle('Show full text')).toHaveFocus();
+
+		await user.tab();
+
+		expect(toggle('Show full text')).not.toBeInTheDocument();
+	});
+
 	it('WHEN no cut text runs past its two lines THEN there is no Show full text, however long a SKU is, as a SKU is never cut', () => {
 		stubLayout();
 		overflowing.add(SKU);
