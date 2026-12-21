@@ -77,6 +77,31 @@ describe('FactList', () => {
 		expect(since).not.toHaveClass('sm:col-span-2');
 	});
 
+	it('WHEN the layout is figures THEN the facts wrap in a row with each label over its value, given as it is', () => {
+		render(
+			<FactList
+				layout="figures"
+				facts={[
+					{ key: 'rows', label: 'Rows read', value: <strong>1,200</strong> },
+					{ key: 'invalid', label: 'Invalid rows', value: '12', wide: true },
+				]}
+			/>,
+		);
+
+		const [rows, invalid] = screen
+			.getAllByRole('term')
+			.map((term) => term.parentElement);
+		expect(rows?.parentElement?.tagName).toBe('DL');
+		expect(rows?.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-x-10');
+		expect(rows?.parentElement).not.toHaveClass('grid');
+		expect(rows).toHaveClass('flex-col', 'gap-0.5');
+		expect(invalid).not.toHaveClass('col-span-full');
+		expect(screen.getAllByRole('definition')[0].firstElementChild).toBe(
+			screen.getByText('1,200'),
+		);
+		expect(screen.getAllByRole('definition')[1].innerHTML).toBe('12');
+	});
+
 	it('WHEN there are no facts THEN nothing renders', () => {
 		const { container } = render(<FactList facts={[]} />);
 

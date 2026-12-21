@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { cn } from '@/shared/lib';
 import {
 	ErrorState,
+	Figure,
 	H2,
 	LoadingAnnouncer,
 	Panel,
@@ -33,16 +34,12 @@ function FigureValue({ figure }: { figure: OverviewFigure }): JSX.Element {
 
 	return (
 		<span className="flex flex-wrap items-baseline gap-x-1.5">
-			<Text
-				as="span"
-				size="4xl"
-				className={cn(
-					'leading-8 font-semibold tracking-tight tabular-nums font-stretch-90%',
-					figure.tone === 'failed' && 'text-destructive-text',
-				)}
+			<Figure
+				size="lg"
+				tone={figure.tone === 'failed' ? 'destructive' : 'default'}
 			>
 				{figure.value}
-			</Text>
+			</Figure>
 			{figure.limitText === null ? null : (
 				<Text
 					as="span"

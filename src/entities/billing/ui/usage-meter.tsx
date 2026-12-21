@@ -1,8 +1,7 @@
 import type { JSX, ReactNode } from 'react';
-import { cva } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
-import { Progress, Text } from '@/shared/ui';
+import { Figure, Progress, Text } from '@/shared/ui';
 
 import { allowanceView } from '../lib';
 
@@ -10,19 +9,6 @@ const OVER_LIMIT = "Over the plan's limit";
 
 const overLimitAmount = (amount: string): string =>
 	`${amount}: over the plan's limit`;
-
-const amountVariants = cva('tabular-nums', {
-	variants: {
-		layout: {
-			row: 'text-muted-foreground',
-			figure: 'font-semibold',
-		},
-		tone: {
-			default: '',
-			over: 'text-destructive-text',
-		},
-	},
-});
 
 interface UsageMeterProps {
 	label: string;
@@ -43,10 +29,6 @@ export function UsageMeter({
 }: UsageMeterProps): JSX.Element {
 	const view = allowanceView(used, limit);
 	const { amount, isOver } = view;
-	const amountClassName = amountVariants({
-		layout,
-		tone: isOver ? 'over' : 'default',
-	});
 
 	return (
 		<div className={cn('flex min-w-0 flex-col gap-2', className)}>
@@ -55,7 +37,11 @@ export function UsageMeter({
 					<Text as="span" className="font-medium">
 						{label}
 					</Text>
-					<Text as="span" className={amountClassName}>
+					<Text
+						as="span"
+						variant="secondary"
+						className={cn('tabular-nums', isOver && 'text-destructive-text')}
+					>
 						{isOver ? overLimitAmount(amount) : amount}
 					</Text>
 				</div>
@@ -64,12 +50,12 @@ export function UsageMeter({
 					<Text as="span" size="xs" variant="secondary">
 						{label}
 					</Text>
-					<Text as="span" size="xl" className={amountClassName}>
+					<Figure tone={isOver ? 'destructive' : 'default'}>
 						{view.used}
 						<Text as="span" variant="secondary">
 							{` ${view.ofLimit}`}
 						</Text>
-					</Text>
+					</Figure>
 				</>
 			)}
 			<Progress
