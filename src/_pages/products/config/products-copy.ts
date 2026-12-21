@@ -38,6 +38,9 @@ export const searchMatches = (matches: number): string =>
 		? 'None match'
 		: `${formatCount(matches)} ${matches === 1 ? 'matches' : 'match'}`;
 
+export const exportedFile = (fileName: string): string =>
+	`Exported ${fileName}.`;
+
 export const noMatchingProducts = (search: string): string =>
 	`No product matches “${search}”`;
 
@@ -72,6 +75,11 @@ export const PRODUCTS_COPY = {
 	description:
 		'Your catalogue by SKU, with the category, tags and image each product has so far.',
 	newImport: 'New import',
+	exportCsv: 'Export CSV',
+	exporting: 'Exporting…',
+	nothingToExport: 'No products to export.',
+	exportStopped:
+		'The export stopped before its end, so no file was saved. Try again.',
 	tableLabel: 'Products',
 	loading: 'Loading products…',
 	searchLabel: 'Search by SKU or name',
