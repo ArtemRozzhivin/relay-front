@@ -43,7 +43,7 @@ function FigureValue({ figure }: { figure: OverviewFigure }): JSX.Element {
 			>
 				{figure.value}
 			</Text>
-			{figure.limit === null ? null : (
+			{figure.limitText === null ? null : (
 				<Text
 					as="span"
 					size="xs"
@@ -53,11 +53,60 @@ function FigureValue({ figure }: { figure: OverviewFigure }): JSX.Element {
 						figure.tone === 'over' && 'text-destructive-text',
 					)}
 				>
-					{figure.limit}
+					{figure.limitText}
 				</Text>
 			)}
 		</span>
 	);
+}
+
+function FigureNote({
+	figure,
+}: {
+	figure: OverviewFigure;
+}): JSX.Element | null {
+	const { noteSlot, note, state, tone } = figure;
+	if (noteSlot === null) return null;
+
+	const text =
+		note === null ? null : (
+			<Text
+				as="span"
+				size="xs"
+				variant="secondary"
+				className={cn(tone === 'failed' && 'text-destructive-text')}
+			>
+				{note}
+			</Text>
+		);
+
+	if ('room' in noteSlot) {
+		return (
+			<span className="grid *:col-start-1 *:row-start-1">
+				<Text as="span" size="xs" aria-hidden="true" className="invisible">
+					{noteSlot.room}
+				</Text>
+				{state === 'loading' ? (
+					<Skeleton aria-hidden="true" className="h-4.5 w-28" />
+				) : (
+					text
+				)}
+			</span>
+		);
+	}
+
+	if (state === 'loading') {
+		return (
+			<Skeleton
+				aria-hidden="true"
+				className={cn(
+					'w-28',
+					noteSlot.placeholder === 'phone-lines' ? 'h-9 sm:h-4.5' : 'h-4.5',
+				)}
+			/>
+		);
+	}
+	return text;
 }
 
 function FigureCell({ figure }: { figure: OverviewFigure }): JSX.Element {
@@ -79,14 +128,7 @@ function FigureCell({ figure }: { figure: OverviewFigure }): JSX.Element {
 				{figure.label}
 			</Text>
 			<FigureValue figure={figure} />
-			{figure.state === 'loading' && figure.hasNote ? (
-				<Skeleton aria-hidden="true" className="h-4.5 w-28" />
-			) : null}
-			{figure.note === null ? null : (
-				<Text as="span" size="xs" variant="secondary">
-					{figure.note}
-				</Text>
-			)}
+			<FigureNote figure={figure} />
 		</Link>
 	);
 }

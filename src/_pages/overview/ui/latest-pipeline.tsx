@@ -3,7 +3,7 @@
 import type { JSX, ReactNode } from 'react';
 import Link from 'next/link';
 
-import { RelayTrack } from '@/widgets/pipeline-stages';
+import { RelayTrack, RelayTrackSkeleton } from '@/widgets/pipeline-stages';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
 
@@ -32,12 +32,14 @@ import {
 } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { isPipelineCurrent, pipelineFacts } from '../lib';
+import { isPipelineRecent, pipelineFacts } from '../lib';
 import { SectionLink } from './section-link';
 
 const HEADING_ID = 'overview-latest-pipeline';
 
 const FACTS_CLASS_NAME = 'border-t border-border px-4 py-3 sm:grid-cols-4';
+
+const SKELETON_FACTS = 4;
 
 function SectionContent({
 	children,
@@ -61,8 +63,8 @@ function SectionContent({
 	);
 }
 
-// Shaped like a finished run: the track's three label rows and its band, then the four counts.
-function PipelineSkeleton(): JSX.Element {
+// Shaped like a finished run: the track, then its counts.
+function PipelineSkeleton({ counts }: { counts: boolean }): JSX.Element {
 	return (
 		<SectionContent
 			status={<Skeleton aria-hidden="true" className="h-5 w-20" />}
@@ -74,16 +76,13 @@ function PipelineSkeleton(): JSX.Element {
 		>
 			<LoadingAnnouncer label={COPY.loadingPipeline} />
 			<div aria-hidden="true">
-				<div className="grid grid-cols-3 gap-x-3 gap-y-1.5 p-4">
-					<Skeleton className="col-span-3 h-9 w-32 justify-self-center sm:h-5" />
-					<div className="col-span-3 flex h-10 items-center">
-						<Skeleton className="h-0.5 w-full" />
-					</div>
-					<Skeleton className="h-9 w-16 sm:h-5 sm:w-24" />
-					<Skeleton className="h-9 w-16 justify-self-center sm:h-5 sm:w-24" />
-					<Skeleton className="h-9 w-16 justify-self-end sm:h-5 sm:w-28" />
-				</div>
-				<FactListSkeleton count={4} className={FACTS_CLASS_NAME} />
+				<RelayTrackSkeleton className="p-4" />
+				{counts ? (
+					<FactListSkeleton
+						count={SKELETON_FACTS}
+						className={FACTS_CLASS_NAME}
+					/>
+				) : null}
 			</div>
 		</SectionContent>
 	);
@@ -145,7 +144,7 @@ function StartImportInvite({
 					COPY.noPipeline
 				) : (
 					<>
-						{COPY.nothingRunning}{' '}
+						{COPY.noPipelineRunning}{' '}
 						<RelativeTime
 							iso={last.finishedAt ?? last.createdAt}
 							className="text-body-xs"
@@ -172,7 +171,7 @@ function StartImportInvite({
 	);
 }
 
-export function CurrentPipeline(): JSX.Element {
+export function LatestPipeline(): JSX.Element {
 	const { pipeline, importJob, isLoading, error, refetch } =
 		useCurrentPipeline();
 	const now = useNow(RELATIVE_TIME_REFRESH_MS);
@@ -187,7 +186,7 @@ export function CurrentPipeline(): JSX.Element {
 	) : null;
 
 	let content: ReactNode;
-	if (pipeline !== null && isPipelineCurrent(pipeline, now)) {
+	if (pipeline !== null && isPipelineRecent(pipeline, now)) {
 		content = (
 			<PipelineTrack
 				pipeline={pipeline}
@@ -196,7 +195,12 @@ export function CurrentPipeline(): JSX.Element {
 			/>
 		);
 	} else if (pipeline === null && isLoading) {
-		content = <PipelineSkeleton />;
+		// The counts come with the summary, which only a pipeline whose import succeeded can have.
+		content = (
+			<PipelineSkeleton
+				counts={importJob === null || importJob.status === 'SUCCEEDED'}
+			/>
+		);
 	} else if (pipeline === null && errorState !== null) {
 		content = (
 			<SectionContent>

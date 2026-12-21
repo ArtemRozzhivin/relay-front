@@ -10,7 +10,7 @@ import { api } from '@/shared/api';
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import {
 	billing,
 	BILLING_STATES,
@@ -37,6 +37,8 @@ const BILLING_URL = `${apiUrl}${API_ROUTES.BILLING.GET}`;
 const IMPORTS_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?type=import.csv&limit=5`;
 const ACTIVITY_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?limit=20`;
 const RUNNING_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?status=RUNNING&limit=100`;
+const PIPELINE_REQUEST = (id: string) =>
+	`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(id)}`;
 const FAILED_REQUEST = `${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}?limit=100`;
 const LIST_REQUESTS = [
 	IMPORTS_REQUEST,
@@ -150,14 +152,24 @@ function busyAccount(): { backend: Backend; run: Pipeline } {
 const deadLetters = (count: number): Job[] =>
 	Array.from({ length: count }, () => job({ status: 'DEAD_LETTERED' }));
 
+const runningJobs = (count: number): Job[] =>
+	Array.from({ length: count }, () => job({ status: 'RUNNING' }));
+
+const heldUntil =
+	(release: Promise<void>, answer: Answer): Answer =>
+	async () => {
+		await release;
+		return answer();
+	};
+
+const FAILED_NOTE = 'They won’t run again until you retry them.';
+
 const region = (name: string) => screen.getByRole('region', { name });
 
 const figure = (label: string) =>
 	within(region('At a glance')).getByRole('link', {
 		name: new RegExp(`^${label}`),
 	});
-
-const callout = () => screen.queryByText(/won’t run again until you retry/);
 
 function renderPage(options: { reactStrictMode?: boolean } = {}) {
 	const user = userEvent.setup();
@@ -240,7 +252,7 @@ describe('OverviewPage · latest pipeline', () => {
 		const section = region('Latest pipeline');
 		expect(
 			await within(section).findByText(
-				/^Nothing is running\. The last pipeline finished/,
+				/^No pipeline is running\. The last one finished/,
 			),
 		).toBeVisible();
 		expect(section).toHaveTextContent('finished 2 weeks ago.');
@@ -254,6 +266,64 @@ describe('OverviewPage · latest pipeline', () => {
 			within(section).getByRole('link', { name: 'Start an import' }),
 		).toHaveAttribute('href', ROUTING_PATH.IMPORTS.NEW);
 	});
+
+	it('WHEN jobs outside any pipeline run while the last pipeline finished over a week ago THEN the section says no pipeline runs, not that nothing does', async () => {
+		const run = finishedRun(12 * DAY);
+		serve({
+			imports: [() => ok(page([importOf(run)]))],
+			run,
+			running: [() => ok(page(runningJobs(1)))],
+		});
+
+		renderPage();
+
+		expect(
+			await within(region('Latest pipeline')).findByText(
+				/^No pipeline is running\./,
+			),
+		).toBeVisible();
+		await waitFor(() =>
+			expect(figure('Jobs running now')).toHaveAccessibleName(
+				/^Jobs running now\s*1$/,
+			),
+		);
+		expect(screen.queryByText(/Nothing is running/)).not.toBeInTheDocument();
+	});
+
+	it.each([
+		['has succeeded', 'SUCCEEDED', 10],
+		['is still running', 'RUNNING', 6],
+	] as const)(
+		'WHEN the pipeline is on its way and its import %s THEN the placeholder holds its status, its track and, only when counts can come, the four counts',
+		async (_case, status, blocks) => {
+			const run = pipeline();
+			const held = deferred();
+			serve({
+				imports: [() => ok(page([{ ...importOf(run), status }]))],
+			});
+			let asked = false;
+			server.use(
+				http.get(PIPELINE_REQUEST(run.id), async () => {
+					asked = true;
+					await held.promise;
+					return ok(run);
+				}),
+			);
+
+			renderPage();
+
+			await waitFor(() => expect(asked).toBe(true));
+			expect(
+				region('Latest pipeline').querySelectorAll('[data-slot="skeleton"]'),
+			).toHaveLength(blocks);
+			held.resolve();
+			expect(
+				await within(region('Latest pipeline')).findByRole('list', {
+					name: 'Pipeline stages',
+				}),
+			).toBeVisible();
+		},
+	);
 
 	it('WHEN no recent import has a pipeline THEN the section prompts to start an import and no pipeline is asked for (OVER-07)', async () => {
 		const requests = serve({
@@ -370,7 +440,7 @@ describe('OverviewPage · figures', () => {
 		);
 	});
 
-	it('WHEN the dead letters answer a next cursor THEN the figure and the callout read 100+ and the callout leads to Failed jobs (OVER-03)', async () => {
+	it('WHEN the dead letters answer a next cursor THEN the figure reads 100+ and says they won’t run again until retried (OVER-03)', async () => {
 		const requests = serve({
 			failed: [() => ok(page(deadLetters(100), 'next-page'))],
 		});
@@ -378,14 +448,14 @@ describe('OverviewPage · figures', () => {
 		renderPage();
 
 		await waitFor(() =>
-			expect(figure('Failed jobs')).toHaveTextContent('100+'),
+			expect(figure('Failed jobs')).toHaveAccessibleName(
+				`Failed jobs 100+ ${FAILED_NOTE}`,
+			),
 		);
-		expect(callout()).toHaveTextContent(
-			'100+ failed jobs won’t run again until you retry them.',
+		expect(figure('Failed jobs')).toHaveAttribute(
+			'href',
+			ROUTING_PATH.FAILED_JOBS,
 		);
-		expect(
-			screen.getByRole('link', { name: 'Review failed jobs' }),
-		).toHaveAttribute('href', ROUTING_PATH.FAILED_JOBS);
 		expect(requests.filter((seen) => seen === FAILED_REQUEST)).toHaveLength(1);
 	});
 
@@ -395,24 +465,52 @@ describe('OverviewPage · figures', () => {
 		renderPage();
 
 		await waitFor(() =>
-			expect(figure('Failed jobs')).toHaveTextContent(/100$/),
+			expect(figure('Failed jobs')).toHaveAccessibleName(
+				`Failed jobs 100 ${FAILED_NOTE}`,
+			),
 		);
-		expect(figure('Failed jobs')).not.toHaveTextContent('100+');
 	});
 
-	it('WHEN one job failed for good THEN the callout says so in the singular', async () => {
+	it('WHEN one job failed for good THEN its figure says so in the singular', async () => {
 		serve({ failed: [() => ok(page(deadLetters(1)))] });
 
 		renderPage();
 
 		await waitFor(() =>
-			expect(callout()).toHaveTextContent(
-				'1 failed job won’t run again until you retry it.',
+			expect(figure('Failed jobs')).toHaveAccessibleName(
+				'Failed jobs 1 It won’t run again until you retry it.',
 			),
 		);
 	});
 
-	it('WHEN the account is brand new THEN every count reads 0, no callout shows, and the sections show their empty states (OVER-05, OVER-07)', async () => {
+	it('WHEN the failed count is on its way THEN its figure already holds the room of its longest note, and the note then shows there with nothing added above the figures', async () => {
+		const held = deferred();
+		serve({
+			failed: [heldUntil(held.promise, () => ok(page(deadLetters(2))))],
+		});
+
+		renderPage();
+
+		const [room] = within(figure('Failed jobs')).getAllByText(FAILED_NOTE);
+		expect(room).toHaveAttribute('aria-hidden', 'true');
+		expect(room).toHaveClass('invisible');
+		const above = region('At a glance').previousElementSibling;
+
+		held.resolve();
+
+		await waitFor(() =>
+			expect(figure('Failed jobs')).toHaveAccessibleName(
+				`Failed jobs 2 ${FAILED_NOTE}`,
+			),
+		);
+		expect(within(figure('Failed jobs')).getAllByText(FAILED_NOTE)[0]).toBe(
+			room,
+		);
+		expect(region('At a glance').previousElementSibling).toBe(above);
+		expect(screen.queryByText(/failed jobs? won’t run again/)).toBeNull();
+	});
+
+	it('WHEN the account is brand new THEN every count reads 0, Failed jobs has nothing to retry, and the sections show their empty states (OVER-05, OVER-07)', async () => {
 		serve();
 
 		renderPage();
@@ -423,9 +521,14 @@ describe('OverviewPage · figures', () => {
 		expect(
 			await within(region('Recent activity')).findByText('No jobs yet'),
 		).toBeVisible();
-		await waitFor(() => expect(figure('Failed jobs')).toHaveTextContent(/0$/));
-		expect(figure('Jobs running now')).toHaveTextContent(/0$/);
-		expect(callout()).not.toBeInTheDocument();
+		await waitFor(() =>
+			expect(figure('Failed jobs')).toHaveAccessibleName(
+				'Failed jobs 0 Nothing to retry.',
+			),
+		);
+		expect(figure('Jobs running now')).toHaveAccessibleName(
+			'Jobs running now 0',
+		);
 	});
 
 	it('WHEN the answers are pending THEN the strip, the pipeline and the activity each read out their own loading status', async () => {
@@ -508,6 +611,64 @@ describe('OverviewPage · figures', () => {
 	});
 });
 
+describe('OverviewPage · figures after a failed refresh', () => {
+	const invalidateJobLists = (store: {
+		dispatch: (action: unknown) => unknown;
+	}) =>
+		act(() => {
+			store.dispatch(api.util.invalidateTags([{ type: 'Job', id: 'LIST' }]));
+		});
+
+	it.each([0, 1])(
+		'WHEN Jobs running now showed %d and its refresh fails THEN it keeps that count, with no error',
+		async (count) => {
+			const requests = serve({
+				running: [() => ok(page(runningJobs(count))), serverError],
+			});
+			const { store } = renderPage();
+			const shown = `Jobs running now ${count}`;
+			await waitFor(() =>
+				expect(figure('Jobs running now')).toHaveAccessibleName(shown),
+			);
+
+			invalidateJobLists(store);
+
+			await waitFor(() =>
+				expect(
+					requests.filter((seen) => seen === RUNNING_REQUEST),
+				).toHaveLength(2),
+			);
+			await act(settle);
+			expect(figure('Jobs running now')).toHaveAccessibleName(shown);
+			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		},
+	);
+
+	it('WHEN a figure that never loaded is asked again and fails again THEN its error stays mounted throughout, not announced anew', async () => {
+		const held = deferred();
+		const requests = serve({
+			running: [serverError, heldUntil(held.promise, serverError)],
+		});
+		const { store } = renderPage();
+		const alert = await within(region('At a glance')).findByRole('alert');
+
+		invalidateJobLists(store);
+
+		await waitFor(() =>
+			expect(requests.filter((seen) => seen === RUNNING_REQUEST)).toHaveLength(
+				2,
+			),
+		);
+		expect(within(region('At a glance')).getByRole('alert')).toBe(alert);
+		expect(figure('Jobs running now')).toHaveTextContent('Not available');
+
+		held.resolve();
+		await act(settle);
+		expect(within(region('At a glance')).getByRole('alert')).toBe(alert);
+		expect(figure('Jobs running now')).toHaveTextContent('Not available');
+	});
+});
+
 describe('OverviewPage · plan figures', () => {
 	it('WHEN the account is on Pro THEN the figures meter against Pro’s limits and name the plan', async () => {
 		serve();
@@ -532,19 +693,30 @@ describe('OverviewPage · plan figures', () => {
 		expect(figure('Products in the store')).toHaveTextContent('Pro plan');
 	});
 
-	it('WHEN GET /billing is still on its way THEN its two figures wait on placeholders while the others show', async () => {
+	it('WHEN GET /billing is still on its way THEN its two figures wait on placeholders, the reset date’s two lines tall on a phone, while the others show', async () => {
 		const pending = deferredAnswer();
 		serve();
 		serveBilling([pending.answer]);
 
 		renderPage();
 
-		await waitFor(() => expect(figure('Failed jobs')).toHaveTextContent(/0$/));
+		await waitFor(() =>
+			expect(figure('Failed jobs')).toHaveAccessibleName(
+				'Failed jobs 0 Nothing to retry.',
+			),
+		);
 		expect(figure('Products in the store')).toHaveTextContent(
 			/^Products in the store$/,
 		);
 		expect(figure('AI products this month')).toHaveTextContent(
 			/^AI products this month$/,
+		);
+		const notePlaceholder = (label: string) =>
+			[...figure(label).querySelectorAll('[data-slot="skeleton"]')].at(-1);
+		expect(notePlaceholder('Products in the store')).toHaveClass('h-4.5');
+		expect(notePlaceholder('AI products this month')).toHaveClass(
+			'h-9',
+			'sm:h-4.5',
 		);
 
 		pending.release();
@@ -648,7 +820,7 @@ describe('OverviewPage · requests', () => {
 		).toHaveAttribute('href', ROUTING_PATH.JOBS);
 	});
 
-	it('WHEN the page mounts THEN it sends each request once, the figure and the callout sharing the dead letters', async () => {
+	it('WHEN the page mounts THEN it sends each request once', async () => {
 		const { backend, run } = busyAccount();
 		const requests = serve(backend);
 		const billingReads = serveBilling([
@@ -661,7 +833,6 @@ describe('OverviewPage · requests', () => {
 		await waitFor(() =>
 			expect(figure('AI products this month')).toHaveTextContent('12of 100'),
 		);
-		expect(callout()).toBeVisible();
 		expect(sorted(requests)).toStrictEqual(
 			sorted([
 				...LIST_REQUESTS,

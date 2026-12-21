@@ -4,7 +4,7 @@ import { formatCount } from '@/shared/lib';
 
 import { OVERVIEW_COPY as COPY, RECENT_PIPELINE_MS } from '../config';
 
-export function isPipelineCurrent(pipeline: Pipeline, now: number): boolean {
+export function isPipelineRecent(pipeline: Pipeline, now: number): boolean {
 	if (pipeline.status === 'RUNNING') return true;
 
 	const last = Date.parse(pipeline.finishedAt ?? pipeline.createdAt);

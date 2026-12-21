@@ -70,7 +70,9 @@ const SIGNED_IN_PAGES: readonly SignedInPage[] = [
 			await heading(page, 'Overview');
 			await expect(page.getByText('No pipeline yet')).toBeVisible();
 			await expect(
-				page.getByText('1 failed job won’t run again until you retry it.'),
+				page.getByRole('link', {
+					name: /^Failed jobs\s*1\s*It won’t run again until you retry it\.$/,
+				}),
 			).toBeVisible();
 			await expect(tableRows(page, 'Jobs')).toHaveCount(3);
 		},

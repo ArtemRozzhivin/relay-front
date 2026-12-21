@@ -1,3 +1,5 @@
+import { JOB_RESULT_LABELS } from '@/entities/job';
+
 import { API_MAX_PAGE_LIMIT } from '@/shared/config';
 import { formatUtcDate } from '@/shared/lib';
 
@@ -22,19 +24,21 @@ export const OVERVIEW_COPY = {
 	aiProducts: 'AI products this month',
 	running: 'Jobs running now',
 	failedJobs: 'Failed jobs',
-	failedJobNoun: { one: 'failed job', other: 'failed jobs' },
-	failedJobPronoun: { one: 'it', other: 'them' },
-	reviewFailedJobs: 'Review failed jobs',
+	failedJobsNote: {
+		one: 'It won’t run again until you retry it.',
+		other: 'They won’t run again until you retry them.',
+	},
+	noFailedJobs: 'Nothing to retry.',
 	latestPipeline: 'Latest pipeline',
 	viewPipeline: 'View pipeline',
 	started: 'Started',
 	loadingPipeline: 'Loading the latest pipeline…',
 	noPipeline:
 		'No pipeline yet. Import a catalogue with “Import and enrich” and follow its stages here.',
-	nothingRunning: 'Nothing is running. The last pipeline finished',
+	noPipelineRunning: 'No pipeline is running. The last one finished',
 	startImport: 'Start an import',
 	imported: 'Products imported',
-	invalid: 'Invalid rows',
+	invalid: JOB_RESULT_LABELS.invalid,
 	enriched: 'Products enriched',
 	images: 'Images processed',
 	recentActivity: 'Recent activity',
@@ -43,15 +47,7 @@ export const OVERVIEW_COPY = {
 	noActivityDescription: 'Your newest jobs show up here as they run.',
 } as const;
 
-export const ofLimit = (limit: string): string => `of ${limit}`;
-
 export const planNote = (plan: string): string => `${plan} plan`;
 
 export const aiResetsOn = (iso: string): string =>
 	`Resets on ${formatUtcDate(iso)}`;
-
-export const failedCallout = (
-	count: string,
-	noun: string,
-	pronoun: string,
-): string => `${count} ${noun} won’t run again until you retry ${pronoun}.`;

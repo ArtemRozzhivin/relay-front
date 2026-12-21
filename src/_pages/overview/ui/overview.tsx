@@ -6,8 +6,7 @@ import { ROUTING_PATH } from '@/shared/config';
 import { Button, PageShell } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { CurrentPipeline } from './current-pipeline';
-import { FailedJobsCallout } from './failed-jobs-callout';
+import { LatestPipeline } from './latest-pipeline';
 import { RecentActivity } from './recent-activity';
 import { StatStrip } from './stat-strip';
 
@@ -25,11 +24,8 @@ export function OverviewPage(): JSX.Element {
 				</Button>
 			}
 		>
-			<div className="flex flex-col gap-3">
-				<FailedJobsCallout />
-				<StatStrip />
-			</div>
-			<CurrentPipeline />
+			<StatStrip />
+			<LatestPipeline />
 			<RecentActivity />
 		</PageShell>
 	);
