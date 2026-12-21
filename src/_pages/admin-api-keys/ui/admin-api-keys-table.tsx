@@ -126,9 +126,7 @@ export function AdminApiKeysTable({
 						))}
 					</TableBody>
 				</Table>
-				{errorState ? (
-					<div className="border-t border-border">{errorState}</div>
-				) : null}
+				{errorState}
 				<PanelFooter>
 					<LoadMoreButton
 						hasMore={hasMore}

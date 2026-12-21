@@ -23,7 +23,7 @@ export function ApiKeyCells({
 	muteTimes = false,
 	offersUpgrade = false,
 }: ApiKeyCellsProps): JSX.Element {
-	const timeClassName = muteTimes ? 'text-muted-foreground' : undefined;
+	const timeVariant = muteTimes ? 'secondary' : undefined;
 
 	return (
 		<>
@@ -42,13 +42,10 @@ export function ApiKeyCells({
 				<ApiKeyScopes scopes={apiKey.scopes} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyCreated createdAt={apiKey.createdAt} className={timeClassName} />
+				<ApiKeyCreated createdAt={apiKey.createdAt} variant={timeVariant} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyLastUsed
-					lastUsedAt={apiKey.lastUsedAt}
-					className={timeClassName}
-				/>
+				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} variant={timeVariant} />
 			</TableCell>
 			<TableCell>
 				<ApiKeyStatusBadge

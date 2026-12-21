@@ -7,7 +7,7 @@ import { AdminRevokeApiKeys } from '@/features/admin-revoke-api-keys';
 import { useGetAdminApiKeys } from '@/entities/api-key';
 
 import { API_ERROR_CODES } from '@/shared/config';
-import { H2, PageHeader, Panel, PanelToolbar, Text } from '@/shared/ui';
+import { PageHeader, Panel, PanelHeader, PanelToolbar } from '@/shared/ui';
 
 import { ADMIN_API_KEYS_COPY } from '../config';
 import { useAdminApiKeysFilters } from '../model';
@@ -60,23 +60,24 @@ export function AdminApiKeysContent(): JSX.Element {
 						onClearFilters={clearFilters}
 					/>
 				</PanelToolbar>
-				<section
-					aria-labelledby={REVOKE_HEADING_ID}
-					className="flex flex-col gap-3 border-b border-border px-4 py-3"
-				>
-					<div className="flex flex-col gap-0.5">
-						<H2 id={REVOKE_HEADING_ID}>{ADMIN_API_KEYS_COPY.revokeHeading}</H2>
-						<Text size="xs" variant="secondary">
-							{revokeTarget === null
+				<section aria-labelledby={REVOKE_HEADING_ID}>
+					<PanelHeader
+						headingId={REVOKE_HEADING_ID}
+						title={ADMIN_API_KEYS_COPY.revokeHeading}
+						description={
+							revokeTarget === null
 								? ADMIN_API_KEYS_COPY.revokeBlockedByEmail
 								: revokeTarget.kind === 'account'
 									? ADMIN_API_KEYS_COPY.revokeDescriptionAccount
-									: ADMIN_API_KEYS_COPY.revokeDescriptionEveryAccount}
-						</Text>
-					</div>
-					{revokeTarget === null ? null : (
-						<AdminRevokeApiKeys target={revokeTarget} />
-					)}
+									: ADMIN_API_KEYS_COPY.revokeDescriptionEveryAccount
+						}
+						action={
+							revokeTarget === null ? undefined : (
+								<AdminRevokeApiKeys target={revokeTarget} />
+							)
+						}
+						className="flex-col gap-3"
+					/>
 				</section>
 				{isEmailInvalid ? (
 					<EmailFilterNotValid onClearFilters={clearFilters} />
