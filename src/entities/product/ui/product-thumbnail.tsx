@@ -2,7 +2,12 @@
 
 import { type JSX, useRef, useState } from 'react';
 import { cva } from 'class-variance-authority';
-import { ImageOff } from 'lucide-react';
+import {
+	Image as ImageIcon,
+	ImageOff,
+	Link2Off,
+	type LucideIcon,
+} from 'lucide-react';
 
 import { cn } from '@/shared/lib';
 import {
@@ -12,6 +17,10 @@ import {
 	TooltipTrigger,
 } from '@/shared/ui';
 
+import {
+	PRODUCT_IMAGE_PLACEHOLDER_LABELS,
+	type ProductImagePlaceholder,
+} from '../config/product-labels';
 import { createHeldImageLinks, imagePath } from '../lib/held-image-links';
 import type { Product } from '../model/product';
 
@@ -26,7 +35,7 @@ interface ProductThumbnailProps {
 }
 
 const thumbnailBox = cva(
-	'flex shrink-0 items-center justify-center overflow-hidden border bg-muted',
+	'flex shrink-0 items-center justify-center overflow-hidden border',
 	{
 		variants: {
 			size: {
@@ -34,8 +43,12 @@ const thumbnailBox = cva(
 				medium: 'size-72 rounded-lg',
 				large: 'size-96 rounded-lg',
 			},
+			empty: {
+				false: 'bg-muted',
+				true: 'border-dashed border-control-border/60',
+			},
 		},
-		defaultVariants: { size: 'thumb' },
+		defaultVariants: { size: 'thumb', empty: false },
 	},
 );
 
@@ -127,8 +140,15 @@ export function ProductThumbnail({
 		onExpired?.();
 	};
 
+	const placeholder = shown === null ? placeholderFor(image) : null;
+
 	return (
-		<div className={cn(thumbnailBox({ size }), className)}>
+		<div
+			className={cn(
+				thumbnailBox({ size, empty: placeholder?.kind === 'none' }),
+				className,
+			)}
+		>
 			{shown !== null ? (
 				// eslint-disable-next-line @next/next/no-img-element -- signed links change on every fetch; the optimiser would only cache a copy per signature
 				<img
@@ -140,9 +160,10 @@ export function ProductThumbnail({
 					onError={handleError}
 					className={thumbnailImage({ size })}
 				/>
-			) : image?.status === 'FAILED' ? (
-				<FailedPlaceholder
-					reason={image.error}
+			) : placeholder !== null ? (
+				<DescribedPlaceholder
+					{...placeholder}
+					decorative={alt === ''}
 					iconClassName={placeholderIcon({ size })}
 				/>
 			) : (
@@ -152,24 +173,62 @@ export function ProductThumbnail({
 	);
 }
 
-function FailedPlaceholder({
-	reason,
+type PlaceholderView = { kind: ProductImagePlaceholder; tooltip: string };
+
+const PLACEHOLDER_ICONS: Record<ProductImagePlaceholder, LucideIcon> = {
+	none: Link2Off,
+	waiting: ImageIcon,
+	failed: ImageOff,
+};
+
+// Relay sends `image: null` only for a product without an image link.
+function placeholderFor(image: Product['image']): PlaceholderView | null {
+	if (image === null) {
+		return { kind: 'none', tooltip: PRODUCT_IMAGE_PLACEHOLDER_LABELS.none };
+	}
+	switch (image.status) {
+		case 'PENDING':
+			return {
+				kind: 'waiting',
+				tooltip: PRODUCT_IMAGE_PLACEHOLDER_LABELS.waiting,
+			};
+		case 'FAILED':
+			return {
+				kind: 'failed',
+				tooltip: image.error ?? PRODUCT_IMAGE_PLACEHOLDER_LABELS.failed,
+			};
+	}
+	return null;
+}
+
+function DescribedPlaceholder({
+	kind,
+	tooltip,
+	decorative,
 	iconClassName,
-}: {
-	reason: string | null;
+}: PlaceholderView & {
+	decorative: boolean;
 	iconClassName: string;
 }): JSX.Element {
-	const placeholder = (
-		<ImagePlaceholder icon={ImageOff} iconClassName={iconClassName} />
-	);
-	if (reason === null) return placeholder;
-
+	// An empty alt marks the picture decorative, so what stands in for it is too.
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<div className="size-full">{placeholder}</div>
+				<div
+					role={decorative ? undefined : 'img'}
+					aria-label={
+						decorative ? undefined : PRODUCT_IMAGE_PLACEHOLDER_LABELS[kind]
+					}
+					className="size-full"
+				>
+					<ImagePlaceholder
+						icon={PLACEHOLDER_ICONS[kind]}
+						variant={kind === 'none' ? 'empty' : 'filled'}
+						iconClassName={iconClassName}
+					/>
+				</div>
 			</TooltipTrigger>
-			<TooltipContent>{reason}</TooltipContent>
+			<TooltipContent className="wrap-anywhere">{tooltip}</TooltipContent>
 		</Tooltip>
 	);
 }

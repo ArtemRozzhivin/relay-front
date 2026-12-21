@@ -19,7 +19,7 @@ const READY: ProductImage = {
 
 describe('ImageStatus', () => {
 	it.each<[string, ProductImage | null, boolean, string, string]>([
-		['no image', null, true, 'No image', 'neutral'],
+		['no image link', null, true, 'No image link', 'neutral'],
 		[
 			'PENDING while the products are being processed',
 			{ status: 'PENDING' },

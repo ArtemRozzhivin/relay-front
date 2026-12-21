@@ -52,7 +52,7 @@ export const PRODUCT_IMAGE_STATES = [
 export type ProductImageState = (typeof PRODUCT_IMAGE_STATES)[number];
 
 export const PRODUCT_IMAGE_STATE_LABELS: Record<ProductImageState, string> = {
-	none: 'No image',
+	none: 'No image link',
 	processing: 'Processing',
 	'not-processed': 'Not processed',
 	ready: 'Ready',
@@ -65,6 +65,17 @@ export const PRODUCT_IMAGE_STATE_TONES: Record<ProductImageState, BadgeTone> = {
 	'not-processed': 'waiting',
 	ready: 'done',
 	failed: 'failed',
+};
+
+export type ProductImagePlaceholder = 'none' | 'waiting' | 'failed';
+
+export const PRODUCT_IMAGE_PLACEHOLDER_LABELS: Record<
+	ProductImagePlaceholder,
+	string
+> = {
+	none: 'No image link in the import',
+	waiting: 'Image not processed yet',
+	failed: PRODUCT_IMAGE_STATE_LABELS.failed,
 };
 
 export const ENRICHMENT_STATES = ['pending', 'ready', 'failed'] as const;
