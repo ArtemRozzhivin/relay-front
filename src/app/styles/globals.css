@@ -80,9 +80,10 @@
 		}
 	}
 
-	/* The relay track's running node: a halo swells out of it and fades, then rests, slow
-	   enough to read as work going on rather than as an alert. */
-	--animate-track-pulse: track-pulse 2.4s ease-out infinite;
+	/* The relay track's running node: a halo swells out of it and fades, slow enough to read as
+	   work going on rather than as an alert. Twice, then it rests: under 5 s, so nothing on the
+	   page keeps moving that the reader can't stop. */
+	--animate-track-pulse: track-pulse 2.4s ease-out 2;
 
 	@keyframes track-pulse {
 		0% {

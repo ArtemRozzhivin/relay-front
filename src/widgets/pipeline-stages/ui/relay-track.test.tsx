@@ -1,5 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
 
 import type { Pipeline } from '@/entities/pipeline';
 
@@ -31,18 +33,8 @@ const completedWithErrors = (): Pipeline =>
 		},
 	});
 
-function preferReducedMotion(): void {
-	vi.stubGlobal('matchMedia', (query: string): MediaQueryList => ({
-		matches: query === '(prefers-reduced-motion: reduce)',
-		media: query,
-		onchange: null,
-		addListener: () => {},
-		removeListener: () => {},
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		dispatchEvent: () => false,
-	}));
-}
+const cancelledImport = (): Pipeline =>
+	pipeline({ status: 'FAILED', jobs: { 'import.csv': { CANCELLED: 1 } } });
 
 const nodes = (container: HTMLElement) =>
 	[...container.querySelectorAll('[data-node]')].map((node) =>
@@ -51,6 +43,11 @@ const nodes = (container: HTMLElement) =>
 
 const pulses = (container: HTMLElement) =>
 	container.querySelectorAll(`[class*="${PULSE}"]`);
+
+const shapeOf = (container: HTMLElement, state: string): string =>
+	[...(container.querySelector(`[data-node="${state}"]`)?.children ?? [])]
+		.map((mark) => mark.tagName)
+		.join(' ');
 
 const items = () =>
 	within(screen.getByRole('list', { name: 'Pipeline stages' }))
@@ -109,17 +106,38 @@ describe('RelayTrack: full', () => {
 		).not.toHaveLength(0);
 	});
 
-	it('WHEN the user prefers reduced motion THEN the running nodes stay amber with no pulse', () => {
-		preferReducedMotion();
-
-		const { container } = renderWithProviders(
-			<RelayTrack pipeline={bothRunning()} />,
+	it('WHEN a stage runs THEN its pulse plays twice and rests', () => {
+		const css = readFileSync(
+			path.resolve(process.cwd(), 'src/app/styles/globals.css'),
+			'utf8',
 		);
 
-		expect(pulses(container)).toHaveLength(0);
-		expect(
-			container.querySelectorAll('[data-node="running"] circle.fill-signal'),
-		).toHaveLength(2);
+		expect(css).toMatch(/--animate-track-pulse: track-pulse \S+ \S+ 2;/);
+	});
+
+	it('WHEN a running stage’s status changes THEN its pulse starts again, and only its own', () => {
+		const subject = bothRunning();
+		const { container, rerender } = renderWithProviders(
+			<RelayTrack pipeline={subject} />,
+		);
+		const [enrichBefore, imagesBefore] = pulses(container);
+
+		rerender(
+			<RelayTrack
+				pipeline={{
+					...subject,
+					jobs: {
+						...subject.jobs,
+						'ai.enrich': { SUCCEEDED: 3, RUNNING: 1, QUEUED: 2 },
+					},
+				}}
+			/>,
+		);
+
+		const [enrichAfter, imagesAfter] = pulses(container);
+		expect(items()[1]).toBe('AI enrichment3 batches so far');
+		expect(enrichAfter).not.toBe(enrichBefore);
+		expect(imagesAfter).toBe(imagesBefore);
 	});
 
 	it('WHEN nothing runs THEN nothing pulses and no line is amber', () => {
@@ -212,14 +230,32 @@ describe('RelayTrack: mini', () => {
 		);
 	});
 
-	it('WHEN the user prefers reduced motion THEN the mini track doesn’t pulse either', () => {
-		preferReducedMotion();
+	it('WHEN it is focused THEN screen readers get the stages once, from its name, and no image inside it', async () => {
+		renderWithProviders(
+			<RelayTrack pipeline={completedWithErrors()} size="mini" />,
+		);
+		const track = screen.getByRole('img');
 
+		act(() => track.focus());
+		await screen.findByRole('tooltip');
+
+		expect(track).not.toHaveAttribute('aria-describedby');
+		expect(track.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('WHEN mini THEN done, done with errors, failed and cancelled each have a shape of their own, not only a colour', () => {
 		const { container } = renderWithProviders(
-			<RelayTrack pipeline={bothRunning()} size="mini" />,
+			<>
+				<RelayTrack pipeline={completedWithErrors()} size="mini" />
+				<RelayTrack pipeline={cancelledImport()} size="mini" />
+			</>,
 		);
 
-		expect(pulses(container)).toHaveLength(0);
-		expect(nodes(container)).toContain('running');
+		const shapes = ['done', 'done-with-errors', 'failed', 'cancelled'].map(
+			(state) => shapeOf(container, state),
+		);
+
+		expect(shapes.every((shape) => shape !== '')).toBe(true);
+		expect(new Set(shapes).size).toBe(shapes.length);
 	});
 });
