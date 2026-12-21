@@ -35,9 +35,10 @@ workarounds are F4.8.
 - The pipeline page reads `GET /pipelines/:id` (`useGetPipeline`) and the import job
   `GET /jobs/{importJobId}` (`useJob`). The overview's latest pipeline reads the pipeline found by
   `find-current-pipeline` and the import job from its `GET /jobs?type=import.csv` list.
-- `PipelineStages` takes that `pipeline` and, optionally, that `importJob` and `importJobLoading`;
-  without the import job the import stage reads its status from the pipeline's counts and shows no
-  rows or report, and while it loads, placeholders shaped like what that status will bring.
+- `RelayTrack` and `PipelineStages` take that `pipeline` and, optionally, that `importJob`;
+  `PipelineStages` also takes `importJobLoading` and, once the pipeline is final, its summary as
+  `record`. Without the import job the import stage reads its status from the pipeline's counts and
+  shows no rows or report, and while it loads, placeholders shaped like what that status will bring.
 
 ## Flow
 
@@ -201,16 +202,20 @@ counts; it never derives or "corrects" one from another.
 `RelayTrack` draws; it adds no state of its own.
 
 - **A node** has its stage's state, except a Retrying import, which is between attempts and so
-  moves (amber, like its badge). Running is amber and pulses (still under reduced motion), Done
-  green with a check, Failed red with a cross, Done with errors half green and half red, Cancelled
-  grey, Waiting a ring, Nothing to do and Not started a dashed ring.
+  moves (amber, like its badge). Running is amber and pulses twice, and again whenever its status
+  changes, except under reduced motion, where it holds still. Done is green with a check, Failed red
+  with a cross, Done with errors half green and half red, Cancelled grey, Waiting a ring, Nothing to
+  do and Not started a dashed ring. On the mini track, too small for those marks, the outcome is the
+  node's shape: Done a dot, Done with errors a dot split down the middle, Failed a cross, Cancelled a
+  square.
 - **A segment** carries the work into the stage it ends at: amber while that stage runs, solid once
   it finished, dashed while it waits, and dashed whenever either end had nothing to do or never
   started. Where two segments share a line (the import's, the summary's), the stronger one draws it.
 - **Its words:** the full track writes each stage's title and short status (its badge label; for a
   running batch stage "{done} of {total} batches", or "{done} batches so far" while images hand
   batches on). The mini track writes nothing: its name, and the tooltip it shows on hover or
-  focus, give each stage's badge label and, for a batch stage, its batches line.
+  focus, give each stage's badge label and, for a batch stage, its batches line. The tooltip isn't
+  also its description, so a screen reader hears the stages once.
 
 #### Once the summary is the record
 
@@ -325,7 +330,7 @@ already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline
 
 | Case                                                                                                       | Expected behavior                                                                                                       | User sees                                                      |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The badge, and placeholders where the body will be             |
+| The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The track's state, and placeholders where the body will be     |
 | The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | Its state only: no rows, no samples, no download               |
 | The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                  |
 | A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary **Failed** |
@@ -448,15 +453,15 @@ stop condition holds. Each is bounded, and none passes a partial result off as t
 
 ## Implementation
 
-- **Pages:** the pipeline page (`docs/pages/pipeline.md`, F4.8) and the overview
-  (`docs/pages/overview.md`, F8.1).
+- **Pages:** the pipeline page (`docs/pages/pipeline.md`, F4.8), the Pipelines list
+  (`docs/pages/pipelines.md`, the mini track) and the overview (`docs/pages/overview.md`, F8.1).
 - **Code:**
   - `src/_pages/pipeline` — the page: `usePipelineFailedBatches`, `usePipelineAiCost` (model);
     `scanFailedBatches`, `scanAiCost` (lib, the stop rules); the scan limits (config). Route file
     `app/(dashboard)/pipelines/[id]/page.tsx`.
-  - `src/widgets/pipeline-stages` — `PipelineStages` (the stage details,
-    `summaryAction`), `RelayTrack` (`size: 'full' | 'mini'`); `derivePipelineStages`,
-    `relayTrackOf` (lib); `useImportQuiet` (model).
+  - `src/widgets/pipeline-stages` — `PipelineStages` (the stage details, `summaryAction`),
+    `RelayTrack` (`size: 'full' | 'mini'`) and `RelayTrackSkeleton` (the full track's loading
+    shape); `derivePipelineStages`, `relayTrackOf` (lib); `useImportQuiet` (model).
   - From `@/entities/pipeline`: `countBatchStage`, `deadLetteredCount`, `isSummaryStepFailed`
     (the stage's badge and the page's Retry share it), `isPipelineFinal`, `pipelineStatusView`;
     `refreshUnfinishedPipelines` (R8).

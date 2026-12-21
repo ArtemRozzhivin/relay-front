@@ -7,19 +7,28 @@ import type { Job } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { cn } from '@/shared/lib';
-import { usePrefersReducedMotion } from '@/shared/lib/hooks';
-import { Text, Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui';
+import {
+	Skeleton,
+	Text,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config';
 import {
 	derivePipelineStages,
+	isSkipped,
 	type PipelineStageState,
 	type RelayTrackModel,
 	relayTrackOf,
 	strongestSegment,
+	TRACK_ORDER,
 	type TrackSegmentState,
 	type TrackStop,
 } from '../lib';
+
+export type RelayTrackSize = 'full' | 'mini';
 
 const nodeVariants = cva('', {
 	variants: {
@@ -55,8 +64,6 @@ const RINGS: Partial<Record<PipelineStageState, number>> = {
 	running: 1,
 };
 
-const SKIPPED: readonly PipelineStageState[] = ['nothing-to-do', 'not-started'];
-
 // Drawn for a 16 px node centred on 0,0, in the surface's colour, so they read as cut out of it.
 const GLYPHS: Partial<Record<PipelineStageState, string>> = {
 	done: 'M-3.4 0.2-1.1 2.5 3.5-2.2',
@@ -65,29 +72,17 @@ const GLYPHS: Partial<Record<PipelineStageState, string>> = {
 	cancelled: 'M-3 0H3',
 };
 
-type NodeProps = {
-	state: PipelineStageState;
-	radius: number;
-	glyph: boolean;
-	still: boolean;
-};
+type MarkProps = { state: PipelineStageState; radius: number };
 
-function TrackNode({ state, radius, glyph, still }: NodeProps): JSX.Element {
+function Dot({ state, radius }: MarkProps): JSX.Element {
 	const ring = RINGS[state];
-	const path = glyph ? GLYPHS[state] : undefined;
 
 	return (
-		<g data-node={state}>
-			{state === 'running' && !still ? (
-				<circle
-					r={radius}
-					className="origin-center fill-signal transform-fill motion-safe:animate-track-pulse"
-				/>
-			) : null}
+		<>
 			<circle
 				r={ring === undefined ? radius : radius - ring / 2}
 				strokeWidth={ring}
-				strokeDasharray={SKIPPED.includes(state) ? '2 2' : undefined}
+				strokeDasharray={isSkipped(state) ? '2 2' : undefined}
 				className={nodeVariants({ state })}
 			/>
 			{state === 'done-with-errors' ? (
@@ -97,14 +92,98 @@ function TrackNode({ state, radius, glyph, still }: NodeProps): JSX.Element {
 					className="fill-destructive-text"
 				/>
 			) : null}
-			{path === undefined ? null : (
+		</>
+	);
+}
+
+function FullMark({ state, radius }: MarkProps): JSX.Element {
+	const glyph = GLYPHS[state];
+
+	return (
+		<>
+			<Dot state={state} radius={radius} />
+			{glyph === undefined ? null : (
 				<path
-					d={path}
+					d={glyph}
 					strokeWidth={1.75}
 					strokeLinecap="round"
 					strokeLinejoin="round"
 					className="fill-none stroke-card"
 				/>
+			)}
+		</>
+	);
+}
+
+// A glyph cut out of an 8 px dot can't be made out, so at mini size the outcome is the node's shape.
+function MiniMark({ state, radius }: MarkProps): JSX.Element {
+	switch (state) {
+		case 'failed': {
+			const arm = radius * 0.75;
+			return (
+				<>
+					<circle r={radius} className="fill-card" />
+					<path
+						d={`M${-arm} ${-arm} ${arm} ${arm}M${arm} ${-arm} ${-arm} ${arm}`}
+						strokeWidth={2}
+						strokeLinecap="round"
+						className="fill-none stroke-destructive-text"
+					/>
+				</>
+			);
+		}
+		case 'cancelled': {
+			const half = radius * 0.85;
+			return (
+				<rect
+					x={-half}
+					y={-half}
+					width={half * 2}
+					height={half * 2}
+					rx={0.75}
+					className="fill-muted-foreground"
+				/>
+			);
+		}
+		case 'done-with-errors':
+			return (
+				<>
+					<Dot state={state} radius={radius} />
+					<path
+						d={`M0-${radius}V${radius}`}
+						strokeWidth={1.5}
+						className="stroke-card"
+					/>
+				</>
+			);
+		default:
+			return <Dot state={state} radius={radius} />;
+	}
+}
+
+type NodeProps = {
+	stop: TrackStop;
+	radius: number;
+	size: RelayTrackSize;
+};
+
+function TrackNode({ stop, radius, size }: NodeProps): JSX.Element {
+	const { state } = stop;
+
+	return (
+		<g data-node={state}>
+			{state === 'running' ? (
+				// Keyed on the status, so the pulse plays again each time the stage moves on, then rests.
+				<circle
+					key={stop.status}
+					r={radius}
+					className="origin-center fill-signal transform-fill motion-safe:animate-track-pulse"
+				/>
+			) : null}
+			{size === 'mini' ? (
+				<MiniMark state={state} radius={radius} />
+			) : (
+				<FullMark state={state} radius={radius} />
 			)}
 		</g>
 	);
@@ -172,6 +251,10 @@ function StraightSegment({
 	);
 }
 
+const FULL_GRID_CLASS_NAME = 'grid grid-cols-3 gap-x-3 gap-y-1.5';
+
+const BAND_CLASS_NAME = 'col-span-3 row-start-2 flex h-10';
+
 // Full size: a 40 px band, the lanes 24 px apart, the split and the merge drawn as the logo's curve.
 const FULL = {
 	height: 40,
@@ -182,22 +265,16 @@ const FULL = {
 	curve: 48,
 };
 
-function FullDrawing({
-	track,
-	still,
-}: {
-	track: RelayTrackModel;
-	still: boolean;
-}): JSX.Element {
+function FullDrawing({ track }: { track: RelayTrackModel }): JSX.Element {
 	const { stops, segments } = track;
 	const { height, mid, upper, lower, radius, curve } = FULL;
 	const node = (stop: TrackStop) => (
-		<TrackNode state={stop.state} radius={radius} glyph still={still} />
+		<TrackNode stop={stop} radius={radius} size="full" />
 	);
 	const end = radius * 2;
 
 	return (
-		<div aria-hidden="true" className="col-span-3 row-start-2 flex h-10">
+		<div aria-hidden="true" className={BAND_CLASS_NAME}>
 			<svg width={end} height={height} className="shrink-0 overflow-visible">
 				<g transform={`translate(${radius} ${mid})`}>{node(stops.import)}</g>
 			</svg>
@@ -321,11 +398,9 @@ function StopLabel({
 
 function FullTrack({
 	track,
-	still,
 	className,
 }: {
 	track: RelayTrackModel;
-	still: boolean;
 	className?: string;
 }): JSX.Element {
 	const { stops } = track;
@@ -336,7 +411,7 @@ function FullTrack({
 			role="list"
 			aria-label={COPY.listLabel}
 			data-size="full"
-			className={cn('grid grid-cols-3 gap-x-3 gap-y-1.5', className)}
+			className={cn(FULL_GRID_CLASS_NAME, className)}
 		>
 			<StopLabel
 				stop={stops.import}
@@ -354,7 +429,7 @@ function FullTrack({
 				stop={stops.summary}
 				className="col-start-3 row-start-3 items-end text-right sm:justify-end"
 			/>
-			<FullDrawing track={track} still={still} />
+			<FullDrawing track={track} />
 		</div>
 	);
 }
@@ -375,11 +450,9 @@ const MINI = {
 
 function MiniTrack({
 	track,
-	still,
 	className,
 }: {
 	track: RelayTrackModel;
-	still: boolean;
 	className?: string;
 }): JSX.Element {
 	const { stops, segments, label } = track;
@@ -387,12 +460,7 @@ function MiniTrack({
 		MINI;
 	const node = (stop: TrackStop, x: number, y: number) => (
 		<g transform={`translate(${x} ${y})`}>
-			<TrackNode
-				state={stop.state}
-				radius={radius}
-				glyph={false}
-				still={still}
-			/>
+			<TrackNode stop={stop} radius={radius} size="mini" />
 		</g>
 	);
 
@@ -402,11 +470,14 @@ function MiniTrack({
 				<span
 					role="img"
 					aria-label={label}
+					// The tooltip repeats the name: described by it too, the stages would be read twice.
+					aria-describedby={undefined}
 					tabIndex={0}
 					data-size="mini"
 					className={cn('inline-flex shrink-0 rounded-sm', className)}
 				>
 					<svg
+						aria-hidden="true"
 						width={width}
 						height={height}
 						viewBox={`0 0 ${width} ${height}`}
@@ -445,20 +516,16 @@ function MiniTrack({
 				</span>
 			</TooltipTrigger>
 			<TooltipContent className="flex-col items-start gap-0.5">
-				{[stops.import, stops.enrich, stops.images, stops.summary].map(
-					(stop) => (
-						<span key={stop.key}>
-							<span className="font-medium">{stop.title}</span>{' '}
-							{stop.fullStatus}
-						</span>
-					),
-				)}
+				{TRACK_ORDER.map((key) => (
+					<span key={key}>
+						<span className="font-medium">{stops[key].title}</span>{' '}
+						{stops[key].fullStatus}
+					</span>
+				))}
 			</TooltipContent>
 		</Tooltip>
 	);
 }
-
-export type RelayTrackSize = 'full' | 'mini';
 
 type RelayTrackProps = {
 	pipeline: Pipeline;
@@ -474,11 +541,30 @@ export function RelayTrack({
 	className,
 }: RelayTrackProps): JSX.Element {
 	const track = relayTrackOf(derivePipelineStages(pipeline, importJob));
-	const still = usePrefersReducedMotion();
 
 	return size === 'mini' ? (
-		<MiniTrack track={track} still={still} className={className} />
+		<MiniTrack track={track} className={className} />
 	) : (
-		<FullTrack track={track} still={still} className={className} />
+		<FullTrack track={track} className={className} />
+	);
+}
+
+// The full track's rows: the upper lane's label, the band, the three labels under it, each label
+// stacked on a phone.
+export function RelayTrackSkeleton({
+	className,
+}: {
+	className?: string;
+}): JSX.Element {
+	return (
+		<div aria-hidden="true" className={cn(FULL_GRID_CLASS_NAME, className)}>
+			<Skeleton className="col-span-3 h-9.5 w-32 justify-self-center sm:h-5" />
+			<div className={cn(BAND_CLASS_NAME, 'items-center')}>
+				<Skeleton className="h-0.5 w-full" />
+			</div>
+			<Skeleton className="h-9.5 w-16 sm:h-5 sm:w-24" />
+			<Skeleton className="h-9.5 w-16 justify-self-center sm:h-5 sm:w-24" />
+			<Skeleton className="h-9.5 w-16 justify-self-end sm:h-5 sm:w-28" />
+		</div>
 	);
 }

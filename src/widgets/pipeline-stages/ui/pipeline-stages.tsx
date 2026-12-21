@@ -13,6 +13,7 @@ import {
 	batchDetailsScope,
 	derivePipelineStages,
 	importDetailsScope,
+	isBatchStage,
 	type PipelineStage,
 } from '../lib';
 import { useImportQuiet } from '../model';
@@ -108,8 +109,7 @@ export function PipelineStages({
 			<Panel className={className}>
 				<ol aria-label={COPY.detailsLabel} className="grid md:grid-cols-2">
 					{sections.map(({ stage, body }, index) => {
-						const half =
-							paired && (stage.key === 'enrich' || stage.key === 'images');
+						const half = paired && isBatchStage(stage);
 						const rightHalf = half && stage.key === 'images';
 
 						return (

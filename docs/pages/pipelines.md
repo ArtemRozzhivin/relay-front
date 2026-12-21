@@ -81,9 +81,12 @@ each one got.", and **New import** beside the title. Then the Status filter, and
 pipelines, newest first: each row shows when the pipeline was created, its status, its stages on
 a small relay track, the products its import saved and the rows it rejected, and **View
 pipeline**. The track is the pipeline's shape: Import, which splits into AI enrichment and Images,
-which meet again at the Summary; each stage is a dot that is amber and pulses while it moves (still
-when the computer asks for reduced motion), green with the work done, red when it failed, half green
-and half red when some of its batches failed, and an empty ring while it waits. **Load more** sits
+which meet again at the Summary. Each stage is told apart by its shape as well as its colour: an
+amber dot while it moves, which pulses twice when it starts and again whenever its status changes
+(never when the computer asks for reduced motion); a green dot with the work done; a red cross when
+it failed; a dot split down the middle, half green and half red, when some of its batches failed; a
+grey square for a cancelled import; an empty ring while it waits; and a dashed ring when it had
+nothing to do or never started. **Load more** sits
 under the list while older pipelines remain. The list never says how many pipelines there are in
 total.
 
@@ -162,7 +165,8 @@ show.").
   is one second per loaded page of every cached pipelines list (`selectLoadedPipelineListPages`),
   and at least one second. Every connect invalidates `Pipeline`, which covers the list
   ([`docs/specs/realtime.md`](../specs/realtime.md)).
-- **Spec:** none; the page only reads.
+- **Spec:** [`docs/specs/pipeline.md`](../specs/pipeline.md) § On the relay track (the Stages
+  column); the page only reads.
 - **Gotchas:**
   - The address holds the API's values: `/pipelines?status=COMPLETED_WITH_ERRORS`. An unknown value
     parses to `null` and is never sent, as the strict query would answer `400 VALIDATION_FAILED`.
