@@ -20,12 +20,14 @@ const SELECTED_MESSAGE =
 
 type CopyStatus = 'idle' | 'copied' | 'selected';
 
+export type CopyButtonVariant = 'ghost' | 'outline';
+
 interface CopyButtonProps {
 	value: string;
 	targetRef: RefObject<HTMLElement | null>;
 	label?: string;
 	showLabel?: boolean;
-	variant?: 'ghost' | 'outline';
+	variant?: CopyButtonVariant;
 	className?: string;
 }
 

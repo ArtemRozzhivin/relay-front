@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 
@@ -12,27 +13,36 @@ export type Fact = {
 	wide?: boolean;
 };
 
-interface FactListProps {
+const factGridVariants = cva('grid gap-x-6 gap-y-3', {
+	variants: {
+		columns: {
+			auto: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+			'wide-first': 'grid-cols-1 sm:grid-cols-4',
+		},
+	},
+	defaultVariants: { columns: 'auto' },
+});
+
+type FactListProps = VariantProps<typeof factGridVariants> & {
 	facts: readonly Fact[];
 	className?: string;
-}
-
-const FACT_GRID_CLASS_NAME =
-	'grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4';
+};
 
 export function FactList({
 	facts,
+	columns,
 	className,
 }: FactListProps): JSX.Element | null {
 	if (facts.length === 0) return null;
 
 	return (
-		<dl className={cn(FACT_GRID_CLASS_NAME, className)}>
-			{facts.map(({ key, label, value, wide = false }) => (
+		<dl className={cn(factGridVariants({ columns }), className)}>
+			{facts.map(({ key, label, value, wide = false }, index) => (
 				<div
 					key={key}
 					className={cn(
 						'flex min-w-0 flex-col gap-0.5',
+						columns === 'wide-first' && index === 0 && 'sm:col-span-2',
 						wide && 'col-span-full',
 					)}
 				>
@@ -62,7 +72,7 @@ export function FactListSkeleton({
 	className,
 }: FactListSkeletonProps): JSX.Element {
 	return (
-		<div className={cn(FACT_GRID_CLASS_NAME, className)}>
+		<div className={cn(factGridVariants(), className)}>
 			{Array.from({ length: count }, (_, index) => (
 				<Skeleton key={index} className="h-10.5" />
 			))}
