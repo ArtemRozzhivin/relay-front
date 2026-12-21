@@ -1,6 +1,7 @@
 'use client';
 
 import { type JSX, useId } from 'react';
+import { cva } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 
@@ -15,6 +16,20 @@ import {
 
 // Radix Select refuses an empty item value, so "no filter" needs a value of its own.
 const ANY = 'any';
+
+const filterLabel = cva('', {
+	variants: { labelPosition: { above: '', inside: 'sr-only' } },
+});
+
+const filterTrigger = cva('', {
+	variants: {
+		labelPosition: { above: 'min-w-44', inside: 'w-full' },
+		isSet: { true: '', false: '' },
+	},
+	compoundVariants: [
+		{ labelPosition: 'inside', isSet: true, className: 'border-primary-text' },
+	],
+});
 
 interface FilterSelectProps<TValue extends string> {
 	label: string;
@@ -44,7 +59,7 @@ export function FilterSelect<TValue extends string>({
 
 	return (
 		<div className={cn('flex flex-col gap-2', className)}>
-			<Label htmlFor={id} className={cn(isInside && 'sr-only')}>
+			<Label htmlFor={id} className={filterLabel({ labelPosition })}>
 				{label}
 			</Label>
 			<Select
@@ -56,10 +71,10 @@ export function FilterSelect<TValue extends string>({
 			>
 				<SelectTrigger
 					id={id}
-					className={cn(
-						isInside ? 'w-full' : 'min-w-44',
-						isInside && value !== undefined && 'border-primary-text',
-					)}
+					className={filterTrigger({
+						labelPosition,
+						isSet: value !== undefined,
+					})}
 				>
 					{isInside ? (
 						<span className="flex min-w-0 items-center gap-1.5">

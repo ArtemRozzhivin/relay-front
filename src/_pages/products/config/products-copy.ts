@@ -6,6 +6,7 @@ import {
 
 import { API_MAX_PAGE_LIMIT } from '@/shared/config';
 import { type CountNoun, formatCount, nounFor } from '@/shared/lib';
+import type { TableColumn } from '@/shared/ui';
 
 // The largest page: a refetch costs one request per loaded page against the route's 300 a minute.
 export const PRODUCTS_PAGE_SIZE = API_MAX_PAGE_LIMIT;
@@ -30,8 +31,6 @@ export const selectedCount = (count: number): string =>
 
 export const selectedAnnouncement = (count: number): string =>
 	`${productsTotal(count)} selected`;
-
-export const filtersSet = (count: number): string => `Filters, ${count} set`;
 
 export const searchMatches = (matches: number): string =>
 	matches === 0
@@ -60,12 +59,12 @@ export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
 		FAILED: ENRICHMENT_STATE_LABELS.failed,
 	};
 
-export const PRODUCTS_TABLE_COLUMNS = [
+export const PRODUCTS_TABLE_COLUMNS: readonly TableColumn[] = [
 	'Product',
-	'Price',
+	{ label: 'Price', align: 'right' },
 	'AI enrichment',
 	'Image',
-] as const;
+];
 
 export const PRODUCTS_COPY = {
 	title: 'Products',
@@ -79,6 +78,8 @@ export const PRODUCTS_COPY = {
 		'The search looks at SKUs and names, not categories or tags.',
 	clearSearch: 'Clear search',
 	filters: 'Filters',
+	// After the visible count, so the button's name starts with what it shows: "Filters 2 set".
+	filtersSetSuffix: 'set',
 	enrichment: 'AI enrichment',
 	anyEnrichment: 'Any',
 	category: 'Category',

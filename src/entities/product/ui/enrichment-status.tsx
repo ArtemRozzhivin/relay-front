@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { cva } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 import { Badge, StatusBadge, type StatusDetailDisplay } from '@/shared/ui';
@@ -6,6 +7,11 @@ import { Badge, StatusBadge, type StatusDetailDisplay } from '@/shared/ui';
 import { enrichmentView } from '../lib/enrichment-view';
 import type { Product } from '../model/product';
 import { TagChips } from './tag-chips';
+
+const enrichedLayout = cva('flex items-center', {
+	variants: { tagsAs: { chips: 'flex-wrap gap-1', line: 'gap-2' } },
+	defaultVariants: { tagsAs: 'chips' },
+});
 
 interface EnrichmentStatusProps {
 	enrichment: Product['enrichment'];
@@ -26,15 +32,9 @@ export function EnrichmentStatus({
 
 	if (category !== null) {
 		return (
-			<div
-				className={cn(
-					'flex items-center',
-					tagsAs === 'chips' ? 'flex-wrap gap-1' : 'gap-2',
-					className,
-				)}
-			>
+			<div className={cn(enrichedLayout({ tagsAs }), className)}>
 				<Badge variant="secondary">{label}</Badge>
-				<TagChips tags={tags} variant={tagsAs} />
+				<TagChips tags={tags} tagsAs={tagsAs} />
 			</div>
 		);
 	}

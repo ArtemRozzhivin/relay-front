@@ -5,18 +5,18 @@ import { Badge } from '@/shared/ui';
 
 interface TagChipsProps {
 	tags: readonly string[];
-	variant?: 'chips' | 'line';
+	tagsAs?: 'chips' | 'line';
 	className?: string;
 }
 
 export function TagChips({
 	tags,
-	variant = 'chips',
+	tagsAs = 'chips',
 	className,
 }: TagChipsProps): JSX.Element | null {
 	if (tags.length === 0) return null;
 
-	if (variant === 'line') {
+	if (tagsAs === 'line') {
 		return (
 			<ul
 				aria-label="Tags"

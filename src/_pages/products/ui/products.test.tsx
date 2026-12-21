@@ -273,7 +273,7 @@ describe('ProductsPage', () => {
 		await waitFor(() => expect(lastUrl(onUrlUpdate).get('q')).toBe('mug'));
 	});
 
-	it('WHEN a search is on its way THEN the rows shown stay, dimmed and marked busy, screen readers hear it load, and the count is empty until its matches come', async () => {
+	it('WHEN a search is on its way THEN the rows shown stay, dimmed and marked busy, screen readers hear it load, and the count keeps its place, dimmed and busy, until its matches come', async () => {
 		const answer = deferred();
 		serveProducts(async (_, url) => {
 			if (!url.searchParams.has('q')) return { items: [LAMP, MUG], total: 2 };
@@ -293,11 +293,14 @@ describe('ProductsPage', () => {
 		const shown = await table();
 		expect(rowsOf(shown)).toHaveLength(2);
 		expect(shown.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
-		expect(count).toBeEmptyDOMElement();
+		expect(count).toHaveTextContent('2 products');
+		expect(count).toHaveAttribute('aria-busy', 'true');
+		expect(count).toHaveClass('opacity-60');
 
 		answer.resolve();
 
-		expect(await screen.findByText('1 matches')).toBeInTheDocument();
+		expect(await screen.findByText('1 matches')).toBe(count);
+		expect(count).toHaveAttribute('aria-busy', 'false');
 		const found = await table();
 		expect(rowsOf(found)).toHaveLength(1);
 		expect(found.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
@@ -1072,7 +1075,7 @@ describe('ProductsPage filters', () => {
 		expect(screen.getByText('1 product')).toBeInTheDocument();
 	});
 
-	it('WHEN a filter changes THEN the rows shown stay, dimmed and marked busy, and the count is empty until the matches come', async () => {
+	it('WHEN a filter changes THEN the rows shown stay, dimmed and marked busy, and the count keeps its place, dimmed and busy, until the matches come', async () => {
 		const answer = deferred();
 		serveProducts(async (_, url) => {
 			if (!filtered(url)) return { items: [LAMP, MUG], total: 2 };
@@ -1089,11 +1092,13 @@ describe('ProductsPage filters', () => {
 		const shown = await table();
 		expect(rowsOf(shown)).toHaveLength(2);
 		expect(shown.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
-		expect(count).toBeEmptyDOMElement();
+		expect(count).toHaveTextContent('2 products');
+		expect(count).toHaveAttribute('aria-busy', 'true');
 
 		answer.resolve();
 
 		expect(await screen.findByText('1 matches')).toBe(count);
+		expect(count).toHaveAttribute('aria-busy', 'false');
 		expect(rowsOf(await table())).toHaveLength(1);
 	});
 
@@ -1244,7 +1249,7 @@ describe('ProductsPage filters', () => {
 		const { user } = renderPage('?enrichment=READY&priceMin=1000');
 		await table();
 
-		const toggle = screen.getByRole('button', { name: 'Filters, 2 set' });
+		const toggle = screen.getByRole('button', { name: 'Filters 2 set' });
 		const controls = document.getElementById(
 			toggle.getAttribute('aria-controls') ?? '',
 		);

@@ -40,17 +40,23 @@ const thumbnailBox = cva(
 );
 
 // A row's square is too small to letterbox in: it is filled, and the dialog shows the whole picture.
-const IMAGE_FIT: Record<ProductImageSize, string> = {
-	thumb: 'object-cover',
-	medium: 'object-contain',
-	large: 'object-contain',
-};
+const thumbnailImage = cva('size-full', {
+	variants: {
+		size: {
+			thumb: 'object-cover',
+			medium: 'object-contain',
+			large: 'object-contain',
+		},
+	},
+	defaultVariants: { size: 'thumb' },
+});
 
-const PLACEHOLDER_ICON: Record<ProductImageSize, string> = {
-	thumb: 'size-4',
-	medium: 'size-10',
-	large: 'size-12',
-};
+const placeholderIcon = cva('', {
+	variants: {
+		size: { thumb: 'size-4', medium: 'size-10', large: 'size-12' },
+	},
+	defaultVariants: { size: 'thumb' },
+});
 
 type Attempt = {
 	src: string;
@@ -132,15 +138,15 @@ export function ProductThumbnail({
 					decoding="async"
 					onLoad={handleLoad}
 					onError={handleError}
-					className={cn('size-full', IMAGE_FIT[size])}
+					className={thumbnailImage({ size })}
 				/>
 			) : image?.status === 'FAILED' ? (
 				<FailedPlaceholder
 					reason={image.error}
-					iconClassName={PLACEHOLDER_ICON[size]}
+					iconClassName={placeholderIcon({ size })}
 				/>
 			) : (
-				<ImagePlaceholder iconClassName={PLACEHOLDER_ICON[size]} />
+				<ImagePlaceholder iconClassName={placeholderIcon({ size })} />
 			)}
 		</div>
 	);

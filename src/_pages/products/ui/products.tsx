@@ -226,6 +226,7 @@ export function ProductsPage(): JSX.Element {
 						<ProductsToolbar
 							total={total}
 							isFiltered={isFiltered}
+							isReplacing={isReplacing}
 							activeFilters={activeFilters}
 							search={
 								<ProductsSearch
