@@ -23,7 +23,7 @@ import {
 	spyOnOutputs,
 	TOAST_METHODS,
 } from '@/__tests__/api-keys';
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -818,6 +818,7 @@ describe('CreateApiKey', () => {
 		await fillAndSubmit(user, form, { name: 'Shop sync', scopes: ['Read'] });
 		await within(form).findByRole('alert');
 		expect(status).toBeEmptyDOMElement();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(2000));
 		expect(status).toHaveTextContent('You can try again now.');
@@ -1105,6 +1106,7 @@ describe('CreateApiKey', () => {
 			'Too many requests — try again in 3 min.',
 		);
 		expect(countdown).toHaveAttribute('aria-live', 'off');
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(40_000));
 

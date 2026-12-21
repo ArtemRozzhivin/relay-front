@@ -23,7 +23,7 @@ import {
 } from '@/shared/api/msw';
 import { API_ROUTES, HTTP_STATUS_CODES } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { settle, waitForCountdown } from '@/__tests__/async';
 import { adminApiKey, adminViewer, viewer } from '@/__tests__/fixtures';
 import { inSequence } from '@/__tests__/sequence';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
@@ -391,6 +391,7 @@ describe('AdminApiKeysPage: the list', () => {
 		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(30_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');

@@ -27,6 +27,7 @@ import {
 	SESSION_ROUTES,
 } from '@/shared/config';
 
+import { waitForCountdown } from '@/__tests__/async';
 import { fakeAccessToken, relayUser } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -240,6 +241,7 @@ describe('RegisterForm', () => {
 		await user.tab();
 		expect(button).toHaveFocus();
 		await user.keyboard('{Enter}');
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(60_000));
 		expect(alert).toHaveTextContent('Too many requests — try again in 59 min.');

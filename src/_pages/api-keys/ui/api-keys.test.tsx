@@ -16,7 +16,7 @@ import { API_ROUTES, HTTP_STATUS_CODES, ROUTING_PATH } from '@/shared/config';
 import { formatDate } from '@/shared/lib';
 
 import { answerBilling, answerList, keyBilling } from '@/__tests__/api-keys';
-import { deferred } from '@/__tests__/async';
+import { deferred, waitForCountdown } from '@/__tests__/async';
 import { apiKey, createdApiKey } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import { renderWithProviders } from '@/__tests__/test-utils';
@@ -511,6 +511,7 @@ describe('ApiKeysPage', () => {
 		expect(alert).toHaveTextContent('Too many requests — try again in 30 s.');
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(30_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');

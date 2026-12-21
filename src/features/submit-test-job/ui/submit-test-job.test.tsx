@@ -661,6 +661,7 @@ describe('SubmitTestJob: the rate limit', () => {
 		await user.keyboard('{Enter}');
 		await replaceValue(user, chargeCard(), 'Reference', 'order-1042');
 		await user.click(submitCharge());
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(29_000));
 		expect(within(mockCard()).getByRole('timer')).toHaveTextContent(

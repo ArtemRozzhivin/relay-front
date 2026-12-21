@@ -24,7 +24,7 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import { job, jobError } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -409,6 +409,7 @@ describe('FailedJobsPage: counts per reason', () => {
 			{ selector: '[role="status"]' },
 		);
 		expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+		await waitForCountdown();
 		act(() => vi.advanceTimersByTime(1_000));
 		expect(screen.getByRole('timer')).toHaveTextContent(
 			'Too many requests — try again in 39 s.',
@@ -441,6 +442,7 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		expect(error).not.toHaveBeenCalled();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(39_000));
 		expect(screen.getByRole('timer')).toHaveTextContent(
@@ -1002,6 +1004,7 @@ describe('FailedJobsPage: the list', () => {
 		expect(retry).toHaveAttribute('aria-disabled', 'true');
 		const before = searches.length;
 		fireEvent.click(retry);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(15_000));
 		expect(alert).toHaveTextContent('Too many requests — try again shortly.');
