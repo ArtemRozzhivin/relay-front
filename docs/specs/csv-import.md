@@ -94,9 +94,9 @@ the header's last column (the API ignores cells past it). The file's name is sho
 preview, as text.
 
 - **Known columns read in plain words.** A header Relay reads, matched as the API matches it
-  (trimmed, in any case), is headed with its label from `CSV_COLUMN_LABELS`: SKU, Name, Price,
-  Currency, Description, Image (`imageUrl`), the names `PRODUCT_FIELD_LABELS` gives the Products
-  page too. The columns keep the file's order.
+  (trimmed, in any case; `csvColumnOf`), is headed with its label from `CSV_COLUMNS`: SKU, Name,
+  Price, Currency, Description, Image (`imageUrl`), the names `PRODUCT_FIELD_LABELS` gives the
+  Products page too. The columns keep the file's order.
 - **Columns Relay ignores are marked.** Any other header shows as the file writes it, in a lighter
   heading with "not imported" under it (part of its name for screen readers), its cells greyed. So
   a file's own `Image` column can't pass for the `imageUrl` one. When two headers name one column
@@ -105,28 +105,39 @@ preview, as text.
   (`csvColumnHeadings`, over all the header's cells, not only the 24 shown).
 - **Image links show as pictures.** In a column whose header is `imageUrl` in any case, as the
   API matches it, a cell that parses as an http or https URL of up to 2 000 characters (the API's
-  limit) shows as a 48 px picture linking to it in a new tab (`rel="noreferrer"`); every other
+  limit) shows as a 36 px picture linking to it in a new tab (`rel="noreferrer"`); every other
   value stays text, so a `javascript:` or `data:` link is never a link or a picture. The picture
   loads with `referrerPolicy="no-referrer"`, so the link's site doesn't learn the page's address.
-  One that fails to load shows a broken-image mark and the link's text. A picture that shows proves
+  One that fails to load shows a broken-image mark and the link's text, 160 to 240 px wide and
+  wrapping anywhere, so it stays readable in a column with no width of its own; any other value in
+  the column is held to 240 px, as in an unknown column. A picture that shows proves
   nothing about the import: the API's image worker follows no redirect and takes only an image
   answer.
 - **Wide files stay cheap.** 64 KiB of commas is a header of 65 000 empty columns, which the check
   accepts when the four required names come first. The parser keeps the first 256 cells of a
   record (`MAX_PREVIEW_CELLS`) and only counts the rest (`header.columns`), so a required column
   past the 256th is reported missing. The preview draws at most 24 columns (`PREVIEW_COLUMNS`),
-  then "+ {N} more columns"; long header and body cells wrap at 240 px and show their whole text.
+  then "+ {N} more columns"; header cells wrap at 240 px. Body text is cut to two lines
+  (`line-clamp-2`), a failed picture's link text included; a SKU never wraps, so it is never cut.
+  Whether any text is cut is measured, not guessed from its length: after layout, and again
+  whenever a cell changes size (a narrower panel, a late font, a picture that fails: a
+  `ResizeObserver` on the cells), any cut block whose `scrollHeight` passes its `clientHeight`
+  brings **Show full text**. It shows every cell whole and turns into **Cut long text**, which
+  cuts them again: a button whose label says what it does next, not a tooltip, so the keyboard and
+  touch reach it. Once pressed it stays until focus leaves it, so it never vanishes while focused,
+  even when nothing is cut any more. The whole text is always in the cell for screen readers.
   The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
   landmark, under the "Preview" heading (H2).
 
 **Rows and the plan's store limit:** the same read also counts the rows after the header
 (`estimateCsvRows`, `estimatedRows` on the checked file), as the API's parser does: a line break
-inside quotes ends no row, blank lines are none. A file of at most 64 KiB is counted exactly. A
-larger one is estimated from that read alone: its complete rows, scaled by bytes from the read's
+inside quotes ends no row, blank lines are none. A file of at most 64 KiB is counted exactly
+(`rowsAreExact` on the checked file, which the preview's "about" reads). A larger one is estimated
+from that read alone: its complete rows, scaled by bytes from the read's
 size to the file's (a file of short rows, then long ones, is overestimated, and the reverse
 under-). No complete row within the read gives no estimate. The page passes the store's
 `{ products, limit }` from `GET /billing` as `storeCapacity`; when `products + estimatedRows >
-limit`, a note under the preview reads "Rows past your plan's {limit} are skipped and listed in the
+limit`, a note above the Start buttons reads "Rows past your plan's {limit} are skipped and listed in the
 error report." and describes both Start buttons (`aria-describedby`). It warns and never refuses:
 a row whose `sku` is already in the store updates it and takes no room, and the API decides
 ([`billing.md`](../relay/billing.md) §1: rows past the limit become `invalid`, with the reason in
@@ -355,9 +366,13 @@ renewed-slip note ("The upload link expired before the upload started, so a new 
 another of today's 20 uploads.") and the running-pipeline hint ("A pipeline is already running:
 Import and enrich waits until it finishes. Import only still works." + "Open the running pipeline"),
 **Cancel upload**, the may-have-started warning ("Your last start may have gone through. Check Jobs
-before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns". While a
-`TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends, screen
-readers hear the shared "You can try again now."
+before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns",
+"not imported" under an ignored column's heading, **Show full text** / **Cut long text**, and its
+row count (`previewRowsNote`): "First 10 of 87 rows", "First row of about 1,200 rows" when the
+rows past the first 64 KiB are estimated, "3 rows" when every row shows, "First 2 rows" when an
+estimate says no more; never fewer rows than the preview shows.
+While a `TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends,
+screen readers hear the shared "You can try again now."
 
 | Step   | When                                                                | Copy                                                                                                                                                                                                                       |
 | ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -395,7 +410,7 @@ readers hear the shared "You can try again now."
 | Check  | Header longer than 64 KiB, or a quote in it never closes                                                   | Refused as `no-header`; no request                                                                                                                                                                                                                                                                     | The no-header copy                                                          |
 | Check  | The file was moved, deleted or saved over after it was picked                                              | The read fails, at the check or at Start (one byte is read again before the slip); refused as `unreadable`, back to idle; no slip is spent                                                                                                                                                             | "This file couldn't be read. Choose it again."                              |
 | Check  | Blank lines before the header; a BOM; CRLF; `.CSV`                                                         | Accepted, as the API accepts them                                                                                                                                                                                                                                                                      | The preview                                                                 |
-| Check  | The store's products plus the file's rows (estimated past 64 KiB) exceed the plan's store limit            | Accepted; a note under the preview, describing both Start buttons. Nothing when the plan isn't known (billing loading or failed)                                                                                                                                                                       | "Rows past your plan's {limit} are skipped and listed in the error report." |
+| Check  | The store's products plus the file's rows (estimated past 64 KiB) exceed the plan's store limit            | Accepted; a note above the Start buttons, describing both of them. Nothing when the plan isn't known (billing loading or failed)                                                                                                                                                                       | "Rows past your plan's {limit} are skipped and listed in the error report." |
 | Slip   | `429 TOO_MANY_UPLOADS` (20 in 24 h; no `Retry-After`)                                                      | Stops before any upload; never retried on a timer                                                                                                                                                                                                                                                      | The upload-limit copy                                                       |
 | Slip   | `429 TOO_MANY_REQUESTS` (10 a minute per account, every tab)                                               | Stops; Start comes back when the countdown ends (a new click, a new key: the old one was never sent)                                                                                                                                                                                                   | The wait copy, counting down                                                |
 | Slip   | No answer, `503`                                                                                           | Stops; the slip may or may not have been counted                                                                                                                                                                                                                                                       | "Can't reach Relay. Check your connection."                                 |
@@ -451,23 +466,31 @@ readers hear the shared "You can try again now."
 - **Pages:** `docs/pages/new-import.md` (`/imports/new`, written with the page), and the pipeline
   and job pages it leads to.
 - **Code:** `src/features/start-import`:
-  - `config/` — `REQUIRED_CSV_COLUMNS`, `SAMPLE_CSV_HEADER`, `MAX_FILE_MB`, `MAX_FILE_BYTES`,
-    `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`, `CSV_COLUMN_LABELS`,
+  - `config/` — the columns: `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, `CSV_COLUMN_NAMES`
+    (both, typed `CsvColumn`), `SAMPLE_CSV_HEADER` (built from the names) and `CSV_COLUMNS`, each
+    column's label and how the preview draws it (`PreviewColumnKind`), so a new column is one name
+    and one entry there, and a missed entry fails type-check. Then `MAX_FILE_MB`, `MAX_FILE_BYTES`,
+    `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
     `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
-    these constants (`REQUIRED_CSV_COLUMNS_TEXT`); the screen's copy (`START_IMPORT_COPY`,
-    `previewCaption`, `moreColumnsNote`, `rowsPastLimitNote`). The slice's index also exports `MAX_FILE_MB` and
-    `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
+    these constants (`REQUIRED_CSV_COLUMNS_TEXT`, `OPTIONAL_CSV_COLUMNS_TEXT`); the screen's copy
+    (`START_IMPORT_COPY`, `previewCaption`, `moreColumnsNote`, `previewRowsNote`,
+    `rowsPastLimitNote`). The slice's
+    index also exports `MAX_FILE_MB`, `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, their two
+    `…_TEXT` lists and `CsvColumn`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
     buttons' names, which the Imports page's Kind column uses.
   - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview` (with `estimateCsvRows`),
-    `csvColumnHeadings`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
-    `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
+    `csvColumnOf` (a header's column, matched as the API matches it; the file check and the
+    preview both use it), `csvColumnHeadings`, `uploadFailureMessage`; `startImportFailureMessage`,
+    `isAmbiguousSubmitFailure`, `canResendSubmit` (the submit's failure classes); `isSameFile`;
+    `isFileReadable`.
   - `api/` — `uploadToPresignedPost`, `toUploadPercent`.
   - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `isWaiting`,
     `lastStartUnsure`, `isBusy`, `canStart`, `canRetrySubmit`, `isResending`, `chooseFiles`,
     `start`, `cancelUpload` and `retrySubmit`; the states in `start-import-state.ts`.
-  - `ui/` — `StartImport({ runningPipelineId?, storeCapacity?, className? })`, the slice's public
-    component: the drop zone (`CsvDropZone`), the preview (`CsvPreview`), the store-limit note, the
-    two Start buttons, status, progress, the failure and Try again. The page passes the
+  - `ui/` — `StartImport({ header?, runningPipelineId?, storeCapacity?, className? })`, the slice's
+    public component, one panel: the optional header, the drop zone (`CsvDropZone`), the
+    store-limit note, the two Start buttons, status, progress, the failure and Try again, then the
+    preview (`CsvPreview`) at its foot. The page passes its store usage as `header`, the
     current-pipeline lookup's running id, and `{ products, limit }` from `GET /billing` (or `null`).
   - Entities: `upload` (`createUploadSlip`, untracked), `pipeline` (`startPipeline`), `job`
     (`submitJob`).
