@@ -24,7 +24,7 @@ import {
 } from '../config';
 
 export type SendFailure =
-	| { kind: 'cap' }
+	| { kind: 'cap'; message: string }
 	| { kind: 'rate-limit' }
 	| { kind: 'error'; message: string; mayHaveStarted: boolean };
 
@@ -48,7 +48,7 @@ export type SendOutcome = {
 export function toSendFailure(error: RelayError): SendFailure {
 	switch (error.code) {
 		case API_ERROR_CODES.TOO_MANY_UNFINISHED_JOBS:
-			return { kind: 'cap' };
+			return { kind: 'cap', message: error.message };
 		case API_ERROR_CODES.TOO_MANY_REQUESTS:
 			return { kind: 'rate-limit' };
 	}
@@ -62,8 +62,9 @@ export function toSendFailure(error: RelayError): SendFailure {
 function failureText(outcome: SendOutcome, failure: SendFailure): string {
 	switch (failure.kind) {
 		case 'cap':
-			// Not Relay's own message: it names the job type by its code and asks for "this one".
-			return resolveErrorCopy(API_ERROR_CODES.TOO_MANY_UNFINISHED_JOBS);
+			return resolveErrorCopy(API_ERROR_CODES.TOO_MANY_UNFINISHED_JOBS, {
+				message: failure.message,
+			});
 		case 'rate-limit':
 			// The wait itself counts down beside it.
 			return RATE_LIMIT_FALLBACK_MESSAGE;
