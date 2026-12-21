@@ -1,4 +1,4 @@
-import type { ComponentProps, JSX } from 'react';
+import type { ComponentProps, JSX, ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
@@ -25,10 +25,14 @@ const noticeTextVariants = cva('', {
 	defaultVariants: { tone: 'muted' },
 });
 
-type NoticeProps = ComponentProps<'div'> & VariantProps<typeof noticeVariants>;
+type NoticeProps = ComponentProps<'div'> &
+	VariantProps<typeof noticeVariants> & {
+		icon?: ReactNode;
+	};
 
 export function Notice({
 	tone,
+	icon,
 	className,
 	children,
 	...props
@@ -38,9 +42,24 @@ export function Notice({
 			{...props}
 			data-slot="notice"
 			data-tone={tone ?? 'muted'}
-			className={cn(noticeVariants({ tone }), className)}
+			className={cn(
+				noticeVariants({ tone }),
+				icon !== undefined && 'flex items-start gap-2',
+				className,
+			)}
 		>
-			<Text className={noticeTextVariants({ tone })}>{children}</Text>
+			{icon === undefined ? null : (
+				// One text line high, so the icon centres on the first line however many lines follow.
+				<span
+					data-slot="notice-icon"
+					className="flex h-5 shrink-0 items-center"
+				>
+					{icon}
+				</span>
+			)}
+			<Text className={cn(noticeTextVariants({ tone }), 'min-w-0')}>
+				{children}
+			</Text>
 		</div>
 	);
 }

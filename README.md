@@ -51,10 +51,10 @@ import journey) runs in Chromium only. Why Playwright:
    registers and signs in an account per test, and the API counts registrations (5 an hour),
    sign-ins (10 a minute) and refreshes (60 a minute) per address: every test comes from yours,
    and every sign-in from the Next server's. With the limits on, the run stops at the first `429`
-   with a message saying so. If the API has the `TEST_JOB_TYPES` switch, set it to `true` too:
-   off, `POST /jobs` refuses the mock jobs and charges the journeys start. Keep the worker on
-   `LLM_PROVIDER=fake` (the API's default): with `claude`, the import journey's AI enrichment
-   calls the real model on your key.
+   with a message saying so. Set the API's `TEST_JOB_TYPES` to `true` too: off, `POST /jobs`
+   refuses the mock jobs and charges the journeys start. Keep the worker on `LLM_PROVIDER=fake`
+   (the API's default): with `claude`, the import journey's AI enrichment calls the real model on
+   your key.
 3. **The browsers**, once per machine: `npx playwright install chromium firefox webkit`.
 4. **Run:**
 
@@ -69,8 +69,10 @@ import journey) runs in Chromium only. Why Playwright:
 
 Playwright reads `.env.local` (and the other `.env*` files) the way Next does, so the suite sets up
 data through the API that `NEXT_PUBLIC_API_URL` names, and runs the Playground journeys and its
-axe audit only when `NEXT_PUBLIC_TEST_JOB_TYPES` is `true`; off, it skips them. The optional
-switches go in `.env.local` or the shell, which wins (`.env.example` lists them):
+axe audit only when `NEXT_PUBLIC_TEST_JOB_TYPES` is `true`. Off, it skips the journeys and instead
+audits `/playground` switched off (the not-found page, under one navigation). CI builds with the
+flag on, so only a local run with it off covers that case. The optional switches go in
+`.env.local` or the shell, which wins (`.env.example` lists them):
 
 | Variable                                 | Default                 | What it does                                                                                                                                                                                                                                                                                                             |
 | ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

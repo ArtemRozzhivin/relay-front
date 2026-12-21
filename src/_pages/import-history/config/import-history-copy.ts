@@ -6,12 +6,12 @@ import { JOB_RESULT_LABELS } from '@/entities/job';
 export const IMPORTS_PAGE_SIZE = 20;
 
 export const IMPORT_HISTORY_COLUMNS = [
-	'File',
-	'Kind',
 	'Created',
+	'Kind',
+	'Status',
 	JOB_RESULT_LABELS.imported,
 	JOB_RESULT_LABELS.invalid,
-	'Status',
+	'File',
 	'Details',
 ] as const;
 

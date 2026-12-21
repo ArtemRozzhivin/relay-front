@@ -325,7 +325,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 
 - **FAIL-01** · Must · `screens.md` § Failed jobs, `api.md` § `GET /jobs/dead-letters`. `GET /jobs/dead-letters` with **type**, **reason** (`errorCode`) and **date-range** (`deadLetteredFrom`/`deadLetteredTo`) filters held in the URL. Oldest dead first. "Load more".
 - **FAIL-02** · Must · `screens.md` § Failed jobs, `domain.md` § Why it failed. Grouped by reason as three tabs or sections: **Can't be fixed by retrying** (`TERMINAL_FAILURE`), **Gave up after retries** (`ATTEMPTS_EXHAUSTED`), **Workers lost it** (`DELIVERY_ABANDONED`).
-- **FAIL-03** · Must · `screens.md` § Failed jobs, `api.md` § `POST /jobs/retry`. Counts per tab come from `POST /jobs/retry { errorCode, dryRun: true }` → `remaining`, fetched **once on open**, not on every change (10 calls a minute). Settled (`docs/specs/dead-letter-redrive.md`): the counts ignore the type and date filters, and say so ("by reason; other filters not applied").
+- **FAIL-03** · Must · `screens.md` § Failed jobs, `api.md` § `POST /jobs/retry`. Counts per tab come from `POST /jobs/retry { errorCode, dryRun: true }` → `remaining`, fetched **once on open**, not on every change (10 calls a minute). Settled (`docs/specs/dead-letter-redrive.md`): the counts ignore the type and date filters, and say so ("Counts cover every type and date.").
 - **FAIL-04** · Must · `api.md` § `GET /jobs/dead-letters`. Date range: ISO instants **with an offset**, `from < to` (validated in the UI), window `[from, to)` on `finishedAt`. Encode `+` as `%2B` (URLSearchParams).
 - **FAIL-05** · Must · `screens.md` § Failed jobs, `api.md` § `POST /jobs/:id/retry`. **Retry** per row (`POST /jobs/:id/retry`), with the JOB-10 error handling.
 - **FAIL-06** · Optional · `api.md` § `POST /jobs/retry`, `domain.md` § Retrying a failed job. **Start over** per row for `import.csv` (there's no bulk start over).
@@ -378,7 +378,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **KEYS-08** · Must · `domain.md` § What to tell the user, `api.md` § Rate limits and 429. `429 TOO_MANY_API_KEYS` (cap) → `error.message`, which names the plan and its limit; `429 TOO_MANY_REQUESTS` (10 an hour) → wait copy.
 - **KEYS-09** · Must · `X-VAL-01`. `VALIDATION_FAILED` mapped under name and scopes.
 - **KEYS-10** · Must (derived). Empty state when there are no keys yet. A clipboard failure falls back to selecting the text.
-- **KEYS-11** · Must · `api.md` § API keys. Rotation = revoke the old key, then create a new one (explain it in the UI).
+- **KEYS-11** · Must · `api.md` § API keys. Rotation, explained in the UI: while the plan has room, create the new key, move the scripts, then revoke the old one; at the plan's key limit, revoke the old key first, then create the new one, as no key can be made past the limit.
 
 ## ACCT: account `/settings` (build step 6)
 

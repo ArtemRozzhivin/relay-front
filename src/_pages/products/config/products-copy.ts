@@ -1,5 +1,6 @@
 import {
 	ENRICHMENT_STATE_LABELS,
+	PRODUCT_FIELD_LABELS,
 	PRODUCT_PRICE_MAX_CENTS,
 	type ProductEnrichmentStatus,
 } from '@/entities/product';
@@ -61,9 +62,9 @@ export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
 
 export const PRODUCTS_TABLE_COLUMNS: readonly TableColumn[] = [
 	'Product',
-	{ label: 'Price', align: 'right' },
+	{ label: PRODUCT_FIELD_LABELS.price, align: 'right' },
 	'AI enrichment',
-	'Image',
+	PRODUCT_FIELD_LABELS.image,
 ];
 
 export const PRODUCTS_COPY = {
@@ -112,11 +113,11 @@ export const PRODUCTS_COPY = {
 	selection: 'Selected products',
 	clearSelection: 'Clear selection',
 	details: {
-		sku: 'SKU',
-		price: 'Price',
+		sku: PRODUCT_FIELD_LABELS.sku,
+		price: PRODUCT_FIELD_LABELS.price,
 		enrichment: 'AI enrichment',
-		image: 'Image',
-		description: 'Description',
+		image: PRODUCT_FIELD_LABELS.image,
+		description: PRODUCT_FIELD_LABELS.description,
 		noDescription: 'No description.',
 		generatedDescriptionNote: 'Written by AI, not saved to your store',
 		copyDescription: 'Copy description',

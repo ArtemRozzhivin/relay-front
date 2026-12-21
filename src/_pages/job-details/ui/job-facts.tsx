@@ -5,6 +5,7 @@ import {
 	formatAiCost,
 	isJobFinal,
 	type Job,
+	progressView,
 } from '@/entities/job';
 
 import { ROUTING_PATH } from '@/shared/config';
@@ -18,7 +19,7 @@ import {
 } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY, tokensLabel } from '../config';
-import { tookMs } from '../lib';
+import { progressPlacement, tookMs } from '../lib';
 
 function jobFacts(job: Job): Fact[] {
 	const facts: Fact[] = [
@@ -48,6 +49,15 @@ function jobFacts(job: Job): Fact[] {
 			key: 'finishedAt',
 			label: JOB_DETAILS_COPY.finished,
 			value: <DateTime iso={job.finishedAt} />,
+		});
+	}
+
+	const progress = progressView(job);
+	if (progressPlacement(job) === 'fact' && progress.kind !== 'none') {
+		facts.push({
+			key: 'progress',
+			label: JOB_DETAILS_COPY.progress,
+			value: progress.label,
 		});
 	}
 
@@ -94,7 +104,10 @@ function jobFacts(job: Job): Fact[] {
 	facts.push({
 		key: 'reference',
 		label: JOB_DETAILS_COPY.reference,
-		value: <CopyableReference value={job.correlationId} />,
+		value: (
+			<CopyableReference value={job.correlationId} className="text-body-xs" />
+		),
+		wide: true,
 	});
 
 	return facts;
@@ -105,5 +118,5 @@ type JobFactsProps = {
 };
 
 export function JobFacts({ job }: JobFactsProps): JSX.Element | null {
-	return <FactList facts={jobFacts(job)} />;
+	return <FactList layout="rows" facts={jobFacts(job)} />;
 }

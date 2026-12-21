@@ -44,7 +44,7 @@ export function RevokeApiKey({
 		<>
 			<Button
 				type="button"
-				variant="outline"
+				variant="ghost"
 				color="destructive"
 				size="sm"
 				onClick={open}

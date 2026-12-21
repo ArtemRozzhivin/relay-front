@@ -1,7 +1,16 @@
-import { MAX_FILE_MB, REQUIRED_CSV_COLUMNS } from './csv-file';
+import {
+	MAX_FILE_MB,
+	OPTIONAL_CSV_COLUMNS,
+	REQUIRED_CSV_COLUMNS,
+} from './csv-file';
 
 // "a, b and c": an en-US Intl.ListFormat would add a comma before "and".
-export const REQUIRED_CSV_COLUMNS_TEXT = `${REQUIRED_CSV_COLUMNS.slice(0, -1).join(', ')} and ${REQUIRED_CSV_COLUMNS.at(-1)}`;
+const columnsText = (columns: readonly string[]): string =>
+	`${columns.slice(0, -1).join(', ')} and ${columns.at(-1)}`;
+
+export const REQUIRED_CSV_COLUMNS_TEXT = columnsText(REQUIRED_CSV_COLUMNS);
+
+export const OPTIONAL_CSV_COLUMNS_TEXT = columnsText(OPTIONAL_CSV_COLUMNS);
 
 export const CSV_CHECK_COPY = {
 	notCsv: 'Choose a CSV file: its name must end in .csv.',

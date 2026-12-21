@@ -8,7 +8,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import type { RedriveFilter } from '../model';
@@ -760,6 +760,7 @@ describe('RedriveButton: rate limits', () => {
 		expect(status).toHaveTextContent(
 			/^Too many requests — try again in 20 s\.$/,
 		);
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(5_000));
 		expect(timer).toHaveTextContent('Too many requests — try again in 15 s.');
@@ -840,6 +841,7 @@ describe('RedriveButton: rate limits', () => {
 		);
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 		expect(error).not.toHaveBeenCalled();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(20_000));
 

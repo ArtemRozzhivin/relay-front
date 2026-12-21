@@ -12,7 +12,7 @@ import {
 	useSignOut,
 } from '@/features/sign-out';
 
-import { ROLE_LABELS, selectViewer } from '@/entities/session';
+import { ROLE_LABELS, selectViewer, ViewerAvatar } from '@/entities/session';
 
 import { PAGE_TITLES, ROUTING_PATH } from '@/shared/config';
 import {
@@ -42,12 +42,7 @@ export function UserMenu(): JSX.Element | null {
 					size="sm"
 					className="gap-2 ps-1"
 				>
-					<span
-						aria-hidden="true"
-						className="flex size-6 items-center justify-center rounded-full bg-sidebar-accent text-body-xs font-semibold text-sidebar-accent-foreground uppercase"
-					>
-						{viewer.email.charAt(0)}
-					</span>
+					<ViewerAvatar email={viewer.email} />
 					<span className="max-w-48 truncate text-body-xs font-medium max-sm:sr-only">
 						{viewer.email}
 					</span>

@@ -2,6 +2,9 @@
 
 import { type JSX, useEffect, useEffectEvent, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { EyeOff } from 'lucide-react';
+
+import type { CreatedApiKey } from '@/entities/api-key';
 
 import type { RetryAfterCountdown } from '@/shared/lib/hooks';
 import { Button, Modal } from '@/shared/ui';
@@ -21,19 +24,19 @@ export function CreateApiKeyDialog({
 	onCreated,
 	rateLimit,
 }: CreateApiKeyDialogProps): JSX.Element {
-	const [secret, setSecret] = useState<string | null>(null);
+	const [created, setCreated] = useState<CreatedApiKey | null>(null);
 	// Held here, not in the form: the dialog must know a create is under way to refuse closing.
 	const form = useCreateApiKeyForm({
-		onCreated: (created) => {
-			setSecret(created.key);
-			onCreated(created.id);
+		onCreated: (answer) => {
+			setCreated(answer);
+			onCreated(answer.id);
 		},
 		rateLimit,
 	});
 	const close = useEffectEvent(onClose);
 
 	useEffect(() => {
-		if (secret === null) return;
+		if (created === null) return;
 		// Synchronous, so the page enters the back/forward cache with the secret already unmounted.
 		const closeBeforeHiding = (): void => flushSync(() => close());
 		// A page some browser stored anyway comes back without it.
@@ -46,9 +49,9 @@ export function CreateApiKeyDialog({
 			window.removeEventListener('pagehide', closeBeforeHiding);
 			window.removeEventListener('pageshow', closeIfRestored);
 		};
-	}, [secret]);
+	}, [created]);
 
-	if (secret === null) {
+	if (created === null) {
 		// Closed mid-create, the dialog would be gone when the answer brings the secret.
 		const closeUnlessCreating = (): void => {
 			if (!form.isSubmitting) onClose();
@@ -72,8 +75,14 @@ export function CreateApiKeyDialog({
 			open
 			onClose={onClose}
 			title="Your new API key"
-			description="Copy it now. You won't see this key again."
+			description={
+				<span className="inline-flex items-start gap-1.5 font-medium text-foreground">
+					<EyeOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+					Copy it now. You won&apos;t see this key again.
+				</span>
+			}
 			align="left"
+			size="lg"
 			dismissOnOutsideClick={false}
 			footer={
 				<Button type="button" onClick={onClose}>
@@ -81,7 +90,7 @@ export function CreateApiKeyDialog({
 				</Button>
 			}
 		>
-			<ApiKeySecret secret={secret} />
+			<ApiKeySecret created={created} />
 		</Modal>
 	);
 }

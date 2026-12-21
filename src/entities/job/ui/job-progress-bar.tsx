@@ -10,21 +10,25 @@ import { isJobFinal } from '../model/job-status';
 
 type JobProgressBarProps = {
 	job: Pick<Job, 'type' | 'status' | 'progress'>;
+	bar?: 'always' | 'while-moving';
 	className?: string;
 };
 
 export function JobProgressBar({
 	job,
+	bar = 'always',
 	className,
 }: JobProgressBarProps): JSX.Element | null {
 	const view = progressView(job);
 	if (view.kind === 'none') return null;
-	const tone = isJobFinal(job.status) ? 'quiet' : 'signal';
+	const isFinal = isJobFinal(job.status);
+	const tone = isFinal ? 'quiet' : 'signal';
+	const showsBar = !isFinal || bar === 'always';
 
 	return (
 		<div className={cn('flex min-w-0 flex-col gap-1', className)}>
 			<div className="flex min-w-0 items-center gap-3">
-				{view.kind === 'determinate' ? (
+				{showsBar && view.kind === 'determinate' ? (
 					<Progress
 						value={view.value}
 						tone={tone}
@@ -33,7 +37,7 @@ export function JobProgressBar({
 						className="flex-1"
 					/>
 				) : null}
-				{view.kind === 'indeterminate' ? (
+				{showsBar && view.kind === 'indeterminate' ? (
 					<Progress
 						tone={tone}
 						aria-label={JOB_PROGRESS_LABEL}

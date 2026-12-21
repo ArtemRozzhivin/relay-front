@@ -1,4 +1,6 @@
 export * from './check-csv-file';
+export * from './csv-column-headings';
+export * from './csv-column-of';
 export * from './estimate-csv-rows';
 export * from './is-file-readable';
 export * from './is-same-file';

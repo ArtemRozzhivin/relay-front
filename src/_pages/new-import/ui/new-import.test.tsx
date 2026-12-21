@@ -186,7 +186,7 @@ describe('NewImportPage', () => {
 		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
-	it('WHEN the page opens THEN it links to the sample CSV, as a download, beside the CSV rules', () => {
+	it('WHEN the page opens THEN the file guidance names the required and optional columns and the key formats, and links to the sample CSV as a download', () => {
 		serveCurrentPipeline(pipeline({ status: 'COMPLETED' }));
 		renderPage();
 
@@ -199,11 +199,51 @@ describe('NewImportPage', () => {
 			'/samples/relay-sample-products.csv',
 		);
 		expect(sample).toHaveAttribute('download', 'relay-sample-products.csv');
+		const definitions = within(rules)
+			.getAllByRole('definition')
+			.map((definition) => definition.textContent);
+		expect(definitions.slice(0, 2)).toStrictEqual([
+			'skunamepricecurrency',
+			'descriptionimageUrl',
+		]);
 		expect(
-			within(rules).getByText(/price is written like 19\.99/),
+			within(rules).getByText('Like 19.99, with no thousands separators'),
+		).toBeVisible();
+	});
+
+	it('WHEN the page opens THEN Importing again says what a second import updates, and that Import and enrich sends every product not yet enriched as it is now, which may cost', () => {
+		serveCurrentPipeline(pipeline({ status: 'COMPLETED' }));
+		renderPage();
+
+		const notes = screen.getByRole('region', { name: 'Importing again' });
+		expect(
+			within(notes).getByText(
+				'Products missing from the file are never deleted.',
+			),
 		).toBeVisible();
 		expect(
-			within(rules).getByText(/their enrichment is paid for again/),
+			within(notes).getByText(
+				/^Import and enrich skips the products already enriched and imaged as they are now\. Every other product in the file goes through: new ones, ones never enriched/,
+			),
+		).toBeVisible();
+		expect(
+			within(notes).getByText(/their enrichment is paid for\.$/),
+		).toBeVisible();
+	});
+
+	it('WHEN File rules is opened THEN the detailed rules show, word for word', async () => {
+		serveCurrentPipeline(pipeline({ status: 'COMPLETED' }));
+		const { user } = renderPage();
+
+		const rules = screen.getByRole('region', { name: 'What the file needs' });
+		const rule = within(rules).getByText(/^price is written like 19\.99/);
+		expect(rule).not.toBeVisible();
+
+		await user.click(within(rules).getByText('File rules'));
+
+		expect(rule).toBeVisible();
+		expect(
+			within(rules).getByText(/^imageUrl is a public http or https link/),
 		).toBeVisible();
 	});
 });
@@ -337,11 +377,12 @@ describe('NewImportPage: the plan’s store limit', () => {
 		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'false');
 	});
 
-	it('WHEN the page opens THEN the CSV rules say the store holds what the plan allows, with no fixed number', () => {
+	it('WHEN File rules is opened THEN they say the store holds what the plan allows, with no fixed number', async () => {
 		serveCurrentPipeline(pipeline({ status: 'COMPLETED' }));
-		renderPage();
+		const { user } = renderPage();
 
 		const rules = screen.getByRole('region', { name: 'What the file needs' });
+		await user.click(within(rules).getByText('File rules'));
 		expect(
 			within(rules).getByText(
 				'Your store holds as many products as your plan allows: rows past that are skipped as invalid, and the error report says why.',

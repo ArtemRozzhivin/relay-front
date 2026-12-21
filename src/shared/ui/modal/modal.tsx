@@ -13,7 +13,7 @@ import { H2 } from '../text';
 
 // No slide: it adds to the centring translate and sends the dialog in diagonally.
 const modalVariants = cva(
-	'fixed top-1/2 left-1/2 z-50 grid max-h-9/10 w-full -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border border-border bg-background p-0 text-foreground shadow-lg outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:zoom-in-95',
+	'fixed top-1/2 left-1/2 z-50 grid max-h-9/10 w-full -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-lg outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:zoom-in-95',
 	{
 		variants: {
 			size: {
@@ -110,12 +110,12 @@ export function Modal({
 						</>
 					) : (
 						<>
-							<div className="flex items-start justify-between gap-3 p-4">
-								<div className="min-w-0 flex-1">
+							<div className="flex items-start justify-between gap-3 px-6 pt-5">
+								<div className="flex min-w-0 flex-1 flex-col gap-1 pt-1.5">
 									<DialogPrimitive.Title asChild>
 										<H2
 											className={cn(
-												'pb-2 text-foreground',
+												'text-foreground',
 												align === 'center' ? 'text-center' : 'text-left',
 											)}
 										>
@@ -126,7 +126,7 @@ export function Modal({
 										<DialogPrimitive.Description asChild>
 											<p
 												className={cn(
-													'max-w-lg text-base font-medium text-muted-foreground',
+													'max-w-lg text-body-sm text-muted-foreground',
 													align === 'center'
 														? 'mx-auto text-center'
 														: 'text-left',
@@ -142,7 +142,7 @@ export function Modal({
 										type="button"
 										variant="ghost"
 										size="icon"
-										className="shrink-0"
+										className="-mr-2 shrink-0"
 										aria-label="Close"
 									>
 										<X className="size-5" />
@@ -151,11 +151,11 @@ export function Modal({
 							</div>
 
 							{children ? (
-								<div className="px-6 pt-0 pb-6">{children}</div>
+								<div className="px-6 last:pb-5">{children}</div>
 							) : null}
 
 							{footer ? (
-								<div className="flex w-full min-w-0 items-center justify-end gap-3 p-4">
+								<div className="flex w-full min-w-0 items-center justify-end gap-3 px-6 pb-5">
 									{footer}
 								</div>
 							) : null}

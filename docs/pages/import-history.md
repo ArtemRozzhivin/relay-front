@@ -57,7 +57,7 @@ this page after signing in.
 
 ### Start the first import
 
-- **Starts from:** the "No imports yet" message.
+- **Starts from:** the "No imports yet" message, under an upload icon.
 - **Goal:** import a first catalogue.
 - **Steps:** press **Start an import**.
 - **Result:** New import opens.
@@ -67,9 +67,10 @@ this page after signing in.
 ## What's on the page
 
 The title "Imports", with "Every CSV you’ve imported, newest first, with how each run went.", and
-**New import** on the right. Below comes the list, in a panel: each row shows the file, the kind of
-import, when it was created, the rows it imported and the invalid rows, its status and a link to
-open it. **Load more** sits at the foot of the panel while older imports remain. The page never says how many imports
+**New import** on the right. Below comes the list, in a panel: each row shows when the import was
+created (in bold, the row's subject), the kind of import, its status, the rows it imported and the
+invalid rows, the file in grey, and a link to open it. Only work in flight (Running, Retrying) is
+amber. **Load more** sits at the foot of the panel while older imports remain. The page never says how many imports
 there are in total.
 
 Nothing loads by itself except live news: when an import changes status or a new one starts, the
@@ -82,12 +83,12 @@ The browser tab reads "Imports · Relay".
 
 | Name         | Type   | Required    | Rules / meaning                                                                                                                                                                                                       |
 | ------------ | ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File         | Column | Conditional | The name Relay stored the uploaded file under, e.g. `3f2a9c4e-….csv`. Relay doesn't keep the name the file had on the computer                                                                                        |
-| Kind         | Column | Always      | **Import and enrich**: the import started a pipeline, which goes on to AI enrichment and images. **Import only**: the import ran alone                                                                                |
 | Created      | Column | Always      | How long ago the import was started ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                  |
+| Kind         | Column | Always      | **Import and enrich**: the import started a pipeline, which goes on to AI enrichment and images. **Import only**: the import ran alone                                                                                |
+| Status       | Column | Always      | Import and enrich: the pipeline's status, **Running**, **Completed**, **Completed with errors** or **Failed**. Import only: the import's own status, Waiting, Retrying, Running, Stopping…, Done, Failed or Cancelled |
 | Imported     | Column | Conditional | The rows the import saved, once it finished successfully. Empty while it waits or runs, and for an import that failed or was cancelled                                                                                |
 | Invalid rows | Column | Conditional | The rows the import rejected, under the same condition. Which rows and why: on the import's job page                                                                                                                  |
-| Status       | Column | Always      | Import and enrich: the pipeline's status, **Running**, **Completed**, **Completed with errors** or **Failed**. Import only: the import's own status, Waiting, Retrying, Running, Stopping…, Done, Failed or Cancelled |
+| File         | Column | Conditional | The name Relay stored the uploaded file under, e.g. `3f2a9c4e-….csv`. Relay doesn't keep the name the file had on the computer                                                                                        |
 | Details      | Column | Always      | **View pipeline** (Import and enrich) or **View job** (Import only)                                                                                                                                                   |
 
 ## States & messages

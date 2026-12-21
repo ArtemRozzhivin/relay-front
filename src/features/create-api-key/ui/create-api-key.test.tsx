@@ -252,6 +252,41 @@ describe('CreateApiKey', () => {
 		expect(await openForm(user)).toBeVisible();
 	});
 
+	it('WHEN the plan is still loading THEN the hint keeps its width beside "New key", the same once the hint comes', async () => {
+		answerList([[ACTIVE]]);
+		const answer = deferred();
+		answerBilling([
+			async () => {
+				await answer.promise;
+				return ok(keyBilling('FREE', 1));
+			},
+		]);
+
+		renderScreen();
+		const slot = newKeyButton().previousElementSibling;
+
+		expect(slot).toBeEmptyDOMElement();
+		expect(slot).toHaveClass('w-64');
+		answer.resolve();
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
+		);
+		expect(newKeyButton().previousElementSibling).toBe(slot);
+		expect(slot).toHaveClass('w-64');
+	});
+
+	it('WHEN the plan answers with room THEN the held slot goes and "New key" has no hint', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('PRO', 1)]);
+
+		renderScreen();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(newKeyButton().previousElementSibling).toBeNull();
+	});
+
 	it('WHEN GET /billing fails THEN "New key" is enabled even with a key active, and the API\'s 429 says why the create is refused', async () => {
 		answerList([[ACTIVE]]);
 		answerBilling([
@@ -361,6 +396,44 @@ describe('CreateApiKey', () => {
 		expect(
 			within(secretDialog).getByRole('button', { name: 'Copy key' }),
 		).toBeEnabled();
+	});
+
+	it('WHEN the secret shows THEN the dialog names the new key and its scopes beside it, and says to keep it safe', async () => {
+		answerList([[], [CREATED_AS_LISTED]]);
+		answerCreate(() => ok(CREATED, { status: HTTP_STATUS_CODES.CREATED }));
+
+		const { user } = renderScreen();
+		const secretDialog = await createKey(user);
+
+		expect(within(secretDialog).getByText('Shop sync')).toBeVisible();
+		expect(
+			within(
+				within(secretDialog).getByRole('list', { name: 'Scopes' }),
+			).getAllByRole('listitem'),
+		).toHaveLength(1);
+		expect(
+			within(secretDialog).getByText(/Keep it somewhere safe/),
+		).toHaveTextContent(
+			"Keep it somewhere safe, such as your server's secret settings. If you lose it, revoke this key and create a new one.",
+		);
+	});
+
+	it('WHEN a scope option is pressed beside its box, on its description THEN the box is ticked, and the box keeps the scope alone as its name', async () => {
+		answerList([[]]);
+
+		const { user } = renderScreen();
+		const form = await openForm(user);
+		await user.click(
+			within(form).getByText(
+				'Read jobs, pipelines and products (the GET requests).',
+			),
+		);
+
+		const read = within(form).getByRole('checkbox', { name: 'Read' });
+		expect(read).toBeChecked();
+		expect(read).toHaveAccessibleDescription(
+			'Read jobs, pipelines and products (the GET requests).',
+		);
 	});
 
 	it('WHEN the user clicks outside the secret dialog THEN it stays open with the secret', async () => {

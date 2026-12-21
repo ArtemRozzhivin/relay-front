@@ -14,6 +14,7 @@ export type CsvPreview = {
 	header: CsvHeader | null;
 	rows: string[][];
 	estimatedRows: number | null;
+	rowsAreExact: boolean;
 };
 
 type CsvRecord = {
@@ -45,13 +46,14 @@ export async function readCsvPreview(file: Blob): Promise<CsvPreview> {
 		estimatedRows: header
 			? estimateCsvRows(bytes, header.bytes, isWholeFile, file.size)
 			: null,
+		rowsAreExact: isWholeFile,
 	};
 }
 
 function parseCsvPreview(
 	bytes: Uint8Array,
 	isWholeFile: boolean,
-): Omit<CsvPreview, 'estimatedRows'> {
+): Pick<CsvPreview, 'header' | 'rows'> {
 	const decoder = new TextDecoder();
 	const records: CsvRecord[] = [];
 	let offset = startsWithBom(bytes) ? 3 : 0;

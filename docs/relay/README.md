@@ -62,8 +62,7 @@ And in this repo's `.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3000`.
   `TEST_JOB_TYPES=true` in `../relay-api/.env` (restart the API), and
   `NEXT_PUBLIC_TEST_JOB_TYPES=true` in `.env.local` (restart `npm run dev`). With the API's off, it
   refuses those types as unknown ([api.md §3](api.md#post-jobs--start-one-job)). Both stay off in
-  production. The API's switch is on the `relay-api` branch `feature/hide-test-job-types`, not
-  merged yet.
+  production.
 
 - The AI step runs Claude on the deployed server: the categories and tags are real, and every batch
   is billed (about 1.3 cents per batch of 20 with Sonnet), which is why each plan caps its AI

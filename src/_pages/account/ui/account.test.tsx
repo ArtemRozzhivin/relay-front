@@ -27,7 +27,7 @@ const SIGN_OUT_EXPLANATION =
 	'Ends your session here and on every other device. Other devices are signed out within 15 minutes.';
 
 const ROLE_CHANGE_NOTE =
-	'A change to your role shows here after your session next renews (within 15 minutes) or the next time you sign in.';
+	'A new role shows here within 15 minutes, or the next time you sign in.';
 
 function renderPage(who = viewer()) {
 	return renderWithProviders(<AccountPage />, {
