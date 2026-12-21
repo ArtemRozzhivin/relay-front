@@ -111,10 +111,10 @@ export function CreateApiKeyForm({
 							</Text>
 						</legend>
 						{API_KEY_SCOPES.map((scope, index) => (
-							<label
+							<Label
 								key={scope}
 								htmlFor={`create-api-key-scope-${scope}`}
-								className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/60 has-[[data-state=checked]]:border-primary-text has-[[data-state=checked]]:bg-accent"
+								className="cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/60 has-[[data-state=checked]]:border-primary-text has-[[data-state=checked]]:bg-accent"
 							>
 								<Checkbox
 									ref={index === 0 ? field.ref : undefined}
@@ -138,12 +138,13 @@ export function CreateApiKeyForm({
 									}
 								/>
 								<span className="flex flex-col gap-1">
-									<span
+									<Text
+										as="span"
 										id={`create-api-key-scope-${scope}-label`}
-										className="text-sm leading-none font-medium"
+										className="leading-none font-medium"
 									>
 										{API_KEY_SCOPE_LABELS[scope]}
-									</span>
+									</Text>
 									<Text
 										as="span"
 										id={`create-api-key-scope-${scope}-description`}
@@ -153,7 +154,7 @@ export function CreateApiKeyForm({
 										{API_KEY_SCOPE_DESCRIPTIONS[scope]}
 									</Text>
 								</span>
-							</label>
+							</Label>
 						))}
 						{errors.scopes ? (
 							<Text

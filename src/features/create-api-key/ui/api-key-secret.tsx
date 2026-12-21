@@ -26,17 +26,16 @@ export function ApiKeySecret({ created }: ApiKeySecretProps): JSX.Element {
 					copyVariant="outline"
 				/>
 			</div>
-			<Notice>
-				<span className="flex items-start gap-2">
+			<Notice
+				icon={
 					<ShieldAlert
 						aria-hidden="true"
-						className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+						className="size-4 text-muted-foreground"
 					/>
-					<span>
-						Keep it somewhere safe, such as your server&apos;s secret settings.
-						If you lose it, revoke this key and create a new one.
-					</span>
-				</span>
+				}
+			>
+				Keep it somewhere safe, such as your server&apos;s secret settings. If
+				you lose it, revoke this key and create a new one.
 			</Notice>
 		</div>
 	);

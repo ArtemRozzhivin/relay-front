@@ -10,7 +10,15 @@ import {
 } from '@/entities/api-key';
 
 import { API_ROUTES } from '@/shared/config';
-import { Badge, CodeBlock, H3, Panel, PanelHeader, Text } from '@/shared/ui';
+import {
+	Badge,
+	CodeBlock,
+	H3,
+	Panel,
+	PanelHeader,
+	Text,
+	TextLink,
+} from '@/shared/ui';
 
 const USAGE_HEADING_ID = 'api-key-usage-heading';
 
@@ -25,16 +33,17 @@ function curlExample(baseUrl: string): string {
 
 function ReferenceLink({ baseUrl }: { baseUrl: string }): JSX.Element {
 	return (
-		<a
+		<TextLink
 			href={`${baseUrl}${API_ROUTES.DOCS}`}
 			target="_blank"
 			rel="noopener noreferrer"
-			className="inline-flex items-center gap-1 rounded-sm text-body-sm font-medium text-primary-text underline-offset-4 hover:underline"
+			underline="hover"
+			className="inline-flex items-center gap-1 rounded-sm text-body-sm"
 		>
 			API reference
 			<ExternalLink aria-hidden="true" className="size-3.5" />
 			<span className="sr-only">(opens in a new tab)</span>
-		</a>
+		</TextLink>
 	);
 }
 
