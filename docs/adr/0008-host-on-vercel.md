@@ -33,6 +33,11 @@ Web Locks), and the `NEXT_PUBLIC_*` values are built into the bundle.
   (`src/shared/config/security-headers.ts`), and the session handlers' `Origin` check compares with
   the public host (`src/features/session-server/lib/same-origin.ts`). Both were checked on the live
   site on 2026-12-16.
+  - _Note, 2026-12-21:_ link previews read one of Vercel's system variables,
+    `VERCEL_PROJECT_PRODUCTION_URL`, as the root layout's `metadataBase`, so canonical links and
+    the preview image are absolute on Vercel, previews included (they point at production). On
+    another host the variable is absent: canonical links stay relative and Next resolves the image
+    against `localhost` with a build warning, until that host sets the same variable.
 
 ## Alternatives considered
 

@@ -78,7 +78,9 @@ On a narrower screen the panel goes: the logo and that one line about Relay sit 
 The logo, the title and the panel are there as soon as the page opens; "Loading..." with a spinner
 holds the form's place until the dashboard knows whether a session exists, as on Sign in.
 
-The browser tab reads "Create an account · Relay".
+The browser tab reads "Create an account · Relay". A shared link unfolds into a card with the
+title, "Create a Relay account to import your catalogue from a CSV, have AI fill in categories,
+tags and descriptions, and watch every job live." and the same image as Sign in.
 
 ## Fields, filters & statuses
 
@@ -129,6 +131,8 @@ The browser tab reads "Create an account · Relay".
   `SessionGate` passes `/register` through, the server renders the shell (the `<main>`, the logo,
   the title, the panel about Relay), and the shell's `RedirectIfSignedIn` holds the content back
   until the start-up refresh has answered.
+- **Link previews:** as on Sign in; the route file sets `description` (`PAGE_DESCRIPTIONS.REGISTER`)
+  and `alternates.canonical` (`ROUTING_PATH.REGISTER`).
 - **Data:** `useRegister` (`src/entities/session`): `POST /auth/register` straight to the API
   through RTK Query (no handler, so each user's own address counts against the limit), then the
   sign-in through `/api/session/login`. On a failed sign-in step it has already dispatched

@@ -342,8 +342,10 @@ path>`, no message (the user did it themselves).
   redirected to `/login`, where `RedirectIfSignedIn` sends it back to the same address: a loader
   that never ends._ The proxy is no security boundary: any cookie value, or a hand-set header,
   passes it. Matcher:
-  `'/((?!login(?:/|$)|register(?:/|$)|api/|_next/|samples/|.*\\..*).*)'` — every path except
-  `/login`, `/register`, `/api/*`, `/_next/*`, `/samples/*` and files.
+  `'/((?!login(?:/|$)|register(?:/|$)|opengraph-image(?:/|$)|api/|_next/|samples/|.*\\..*).*)'` —
+  every path except `/login`, `/register`, `/opengraph-image` (the link preview image, which has
+  no extension and is fetched by link-preview crawlers with no cookie), `/api/*`, `/_next/*`,
+  `/samples/*` and files.
 - **`RequireSession`** (the dashboard layout): status `signed-out` →
   `router.replace(withReturnPath('/login', pathname + search))` (SHELL-07).
 - **`RedirectIfSignedIn`** (`/login`, `/register`, inside `AuthShell`): once the start-up refresh
@@ -891,7 +893,7 @@ each handler in `src/features/session-server/model/`:
   `__Host-relay_rt` → passes; the root `proxy` delegates; the matcher
   (`unstable_doesMiddlewareMatch` on the root `config`) runs on `/`, `/jobs`, a query, a job page,
   `/settings/api-keys`, `/login-help`, `/registered`, and skips `/login`, `/login/`, `/register`,
-  `/api/*`, `/_next/*`, `/samples/*` and `/favicon.ico`.
+  `/opengraph-image` (its query too), `/api/*`, `/_next/*`, `/samples/*` and `/favicon.ico`.
 
 ### Gate and guards
 

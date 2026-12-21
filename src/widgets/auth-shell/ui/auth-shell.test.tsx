@@ -8,6 +8,8 @@ import { makeStore } from '@/app/store';
 
 import { initialSessionState } from '@/entities/session';
 
+import { SITE_STATEMENT } from '@/shared/config';
+
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { AUTH_SHELL_COPY } from '../config';
@@ -48,9 +50,7 @@ describe('AuthShell', () => {
 
 		const main = screen.getByRole('main');
 		expect(within(main).getByText('Relay')).toBeInTheDocument();
-		expect(
-			within(main).getAllByText(AUTH_SHELL_COPY.statement).length,
-		).toBeGreaterThan(0);
+		expect(within(main).getAllByText(SITE_STATEMENT).length).toBeGreaterThan(0);
 		expect(
 			within(main).getByRole('heading', { level: 1, name: 'Sign in' }),
 		).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe('AuthShell', () => {
 	it('WHEN the statement is shown twice, small above the form and large in the panel THEN only one shows at any width', () => {
 		renderShell();
 
-		const [small, large] = screen.getAllByText(AUTH_SHELL_COPY.statement);
+		const [small, large] = screen.getAllByText(SITE_STATEMENT);
 		expect(small).toHaveClass('lg:hidden');
 		expect(large.closest('.hidden')).toHaveClass('lg:flex');
 	});
@@ -124,7 +124,7 @@ describe('AuthShell', () => {
 		);
 
 		expect(html).toMatch(/<h1[^>]*>Sign in<\/h1>/);
-		expect(html).toContain(AUTH_SHELL_COPY.statement);
+		expect(html).toContain(SITE_STATEMENT);
 		for (const fact of AUTH_SHELL_COPY.facts) expect(html).toContain(fact);
 		expect(html).toContain('Loading');
 		expect(html).not.toContain('Continue');

@@ -1168,6 +1168,9 @@ All are re-exported from `@/shared/config`, which is server-safe.
   `ROUTING_PATH` key, so a new route without a name fails type-check, and
   `app/page-titles.test.ts` reads every `page.tsx` under `app/`: one without a
   `ROUTING_PATH` entry, or whose title isn't read from `PAGE_TITLES`, fails it.
+- The site's one line about Relay is `SITE_STATEMENT`: the root layout's `description` and the
+  sign-in panel both read it. A page with a description of its own reads it from
+  `PAGE_DESCRIPTIONS`. App copy spells it "catalogue".
 
 ### Template
 

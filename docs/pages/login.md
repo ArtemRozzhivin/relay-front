@@ -92,7 +92,10 @@ The logo, the title and the panel are there as soon as the page opens. Until the
 whether a session exists, "Loading..." with a spinner holds the form's place, so the title doesn't
 move when the form takes over.
 
-The browser tab reads "Sign in · Relay".
+The browser tab reads "Sign in · Relay". A link to the page pasted into a chat or a post unfolds
+into a card: the title, "Sign in to your dashboard. Relay imports and enriches your store’s
+catalogue in the background." and a wide image of the logo, "Relay" and that same line. Search
+engines file every address of this page, whatever return path it carries, as `/login`.
 
 ## Fields, filters & statuses
 
@@ -148,6 +151,11 @@ The browser tab reads "Sign in · Relay".
   outcome once. The outcome's kind waits in `sessionStorage` (this tab only, never the URL or the
   store), so it survives a full page load; the app shell renders the same notice, and the first to
   mount shows it.
+- **Link previews:** the route file sets `description` (`PAGE_DESCRIPTIONS.LOGIN`) and
+  `alternates.canonical` (`ROUTING_PATH.LOGIN`, so `/login?next=…` counts as `/login`); the root
+  layout adds the site name, the card type and `metadataBase`, and `app/opengraph-image.tsx` is the
+  image. The panel's line and the site description are one string, `SITE_STATEMENT`
+  (`src/shared/config/site.ts`).
 - **Data:** `useSignIn` (`src/entities/session`) posts to the app's own `/api/session/login`
   (`SESSION_ROUTES.LOGIN`), never to the API. The page reads `endReason`, the form
   `rememberedEmail`, from the session slice; `next` comes from the URL through nuqs. No RTK Query

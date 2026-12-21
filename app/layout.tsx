@@ -6,6 +6,8 @@ import { Geist_Mono, Instrument_Sans } from 'next/font/google';
 
 import { AppProvider } from '@/app/providers';
 
+import { SITE_NAME, SITE_STATEMENT, siteOrigin } from '@/shared/config';
+
 // The width axis lets page titles run slightly narrow from the same file.
 const instrumentSans = Instrument_Sans({
 	subsets: ['latin'],
@@ -21,9 +23,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+	metadataBase: siteOrigin(),
 	title: { default: 'Relay dashboard', template: '%s · Relay' },
-	description:
-		'Upload a product catalog, watch its background jobs run live, and retry what failed.',
+	description: SITE_STATEMENT,
+	openGraph: { siteName: SITE_NAME, type: 'website' },
+	twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({

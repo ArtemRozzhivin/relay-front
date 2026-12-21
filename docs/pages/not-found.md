@@ -91,7 +91,8 @@ checkers and search engines treat it as a page that doesn't exist.
   reads it.
 - **Signed out:** `proxy.ts` is unchanged: it sends a page load without the session cookie to
   `/login` with the address as the return path. What it lets through (a stale cookie, and the paths
-  its matcher skips: `/api/…`, `/login/…`, `/register/…`, `/samples/…`, anything with a dot)
+  its matcher skips: `/api/…`, `/login/…`, `/register/…`, `/opengraph-image/…`, `/samples/…`,
+  anything with a dot)
   reaches this page with the session `signed-out`, so it renders without the shell.
 - **Data:** none. `SessionGate`'s start-up refresh (`POST /api/session/refresh`) runs on every page
   load, this one included; without a cookie the dashboard's own server answers it and never calls

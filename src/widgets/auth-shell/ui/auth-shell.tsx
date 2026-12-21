@@ -1,5 +1,6 @@
 import { type JSX, type ReactNode, Suspense } from 'react';
 
+import { SITE_STATEMENT } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import { H1, Logo, Text } from '@/shared/ui';
 
@@ -26,7 +27,7 @@ function BrandPanel(): JSX.Element {
 						size="4xl"
 						className="max-w-lg leading-tight font-medium tracking-tight font-stretch-90%"
 					>
-						{AUTH_SHELL_COPY.statement}
+						{SITE_STATEMENT}
 					</Text>
 					<div className="flex flex-col gap-4">
 						<RelayMotif />
@@ -58,7 +59,7 @@ export function AuthShell({ title, children }: AuthShellProps): JSX.Element {
 				<div className="mx-auto flex w-full max-w-sm flex-col gap-3 lg:mx-0 lg:max-w-none">
 					<Logo />
 					<Text variant="secondary" className="lg:hidden">
-						{AUTH_SHELL_COPY.statement}
+						{SITE_STATEMENT}
 					</Text>
 				</div>
 				<div className="mx-auto flex w-full max-w-sm flex-1 flex-col pt-10 lg:justify-center lg:pt-0">
