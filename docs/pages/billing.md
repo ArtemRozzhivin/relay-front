@@ -100,7 +100,9 @@ The title "Billing", with "Your plan, what it allows, and how much of it you use
 
 When an upgrade is offered, **Compare plans** follows ("What upgrading to Pro changes."): a table
 of the three limits, the account's own beside Pro's, under the column heads "Free" ("Your plan")
-and "Pro" ("$19/month").
+and "Pro" ("$19/month"). Each limit's name heads its row, so a screen reader names it with each
+number. Wider than a narrow screen, the table scrolls sideways and is a Tab stop of its own, "Plan
+limits".
 
 Dates are written in UTC ("January 14, 2027"), so they don't shift with the viewer's time zone.
 Numbers use thousands separators ("5,000").
@@ -133,8 +135,8 @@ The browser tab reads "Billing · Relay".
 | Free                        | Never subscribed                                                        | "Free plan", **Upgrade to Pro — $19/month**, the test-mode footnote and **Compare plans**                                                                          |
 | Free after Pro              | A subscription ended                                                    | "Free plan", **Upgrade to Pro — $19/month** and **Manage billing** (for old invoices), the test-mode footnote and **Compare plans**                                |
 | Pro                         | Subscribed, renewing                                                    | "Pro plan", "Renews on January 14, 2027", **Manage billing** and its footnote                                                                                      |
-| Pro, cancelled              | Cancelled in the portal, still paid up                                  | "Pro plan", "Pro until January 14, 2027, then Free", **Manage billing**                                                                                            |
-| Pro, payment failed         | Stripe couldn't charge the card and is retrying                         | "Pro plan" with the warning "Your last payment failed; Stripe is retrying.", **Manage billing**                                                                    |
+| Pro, cancelled              | Cancelled in the portal, still paid up                                  | "Pro plan", "Pro until January 14, 2027, then Free", **Manage billing** and its footnote                                                                           |
+| Pro, payment failed         | Stripe couldn't charge the card and is retrying                         | "Pro plan" with the warning "Your last payment failed; Stripe is retrying.", **Manage billing** and its footnote                                                   |
 | Upgrading                   | Back from paying, or Relay already has the payment, while still on Free | "Checking your upgrade…" on the plan card, read out by screen readers                                                                                              |
 | Upgrade taking long         | Still Free 30 seconds later                                             | The page stops asking; "Your upgrade is taking longer than usual; refresh in a minute." stays on the plan card, read out by screen readers                         |
 | Upgraded                    | Relay reads Pro after a payment                                         | The toast "You're on Pro now."                                                                                                                                     |
@@ -169,8 +171,8 @@ to the plan card's heading, so screen readers read the new plan.
   (`features/manage-billing`) in its header and the page's own `UsageStrip`, then `ComparePlans`
   while `planCardView(billing).canUpgrade`. The plan card's rows are `planCardView`, the meters
   `usageMeters` and the comparison `planComparison` (`lib`, Pro's side from `PRO_OFFER`); the copy
-  is in `config`. The strip doesn't reuse `UsageMeter` (`entities/billing`), which keeps the
-  overview's one-line form. Route file: `app/(dashboard)/settings/billing/page.tsx`. Nav entry:
+  is in `config`. Each meter in the strip is `UsageMeter` (`entities/billing`) with
+  `layout="figure"`; the overview uses its one-line `row` layout. Route file: `app/(dashboard)/settings/billing/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`.
 - **Data:** `GET /billing` through `useGetBilling` (tag `Billing`; the shell's `PlanMeter` reads
   the same query once per dashboard visit), asked on every mount, again on

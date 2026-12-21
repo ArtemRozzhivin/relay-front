@@ -8,7 +8,14 @@ import { UpgradePlan } from '@/features/upgrade-plan';
 
 import type { Billing } from '@/entities/billing';
 
-import { Badge, Notice, Panel, PanelHeader, Text } from '@/shared/ui';
+import {
+	Badge,
+	Notice,
+	Panel,
+	PanelBody,
+	PanelHeader,
+	Text,
+} from '@/shared/ui';
 
 import { BILLING_COPY as COPY } from '../config';
 import { type PlanCardView, planCardView, usageMeters } from '../lib';
@@ -16,6 +23,8 @@ import { type UpgradeNotice, useHeadingFocusRescue } from '../model';
 import { UsageStrip } from './usage-strip';
 
 const PLAN_HEADING_ID = 'billing-plan-heading';
+
+export const PLAN_HEADER_CLASS_NAME = 'min-h-15 items-center';
 
 interface PlanCardProps {
 	billing: Billing;
@@ -31,14 +40,15 @@ function UpgradeNoticeLine({
 	if (notice === 'slow') return <Notice>{COPY.upgradeSlow}</Notice>;
 
 	return (
-		<Notice>
-			<span className="inline-flex items-center gap-2">
+		<Notice
+			icon={
 				<LoaderCircle
 					aria-hidden="true"
-					className="size-4 shrink-0 text-signal-text motion-safe:animate-spin"
+					className="size-4 text-signal-text motion-safe:animate-spin"
 				/>
-				{COPY.upgrading}
-			</span>
+			}
+		>
+			{COPY.upgrading}
 		</Notice>
 	);
 }
@@ -86,7 +96,7 @@ export function PlanCard({
 				headingId={PLAN_HEADING_ID}
 				title={view.title}
 				description={view.dateLine ?? undefined}
-				className="min-h-15 items-center"
+				className={PLAN_HEADER_CLASS_NAME}
 				action={
 					view.canUpgrade || view.canManage ? (
 						<>
@@ -96,7 +106,10 @@ export function PlanCard({
 								</div>
 							) : null}
 							{view.canUpgrade ? (
-								<div ref={rescueFocus} className="flex items-center gap-2">
+								<div
+									ref={rescueFocus}
+									className="flex flex-wrap items-center gap-2"
+								>
 									<Badge variant="outline">{COPY.testMode}</Badge>
 									<UpgradePlan onAlreadySubscribed={onAlreadySubscribed} />
 								</div>
@@ -106,17 +119,17 @@ export function PlanCard({
 				}
 			/>
 			{notices.length > 0 ? (
-				<div className="flex flex-col gap-2 border-b border-border px-4 py-3">
+				<PanelBody className="gap-2 border-b border-border py-3">
 					{notices}
-				</div>
+				</PanelBody>
 			) : null}
 			<UsageStrip meters={usageMeters(billing)} />
 			{footnote ? (
-				<div className="border-t border-border bg-muted/40 px-4 py-2.5">
+				<PanelBody className="border-t border-border bg-muted/40 py-3">
 					<Text size="xs" variant="secondary">
 						{footnote}
 					</Text>
-				</div>
+				</PanelBody>
 			) : null}
 		</Panel>
 	);

@@ -41,7 +41,10 @@ export function ComparePlans({ billing }: { billing: Billing }): JSX.Element {
 				title={COPY.compare}
 				description={COPY.compareDescription}
 			/>
-			<Table>
+			<Table
+				aria-label={COPY.compareTable}
+				scrollRegionLabel={COPY.compareTable}
+			>
 				<TableHeader>
 					<TableRow>
 						<TableHead>{COPY.compareLimit}</TableHead>
@@ -52,7 +55,12 @@ export function ComparePlans({ billing }: { billing: Billing }): JSX.Element {
 				<TableBody>
 					{planComparison(billing).map((row) => (
 						<TableRow key={row.key} className="hover:bg-transparent">
-							<TableCell>{row.label}</TableCell>
+							<TableHead
+								scope="row"
+								className="h-11 py-2 text-body-sm font-normal text-foreground"
+							>
+								{row.label}
+							</TableHead>
 							<TableCell className="text-muted-foreground">
 								{formatCount(row.current)}
 							</TableCell>

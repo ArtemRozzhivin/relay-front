@@ -1,33 +1,23 @@
 import type { JSX } from 'react';
 
-import { LoadingAnnouncer, Skeleton } from '@/shared/ui';
+import { cn } from '@/shared/lib';
+import { LoadingAnnouncer, Panel, PanelToolbar, Skeleton } from '@/shared/ui';
 
 import { BILLING_COPY as COPY } from '../config';
-
-const METERS = 3;
+import { PLAN_HEADER_CLASS_NAME } from './plan-card';
+import { UsageStripSkeleton } from './usage-strip';
 
 export function BillingSkeleton(): JSX.Element {
 	return (
 		<>
 			<LoadingAnnouncer label={COPY.loading} />
-			<div
-				aria-hidden="true"
-				className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
-			>
-				<div className="flex min-h-15 items-center justify-between gap-4 border-b border-border px-4 py-3">
+			<Panel aria-hidden="true">
+				<PanelToolbar className={cn(PLAN_HEADER_CLASS_NAME, 'justify-between')}>
 					<Skeleton className="h-5 w-28" />
 					<Skeleton className="h-9 w-56" />
-				</div>
-				<div className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-					{Array.from({ length: METERS }, (_, index) => (
-						<div key={index} className="flex flex-col gap-3 px-4 py-4">
-							<Skeleton className="h-4 w-36" />
-							<Skeleton className="h-6 w-24" />
-							<Skeleton className="h-1.5 w-full" />
-						</div>
-					))}
-				</div>
-			</div>
+				</PanelToolbar>
+				<UsageStripSkeleton />
+			</Panel>
 		</>
 	);
 }

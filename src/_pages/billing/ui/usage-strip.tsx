@@ -1,61 +1,16 @@
 import type { JSX } from 'react';
 
-import { cn, formatCount } from '@/shared/lib';
-import { Progress, Text } from '@/shared/ui';
+import { UsageMeter } from '@/entities/billing';
 
-import { BILLING_COPY as COPY, usageAmount } from '../config';
-import type { UsageMeterView } from '../lib';
+import { cn } from '@/shared/lib';
+import { Skeleton, Text } from '@/shared/ui';
 
-function UsageFigure({ meter }: { meter: UsageMeterView }): JSX.Element {
-	const { label, used, limit, resetsOn, upgradeHint } = meter;
-	const isOver = used > limit;
-	const amount = usageAmount(used, limit);
+import { BILLING_COPY as COPY } from '../config';
+import { USAGE_METER_KEYS, type UsageMeterView } from '../lib';
 
-	return (
-		<li className="flex min-w-0 flex-col gap-2 px-4 py-4">
-			<Text as="span" size="xs" variant="secondary">
-				{label}
-			</Text>
-			<Text
-				as="span"
-				size="xl"
-				className={cn(
-					'font-semibold tabular-nums',
-					isOver && 'text-destructive-text',
-				)}
-			>
-				{formatCount(used)}
-				<Text
-					as="span"
-					variant="secondary"
-					className="font-normal"
-				>{` of ${formatCount(limit)}`}</Text>
-			</Text>
-			<Progress
-				aria-label={label}
-				value={Math.min(used, limit)}
-				max={limit}
-				tone={isOver ? 'failed' : 'primary'}
-				getValueLabel={() => amount}
-			/>
-			{isOver ? (
-				<Text as="span" size="xs" className="text-destructive-text">
-					{COPY.overLimit}
-				</Text>
-			) : null}
-			{resetsOn ? (
-				<Text as="span" size="xs" variant="secondary">
-					{resetsOn}
-				</Text>
-			) : null}
-			{upgradeHint ? (
-				<Text as="span" size="xs">
-					{upgradeHint}
-				</Text>
-			) : null}
-		</li>
-	);
-}
+const STRIP_CLASS_NAME =
+	'grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0';
+const CELL_CLASS_NAME = 'min-w-0 p-4';
 
 export function UsageStrip({
 	meters,
@@ -63,13 +18,45 @@ export function UsageStrip({
 	meters: readonly UsageMeterView[];
 }): JSX.Element {
 	return (
-		<ul
-			aria-label={COPY.usage}
-			className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-		>
-			{meters.map((meter) => (
-				<UsageFigure key={meter.key} meter={meter} />
+		<ul aria-label={COPY.usage} className={STRIP_CLASS_NAME}>
+			{meters.map(({ key, label, used, limit, resetsOn, upgradeHint }) => (
+				<li key={key} className={CELL_CLASS_NAME}>
+					<UsageMeter
+						layout="figure"
+						label={label}
+						used={used}
+						limit={limit}
+						note={
+							<>
+								{resetsOn ? (
+									<Text as="span" size="xs" variant="secondary">
+										{resetsOn}
+									</Text>
+								) : null}
+								{upgradeHint ? (
+									<Text as="span" size="xs">
+										{upgradeHint}
+									</Text>
+								) : null}
+							</>
+						}
+					/>
+				</li>
 			))}
 		</ul>
+	);
+}
+
+export function UsageStripSkeleton(): JSX.Element {
+	return (
+		<div className={STRIP_CLASS_NAME}>
+			{USAGE_METER_KEYS.map((key) => (
+				<div key={key} className={cn(CELL_CLASS_NAME, 'flex flex-col gap-3')}>
+					<Skeleton className="h-4 w-36" />
+					<Skeleton className="h-6 w-24" />
+					<Skeleton className="h-1.5 w-full" />
+				</div>
+			))}
+		</div>
 	);
 }

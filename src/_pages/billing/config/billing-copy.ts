@@ -24,18 +24,14 @@ export const BILLING_COPY = {
 		"Change your card, see invoices or cancel on Stripe's billing page.",
 	usage: 'Usage',
 	aiProducts: 'AI products this month',
+	aiProductsPerMonth: 'AI products a month',
 	products: 'Products in the store',
 	apiKeys: 'Active API keys',
-	overLimit: "Over the plan's limit",
 	compare: 'Compare plans',
 	compareDescription: `What upgrading to ${PLAN_NAMES.PRO} changes.`,
 	compareLimit: 'Limit',
+	compareTable: 'Plan limits',
 	yourPlan: 'Your plan',
-	compareRows: {
-		aiProducts: 'AI products a month',
-		products: 'Products in the store',
-		apiKeys: 'Active API keys',
-	},
 	proPrice: PRO_OFFER.price,
 } as const;
 
@@ -49,9 +45,6 @@ export const proUntil = (iso: string): string =>
 
 export const resetsOn = (iso: string): string =>
 	`Resets on ${formatUtcDate(iso)}`;
-
-export const usageAmount = (used: number, limit: number): string =>
-	`${formatCount(used)} of ${formatCount(limit)}`;
 
 const upgradeFor = (offer: string): string =>
 	`Upgrade to ${PLAN_NAMES.PRO} for ${offer}.`;

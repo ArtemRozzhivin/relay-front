@@ -240,6 +240,16 @@ describe('BillingPage', () => {
 			expect(within(card).getByText(TEST_MODE_NOTE)).toBeVisible();
 		});
 
+		it('WHEN Upgrade is offered on a narrow card THEN the "Test mode" badge and Upgrade can wrap onto two lines', async () => {
+			serveBilling(answer(BILLING_STATES.freeNeverSubscribed));
+			renderPage();
+
+			const card = await loaded('Free plan');
+			const badge = within(card).getByText('Test mode');
+
+			expect(badge.parentElement).toHaveClass('flex-wrap');
+		});
+
 		it('WHEN only Manage billing is offered THEN no "Test mode" badge shows', async () => {
 			serveBilling(answer(BILLING_STATES.proRenewing));
 			renderPage();
@@ -286,10 +296,38 @@ describe('BillingPage', () => {
 							.map((cell) => cell.textContent),
 					),
 			).toStrictEqual([
-				['AI products a month', '120', '5,000'],
-				['Products in the store', '600', '5,000'],
-				['Active API keys', '2', '5'],
+				['120', '5,000'],
+				['600', '5,000'],
+				['2', '5'],
 			]);
+		});
+
+		it('WHEN "Compare plans" shows THEN each limit names its row, so a column read alone says which limit each number is', async () => {
+			serveBilling(answer(BILLING_STATES.freeNeverSubscribed));
+			renderPage();
+			await loaded('Free plan');
+
+			const compare = screen.getByRole('region', { name: 'Compare plans' });
+			expect(
+				within(compare)
+					.getAllByRole('rowheader')
+					.map((head) => head.textContent),
+			).toStrictEqual([
+				'AI products a month',
+				'Products in the store',
+				'Active API keys',
+			]);
+		});
+
+		it('WHEN "Compare plans" is wider than a narrow screen THEN its table is a named stop the keyboard can scroll', async () => {
+			serveBilling(answer(BILLING_STATES.freeNeverSubscribed));
+			renderPage();
+			await loaded('Free plan');
+
+			const table = screen.getByRole('table', { name: 'Plan limits' });
+			const scrollRegion = screen.getByRole('region', { name: 'Plan limits' });
+			expect(scrollRegion).toContainElement(table);
+			expect(scrollRegion).toHaveAttribute('tabindex', '0');
 		});
 
 		it.each([
