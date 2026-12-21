@@ -497,7 +497,7 @@ describe('ProductsPage, Process images', () => {
 				? fail(
 						429,
 						'TOO_MANY_UNFINISHED_JOBS',
-						'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
+						'At most 50 image processing jobs can be unfinished at once; try again when one of them finishes',
 					)
 				: acceptJob(entry, index),
 		);
@@ -507,7 +507,7 @@ describe('ProductsPage, Process images', () => {
 		await user.click(screen.getByRole('button', { name: 'Process images' }));
 
 		await expectOutcome(
-			'Image processing started for 50 products in 1 job. At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes. 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
+			'Image processing started for 50 products in 1 job. At most 50 image processing jobs can be unfinished at once; try again when one of them finishes. 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
 		);
 		expect(sent).toHaveLength(2);
 		expect(bar()).toHaveTextContent('10 selected');
