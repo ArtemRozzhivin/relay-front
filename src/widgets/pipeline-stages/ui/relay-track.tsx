@@ -7,7 +7,13 @@ import type { Job } from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { cn } from '@/shared/lib';
-import { Text, Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui';
+import {
+	Skeleton,
+	Text,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config';
 import {
@@ -245,6 +251,10 @@ function StraightSegment({
 	);
 }
 
+const FULL_GRID_CLASS_NAME = 'grid grid-cols-3 gap-x-3 gap-y-1.5';
+
+const BAND_CLASS_NAME = 'col-span-3 row-start-2 flex h-10';
+
 // Full size: a 40 px band, the lanes 24 px apart, the split and the merge drawn as the logo's curve.
 const FULL = {
 	height: 40,
@@ -264,7 +274,7 @@ function FullDrawing({ track }: { track: RelayTrackModel }): JSX.Element {
 	const end = radius * 2;
 
 	return (
-		<div aria-hidden="true" className="col-span-3 row-start-2 flex h-10">
+		<div aria-hidden="true" className={BAND_CLASS_NAME}>
 			<svg width={end} height={height} className="shrink-0 overflow-visible">
 				<g transform={`translate(${radius} ${mid})`}>{node(stops.import)}</g>
 			</svg>
@@ -401,7 +411,7 @@ function FullTrack({
 			role="list"
 			aria-label={COPY.listLabel}
 			data-size="full"
-			className={cn('grid grid-cols-3 gap-x-3 gap-y-1.5', className)}
+			className={cn(FULL_GRID_CLASS_NAME, className)}
 		>
 			<StopLabel
 				stop={stops.import}
@@ -536,5 +546,25 @@ export function RelayTrack({
 		<MiniTrack track={track} className={className} />
 	) : (
 		<FullTrack track={track} className={className} />
+	);
+}
+
+// The full track's rows: the upper lane's label, the band, the three labels under it, each label
+// stacked on a phone.
+export function RelayTrackSkeleton({
+	className,
+}: {
+	className?: string;
+}): JSX.Element {
+	return (
+		<div aria-hidden="true" className={cn(FULL_GRID_CLASS_NAME, className)}>
+			<Skeleton className="col-span-3 h-9.5 w-32 justify-self-center sm:h-5" />
+			<div className={cn(BAND_CLASS_NAME, 'items-center')}>
+				<Skeleton className="h-0.5 w-full" />
+			</div>
+			<Skeleton className="h-9.5 w-16 sm:h-5 sm:w-24" />
+			<Skeleton className="h-9.5 w-16 justify-self-center sm:h-5 sm:w-24" />
+			<Skeleton className="h-9.5 w-16 justify-self-end sm:h-5 sm:w-28" />
+		</div>
 	);
 }
