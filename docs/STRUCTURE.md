@@ -177,7 +177,8 @@ src/shared/
             #   padding, Container and its title, description, status and actions), Panel and its
             #   PanelHeader, PanelToolbar, PanelBody and PanelFooter (the one surface style),
             #   SectionCard (a page section in a card, named by its H2), Logo and LogoMark
-            #   (the Relay mark and wordmark)
+            #   (the Relay mark and wordmark), laneBendPath (the mark's bend between the trunk
+            #   and a lane, as the relay track and the sign-in panel draw it)
   api/      # client-side only: api (the RTK Query client, tagTypes), base-query
             #   (Bearer, requestId capture, one re-auth retry), api-error
             #   (getRelayError, getErrorMessage, isCapError, isNotFound),
