@@ -25,8 +25,13 @@ function renderCells(
 	key: ApiKey,
 	{
 		emphasizeName,
+		muteTimes,
 		offersUpgrade,
-	}: { emphasizeName?: boolean; offersUpgrade?: boolean } = {},
+	}: {
+		emphasizeName?: boolean;
+		muteTimes?: boolean;
+		offersUpgrade?: boolean;
+	} = {},
 ): HTMLElement[] {
 	renderWithProviders(
 		<Table>
@@ -35,6 +40,7 @@ function renderCells(
 					<ApiKeyCells
 						apiKey={key}
 						emphasizeName={emphasizeName}
+						muteTimes={muteTimes}
 						offersUpgrade={offersUpgrade}
 					/>
 				</TableRow>
@@ -75,6 +81,21 @@ describe('ApiKeyCells', () => {
 		expect(renderCells(KEY, { emphasizeName: false })[0]).not.toHaveClass(
 			'font-medium',
 		);
+	});
+
+	it('WHEN the times are muted THEN Created and Last used read in the muted tone, and the name in ink', () => {
+		const cells = renderCells(KEY, { muteTimes: true });
+
+		expect(cells[3].firstElementChild).toHaveClass('text-muted-foreground');
+		expect(cells[4].firstElementChild).toHaveClass('text-muted-foreground');
+		expect(cells[0]).not.toHaveClass('text-muted-foreground');
+	});
+
+	it('WHEN the times are not muted THEN they read in ink', () => {
+		const cells = renderCells(KEY);
+
+		expect(cells[3].firstElementChild).toHaveClass('text-foreground');
+		expect(cells[4].firstElementChild).toHaveClass('text-foreground');
 	});
 
 	it('WHEN the key is off on its plan and an upgrade is offered THEN its status links to billing', () => {

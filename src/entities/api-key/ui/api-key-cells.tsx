@@ -13,14 +13,18 @@ import { ApiKeyStatusBadge } from './api-key-status-badge';
 interface ApiKeyCellsProps {
 	apiKey: ApiKey;
 	emphasizeName?: boolean;
+	muteTimes?: boolean;
 	offersUpgrade?: boolean;
 }
 
 export function ApiKeyCells({
 	apiKey,
 	emphasizeName = true,
+	muteTimes = false,
 	offersUpgrade = false,
 }: ApiKeyCellsProps): JSX.Element {
+	const timeVariant = muteTimes ? 'secondary' : undefined;
+
 	return (
 		<>
 			<TableCell
@@ -38,10 +42,10 @@ export function ApiKeyCells({
 				<ApiKeyScopes scopes={apiKey.scopes} className="flex-nowrap" />
 			</TableCell>
 			<TableCell>
-				<ApiKeyCreated createdAt={apiKey.createdAt} />
+				<ApiKeyCreated createdAt={apiKey.createdAt} variant={timeVariant} />
 			</TableCell>
 			<TableCell>
-				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} />
+				<ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} variant={timeVariant} />
 			</TableCell>
 			<TableCell>
 				<ApiKeyStatusBadge

@@ -27,7 +27,7 @@ export const PAGE_TITLES = {
 	},
 	PLAYGROUND: 'Playground',
 	ADMIN: {
-		API_KEYS: 'Admin · API keys',
+		API_KEYS: 'All API keys',
 	},
 	NOT_FOUND: 'Page not found',
 } as const satisfies TitlesOf<typeof ROUTING_PATH> & { NOT_FOUND: string };

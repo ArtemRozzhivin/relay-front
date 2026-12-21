@@ -1,7 +1,8 @@
+import { PAGE_TITLES } from '@/shared/config';
 import { formatShownCount } from '@/shared/lib';
 
 export const ADMIN_API_KEYS_COPY = {
-	title: 'Admin · API keys',
+	title: PAGE_TITLES.ADMIN.API_KEYS,
 	description:
 		"Every account's API keys, newest first. Revoke one account's keys, or every account's after a leak.",
 	filters: 'Filters',

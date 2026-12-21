@@ -203,7 +203,7 @@ out of the first version rather than drawing empty cards.
 - **Import history** · `/imports` — `GET /jobs?type=import.csv` gives the imports, and each with a
   `pipelineId` costs one `GET /pipelines/:id`: `GET /pipelines` pages by pipeline, not by import, so
   its pages don't line up with the imports'. Fine for one page of 20; note the cost.
-- **Admin · API keys** · `/admin/api-keys` — only for `user.role === 'ADMIN'`
+- **All API keys** (under Admin) · `/admin/api-keys` — only for `user.role === 'ADMIN'`
   ([api.md §8](api.md#8-admin-role-admin-only--not-in-the-openapi-document)). The bulk revoke
   without an email revokes **every account's** keys: confirm it with a typed phrase.
 

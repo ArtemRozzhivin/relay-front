@@ -33,7 +33,7 @@ function renderNav(pathname: string, who = viewer()) {
 	});
 }
 
-const ADMIN_KEYS = 'Admin · API keys';
+const ADMIN_KEYS = 'All API keys';
 
 const deadLetter = () => job({ status: 'DEAD_LETTERED' });
 

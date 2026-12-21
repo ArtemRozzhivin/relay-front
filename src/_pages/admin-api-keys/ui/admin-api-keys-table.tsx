@@ -13,6 +13,7 @@ import type { RelayError } from '@/shared/types';
 import {
 	ErrorState,
 	LoadMoreButton,
+	PanelFooter,
 	ResultsAnnouncer,
 	Table,
 	TableBody,
@@ -31,8 +32,10 @@ const SKELETON_ROWS = 3;
 function AdminApiKeyRow({ apiKey }: { apiKey: AdminApiKey }): JSX.Element {
 	return (
 		<TableRow>
-			<TableCell className="font-medium">{apiKey.owner.email}</TableCell>
-			<ApiKeyCells apiKey={apiKey} emphasizeName={false} />
+			<TableCell className="font-medium text-foreground">
+				{apiKey.owner.email}
+			</TableCell>
+			<ApiKeyCells apiKey={apiKey} emphasizeName={false} muteTimes />
 		</TableRow>
 	);
 }
@@ -111,7 +114,7 @@ export function AdminApiKeysTable({
 	return (
 		<>
 			{announcer}
-			<div className="flex flex-col gap-4">
+			<div className="flex flex-col">
 				<Table
 					aria-label={ADMIN_API_KEYS_COPY.tableLabel}
 					scrollRegionLabel={ADMIN_API_KEYS_COPY.tableLabel}
@@ -124,16 +127,18 @@ export function AdminApiKeysTable({
 					</TableBody>
 				</Table>
 				{errorState}
-				<LoadMoreButton
-					hasMore={hasMore}
-					isLoadingMore={isLoadingMore}
-					isRefreshing={isRefreshing}
-					onLoadMore={onLoadMore}
-					loadedCount={apiKeys.length}
-					retryAfterSeconds={rateLimitWait(error)}
-					requestId={error?.requestId}
-					className="self-center"
-				/>
+				<PanelFooter>
+					<LoadMoreButton
+						hasMore={hasMore}
+						isLoadingMore={isLoadingMore}
+						isRefreshing={isRefreshing}
+						onLoadMore={onLoadMore}
+						loadedCount={apiKeys.length}
+						retryAfterSeconds={rateLimitWait(error)}
+						requestId={error?.requestId}
+						size="sm"
+					/>
+				</PanelFooter>
 			</div>
 		</>
 	);

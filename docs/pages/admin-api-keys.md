@@ -5,7 +5,7 @@ page: admin-api-keys
 status: real
 ---
 
-# Admin · API keys
+# All API keys
 
 ## Purpose
 
@@ -15,10 +15,11 @@ It is not where a seller manages their own key: that is the [API keys](api-keys.
 
 ## Access
 
-Admins only. The **Admin · API keys** entry shows in the navigation only for an Admin account.
-Anyone else who opens the address sees "You don't have access to this page." and no keys, filters
-or buttons; Relay refuses them anyway. If Relay refuses the list although the dashboard takes the
-account for an Admin, the page shows its title and the same message, and nothing else.
+Admins only. The **All API keys** entry, under **Admin** in the navigation, shows only for an
+Admin account. Anyone else who opens the address sees "You don't have access to this page." and no
+keys, filters or buttons; Relay refuses them anyway. If Relay refuses the list although the
+dashboard takes the account for an Admin, the page shows its title and the same message, and
+nothing else.
 
 An account becomes an Admin only when Relay's operator changes it in Relay's database. The change
 shows here after the account's next sign-in or session refresh (within 15 minutes). Signed-out
@@ -28,7 +29,7 @@ visitors are sent to Sign in, and come back here afterwards.
 
 ### See every account's keys
 
-- **Starts from:** Admin · API keys in the navigation.
+- **Starts from:** All API keys, under Admin in the navigation.
 - **Goal:** see which keys exist, whose they are, what they may do and whether they are in use.
 - **Steps:** open the page; the list loads; press **Load more** at the bottom for more.
 - **Result:** every key of every account, newest first, revoked ones included, each with its
@@ -131,18 +132,21 @@ it was sent for, even when the answer is lost.
 
 ## What's on the page
 
-The title "Admin · API keys", with "Every account's API keys, newest first. Revoke one account's
-keys, or every account's after a leak." Below it, the filters: **Owner email** with **Filter**, the
-hint "The whole address: an exact match, not a search." and any error right under them, then
-**Status**, and **Clear filters** while a filter is set (on a narrow screen these two go on a line
-of their own, below the hint). Then **Revoke in bulk**: one line saying what the button revokes,
-the button, and the outcome of the last revoke under it. Last, the list of keys as a table, with
-**Load more** under it.
+The title "All API keys", with "Every account's API keys, newest first. Revoke one account's
+keys, or every account's after a leak." Below it, one panel holds the rest. Along its top, the
+filters: **Owner email** with **Filter**, the hint "The whole address: an exact match, not a
+search." and any error right under them, then **Status**, and **Clear filters** while a filter is
+set (on a narrow screen these two go on a line of their own, below the hint). Under them,
+**Revoke in bulk**: one line saying what the button revokes, the button, and the outcome of the
+last revoke under it. Then the list of keys, a table that runs the panel's width, each row led by
+the owner's email in full-strength text, with the day it was made and when it was last used in
+the muted tone; **Load more** sits in the panel's foot. The empty, no-match, invalid-address and
+error states take the table's place inside the panel.
 
 The page never shows a key's secret: Relay doesn't keep it. The list shows each key's first 12
 characters only.
 
-The browser tab reads "Admin · API keys · Relay".
+The browser tab reads "All API keys · Relay".
 
 ## Fields, filters & statuses
 
@@ -163,7 +167,7 @@ The browser tab reads "Admin · API keys · Relay".
 
 | State                           | When                                                                                       | What the user sees                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| No access                       | The account isn't an Admin, or Relay refuses the list                                      | The title, then "You don't have access to this page.", and nothing else                                                                                                                                                                                                                                                                                                              |
+| No access                       | The account isn't an Admin, or Relay refuses the list                                      | The title, then "You don't have access to this page." in a panel, and nothing else                                                                                                                                                                                                                                                                                                   |
 | Loading                         | The list hasn't loaded yet                                                                 | Placeholder rows; screen readers hear "Loading API keys…"                                                                                                                                                                                                                                                                                                                            |
 | Empty                           | No account has ever made a key                                                             | "No API keys yet" — "No account has made an API key."                                                                                                                                                                                                                                                                                                                                |
 | No match                        | The filters match no key                                                                   | "No keys match these filters" — "Check the email, or clear the filters." **Clear filters**                                                                                                                                                                                                                                                                                           |
@@ -218,10 +222,11 @@ screen readers once it loads ("1 key shown.", "No keys to show.").
 - **Code:** `src/_pages/admin-api-keys` — `AdminApiKeysPage` shows the content only to a viewer
   whose role is `ADMIN` (the list query isn't even mounted for anyone else);
   `AdminApiKeysContent` reads the URL filters (`useAdminApiKeysFilters`, nuqs), calls
-  `useGetAdminApiKeys` once and composes `AdminApiKeysFilterBar`, `AdminRevokeApiKeys`
-  (`features/admin-revoke-api-keys`) and `AdminApiKeysTable` (the owner, then the key's cells
-  from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared with the API keys page, without
-  its upgrade link). The status filter's values are `API_KEY_STATUS_FILTERS`, Relay's `status`
+  `useGetAdminApiKeys` once and composes, in one `Panel`, `AdminApiKeysFilterBar` (in its
+  `PanelToolbar`), `AdminRevokeApiKeys` (`features/admin-revoke-api-keys`) and `AdminApiKeysTable`
+  (the owner, then the key's cells from `ApiKeyCells` under the `API_KEY_COLUMNS` headers, shared
+  with the API keys page, without its upgrade link and with `muteTimes`; Load more in a
+  `PanelFooter`). The status filter's values are `API_KEY_STATUS_FILTERS`, Relay's `status`
   query, not the three display statuses of `API_KEY_STATUSES`.
   Route file: `app/(dashboard)/admin/api-keys/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`, `roles: ['ADMIN']`.
