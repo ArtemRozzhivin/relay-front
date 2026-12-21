@@ -518,16 +518,36 @@ describe('ApiKeysPage', () => {
 		expect(list.calls()).toBe(1);
 	});
 
-	it('WHEN the page shows THEN rotation is explained above the list', async () => {
-		answerList([[]]);
+	it('WHEN the plan has room for another key THEN rotation above the list is create, move the scripts, then revoke', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('PRO', 1)]);
 		renderPage();
 
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
 		expect(
 			within(keysSection()).getByText(
 				'To rotate a key, create the new one, move your scripts to it, then revoke the old one.',
 			),
 		).toBeInTheDocument();
-		await screen.findByText('No API keys yet');
+	});
+
+	it('WHEN the account is at its key limit THEN rotation above the list is revoke first, then create, and says why and what stops', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('FREE', 1)]);
+		renderPage();
+
+		expect(
+			await within(keysSection()).findByText(
+				'Your plan has no room for another key, so to rotate one, revoke the old key first, then create the new one. Scripts using the old key stop working until they get the new one.',
+			),
+		).toBeInTheDocument();
+		expect(
+			within(keysSection()).queryByText(
+				/create the new one, move your scripts/,
+			),
+		).not.toBeInTheDocument();
 	});
 
 	it('WHEN the page shows THEN the usage block uses the configured base URL and a placeholder, never a key', async () => {

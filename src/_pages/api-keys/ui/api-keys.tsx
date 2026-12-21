@@ -7,6 +7,7 @@ import { PageShell, Panel, PanelHeader } from '@/shared/ui';
 
 import { ApiKeyUsage } from './api-key-usage';
 import { ApiKeysList } from './api-keys-list';
+import { RotationTip } from './rotation-tip';
 
 const KEYS_HEADING_ID = 'api-keys-heading';
 
@@ -21,7 +22,7 @@ export function ApiKeysPage(): JSX.Element {
 				<PanelHeader
 					headingId={KEYS_HEADING_ID}
 					title="Your keys"
-					description="To rotate a key, create the new one, move your scripts to it, then revoke the old one."
+					description={<RotationTip />}
 				/>
 				<ApiKeysList />
 			</Panel>

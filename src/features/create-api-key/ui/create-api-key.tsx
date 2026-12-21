@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic';
 import { Plus } from 'lucide-react';
 
 import { rateLimitMessage } from '@/shared/config';
-import { cn } from '@/shared/lib';
 import { useRetryAfterCountdown } from '@/shared/lib/hooks';
 import { Button, Text } from '@/shared/ui';
 
@@ -21,11 +20,7 @@ const CreateApiKeyDialog = dynamic(
 	{ ssr: false },
 );
 
-interface CreateApiKeyProps {
-	className?: string;
-}
-
-export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
+export function CreateApiKey(): JSX.Element {
 	const hintId = useId();
 	// Held here, not in the dialog, so a wait of up to an hour outlives closing it.
 	const rateLimit = useRetryAfterCountdown();
@@ -47,17 +42,18 @@ export function CreateApiKey({ className }: CreateApiKeyProps): JSX.Element {
 		) : null;
 
 	return (
-		<div className={cn('flex items-center gap-3', className)}>
-			{hint === null ? null : (
+		<div className="flex items-center gap-3">
+			{/* Held while the list and the plan load, so the hint that usually comes doesn't wrap the page header. */}
+			{hint !== null || isLoading ? (
 				<Text
 					id={hintId}
 					size="xs"
 					variant="secondary"
-					className="max-w-64 lg:text-right"
+					className="w-64 lg:text-right"
 				>
 					{hint}
 				</Text>
-			)}
+			) : null}
 			<Button
 				type="button"
 				onClick={() => setIsOpen(true)}

@@ -252,6 +252,41 @@ describe('CreateApiKey', () => {
 		expect(await openForm(user)).toBeVisible();
 	});
 
+	it('WHEN the plan is still loading THEN the hint keeps its width beside "New key", the same once the hint comes', async () => {
+		answerList([[ACTIVE]]);
+		const answer = deferred();
+		answerBilling([
+			async () => {
+				await answer.promise;
+				return ok(keyBilling('FREE', 1));
+			},
+		]);
+
+		renderScreen();
+		const slot = newKeyButton().previousElementSibling;
+
+		expect(slot).toBeEmptyDOMElement();
+		expect(slot).toHaveClass('w-64');
+		answer.resolve();
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
+		);
+		expect(newKeyButton().previousElementSibling).toBe(slot);
+		expect(slot).toHaveClass('w-64');
+	});
+
+	it('WHEN the plan answers with room THEN the held slot goes and "New key" has no hint', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('PRO', 1)]);
+
+		renderScreen();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(newKeyButton().previousElementSibling).toBeNull();
+	});
+
 	it('WHEN GET /billing fails THEN "New key" is enabled even with a key active, and the API\'s 429 says why the create is refused', async () => {
 		answerList([[ACTIVE]]);
 		answerBilling([

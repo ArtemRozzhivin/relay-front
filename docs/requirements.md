@@ -375,7 +375,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **KEYS-08** · Must · `domain.md` § What to tell the user, `api.md` § Rate limits and 429. `429 TOO_MANY_API_KEYS` (cap) → `error.message`, which names the plan and its limit; `429 TOO_MANY_REQUESTS` (10 an hour) → wait copy.
 - **KEYS-09** · Must · `X-VAL-01`. `VALIDATION_FAILED` mapped under name and scopes.
 - **KEYS-10** · Must (derived). Empty state when there are no keys yet. A clipboard failure falls back to selecting the text.
-- **KEYS-11** · Must · `api.md` § API keys. Rotation = revoke the old key, then create a new one (explain it in the UI).
+- **KEYS-11** · Must · `api.md` § API keys. Rotation, explained in the UI: while the plan has room, create the new key, move the scripts, then revoke the old one; at the plan's key limit, revoke the old key first, then create the new one, as no key can be made past the limit.
 
 ## ACCT: account `/settings` (build step 6)
 
