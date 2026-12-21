@@ -615,7 +615,7 @@ jobs to make up for missed events (RT-14).
 
 - **Pages:** `docs/pages/jobs.md` (F3.6), `job-details.md` (F3.9), `products.md` (F6.3),
   `import-history.md`, `pipelines.md` (R11), `playground.md`, `overview.md` → App shell's connection badge (F2.7) and
-  the live cards (F8.1). Each links this spec from "For developers". `pipeline.md` (F4.8) links
+  the live sections (F8.1). Each links this spec from "For developers". `pipeline.md` (F4.8) links
   the [pipeline spec](pipeline.md) instead, whose live behaviour follows R8.
 - **Code:**
   - `src/shared/config/realtime.ts` — the timing constants (C3, F1.1).

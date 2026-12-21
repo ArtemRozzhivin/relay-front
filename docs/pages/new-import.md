@@ -18,7 +18,8 @@ It also explains what a file needs, and offers a sample file to start from.
 
 Signed-in users only. A signed-out visitor is sent to Sign in and comes back to this page after
 signing in. The page is reached from **New import** in the navigation, the overview's **New
-import** quick action, and **Import your first CSV** on an empty Products page.
+import** (top right) or **Start an import** (Latest pipeline), and **Import your first CSV** on an
+empty Products page.
 
 ## User flows
 

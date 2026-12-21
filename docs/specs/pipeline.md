@@ -16,7 +16,7 @@ What the API does is in [`domain.md` §4](../relay/domain.md#4-pipelines) and
 [`api.md` → `GET /pipelines/:id`](../relay/api.md#get-pipelinesid); this spec says what the
 dashboard does about it.
 
-Covers PIPE-01..16, RT-11 and OVER-01 (card reuse) ([`docs/requirements.md`](../requirements.md));
+Covers PIPE-01..16, RT-11 and OVER-01 (the track on the overview) ([`docs/requirements.md`](../requirements.md));
 SPEC-04. The stages (derivation, live behaviour, the import stage) are F4.6; the page and its
 workarounds are F4.8.
 
@@ -35,9 +35,9 @@ workarounds are F4.8.
 - The pipeline page reads `GET /pipelines/:id` (`useGetPipeline`) and the import job
   `GET /jobs/{importJobId}` (`useJob`). The overview's latest pipeline reads the pipeline found by
   `find-current-pipeline` and the import job from its `GET /jobs?type=import.csv` list.
-- `RelayTrack` and `PipelineStages` take that `pipeline` and, optionally, that `importJob`;
-  `PipelineStages` also takes `importJobLoading` and, once the pipeline is final, its summary as
-  `record`. Without the import job the import stage reads its status from the pipeline's counts and
+- `RelayTrack` (all three places) and `PipelineStages` (the pipeline page) take that `pipeline`
+  and, optionally, that `importJob`; `PipelineStages` also takes `importJobLoading` and, once the
+  pipeline is final, its summary as `record`. Without the import job the import stage reads its status from the pipeline's counts and
   shows no rows or report, and while it loads, placeholders shaped like what that status will bring.
 
 ## Flow
