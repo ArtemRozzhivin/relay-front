@@ -135,6 +135,17 @@ describe('IncompleteSignOutNotice', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
+	it('WHEN the build before stored the warning as plain text THEN it still shows after the reload', async () => {
+		window.sessionStorage.setItem(INCOMPLETE_SIGN_OUT_KEY, 'cookie');
+
+		const after = await reload();
+		render(<after.IncompleteSignOutNotice />);
+
+		expect(screen.getByRole('alert')).toHaveTextContent(
+			INCOMPLETE_SIGN_OUT_MESSAGE,
+		);
+	});
+
 	it('WHEN the tab reloads after the warning was shown THEN nothing shows', async () => {
 		recordSignOutOutcome(COOKIE_KEPT);
 		render(<IncompleteSignOutNotice />).unmount();

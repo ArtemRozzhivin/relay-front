@@ -12,8 +12,17 @@ export const INCOMPLETE_SIGN_OUT_KEY = 'relay.incomplete-sign-out';
 const isIncompleteSignOut = (value: unknown): value is IncompleteSignOut =>
 	value === 'cookie' || value === 'revocation';
 
+// The build before JSON storage wrote the kind as plain text, and a deploy can land before it shows.
+function readPlainText(): string | null {
+	try {
+		return window.sessionStorage.getItem(INCOMPLETE_SIGN_OUT_KEY);
+	} catch {
+		return null;
+	}
+}
+
 function readStored(): IncompleteSignOut | null {
-	const stored = readSessionJson(INCOMPLETE_SIGN_OUT_KEY);
+	const stored = readSessionJson(INCOMPLETE_SIGN_OUT_KEY) ?? readPlainText();
 	return isIncompleteSignOut(stored) ? stored : null;
 }
 

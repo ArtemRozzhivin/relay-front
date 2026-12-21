@@ -66,7 +66,7 @@ export function ProductActions({
 
 	const processImages = (): void => {
 		void send('images', async () => {
-			if (getProductBatches().kept[IMAGES].length > 0) await settle([IMAGES]);
+			await settle([IMAGES]);
 			// The selection as it is now: a refetch during the wait may have taken a product out.
 			return planSend(
 				'images',

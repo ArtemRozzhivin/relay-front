@@ -47,7 +47,8 @@ const countIn = (skus: readonly string[], set: ReadonlySet<string>): number =>
  * Decides what one press sends: the batches, each with its Idempotency-Key, and every product
  * held back or skipped. A kept batch, whose answer was lost, goes again whole and under its key,
  * and only once all its products are selected; until then they go in no other batch, and for AI
- * they hold their place in the allowance.
+ * they hold their place in the allowance. Until it goes again it may hold a place under Relay's
+ * cap, as this tab's unfinished jobs do.
  */
 export function planSend(
 	action: ProductAction,
@@ -55,10 +56,6 @@ export function planSend(
 	context: SendContext,
 ): SendPlan {
 	const { batchSize } = PRODUCT_ACTION_LIMITS[action];
-	const maxBatches = Math.max(
-		0,
-		PRODUCT_ACTION_LIMITS[action].maxBatches - context.unfinishedJobs,
-	);
 	const alreadyDone: string[] = [];
 	const withoutImage: string[] = [];
 	const onTheirWay: string[] = [];
@@ -98,6 +95,14 @@ export function planSend(
 			keptOnHold += batch.skus.length;
 		}
 	}
+
+	// Relay may have committed a kept batch: unless this press sends it again, it holds a place too.
+	const maxBatches = Math.max(
+		0,
+		PRODUCT_ACTION_LIMITS[action].maxBatches -
+			context.unfinishedJobs -
+			(context.kept.length - replays.length),
+	);
 
 	const aiProductsLeft =
 		context.aiProductsLeft === null

@@ -1,18 +1,23 @@
 import { http } from 'msw';
 
-import type { ProductJobType } from '@/features/process-products/config';
 import {
+	BATCH_JOB_TYPES,
+	type ProductJobType,
+} from '@/features/process-products/config';
+import {
+	getProductBatches,
 	startSending,
 	stopSending,
 } from '@/features/process-products/model/product-batches';
 
 import type { Product } from '@/entities/product';
 
-import { apiUrl, ok, server } from '@/shared/api/msw';
+import { apiUrl, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import {
 	fakeUuid,
+	job,
 	product,
 	productEnrichment,
 	productImage,
@@ -35,9 +40,34 @@ export const acceptJob: JobAnswer = ({ type, skus: asked }) =>
 		status: 202,
 	});
 
-// Each POST /jobs is recorded, in order, and answered by `answer`.
+const isBatchJobType = (type: string | null): type is ProductJobType =>
+	BATCH_JOB_TYPES.some((known) => known === type);
+
+// Relay's list of a product job type shows each job this tab recorded and hasn't seen end, as
+// still unfinished; any other GET /jobs falls through to the handlers before it.
+export function serveRecordedJobs(): void {
+	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+			const type = new URL(request.url).searchParams.get('type');
+			if (!isBatchJobType(type)) return undefined;
+			const listed = getProductBatches()
+				.sent.filter((sent) => sent.type === type && sent.finishedAt === null)
+				.map((sent) =>
+					job({
+						id: sent.id,
+						type,
+						status: sent.startedAt === null ? 'QUEUED' : 'RUNNING',
+					}),
+				);
+			return ok(page(listed.reverse()));
+		}),
+	);
+}
+
+// Each POST /jobs is recorded, in order, and answered by `answer`; Relay lists what it accepted.
 export function serveJobs(answer: JobAnswer = acceptJob): SentJobRequest[] {
 	const sent: SentJobRequest[] = [];
+	serveRecordedJobs();
 	server.use(
 		http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async ({ request }) => {
 			const body = (await request.json()) as {

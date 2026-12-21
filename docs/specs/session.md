@@ -277,7 +277,7 @@ and sign out again." Otherwise `revoked: false` shows "You're signed out here, b
 out your other devices. Sign in and sign out again to end them." ([Copy](#copy)).
 
 **Where the warning waits.** The sign-out control records the outcome, and only its kind
-(`'cookie'` or `'revocation'`, as JSON), in `sessionStorage` under `relay.incomplete-sign-out`: this tab
+(`'cookie'` or `'revocation'`, as JSON; a plain-text value an older build wrote is still read), in `sessionStorage` under `relay.incomplete-sign-out`: this tab
 only, never the URL or the store, and no credential. The sign-out feature reads it when its code
 loads and deletes it once shown. `IncompleteSignOutNotice` renders on `/login` and at the top of
 the app shell's content, above the page; whichever mounts first shows it, once. _Why not memory:

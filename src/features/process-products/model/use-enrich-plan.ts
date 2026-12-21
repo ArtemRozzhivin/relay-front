@@ -13,7 +13,6 @@ import {
 	aiProductsOnHold,
 	forgetBatch,
 	forgetSettledJobs,
-	getProductBatches,
 	sendContextFor,
 	useProductBatches,
 } from './product-batches';
@@ -72,11 +71,8 @@ export function useEnrichPlan({
 	useEffect(() => {
 		if (!open) return undefined;
 		let isLive = true;
-		const settling =
-			getProductBatches().kept[AI].length > 0
-				? settle([AI])
-				: Promise.resolve();
-		void settling.then(() => {
+		// A kept batch or a recorded job the socket missed the end of would skew the plan and the cap.
+		void settle([AI]).then(() => {
 			// RTK throws on refetching a query whose dialog has gone meanwhile.
 			if (!isLive) return;
 			refetch();

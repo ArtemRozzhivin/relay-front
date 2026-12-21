@@ -20,7 +20,7 @@ import {
 	productEnrichment,
 } from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
-import { keepLost } from '@/__tests__/product-batches';
+import { keepLost, serveRecordedJobs } from '@/__tests__/product-batches';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
 import type { ImportRun } from '../model';
@@ -202,6 +202,7 @@ describe('EnrichConfirm', () => {
 			});
 		}
 		vi.setSystemTime(Date.now() + 15_000);
+		serveRecordedJobs();
 		serveBilling(usedOfFree(40));
 
 		renderDialog(others(30));
@@ -322,6 +323,7 @@ describe('EnrichConfirm', () => {
 				`SENT-${at}`,
 			]);
 		}
+		serveRecordedJobs();
 		serveBilling(usedOfFree(0));
 
 		renderDialog(todo(5));
@@ -371,5 +373,28 @@ describe('EnrichConfirm', () => {
 		await settle();
 
 		expect(billingRead.reads()).toBe(1);
+	});
+
+	it('WHEN the jobs this tab recorded as filling Relay’s places have ended unseen THEN opening the dialog reads them, and it plans a send', async () => {
+		const ended = Array.from({ length: 10 }, () =>
+			job({ id: fakeUuid(), type: 'ai.enrich', status: 'SUCCEEDED' }),
+		);
+		ended.forEach((each, at) =>
+			recordSentJob('ai.enrich', { id: each.id, status: 'QUEUED' }, [
+				`SENT-${at}`,
+			]),
+		);
+		serveEnrichJobs(ended);
+		serveBilling(usedOfFree(0));
+
+		renderDialog(todo(5));
+
+		const dialog = await screen.findByRole('dialog');
+		await waitFor(() =>
+			expect(
+				within(dialog).getByRole('button', { name: 'Enrich 5 products' }),
+			).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(dialog).toHaveAccessibleName('Enrich 5 products with AI?');
 	});
 });
