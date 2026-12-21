@@ -8,14 +8,7 @@ import { UpgradePlan } from '@/features/upgrade-plan';
 
 import type { Billing } from '@/entities/billing';
 
-import {
-	Badge,
-	Notice,
-	Panel,
-	PanelBody,
-	PanelHeader,
-	Text,
-} from '@/shared/ui';
+import { Badge, Notice, PanelBody, SectionCard, Text } from '@/shared/ui';
 
 import { BILLING_COPY as COPY } from '../config';
 import { type PlanCardView, planCardView, usageMeters } from '../lib';
@@ -91,33 +84,33 @@ export function PlanCard({
 	const footnote = planFootnote(view);
 
 	return (
-		<Panel as="section" aria-labelledby={PLAN_HEADING_ID}>
-			<PanelHeader
-				headingId={PLAN_HEADING_ID}
-				title={view.title}
-				description={view.dateLine ?? undefined}
-				className={PLAN_HEADER_CLASS_NAME}
-				action={
-					view.canUpgrade || view.canManage ? (
-						<>
-							{view.canManage ? (
-								<div ref={rescueFocus}>
-									<ManageBilling />
-								</div>
-							) : null}
-							{view.canUpgrade ? (
-								<div
-									ref={rescueFocus}
-									className="flex flex-wrap items-center gap-2"
-								>
-									<Badge variant="outline">{COPY.testMode}</Badge>
-									<UpgradePlan onAlreadySubscribed={onAlreadySubscribed} />
-								</div>
-							) : null}
-						</>
-					) : undefined
-				}
-			/>
+		<SectionCard
+			headingId={PLAN_HEADING_ID}
+			title={view.title}
+			description={view.dateLine ?? undefined}
+			headerClassName={PLAN_HEADER_CLASS_NAME}
+			action={
+				view.canUpgrade || view.canManage ? (
+					<>
+						{view.canManage ? (
+							<div ref={rescueFocus}>
+								<ManageBilling />
+							</div>
+						) : null}
+						{view.canUpgrade ? (
+							<div
+								ref={rescueFocus}
+								className="flex flex-wrap items-center gap-2"
+							>
+								<Badge variant="outline">{COPY.testMode}</Badge>
+								<UpgradePlan onAlreadySubscribed={onAlreadySubscribed} />
+							</div>
+						) : null}
+					</>
+				) : undefined
+			}
+			flush
+		>
 			{notices.length > 0 ? (
 				<PanelBody className="gap-2 border-b border-border py-3">
 					{notices}
@@ -131,6 +124,6 @@ export function PlanCard({
 					</Text>
 				</PanelBody>
 			) : null}
-		</Panel>
+		</SectionCard>
 	);
 }

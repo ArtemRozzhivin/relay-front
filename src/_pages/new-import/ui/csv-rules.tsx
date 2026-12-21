@@ -6,7 +6,7 @@ import {
 	REQUIRED_CSV_COLUMNS,
 } from '@/features/start-import';
 
-import { Button, H3, Panel, PanelBody, PanelHeader, Text } from '@/shared/ui';
+import { Button, H3, PanelBody, SectionCard, Text } from '@/shared/ui';
 
 import {
 	NEW_IMPORT_COPY as COPY,
@@ -46,8 +46,12 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 	const headingId = useId();
 
 	return (
-		<Panel as="section" aria-labelledby={headingId} className={className}>
-			<PanelHeader headingId={headingId} title={COPY.rulesTitle} />
+		<SectionCard
+			headingId={headingId}
+			title={COPY.rulesTitle}
+			className={className}
+			flush
+		>
 			<PanelBody className="gap-5">
 				<div className="flex flex-col gap-2">
 					<H3>{COPY.columnsTitle}</H3>
@@ -103,6 +107,6 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 					<RuleList rules={COPY.rules} />
 				</div>
 			</details>
-		</Panel>
+		</SectionCard>
 	);
 }

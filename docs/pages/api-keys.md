@@ -173,7 +173,7 @@ keyboard, to scroll them on a narrow screen; screen readers call them "Authoriza
 ## For developers
 
 - **Code:** `src/_pages/api-keys` — `ApiKeysPage` (a server component) puts `CreateApiKey`
-  (`features/create-api-key`) in the `PageShell` header's `action`, then two `Panel`s: "Your keys",
+  (`features/create-api-key`) in the `PageShell` header's `action`, then two `SectionCard`s: "Your keys",
   whose description is `RotationTip` (a client component reading `useKeyAllowance`), around
   `ApiKeysList` (the table: the key's cells from `ApiKeyCells` under the `API_KEY_COLUMNS`
   headers, both from `entities/api-key` and shared with the admin list, with `offersUpgrade` so a

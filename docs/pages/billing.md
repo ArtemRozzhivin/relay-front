@@ -167,7 +167,7 @@ to the plan card's heading, so screen readers read the new plan.
 ## For developers
 
 - **Code:** `src/_pages/billing` — `BillingPage` (a client component) composes `PlanCard`, a
-  `Panel` with `UpgradePlan` (`features/upgrade-plan`) and `ManageBilling`
+  `SectionCard` with `UpgradePlan` (`features/upgrade-plan`) and `ManageBilling`
   (`features/manage-billing`) in its header and the page's own `UsageStrip`, then `ComparePlans`
   while `planCardView(billing).canUpgrade`. The plan card's rows are `planCardView`, the meters
   `usageMeters` and the comparison `planComparison` (`lib`, Pro's side from `PRO_OFFER`); the copy

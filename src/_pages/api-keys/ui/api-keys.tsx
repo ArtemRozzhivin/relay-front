@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 import { CreateApiKey } from '@/features/create-api-key';
 
 import { getPublicApiBaseUrl } from '@/shared/config';
-import { PageShell, Panel, PanelHeader } from '@/shared/ui';
+import { PageShell, SectionCard } from '@/shared/ui';
 
 import { ApiKeyUsage } from './api-key-usage';
 import { ApiKeysList } from './api-keys-list';
@@ -18,14 +18,14 @@ export function ApiKeysPage(): JSX.Element {
 			description="Keys let your own scripts call Relay without your password."
 			action={<CreateApiKey />}
 		>
-			<Panel as="section" aria-labelledby={KEYS_HEADING_ID}>
-				<PanelHeader
-					headingId={KEYS_HEADING_ID}
-					title="Your keys"
-					description={<RotationTip />}
-				/>
+			<SectionCard
+				headingId={KEYS_HEADING_ID}
+				title="Your keys"
+				description={<RotationTip />}
+				flush
+			>
 				<ApiKeysList />
-			</Panel>
+			</SectionCard>
 			<ApiKeyUsage baseUrl={getPublicApiBaseUrl()} />
 		</PageShell>
 	);
