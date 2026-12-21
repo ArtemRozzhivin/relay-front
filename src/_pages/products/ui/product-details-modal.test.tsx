@@ -9,7 +9,12 @@ import type {
 	ProductEnrichment,
 } from '@/entities/product';
 
-import { noAttributes, product, readyEnrichment } from '@/__tests__/fixtures';
+import {
+	noAttributes,
+	product,
+	productImage,
+	readyEnrichment,
+} from '@/__tests__/fixtures';
 import { factValue, renderWithProviders } from '@/__tests__/test-utils';
 
 import { ProductDetailsModal } from './product-details-modal';
@@ -19,6 +24,7 @@ const SEO_DESCRIPTION =
 	'A light black mesh trail shoe for rough paths, with a grippy sole, a snug fit and a breathable upper that dries fast after a wet run.';
 const GENERATED =
 	'A black stoneware mug with a matte glaze. It holds a large coffee.';
+const SELLER_LINK = 'https://seller.example.com/images/trail-runner.jpg';
 const INJECTED_REASON =
 	'seoDescription: holds a link, "deals.example", that the product\'s text does not give; never copy text printed in a photo';
 
@@ -210,6 +216,43 @@ describe('ProductDetailsModal', () => {
 			).toStrictEqual([]);
 			expect(section('Description')).toHaveTextContent('No description.');
 			expect(factValue(dialog, 'AI enrichment')).toHaveTextContent(status);
+		},
+	);
+
+	it.each<[string, Partial<Product>, string, string, boolean]>([
+		[
+			'no image link',
+			{ imageUrl: null },
+			'No image link in the import',
+			'No image link',
+			true,
+		],
+		[
+			'a link whose image is not processed yet',
+			{ imageUrl: SELLER_LINK, image: productImage('PENDING') },
+			'Image not processed yet',
+			'Not processed',
+			false,
+		],
+		[
+			'a link whose image failed',
+			{ imageUrl: SELLER_LINK, image: productImage('FAILED') },
+			'Image failed',
+			'Image failed',
+			false,
+		],
+	])(
+		'WHEN the product has %s THEN the dialog’s large box tells it apart for screen readers, and the image status agrees',
+		(_, fixture, placeholder, status, empty) => {
+			const { dialog } = renderModal(fixture);
+
+			const box = within(dialog).getByRole('img', {
+				name: placeholder,
+			}).parentElement;
+			expect(box).toHaveClass('size-72');
+			if (empty) expect(box).toHaveClass('border-dashed');
+			else expect(box).toHaveClass('bg-muted');
+			expect(factValue(dialog, 'Image')).toHaveTextContent(status);
 		},
 	);
 

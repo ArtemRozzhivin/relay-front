@@ -286,7 +286,7 @@ describe('ProductThumbnail', () => {
 		const { show } = renderThumbnail(ready('first'));
 
 		show({ status: 'PENDING' });
-		expect(screen.queryByRole('img')).not.toBeInTheDocument();
+		expect(screen.queryByRole('img', { name: ALT })).not.toBeInTheDocument();
 
 		show(ready('second'));
 		expect(thumbnail()).toHaveAttribute(
@@ -303,42 +303,145 @@ describe('ProductThumbnail', () => {
 		expect(screen.queryByRole('img')).not.toBeInTheDocument();
 	});
 
+	it('WHEN a READY image’s link fails THEN a filled image placeholder waits for the reloaded link, with nothing to hover', () => {
+		const { container } = renderThumbnail(ready('first'));
+
+		fireEvent.error(thumbnail());
+
+		expect(container.firstElementChild).toHaveClass('bg-muted');
+		expect(container.querySelector('.lucide-image')).not.toBeNull();
+		expect(container.querySelector('[data-slot="tooltip-trigger"]')).toBeNull();
+	});
+
 	it.each<[string, ProductImage | null]>([
-		['no image', null],
+		['no image link', null],
 		['PENDING', { status: 'PENDING' }],
 		['FAILED', { status: 'FAILED', error: 'The server answered 404' }],
-	])('WHEN the image is %s THEN a placeholder and no <img>', (_, image) => {
+	])('WHEN there is %s THEN a placeholder and no <img>', (_, image) => {
 		const { container } = renderThumbnail(image);
 
 		expect(container.querySelector('img')).toBeNull();
 		expect(container.querySelector('svg')).not.toBeNull();
 	});
 
-	it('WHEN the image FAILED THEN a broken-image placeholder whose tooltip is the API’s error', async () => {
-		const user = userEvent.setup();
-		const { container } = renderThumbnail({
-			status: 'FAILED',
-			error: 'Not a readable image: svg is not an accepted image format',
-		});
+	it.each<[string, ProductImage | null, string, string, string]>([
+		[
+			'no image link',
+			null,
+			'lucide-link-2-off',
+			'No image link in the import',
+			'No image link in the import',
+		],
+		[
+			'a PENDING image',
+			{ status: 'PENDING' },
+			'lucide-image',
+			'Image not processed yet',
+			'Image not processed yet',
+		],
+		[
+			'a FAILED image',
+			{
+				status: 'FAILED',
+				error: 'Not a readable image: svg is not an accepted image format',
+			},
+			'lucide-image-off',
+			'Image failed',
+			'Not a readable image: svg is not an accepted image format',
+		],
+		[
+			'a FAILED image without an error',
+			{ status: 'FAILED', error: null },
+			'lucide-image-off',
+			'Image failed',
+			'Image failed',
+		],
+	])(
+		'WHEN there is %s THEN its placeholder is named for screen readers and its tooltip explains it',
+		async (_, image, icon, name, tooltip) => {
+			const user = userEvent.setup();
+			renderThumbnail(image);
 
-		const trigger = container.querySelector('[data-slot="tooltip-trigger"]');
-		expect(trigger).not.toBeNull();
-		expect(trigger?.querySelector('.lucide-image-off')).not.toBeNull();
-		await user.hover(trigger as Element);
+			const placeholder = screen.getByRole('img', { name });
+			expect(placeholder.querySelector(`.${icon}`)).not.toBeNull();
+			await user.hover(placeholder);
 
-		expect(
-			await screen.findByRole('tooltip', {
-				name: 'Not a readable image: svg is not an accepted image format',
-			}),
-		).toBeInTheDocument();
-	});
+			expect(
+				await screen.findByRole('tooltip', { name: tooltip }),
+			).toBeInTheDocument();
+		},
+	);
 
-	it('WHEN the image FAILED without an error THEN the broken-image placeholder has no tooltip', () => {
-		const { container } = renderThumbnail({ status: 'FAILED', error: null });
+	it.each<[string, ProductImage | null, string]>([
+		['no image link', null, 'No image link in the import'],
+		['a PENDING image', { status: 'PENDING' }, 'Image not processed yet'],
+		[
+			'a FAILED image',
+			{ status: 'FAILED', error: 'The server answered 404' },
+			'The server answered 404',
+		],
+	])(
+		'WHEN there is %s in a row, where the thumbnail is decorative THEN screen readers skip the placeholder, and a hover still shows its tooltip',
+		async (_, image, tooltip) => {
+			const user = userEvent.setup();
+			const { container } = renderWithProviders(
+				<ProductThumbnail image={image} alt="" />,
+			);
 
-		expect(container.querySelector('.lucide-image-off')).not.toBeNull();
-		expect(container.querySelector('[data-slot="tooltip-trigger"]')).toBeNull();
-	});
+			expect(screen.queryByRole('img')).not.toBeInTheDocument();
+			await user.hover(
+				container.querySelector('[data-slot="tooltip-trigger"]') as Element,
+			);
+
+			expect(
+				await screen.findByRole('tooltip', { name: tooltip }),
+			).toBeInTheDocument();
+		},
+	);
+
+	it.each(['thumb', 'medium', 'large'] as const)(
+		'WHEN the %s box has no image link THEN it is empty: dashed, unfilled, a crossed-out link inside',
+		(size) => {
+			const { container } = renderWithProviders(
+				<ProductThumbnail image={null} alt={ALT} size={size} />,
+			);
+
+			const box = container.firstElementChild;
+			expect(box).toHaveClass('border-dashed');
+			expect(box).not.toHaveClass('bg-muted');
+			const placeholder = screen.getByRole('img', {
+				name: 'No image link in the import',
+			});
+			expect(placeholder.firstElementChild).toHaveClass('bg-transparent');
+			expect(placeholder.querySelector('.lucide-link-2-off')).not.toBeNull();
+		},
+	);
+
+	const PENDING: ProductImage = { status: 'PENDING' };
+	const FAILED: ProductImage = { status: 'FAILED', error: null };
+
+	it.each([
+		['thumb', 'PENDING', PENDING, 'Image not processed yet'],
+		['thumb', 'FAILED', FAILED, 'Image failed'],
+		['medium', 'PENDING', PENDING, 'Image not processed yet'],
+		['medium', 'FAILED', FAILED, 'Image failed'],
+		['large', 'PENDING', PENDING, 'Image not processed yet'],
+		['large', 'FAILED', FAILED, 'Image failed'],
+	] as const)(
+		'WHEN the %s box holds a %s image THEN it is filled and solid, unlike the empty one',
+		(size, _, image, name) => {
+			const { container } = renderWithProviders(
+				<ProductThumbnail image={image} alt={ALT} size={size} />,
+			);
+
+			const box = container.firstElementChild;
+			expect(box).toHaveClass('bg-muted');
+			expect(box).not.toHaveClass('border-dashed');
+			expect(screen.getByRole('img', { name }).firstElementChild).toHaveClass(
+				'bg-muted',
+			);
+		},
+	);
 });
 
 describe('the seller’s image link', () => {

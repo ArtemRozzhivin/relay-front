@@ -291,7 +291,8 @@ Import ──► AI enrichment ──┐
 ## 5. Products
 
 - **Price:** `priceCents / 100`, formatted with `Intl.NumberFormat(locale, { style: 'currency', currency })`.
-- **Image:** `null` → "No image"; `PENDING` → a placeholder ("Processing" while a pipeline runs,
+- **Image:** `null` (only without an image link: nothing to make) → "No image link", with an empty
+  placeholder unlike the waiting one; `PENDING` → a placeholder ("Processing" while a pipeline runs,
   "Not processed" otherwise); `READY` → `thumb` (200 px) in lists, `medium` (600 px) and `large`
   (1 200 px) in detail, each its longest side; `FAILED` → a broken-image placeholder with `error`
   as the tooltip (e.g. "Not a readable image: svg is not an accepted image format",

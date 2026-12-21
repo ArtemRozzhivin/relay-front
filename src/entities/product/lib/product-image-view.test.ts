@@ -36,11 +36,11 @@ function product(image: ProductImage | null): Product {
 }
 
 describe('productImageView — PROD-04, PROD-07', () => {
-	it('WHEN the product has no image THEN "No image"', () => {
+	it('WHEN the product has no image link THEN "No image link"', () => {
 		expect(productImageView(product(null), { processing: true })).toStrictEqual(
 			{
 				state: 'none',
-				label: 'No image',
+				label: 'No image link',
 				tone: 'neutral',
 				reason: null,
 			},
