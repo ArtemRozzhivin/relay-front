@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import { recordSentJob } from '@/features/process-products/model/product-batches';
+
 import type { Pipeline } from '@/entities/pipeline';
 import type { Product } from '@/entities/product';
 
@@ -20,7 +22,13 @@ import {
 import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { deferred, settle } from '@/__tests__/async';
-import { billing, job, pipeline, product } from '@/__tests__/fixtures';
+import {
+	billing,
+	fakeUuid,
+	job,
+	pipeline,
+	product,
+} from '@/__tests__/fixtures';
 import { watchLiveRegions } from '@/__tests__/live-region';
 import {
 	acceptJob,
@@ -499,7 +507,7 @@ describe('ProductsPage, Process images', () => {
 		await user.click(screen.getByRole('button', { name: 'Process images' }));
 
 		await expectOutcome(
-			'Image processing started for 50 products in 1 job. At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
+			'Image processing started for 50 products in 1 job. At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes. 10 products weren’t sent and stay selected: send them when some of those jobs finish.',
 		);
 		expect(sent).toHaveLength(2);
 		expect(bar()).toHaveTextContent('10 selected');
@@ -571,6 +579,7 @@ describe('ProductsPage, while the actions wait', () => {
 
 	it('WHEN a refetch takes a product out of the list while kept image batches are settled THEN Process images sends only the products still shown', async () => {
 		keepLost('image.process', ['OLD-1']);
+		const sent = serveJobs();
 		const listed = deferred();
 		server.use(
 			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async ({ request }) => {
@@ -579,7 +588,6 @@ describe('ProductsPage, while the actions wait', () => {
 				return ok(page([]));
 			}),
 		);
-		const sent = serveJobs();
 		const store = makeStore();
 		const { user } = await renderPage(skus(2).map(todo), store);
 		await user.click(selectAllBox());
@@ -603,5 +611,31 @@ describe('ProductsPage, while the actions wait', () => {
 
 		await expectOutcome(/^Image processing started for 1 product in 1 job\./);
 		expect(sent).toMatchObject([{ type: 'image.process', skus: ['SKU-1'] }]);
+	});
+
+	it('WHEN the image jobs this tab recorded as filling Relay’s places have ended unseen THEN the press reads them first, and sends', async () => {
+		const ended = Array.from({ length: 50 }, () =>
+			job({ id: fakeUuid(), type: 'image.process', status: 'SUCCEEDED' }),
+		);
+		ended.forEach((each, at) =>
+			recordSentJob('image.process', { id: each.id, status: 'QUEUED' }, [
+				`SENT-${at}`,
+			]),
+		);
+		const sent = serveJobs();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) =>
+				new URL(request.url).searchParams.get('type') === 'image.process'
+					? ok(page(ended))
+					: undefined,
+			),
+		);
+		const { user } = await renderPage(skus(2).map(todo));
+
+		await user.click(selectAllBox());
+		await user.click(screen.getByRole('button', { name: 'Process images' }));
+
+		await expectOutcome(/^Image processing started for 2 products in 1 job\./);
+		expect(sent).toMatchObject([{ type: 'image.process', skus: skus(2) }]);
 	});
 });

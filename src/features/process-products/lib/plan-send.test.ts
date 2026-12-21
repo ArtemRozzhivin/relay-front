@@ -260,4 +260,18 @@ describe('planSend', () => {
 		expect(plan.products).toBe(190);
 		expect(plan.overBatchCap).toBe(10);
 	});
+
+	it('WHEN a kept batch this press doesn’t send again may hold one of Relay’s places THEN the cap counts it with the unfinished jobs', () => {
+		const kept = keptBatch(['B-1', 'B-2']);
+
+		const plan = planSend(
+			'enrich',
+			['B-1', ...skus(20)].map(pending),
+			context({ kept: [kept], unfinishedJobs: 9 }),
+		);
+
+		expect(plan.batches).toStrictEqual([]);
+		expect(plan.unsettled).toStrictEqual(['B-1']);
+		expect(plan.overBatchCap).toBe(20);
+	});
 });

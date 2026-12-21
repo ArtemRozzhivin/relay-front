@@ -59,12 +59,18 @@ export function toSendFailure(error: RelayError): SendFailure {
 	};
 }
 
+const endSentence = (text: string): string =>
+	/[.!?]$/.test(text) ? text : `${text}.`;
+
 function failureText(outcome: SendOutcome, failure: SendFailure): string {
 	switch (failure.kind) {
 		case 'cap':
-			return resolveErrorCopy(API_ERROR_CODES.TOO_MANY_UNFINISHED_JOBS, {
-				message: failure.message,
-			});
+			// Relay's message ends without a period, and the outcome's next sentence follows it.
+			return endSentence(
+				resolveErrorCopy(API_ERROR_CODES.TOO_MANY_UNFINISHED_JOBS, {
+					message: failure.message,
+				}),
+			);
 		case 'rate-limit':
 			// The wait itself counts down beside it.
 			return RATE_LIMIT_FALLBACK_MESSAGE;

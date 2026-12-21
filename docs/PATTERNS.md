@@ -894,8 +894,8 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   when the answer records the job), and skip its SKUs on the next press: Relay has no per-product
   guard, and takes an AI job's allowance just after a worker starts it, so subtract those until a
   billing read whose request **started** a few seconds after the job's `RUNNING` event, or after
-  its end. Settle each job type on every connect, and before planning only while a batch of that
-  type is kept: once at a time per type, not within 30 s, reading the type's job list first and
+  its end. Settle each job type on every connect, and before planning while that type has a kept
+  batch or an unfinished recorded job: once at a time per type, not within 30 s, reading the type's job list first and
   single jobs (at most 5 at once) only for recorded ones the list didn't show, stopping at the
   first `429`. Store the account id with them: clear on a sign-out or another account, keep across
   an expiry. Report what started and what didn't, and leave the unsent where the user can send

@@ -173,7 +173,7 @@ this page after signing in.
   allowance, they would come back as “Couldn't enrich”. It resets on {date}.", with "Upgrade to
   Pro for 5,000 AI products a month" on Free. With none left, the dialog says so and sends nothing.
   One press sends at most 10 jobs (200 products), fewer while enrichment jobs this tab sent are
-  still unfinished; the rest stay selected "for when these finish". When those jobs already take
+  still unfinished or lost their answer; the rest stay selected "for when these finish". When those jobs already take
   all 10 places, the dialog is titled "Relay is already at its job limit" and sends nothing. When
   the allowance can't be read, nothing is sent: the dialog shows the error with **Retry**.
 
@@ -190,7 +190,7 @@ this page after signing in.
   is: "{n} products enriched without a photo will read “Not enriched yet” once their photo is made:
   enrich them again to use it." Images made here don't start an enrichment, as an import's do.
 - **Blocked when:** one press sends at most 50 jobs (2,500 products), fewer while image jobs this
-  tab sent are still unfinished; the rest stay selected "for when these finish".
+  tab sent are still unfinished or lost their answer; the rest stay selected "for when these finish".
 
 ### When Relay refuses a job
 
@@ -391,7 +391,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   **Load more** to pick further.
 - One press enriches at most 200 products (10 jobs of 20) and processes at most 2,500 images (50
   jobs of 50): Relay holds no more unfinished jobs of a type. The page plans around the jobs this
-  tab sent that are still unfinished. Other unfinished jobs of that type count too, from another
+  tab sent that are still unfinished, and those whose answer was lost. Other unfinished jobs of that type count too, from another
   tab, an API-key script or a retried import batch (an import's own batches on their first run
   don't), and the page learns of them only when Relay refuses a job.
 - The allowance shown is read when the dialog opens, less what this tab has sent and Relay hasn't
@@ -401,8 +401,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   account they belong to, until a sign-out or another account signs in; an expired session that
   the same account signs back into keeps them. Another tab doesn't know them. A job that ended
   while the live connection was down keeps its products "on their way" until the connection is
-  back or the page is reloaded (at most every 30 seconds); opening the dialog or pressing images
-  reads it too, but only while a send of that type has lost its answer. A job whose answer was
+  back, the page is reloaded, the dialog opens or images are pressed (at most every 30 seconds per
+  kind of job). A job whose answer was
   lost is looked up among the account's newest 300 jobs of its type: further down, it stays held
   until its products are all ticked and sent again.
 - A sent product's row doesn't change until its job finishes: there is no "Queued" mark. A job

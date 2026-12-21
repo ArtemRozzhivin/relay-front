@@ -35,11 +35,11 @@ things:
   does a sign-out here or in another tab; an expiry keeps it for the same account to carry on.
 - **Planning reads it.** A press skips products already on their way, takes this tab's AI jobs off
   the allowance until a billing read includes them, plans no more batches than Relay's cap less
-  this tab's unfinished jobs of the type, and sends a lost-answer batch again only whole, under its
+  this tab's unfinished jobs and unreplayed lost-answer batches of the type, and sends a lost-answer batch again only whole, under its
   key.
 - **Kept true by events and by Relay.** Every `job.updated` moves it (a status that lands before
-  the answer is kept a minute for it). On each socket connect, and before planning while a
-  lost-answer batch of that type is kept, it is settled per job type: the type's job list first
+  the answer is kept a minute for it). On each socket connect, and before planning while that
+  type has a lost-answer batch or an unfinished recorded job, it is settled per job type: the type's job list first
   (newest first, at most 3 pages of 100), then `GET /jobs/:id` only for recorded jobs the list
   didn't show, 5 at a time, at most once per 30 s per type, stopping at the first `429`.
 
@@ -74,6 +74,6 @@ things:
 - The record and the settling load on every route, about 2 KB gzipped: the app's providers and the
   realtime connection import them.
 - A lost-answer batch further back than its type's newest 300 jobs stays held until its products
-  are all ticked again; Relay committing a request more than 2 minutes after its answer was lost,
+  are all ticked again; Relay committing a request more than 2 minutes after the batch last went,
   or a clock more than 5 minutes ahead of Relay's, can let a committed batch be forgotten and its
   products sent again (the spec's Limitations).
