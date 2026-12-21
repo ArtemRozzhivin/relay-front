@@ -26,7 +26,7 @@ import {
 } from '../config';
 import {
 	type CheckedCsv,
-	csvColumnLabel,
+	csvColumnHeadings,
 	type PreviewColumnKind,
 	previewColumnKind,
 	previewImageUrl,
@@ -60,9 +60,13 @@ export const CsvPreview = memo(function CsvPreview({
 }: CsvPreviewProps): JSX.Element {
 	const [showFullText, setShowFullText] = useState(false);
 	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
+	// From every cell: a column past the preview's last can still be the one Relay reads instead.
+	const headings = csvColumnHeadings(csv.header.cells);
 	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
-	const kinds = columns.map(previewColumnKind);
+	const kinds = columns.map((cell, column) =>
+		headings[column].isImported ? previewColumnKind(cell) : 'other',
+	);
 	const canClamp = rows.some((row) =>
 		kinds.some(
 			(kind, column) =>
@@ -118,17 +122,35 @@ export const CsvPreview = memo(function CsvPreview({
 					</TableCaption>
 					<TableHeader>
 						<TableRow>
-							{columns.map((cell, column) => (
-								<TableHead
-									key={column}
-									className={cn(
-										'max-w-60 whitespace-normal wrap-break-word',
-										kinds[column] === 'price' && 'text-right',
-									)}
-								>
-									{csvColumnLabel(cell)}
-								</TableHead>
-							))}
+							{columns.map((_, column) => {
+								const { label, isImported } = headings[column];
+
+								return (
+									<TableHead
+										key={column}
+										className={cn(
+											'max-w-60 whitespace-normal wrap-break-word',
+											kinds[column] === 'price' && 'text-right',
+											!isImported && 'font-normal',
+										)}
+									>
+										{label}
+										{isImported ? null : (
+											<>
+												{' '}
+												<Text
+													as="span"
+													size="xs"
+													variant="secondary"
+													className="block"
+												>
+													{START_IMPORT_COPY.notImported}
+												</Text>
+											</>
+										)}
+									</TableHead>
+								);
+							})}
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -144,7 +166,16 @@ export const CsvPreview = memo(function CsvPreview({
 									return (
 										<TableCell key={column} className="whitespace-normal">
 											{imageUrl === null ? (
-												<div className={cn(CELL_TEXT[kind], clamp)}>{cell}</div>
+												<div
+													className={cn(
+														CELL_TEXT[kind],
+														!headings[column].isImported &&
+															'text-muted-foreground',
+														clamp,
+													)}
+												>
+													{cell}
+												</div>
 											) : (
 												<CsvImageCell
 													url={imageUrl}

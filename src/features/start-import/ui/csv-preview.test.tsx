@@ -32,6 +32,9 @@ const imageLink = () =>
 const headings = () =>
 	screen.getAllByRole('columnheader').map((heading) => heading.textContent);
 
+const cellText = (text: string) =>
+	within(screen.getByRole('cell', { name: text })).getByText(text);
+
 describe('CsvPreview headings', () => {
 	it('WHEN the header names the columns Relay reads THEN each heading reads its label, in the order of the file', () => {
 		renderPreview(
@@ -49,7 +52,7 @@ describe('CsvPreview headings', () => {
 		]);
 	});
 
-	it("WHEN a column isn't one Relay reads THEN its heading keeps the file's own name", () => {
+	it("WHEN a column isn't one Relay reads THEN its heading keeps the file's own name, marked not imported", () => {
 		renderPreview(
 			['sku', 'name', 'price', 'currency', 'Brand', 'image url', 'constructor'],
 			[['A-1', 'Mug', '9.50', 'EUR', 'Acme', IMAGE, 'x']],
@@ -60,10 +63,46 @@ describe('CsvPreview headings', () => {
 			'Name',
 			'Price',
 			'Currency',
-			'Brand',
-			'image url',
-			'constructor',
+			'Brand not imported',
+			'image url not imported',
+			'constructor not imported',
 		]);
+	});
+
+	it("WHEN the file's own column is called Image THEN it is marked not imported, unlike the imageUrl column Relay reads", () => {
+		renderPreview(
+			['sku', 'name', 'price', 'currency', 'Image', 'imageUrl'],
+			[['A-1', 'Mug', '9.50', 'EUR', IMAGE, IMAGE]],
+		);
+
+		expect(
+			screen.getByRole('columnheader', { name: 'Image not imported' }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('columnheader', { name: 'Image' }),
+		).toBeInTheDocument();
+		expect(screen.getAllByRole('link')).toHaveLength(1);
+		expect(cellText(IMAGE)).toHaveClass('text-muted-foreground');
+	});
+
+	it('WHEN the header names a column twice THEN the earlier one is marked not imported, as Relay keeps the last', () => {
+		renderPreview(
+			['sku', 'name', 'price', 'currency', 'Name', 'imageUrl', 'IMAGEURL'],
+			[['A-1', 'Mug', '9.50', 'EUR', 'Big mug', IMAGE, IMAGE]],
+		);
+
+		expect(headings()).toStrictEqual([
+			'SKU',
+			'Name not imported',
+			'Price',
+			'Currency',
+			'Name',
+			'Image not imported',
+			'Image',
+		]);
+		expect(cellText('Mug')).toHaveClass('text-muted-foreground');
+		expect(cellText('Big mug')).not.toHaveClass('text-muted-foreground');
+		expect(screen.getAllByRole('link')).toHaveLength(1);
 	});
 
 	it('WHEN the header writes a column in another case or with spaces around it THEN it reads the label all the same, as Relay matches it', () => {
