@@ -158,6 +158,27 @@ describe('useJobs', () => {
 			requestId: TEST_REQUEST_ID,
 		});
 		expect(result.current.jobs).toStrictEqual([]);
+		expect(result.current.hasData).toBe(false);
 		expect(result.current.isLoading).toBe(false);
+	});
+
+	it('WHEN a refresh of an empty list fails THEN it still has its data: none, read before', async () => {
+		let reads = 0;
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, () => {
+				reads += 1;
+				return reads === 1
+					? ok(page([]))
+					: fail(500, 'INTERNAL_ERROR', 'Internal server error');
+			}),
+		);
+		const { result } = renderHookWithProviders(() => useJobs());
+		await waitFor(() => expect(result.current.hasData).toBe(true));
+
+		act(() => result.current.refetch());
+
+		await waitFor(() => expect(result.current.error).not.toBeNull());
+		expect(result.current.hasData).toBe(true);
+		expect(result.current.jobs).toStrictEqual([]);
 	});
 });
