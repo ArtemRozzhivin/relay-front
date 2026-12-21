@@ -11,7 +11,7 @@ import { selectViewer } from '@/entities/session';
 
 import { TEST_JOB_TYPES_ENABLED } from '@/shared/config';
 import { cn } from '@/shared/lib';
-import { Button, Text } from '@/shared/ui';
+import { Button, CountBadge, Text } from '@/shared/ui';
 
 import { NAV_GROUPS } from '../config';
 import { activeNavHref, visibleNavGroups } from '../lib';
@@ -34,9 +34,9 @@ function FailedCount({ count }: { count: string }): JSX.Element {
 	return (
 		<>
 			<span className="sr-only">, </span>
-			<span className="ms-auto rounded-sm bg-status-failed px-1.5 text-body-xs font-medium text-status-failed-foreground tabular-nums">
+			<CountBadge tone="failed" className="ms-auto">
 				{count}
-			</span>
+			</CountBadge>
 		</>
 	);
 }

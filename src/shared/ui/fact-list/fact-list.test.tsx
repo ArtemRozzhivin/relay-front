@@ -34,6 +34,28 @@ describe('FactList', () => {
 		expect(screen.getByRole('term').parentElement).toHaveClass('col-span-full');
 	});
 
+	it('WHEN the layout is rows THEN each fact is a line with its label beside its value, and a wide one stacks them', () => {
+		render(
+			<FactList
+				layout="rows"
+				facts={[
+					{ key: 'attempts', label: 'Attempts', value: '1 of 5' },
+					{ key: 'reference', label: 'Reference', value: 'abc', wide: true },
+				]}
+			/>,
+		);
+
+		const [attempts, reference] = screen
+			.getAllByRole('term')
+			.map((term) => term.parentElement);
+		expect(attempts?.parentElement).toHaveClass('flex', 'flex-col');
+		expect(attempts?.parentElement).not.toHaveClass('grid');
+		expect(attempts).toHaveClass('items-baseline');
+		expect(attempts).not.toHaveClass('flex-col');
+		expect(reference).toHaveClass('flex-col');
+		expect(reference).not.toHaveClass('col-span-full');
+	});
+
 	it('WHEN there are no facts THEN nothing renders', () => {
 		const { container } = render(<FactList facts={[]} />);
 

@@ -41,7 +41,7 @@ Covers FAIL-03, FAIL-07..11 and FAIL-15..17, with FAIL-05/06 and JOB-08/10 throu
 1. When `/failed` opens, the page asks for each reason's count with a dry run:
    `POST /jobs/retry { errorCode, dryRun: true }` → `remaining`. That is three calls of the ten a
    minute.
-2. The counts are labelled "by reason; other filters not applied": they ignore the type and dates.
+2. The counts say "Counts cover every type and date.": they ignore the type and dates.
 3. A count that loaded is kept for 60 seconds after the page closes, so coming back from a job's
    details within a minute shows it again without a call, however old it is. A count that never
    loaded (its first call failed) is asked again every time the page opens. One that loaded and
@@ -77,7 +77,7 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
    finish." and **Back** / **Start retrying**. **Back**, Escape or the close button send nothing.
 6. **Start retrying** starts the loop: `POST /jobs/retry` with the same filter (the same fixed
    `deadLetteredTo`), `limit: 500` and `dryRun: false`, a JSON number and boolean. The button
-   reads **Retrying…** and can't be pressed, with "Retried {n} so far" under it. That count isn't
+   reads **Retrying…** and can't be pressed, with "Retried {n} so far" beside it. That count isn't
    read out as it moves: screen readers hear "Retrying…" when the run starts and its outcome
    (steps 8 and 9) when it ends.
 7. The loop calls again while the last answer has `remaining > 0` **and** `redriven > 0`.

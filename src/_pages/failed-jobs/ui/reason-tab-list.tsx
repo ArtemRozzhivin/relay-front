@@ -10,26 +10,26 @@ import {
 } from '@/entities/job';
 
 import { formatCount } from '@/shared/lib';
-import { Badge, TabsList, TabsTrigger } from '@/shared/ui';
+import { CountBadge, TabsList, TabsTrigger } from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 import type { ReasonCount } from '../model';
 
 // One box from the spinner to the number, wide enough for three digits, so the tabs don't move.
-function CountBadge({ count, isLoading }: ReasonCount): JSX.Element {
+function ReasonCountBadge({ count, isLoading }: ReasonCount): JSX.Element {
 	return (
-		<Badge variant="secondary" className="min-w-10 tabular-nums">
+		<CountBadge
+			tone={count !== undefined && count > 0 ? 'failed' : 'muted'}
+			className="min-w-10"
+		>
 			{isLoading ? (
-				<LoaderCircle
-					aria-hidden="true"
-					className="text-muted-foreground motion-safe:animate-spin"
-				/>
+				<LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
 			) : count === undefined ? (
 				<span aria-hidden="true">–</span>
 			) : (
 				formatCount(count)
 			)}
-		</Badge>
+		</CountBadge>
 	);
 }
 
@@ -43,10 +43,20 @@ export function ReasonTabList({
 	disabled,
 }: ReasonTabListProps): JSX.Element {
 	return (
-		<TabsList aria-label={FAILED_JOBS_COPY.reasons}>
+		<TabsList
+			variant="line"
+			aria-label={FAILED_JOBS_COPY.reasons}
+			className="h-auto max-w-full justify-start gap-x-5 p-0"
+		>
 			{DEAD_LETTER_ERROR_CODES.map((code) => (
-				<TabsTrigger key={code} value={code} disabled={disabled}>
-					{DEAD_LETTER_REASON_LABELS[code]} <CountBadge {...counts[code]} />
+				<TabsTrigger
+					key={code}
+					value={code}
+					disabled={disabled}
+					className="h-auto flex-none gap-2 rounded-none border-0 px-0 py-3 text-body-sm group-data-horizontal/tabs:after:bottom-0 after:bg-primary focus-visible:-outline-offset-2"
+				>
+					{DEAD_LETTER_REASON_LABELS[code]}{' '}
+					<ReasonCountBadge {...counts[code]} />
 				</TabsTrigger>
 			))}
 		</TabsList>
