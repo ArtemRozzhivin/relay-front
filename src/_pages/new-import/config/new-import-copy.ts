@@ -51,7 +51,7 @@ export const NEW_IMPORT_COPY = {
 		'A sku already in your store updates that product, never adds it twice.',
 		'When a sku appears twice in one file, its last row wins.',
 		'Products missing from the file are never deleted.',
-		'Import and enrich redoes only the products whose enrichment or image failed, or whose name, description or image link changed. When Relay uses a paid AI model, those are paid for again.',
+		'Import and enrich skips the products already enriched and imaged as they are now. Every other product in the file goes through: new ones, ones never enriched (imported with Import only, say), and ones whose enrichment or image failed or whose name, description or image link changed. When Relay uses a paid AI model, their enrichment is paid for.',
 	],
 } as const;
 

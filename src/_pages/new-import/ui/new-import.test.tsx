@@ -211,7 +211,7 @@ describe('NewImportPage', () => {
 		).toBeVisible();
 	});
 
-	it('WHEN the page opens THEN Importing again says what a second import updates and that enriching again may cost again', () => {
+	it('WHEN the page opens THEN Importing again says what a second import updates, and that Import and enrich sends every product not yet enriched as it is now, which may cost', () => {
 		serveCurrentPipeline(pipeline({ status: 'COMPLETED' }));
 		renderPage();
 
@@ -222,7 +222,12 @@ describe('NewImportPage', () => {
 			),
 		).toBeVisible();
 		expect(
-			within(notes).getByText(/those are paid for again\.$/),
+			within(notes).getByText(
+				/^Import and enrich skips the products already enriched and imaged as they are now\. Every other product in the file goes through: new ones, ones never enriched/,
+			),
+		).toBeVisible();
+		expect(
+			within(notes).getByText(/their enrichment is paid for\.$/),
 		).toBeVisible();
 	});
 

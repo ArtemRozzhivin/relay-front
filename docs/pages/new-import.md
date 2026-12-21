@@ -184,8 +184,10 @@ Importing again, word for word:
 - "A sku already in your store updates that product, never adds it twice."
 - "When a sku appears twice in one file, its last row wins."
 - "Products missing from the file are never deleted."
-- "Import and enrich redoes only the products whose enrichment or image failed, or whose name,
-  description or image link changed. When Relay uses a paid AI model, those are paid for again."
+- "Import and enrich skips the products already enriched and imaged as they are now. Every other
+  product in the file goes through: new ones, ones never enriched (imported with Import only, say),
+  and ones whose enrichment or image failed or whose name, description or image link changed. When
+  Relay uses a paid AI model, their enrichment is paid for."
 
 ## Fields, filters & statuses
 
@@ -266,9 +268,10 @@ Importing again, word for word:
 - If the file storage doesn't accept uploads from this site yet (its operator sets that once),
   every upload ends with "The upload didn't go through, …". The page can't tell this from a lost
   connection.
-- Importing the same products again with **Import and enrich** sends the failed and changed ones
-  through AI again, which costs money when Relay uses a paid AI model; the page says so but can't
-  say which model Relay uses.
+- **Import and enrich** sends through AI every product in the file not yet enriched as it is now:
+  new ones, ones imported with **Import only** and never enriched, and failed and changed ones.
+  That costs money when Relay uses a paid AI model; the page says so but can't say which model
+  Relay uses.
 - The sample's pictures are on a public photo site: if one is taken down, that product's image
   fails.
 
@@ -314,5 +317,6 @@ Importing again, word for word:
   - The bucket's CORS rule must name the dashboard's origin (`docs/relay/README.md`); without it
     the upload fails as `network` and nothing is submitted (IMPORT-20).
   - Re-import costs (AD7): the fan-out batches every product not `READY` for its current name,
-    description or image link, so failed and changed products are enriched, and with Claude
-    billed, again. "Importing again" says so; **Import only** starts no batches.
+    description or image link (relay-api's `isEnrichedForCurrentInput`), so new, never-enriched,
+    failed and changed products are enriched, and with Claude billed. "Importing again" says so;
+    **Import only** starts no batches.
