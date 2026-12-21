@@ -152,9 +152,14 @@ Required on `POST /jobs` and `POST /pipelines`; nothing else takes it.
 
 - Make **one UUID per user intent**, when the user clicks "Start", and reuse it if that same
   request is retried (a timeout, a double click). Never make a new one per fetch attempt: that turns
-  a retry into a second job.
+  a retry into a second job. A press that sends several jobs (Products' bulk actions) makes one key
+  per job, each reused only for that job's retry: one key for the press would make Relay refuse the
+  second job (`422 IDEMPOTENCY_KEY_REUSED`)
+  ([PATTERNS.md → Forms](../PATTERNS.md#forms), "One press, many jobs").
 - The same key with the same body answers `202` with the original job or pipeline and
-  `replayed: true`. Treat that as success.
+  `replayed: true`. Treat that as success, but read its `status`: a replay long after the lost
+  answer can bring back a job that has already ended (`SUCCEEDED`, `DEAD_LETTERED` or
+  `CANCELLED`, any final status), and nothing runs again under that key.
 - The same key with a different body: `422 IDEMPOTENCY_KEY_REUSED`. Missing or blank:
   `400 IDEMPOTENCY_KEY_REQUIRED`. Starting with `pipeline:`: `400 IDEMPOTENCY_KEY_RESERVED`.
 - Keys never expire, and each account has its own.
@@ -911,8 +916,9 @@ sections above say on the same point. Every entry below is on the API's `dev` an
   `The AI model gave no reply within 60000 ms`, with code `ATTEMPTS_EXHAUSTED`. domain.md's
   "Internal error" row no longer covers the AI provider. Show the message as it is.
 - **2026-12-18 · Filters on `GET /products`: price, currency, enrichment state, category.** On the
-  API's `dev` since 2026-12-18 (relay-api #33); the live server has it once `dev` is merged into
-  `main` and deployed. All optional, and-ed with each other and with `q`:
+  API's `dev` since 2026-12-18 (relay-api #33), and on `main` and the live server since 2026-12-19
+  (#34, `3edbbb9`, the commit the e2e workflow pins). All optional, and-ed with each other and
+  with `q`:
 
   | Parameter              | Values                       | Matches                                                                                                                   |
   | ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

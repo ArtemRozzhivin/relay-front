@@ -54,8 +54,10 @@ in this order; the first that matches wins.
 - `status` other than `past_due` (`active`, `trialing`, …) reads as renewing.
 - Dates (`currentPeriodEnd`, `aiResetsAt`) are written in UTC, in the app's date format ("January 14, 2027"), so
   they don't shift by the viewer's time zone.
-- Next to Upgrade, a "Test mode" badge: "No real money moves: pay with the card 4242 4242 4242 4242,
-  any future date and any CVC."
+- Beside Upgrade, a "Test mode" badge.
+- The card's footnote: with Upgrade, "No real money moves: pay with the card 4242 4242 4242 4242,
+  any future date and any CVC."; with only Manage billing, "Change your card, see invoices or cancel
+  on Stripe's billing page."; none with billing off.
 
 ### The meters
 
@@ -72,6 +74,12 @@ Three, each "{used} of {limit}" from `usage` and `limits` — never from a const
 - **On Free, from 80 % of a limit**, a hint under that meter names what Pro gives, from `PRO_OFFER`
   (`@/entities/billing`): "Upgrade to Pro for 5,000 a month." / "…for 5,000 products." / "…for 5 API
   keys." The hint is text only, so Upgrade stays the card's one button; it shows with billing off too.
+
+### Compare plans
+
+Only while Upgrade is offered (`plan: 'FREE'`, billing on): the account's own `limits` beside
+`PRO_OFFER.limits`, with Pro's price. Never on Pro: `GET /billing` doesn't return Free's limits
+there, and the dashboard doesn't invent them.
 
 ### Coming back from Stripe
 

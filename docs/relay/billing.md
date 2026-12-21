@@ -80,7 +80,8 @@ Don't change the API to get these; build around them as said, and list them for 
 
 Billing is off until the user sets Stripe up in `../relay-api/.env`
 (`../relay-api/README.md`, "Billing on your machine"). Off, `GET /billing` still answers, with
-`billingEnabled: false`, and checkout and the Portal answer `503 BILLING_DISABLED`. **Build that
+`billingEnabled: false` and the plan's limits and usage, which Relay still enforces (the AI
+allowance included), and checkout and the Portal answer `503 BILLING_DISABLED`. **Build that
 state first**: it needs nothing from Stripe.
 
 For the paid states, ask the user for three things in `../relay-api/.env`, and never ask for the

@@ -1,5 +1,6 @@
 import {
 	ENRICHMENT_STATE_LABELS,
+	PRODUCT_FIELD_LABELS,
 	PRODUCT_PRICE_MAX_CENTS,
 	type ProductEnrichmentStatus,
 } from '@/entities/product';
@@ -22,6 +23,14 @@ const PRODUCT_NOUN: CountNoun = { one: 'product', other: 'products' };
 
 export const productsTotal = (total: number): string =>
 	`${formatCount(total)} ${nounFor(total, PRODUCT_NOUN)}`;
+
+export const selectProduct = (sku: string): string => `Select ${sku}`;
+
+export const selectedCount = (count: number): string =>
+	`${formatCount(count)} selected`;
+
+export const selectedAnnouncement = (count: number): string =>
+	`${productsTotal(count)} selected`;
 
 export const searchMatches = (matches: number): string =>
 	matches === 0
@@ -51,10 +60,10 @@ export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
 	};
 
 export const PRODUCTS_TABLE_COLUMNS = [
-	'Image',
-	'SKU',
-	'Name',
-	'Price',
+	PRODUCT_FIELD_LABELS.image,
+	PRODUCT_FIELD_LABELS.sku,
+	PRODUCT_FIELD_LABELS.name,
+	PRODUCT_FIELD_LABELS.price,
 	'Category and tags',
 	'Image status',
 ] as const;
@@ -96,12 +105,15 @@ export const PRODUCTS_COPY = {
 	pendingPhotoExplainer:
 		'An import enriches a product with an image link only after trying its image: from its photo once it’s made, or from its text if the image failed.',
 	generatedDescriptionMarker: 'AI description',
+	selectAll: 'Select all products shown',
+	selection: 'Selected products',
+	clearSelection: 'Clear selection',
 	details: {
-		sku: 'SKU',
-		price: 'Price',
+		sku: PRODUCT_FIELD_LABELS.sku,
+		price: PRODUCT_FIELD_LABELS.price,
 		enrichment: 'AI enrichment',
-		image: 'Image',
-		description: 'Description',
+		image: PRODUCT_FIELD_LABELS.image,
+		description: PRODUCT_FIELD_LABELS.description,
 		noDescription: 'No description.',
 		generatedDescriptionNote: 'Written by AI · not saved to your store',
 		copyDescription: 'Copy description',

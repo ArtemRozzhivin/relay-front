@@ -13,7 +13,8 @@ Lists the account's catalogue, by SKU, with each product's thumbnail, price, cat
 its owner can see what the imports produced, which images and categories are ready, and why any
 failed. A search, and filters by AI enrichment, category and price, find products anywhere in it.
 A product's dialog adds what the AI read and wrote about it: its attributes, a search listing, and
-a description where the product has none, to copy into the store.
+a description where the product has none, to copy into the store. Ticked products can be sent to
+the AI, or have their images made, without an import.
 
 ## Access
 
@@ -98,9 +99,9 @@ this page after signing in.
 
 - **Starts from:** a row of the list.
 - **Goal:** see one product in full.
-- **Steps:** click the product's name, or anywhere else on its row, a status included. The name is
-  the row's only stop for the keyboard. A Ctrl-, Cmd- or Shift-click opens the dialog too: a
-  product has no page to open in a new tab.
+- **Steps:** click the product's name, or anywhere else on its row but its box, a status included.
+  The box and the name are the row's only stops for the keyboard. A Ctrl-, Cmd- or Shift-click
+  opens the dialog too: a product has no page to open in a new tab.
 - **Result:** a dialog opens with the product's name, a larger image, **Open the large image**
   (the full-size picture, in a new tab), its SKU, price, category and tags, image status,
   description, and the reason for anything that failed, written out in full. Once the AI has
@@ -124,6 +125,90 @@ this page after signing in.
 - **Blocked when:** the product isn't enriched yet, or its enrichment failed: there is nothing to
   copy.
 
+### Select products
+
+- **Starts from:** the box at the start of a row, labelled "Select {SKU}", or the box in the
+  header, "Select all products shown".
+- **Goal:** pick products to send to the AI or to have their images made.
+- **Steps:** tick the products one by one, or tick the header box for every product loaded. The
+  header box reads mixed when only some are ticked; ticking it then selects them all, and
+  unticking it clears them. A click on a box, or anywhere in its cell, never opens the product.
+- **Result:** a bar holds to the bottom of the screen at the foot of the list, so it stays in view
+  however far down the products were ticked: "{N} selected", **Clear selection**, **Enrich with
+  AI** and **Process images**. The rows don't move; scrolled to the end, the bar sits under **Load
+  more**. Moving down the list with Tab scrolls each box and name clear of the bar, never under
+  it. Screen readers hear "{N} products selected" at each change.
+- **Next:** send them (below), or press **Clear selection**: the bar goes, and focus moves to the
+  header box.
+- **Blocked when:** a new search or filter clears the selection: it would be another list.
+  **Load more** keeps it. While the latest import is still running, both actions can't be pressed,
+  and the bar says "An import is still enriching and processing products. Wait until it finishes."
+  with **See the import**, which opens that import's pipeline (its own AI and image jobs would
+  overlap them). The page looks the import up again on each visit; until it first knows, both
+  actions wait, and if it can't find out, both stay usable.
+
+### Enrich selected products with AI
+
+- **Starts from:** **Enrich with AI** in the selection bar.
+- **Goal:** have the AI read the selected products and write their category, tags, attributes,
+  search listing and, where missing, description.
+- **Steps:** press **Enrich with AI**. The dialog reads the month's allowance and the latest
+  import again (until then, its button reads "Checking your allowance…" and does nothing), then
+  asks "Enrich {N} products with AI?" and says "They go to the AI in {J} jobs and use {N} of the
+  {L} AI products left on your {Plan} plan this month." Screen readers hear that, and any note
+  under it, once the check is done. Press **Enrich {N} products**, or **Cancel**.
+- **Result:** the products go to Relay in jobs of up to 20, one job after another. In the bar,
+  "Sent {i} of {J} jobs…", then "Enrichment started for {N} products in {J} jobs." with **See them
+  in Jobs**, which opens Jobs filtered to AI enrichment. The sent products are unticked; when all
+  went, the bar keeps only that message until **Dismiss**. Each row changes once its job is done.
+- **Next:** follow the jobs, or wait for the rows to change.
+- **Blocked when:** products already enriched are left out ("{n} already enriched are skipped."),
+  and so are products sent from this tab whose job hasn't ended ("{n} already on their way are
+  skipped."). The allowance left counts those jobs as spent until the allowance read shows them,
+  since Relay counts a job only once it has started ("{n} more are set aside for products already
+  on their way."); when that alone leaves none, the dialog is titled "No AI products free right
+  now" and asks to send these when those jobs finish. When fewer AI products are
+  left this month than selected, only those are sent: "Only {L} AI products are left on your
+  {Plan} plan this month, so {L} are sent and the other {K} stay selected: sent past the
+  allowance, they would come back as “Couldn't enrich”. It resets on {date}.", with "Upgrade to
+  Pro for 5,000 AI products a month" on Free. With none left, the dialog says so and sends nothing.
+  One press sends at most 10 jobs (200 products), fewer while enrichment jobs this tab sent are
+  still unfinished or lost their answer; the rest stay selected "for when these finish". When those jobs already take
+  all 10 places, the dialog is titled "Relay is already at its job limit" and sends nothing. When
+  the allowance can't be read, nothing is sent: the dialog shows the error with **Retry**.
+
+### Process selected products' images
+
+- **Starts from:** **Process images** in the selection bar.
+- **Goal:** make the selected products' images (thumbnail, medium and large) from their image links.
+- **Steps:** press **Process images**. There is no dialog: it uses no AI allowance.
+- **Result:** the products go in jobs of up to 50, one after another, and "Image processing started
+  for {N} products in {J} jobs." shows, with **See them in Jobs** (Jobs filtered to Images).
+  Products with no image link, or whose image is already made, are left out and counted ("{n} had
+  no image link.", "{n} already had their image.").
+- **Next:** a product enriched before its photo was made reads "Not enriched yet" once the photo
+  is: "{n} products enriched without a photo will read “Not enriched yet” once their photo is made:
+  enrich them again to use it." Images made here don't start an enrichment, as an import's do.
+- **Blocked when:** one press sends at most 50 jobs (2,500 products), fewer while image jobs this
+  tab sent are still unfinished or lost their answer; the rest stay selected "for when these finish".
+
+### When Relay refuses a job
+
+- **Starts from:** a press of either action.
+- **Goal:** know what started and what didn't.
+- **Steps:** none: the sending stops at the first job Relay refuses or doesn't answer.
+- **Result:** the message says what started, why the next job didn't, and that the products not
+  sent stay selected (the exact messages are under States & messages).
+- **Next:** press the same action again to send them: when Relay has room, once a wait is over,
+  or at once after no answer. A job that may have started is sent again whole, with the same
+  products, so it can't start twice; if it had already ended, it goes once more as a new job.
+  Until then its products go in no other job: ticked without the rest of that job, they stay
+  selected with "{n} stay selected: an earlier send with them got no answer and may have started,
+  so they go again only with every product of that send selected." Once the page learns from
+  Relay's list of jobs whether that job started (on reconnecting, opening the dialog or pressing
+  images), they are free again: on their way if it did, or as if never sent.
+- **Blocked when:** while Relay asks to wait, both actions can't be pressed until it ends.
+
 ### Import the first catalogue
 
 - **Starts from:** the "No products yet" message, shown when the account has no products.
@@ -140,15 +225,19 @@ has so far.", and **New import** on the right. Under it, one panel. At its top, 
 beside it or under it on a narrow screen, the filters (**AI enrichment**, **Category**, **Min
 price**, **Max price**, and **Clear filters** once one is set); under them, how many products the
 catalogue holds ("1,240 products") or, with a search or a filter on, how many match ("12 match").
-Then the list of products: each row shows the thumbnail, the SKU, the name, the price, the category
-with its tags, and the image's status. **Load more** sits at the foot of the panel while more
+Then the list of products: each row shows a box to select it, the thumbnail, the SKU, the name, the
+price, the category with its tags, and the image's status; the header's box selects every product
+loaded. While products are selected, the bar (above) holds to the bottom of the screen, and the
+selected rows are highlighted. After a send, its message shows in that bar, until **Dismiss** or
+the next send. **Load more** sits at the foot of the panel while more
 products remain. Under all of them, when a
 loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
 again (below): it comes and goes as the products change, so it sits where it can't move the rows.
 An account with no products sees no search and no filters.
 
 While the page is open, the list, a searched or filtered one included, reloads by itself after an
-import, an image batch or an AI batch finishes successfully, and so does its count. It waits a
+import, an image batch or an AI batch finishes successfully, one sent from here included, and so
+does its count. It waits a
 second for each 100 products the list on screen has loaded first: a second with the first 100, up
 to 50 seconds with all 5 000. A search or filter counts only its own matches loaded, not the lists
 shown before it. Batches that finish during that wait share its reload, so it never reloads more
@@ -233,26 +322,36 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 ## States & messages
 
-| State         | When                                            | What the user sees                                                                                                                                                                                                                                                  |
-| ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading       | the page opens                                  | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                |
-| Searching     | a search or a filter changes                    | the products shown stay, dimmed and marked busy, and the count is empty until the matches come; screen readers hear "Loading products…". After a search or filter that found nothing or failed, placeholder rows instead                                            |
-| Loading more  | **Load more** is pressed                        | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                     |
-| Refreshing    | an import changes them, so they are asked again | **Load more** shows a spinner; a press meanwhile loads more products as soon as the list is in                                                                                                                                                                      |
-| Empty         | the account has no products                     | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                            |
-| Empty         | no product matches the search                   | "No product matches “{text}”" — "The search looks at SKUs and names, not categories or tags." and the **Clear search** button                                                                                                                                       |
-| Empty         | no product matches the filters                  | "No products match these filters" — "Try another price, AI enrichment or category, or clear the filters." and the **Clear filters** button                                                                                                                          |
-| Empty         | no product matches the search and the filters   | "No product matches “{text}” with these filters" — "Try another search or other filters, or clear them both." and the **Clear search and filters** button                                                                                                           |
-| Invalid price | a price typed can't be used                     | the field is marked and, under the filters: "“Min price” needs an amount with at most two decimals, like 49.99.", "“Min price” can’t be below 0.", "“Min price” can’t be above 9,999,999.99." (or "Max price"), or "“Min price” can’t be above “Max price”."        |
-| Error         | Relay answers with an unexpected error          | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                                                                                                          |
-| Error         | too many requests                               | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry** |
-| Error         | Relay is unavailable                            | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                           |
-| Error         | Relay doesn't answer at all                     | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                        |
-| Error         | loading more products, or reloading them, fails | the products already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                             |
-| Image expired | an image link runs out while the page is open   | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                   |
-| Link expiring | the dialog is open as its links near the hour   | **Open the large image** hides, and the list reloads; the link comes back with the reloaded list                                                                                                                                                                    |
-| Copied        | a copy button in the dialog is pressed          | screen readers hear "Copied"; when the browser refuses the clipboard, the text is selected and screen readers hear "Couldn't copy. The text is selected: copy it by hand."                                                                                          |
-| No attributes | the AI found none of the six attributes         | "No attributes in the text or photo" in the dialog                                                                                                                                                                                                                  |
+| State                      | When                                                                 | What the user sees                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading                    | the page opens                                                       | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Searching                  | a search or a filter changes                                         | the products shown stay, dimmed and marked busy, and the count is empty until the matches come; screen readers hear "Loading products…". After a search or filter that found nothing or failed, placeholder rows instead                                                                                                                                                                                                                                                                                                        |
+| Loading more               | **Load more** is pressed                                             | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Refreshing                 | an import changes them, so they are asked again                      | **Load more** shows a spinner; a press meanwhile loads more products as soon as the list is in                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Empty                      | the account has no products                                          | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Empty                      | no product matches the search                                        | "No product matches “{text}”" — "The search looks at SKUs and names, not categories or tags." and the **Clear search** button                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Empty                      | no product matches the filters                                       | "No products match these filters" — "Try another price, AI enrichment or category, or clear the filters." and the **Clear filters** button                                                                                                                                                                                                                                                                                                                                                                                      |
+| Empty                      | no product matches the search and the filters                        | "No product matches “{text}” with these filters" — "Try another search or other filters, or clear them both." and the **Clear search and filters** button                                                                                                                                                                                                                                                                                                                                                                       |
+| Invalid price              | a price typed can't be used                                          | the field is marked and, under the filters: "“Min price” needs an amount with at most two decimals, like 49.99.", "“Min price” can’t be below 0.", "“Min price” can’t be above 9,999,999.99." (or "Max price"), or "“Min price” can’t be above “Max price”."                                                                                                                                                                                                                                                                    |
+| Error                      | Relay answers with an unexpected error                               | "Something went wrong. Please try again.", then "Reference: {reference}" with a copy button, and **Retry**                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Error                      | too many requests                                                    | "Too many requests — try again in {N} s." ("… in {M} min." for 2 minutes or more), counting down, the reference, and **Retry**, which can't be pressed until the wait ends; then, or when no wait is given, "Too many requests — try again shortly." with **Retry**                                                                                                                                                                                                                                                             |
+| Error                      | Relay is unavailable                                                 | "Can't reach Relay. Check your connection.", the reference, and **Retry**                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Error                      | Relay doesn't answer at all                                          | "Can't reach Relay. Check your connection." and **Retry**, with no reference                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Error                      | loading more products, or reloading them, fails                      | the products already shown stay; the error, its reference and **Retry** show under them; after too many requests, **Load more** can't be pressed until the wait ends, then screen readers hear "You can try again now."                                                                                                                                                                                                                                                                                                         |
+| Image expired              | an image link runs out while the page is open                        | the image turns into a placeholder and the list reloads, at most once a minute; the image shows again once it has                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Link expiring              | the dialog is open as its links near the hour                        | **Open the large image** hides, and the list reloads; the link comes back with the reloaded list                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Copied                     | a copy button in the dialog is pressed                               | screen readers hear "Copied"; when the browser refuses the clipboard, the text is selected and screen readers hear "Couldn't copy. The text is selected: copy it by hand."                                                                                                                                                                                                                                                                                                                                                      |
+| Selected                   | one product or more is ticked                                        | "{N} selected", **Enrich with AI**, **Process images**, **Clear selection** in a bar at the bottom of the screen; screen readers hear "{N} products selected"                                                                                                                                                                                                                                                                                                                                                                   |
+| Confirming                 | **Enrich with AI** is pressed                                        | the dialog (Enrich selected products with AI); while billing and the latest import are read again, "Checking how many AI products are left this month…" and the button reads "Checking your allowance…", busy, and can't be pressed; once they have answered, screen readers hear the title, the text and its notes; when billing can't be read, "How many AI products are left this month couldn’t be checked, so nothing is sent until it is.", the error with **Retry**, and the button can't be pressed                     |
+| Import running             | the latest import is still running                                   | both actions can't be pressed; "An import is still enriching and processing products. Wait until it finishes." and **See the import** beside them                                                                                                                                                                                                                                                                                                                                                                               |
+| Nothing to send            | every product picked is already enriched, or no AI products are left | "Nothing to enrich" — "{n} already enriched are skipped.", or "No AI products left this month" — "Your {Plan} plan’s {limit} AI products for this month are used, so nothing is sent: products past the allowance come back as “Couldn't enrich”. It resets on {date}.", or, when this tab's own jobs on their way hold the rest, "No AI products free right now" — "The rest of this month’s AI products are set aside for products already on their way, so nothing is sent: send these when those jobs finish."; only **OK** |
+| Job limit                  | enrichment jobs this tab sent, still unfinished, take all 10 places  | "Relay is already at its job limit" — "Relay works on at most 10 enrichment jobs at once, so {K} products stay selected for when these finish."; only **OK**. **Process images** says "Nothing was sent." and the same line with 50 image jobs                                                                                                                                                                                                                                                                                  |
+| Sending                    | jobs are going out                                                   | "Sent {i} of {J} jobs…" in the bar; both actions marked busy and can't be pressed; screen readers hear "Sending {J} jobs for enrichment…" (or "image processing…")                                                                                                                                                                                                                                                                                                                                                              |
+| Sent                       | every job started                                                    | "{Enrichment / Image processing} started for {N} products in {J} jobs." with **See them in Jobs**, then what was left out or held back; read out once                                                                                                                                                                                                                                                                                                                                                                           |
+| Refused: too many jobs     | Relay already runs the most jobs of that type it takes               | "…" then Relay's own message (by default "Too many jobs of this type are unfinished. Try again when one of them finishes.") and "{K} products weren’t sent and stay selected: send them when some of those jobs finish."                                                                                                                                                                                                                                                                                                        |
+| Refused: too many requests | Relay asks to wait                                                   | "… Too many requests — try again shortly. {K} products weren’t sent and stay selected: send them once the wait is over." and "Too many requests — try again in {N} s.", counting down; both actions can't be pressed until it ends                                                                                                                                                                                                                                                                                              |
+| No answer                  | a job gets no answer, or a server error                              | "… Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}") "Job {i} may have started: sending it again won’t start it twice. {K} products weren’t sent and stay selected: send them again."                                                                                                                                                                                                                                                                                              |
+| No attributes              | the AI found none of the six attributes                              | "No attributes in the text or photo" in the dialog                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 **Retry** loads the list again. The table is announced to screen readers as "Products".
 
@@ -288,6 +387,28 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - The page can't say which AI model answered: Relay doesn't tell.
 - Products enriched before Relay's richer enrichment (17 December 2026) read "Not enriched yet"
   until their next import: Relay asks the AI again for their attributes and search listing.
+- A selection covers the products loaded: the header box ticks those, not the whole catalogue;
+  **Load more** to pick further.
+- One press enriches at most 200 products (10 jobs of 20) and processes at most 2,500 images (50
+  jobs of 50): Relay holds no more unfinished jobs of a type. The page plans around the jobs this
+  tab sent that are still unfinished, and those whose answer was lost. Other unfinished jobs of that type count too, from another
+  tab, an API-key script or a retried import batch (an import's own batches on their first run
+  don't), and the page learns of them only when Relay refuses a job.
+- The allowance shown is read when the dialog opens, less what this tab has sent and Relay hasn't
+  counted yet. Another tab, or a script with an API key, can use it meanwhile. A job past it is
+  refused whole by Relay, and its products read “Couldn't enrich” with Relay's reason.
+- What this tab has sent, and the jobs whose answer was lost, are remembered per tab, with the
+  account they belong to, until a sign-out or another account signs in; an expired session that
+  the same account signs back into keeps them. Another tab doesn't know them. A job that ended
+  while the live connection was down keeps its products "on their way" until the connection is
+  back, the page is reloaded, the dialog opens or images are pressed (at most every 30 seconds per
+  kind of job). A job whose answer was
+  lost is looked up among the account's newest 300 jobs of its type: further down, it stays held
+  until its products are all ticked and sent again.
+- A sent product's row doesn't change until its job finishes: there is no "Queued" mark. A job
+  that is cancelled or fails for good doesn't reload the list; reload the page to see what it
+  changed before it stopped.
+- Images made here don't start an enrichment, as a pipeline's do: press **Enrich with AI** after.
 
 ## For developers
 
@@ -307,7 +428,9 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - **Data:** `useProducts({ limit: 100, q, priceMin, priceMax, enrichment, category })`
   (`src/entities/product`) → the `getProducts` infinite query,
   `GET /products?limit=100&q=…&priceMin=…&priceMax=…&enrichment=…&category=…&cursor=…`, providing
-  `{Product,'LIST'}`, and `total` from the newest page. Nothing is written. Each search and filter
+  `{Product,'LIST'}`, and `total` from the newest page. The list itself writes nothing; the
+  selection bar's actions send `POST /jobs` and read `GET /billing`, `GET /jobs?type=` and
+  `GET /jobs/:id` (Selection and sending, below, and the spec). Each search and filter
   set is its own cache entry, so its cursors (a SKU position) never cross into another and **Load
   more** keeps them. `enrichment` and `category` are arrays (the page sends one value of each);
   the base query's `serializeParams` repeats an array parameter, as Relay requires. Relay refuses
@@ -411,7 +534,30 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   the row keeps the badge, as for every reason. The description and the listing lines break the
   same way: `wrap-break-word` still sizes a box to its longest word, so a long unbroken token
   would widen the dialog at 320 px.
-- **Spec:** none; the page writes nothing.
+- **Selection and sending (PROD-17..19):** `model/use-product-selection.ts` holds the ticked SKUs
+  with a `listKey` (the search and filters as JSON): a new key empties it; `selected` is the loaded
+  products whose SKU is ticked, in list order. `ui/selection-bar.tsx` is the panel's last child,
+  `sticky bottom-0`, shown while products are selected or a send has something to say: in the flow,
+  so it adds its height after **Load more** rather than covering it, and the rows above never move.
+  The panel is `overflow-clip` here, not the shared `overflow-hidden`: a scroll container would
+  hold the sticky bar to the panel instead of the page. While mounted, the bar reserves its height
+  as the page's bottom `scroll-padding`, so focus moved down the list is never left under it. A
+  `StatusAnnouncer` and the feature's `ProcessAnnouncer` (over the shared `StatusAnnouncer`, keyed
+  by each answer so a repeated outcome is read again) stay mounted outside the bar, so the count
+  and the run are read out. The bar's actions, the Enrich dialog and the outcome come from
+  `src/features/process-products` (`ProductActions`, `ProcessOutcome`, `useProcessProducts`):
+  batches, keys, refusals, and the per-tab record of sent jobs and lost-answer batches
+  (`model/product-batches.ts`) are in its spec. The dialog mounts on the first press of **Enrich
+  with AI**, so ticking products reads no billing. The page passes `importRun` (running, loading or
+  none, the pipeline's page and `refresh`) from
+  `areProductsProcessing(useCurrentPipeline({ refetchOnMountOrArgChange: true }))`; a failed lookup
+  counts as none. Each press of **Enrich with AI** calls `refresh`, and the dialog waits for it. Focus: the bar and
+  the dialog fall back to the header box (`Modal`'s `returnFocusTo`, `useFocusRescue`'s `returnFocusToRef`) when a
+  send empties the selection. The header row and the loading placeholder share the select-all
+  column through `TableColumnsHeader`'s `leading` cell and `TableSkeleton`'s `hasLeadingColumn`.
+  The checkbox cell stops its click from reaching the row.
+- **Spec:** [`docs/specs/product-actions.md`](../specs/product-actions.md) — selecting products and
+  sending them to enrichment or image processing. Nothing else on the page writes.
 - **Gotchas:**
   - An image that never loads (its stored file gone) fails again after each refetch, so each
     refetch brings the next: the 60 s gap caps that loop at one list refetch a minute.

@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { Upload } from 'lucide-react';
 
 import { useCurrentPipeline } from '@/features/find-current-pipeline';
+import {
+	hasProcessOutcome,
+	type ImportRun,
+	ProcessAnnouncer,
+	ProcessOutcome,
+	ProductActions,
+	useProcessProducts,
+} from '@/features/process-products';
 
 import {
 	hasFailedImageOrCategory,
@@ -24,6 +32,7 @@ import {
 	Panel,
 	PanelFooter,
 	PanelToolbar,
+	StatusAnnouncer,
 	TableSkeleton,
 } from '@/shared/ui';
 
@@ -31,11 +40,13 @@ import {
 	PRODUCTS_COPY,
 	PRODUCTS_PAGE_SIZE,
 	PRODUCTS_TABLE_COLUMNS,
+	selectedAnnouncement,
 } from '../config';
 import { areProductsProcessing } from '../lib';
 import {
 	useOpenProduct,
 	usePriceRangeDraft,
+	useProductSelection,
 	useProductsFilters,
 	useProductsSearch,
 	useRefetchOnExpiry,
@@ -46,6 +57,7 @@ import { ProductsFilterBar } from './products-filter-bar';
 import { ProductsSearch } from './products-search';
 import { ProductsTable } from './products-table';
 import { ProductsToolbar } from './products-toolbar';
+import { SelectionBar } from './selection-bar';
 import { StatusExplainer } from './status-explainer';
 
 export function ProductsPage(): JSX.Element {
@@ -53,6 +65,7 @@ export function ProductsPage(): JSX.Element {
 	const filters = useProductsFilters();
 	const price = usePriceRangeDraft(filters.price, filters.setPrice);
 	const isFiltered = search.hasSearch || filters.hasFilters;
+	const listFilters = { ...search.filters, ...filters.filters };
 	const {
 		products,
 		total,
@@ -64,13 +77,28 @@ export function ProductsPage(): JSX.Element {
 		isRefreshing,
 		error,
 		refetch,
-	} = useProducts({
-		limit: PRODUCTS_PAGE_SIZE,
-		...search.filters,
-		...filters.filters,
-	});
+	} = useProducts({ limit: PRODUCTS_PAGE_SIZE, ...listFilters });
+	const selection = useProductSelection(products, JSON.stringify(listFilters));
+	const selectAll = useRef<HTMLButtonElement>(null);
+	const hasSelection = selection.selected.length > 0;
+	const process = useProcessProducts({ onSettled: selection.deselect });
 	const onExpired = useRefetchOnExpiry(refetch);
-	const processing = areProductsProcessing(useCurrentPipeline());
+	// A cached pipeline the socket missed the end of would hold the actions: read it on each visit.
+	const currentPipeline = useCurrentPipeline({
+		refetchOnMountOrArgChange: true,
+	});
+	const processing = areProductsProcessing(currentPipeline);
+	const importRun: ImportRun = {
+		status: processing
+			? 'running'
+			: currentPipeline.isLoading || currentPipeline.isRefreshing
+				? 'loading'
+				: 'none',
+		href: currentPipeline.pipeline
+			? ROUTING_PATH.PIPELINE_DETAILS(currentPipeline.pipeline.id)
+			: null,
+		refresh: currentPipeline.refresh,
+	};
 	const { opened, open, close } = useOpenProduct(products);
 	const searchInput = useRef<HTMLInputElement>(null);
 	const canClearFilters =
@@ -98,6 +126,7 @@ export function ProductsPage(): JSX.Element {
 				<TableSkeleton
 					columns={PRODUCTS_TABLE_COLUMNS}
 					loadingLabel={PRODUCTS_COPY.loading}
+					hasLeadingColumn
 				/>
 			);
 		}
@@ -139,7 +168,12 @@ export function ProductsPage(): JSX.Element {
 				>
 					<ProductsTable
 						products={products}
+						selectedSkus={selection.selectedSkus}
+						allState={selection.allState}
+						selectAllRef={selectAll}
 						processing={processing}
+						onSelect={selection.select}
+						onSelectAll={selection.selectAll}
 						onOpen={open}
 						onExpired={onExpired}
 					/>
@@ -181,9 +215,12 @@ export function ProductsPage(): JSX.Element {
 				</Button>
 			}
 		>
-			<Panel>
+			{/* Clip, not hidden: hidden makes the panel a scroll container, and the bar would stick to it. */}
+			<Panel className="overflow-clip">
 				{isCatalogueEmpty ? null : (
-					<PanelToolbar className="flex-col items-stretch">
+					// A wrapping column sizes the toolbar at its narrower max-content width, where the filters
+					// drop to a second line, and keeps that height once stretched to the panel.
+					<PanelToolbar className="flex-col flex-nowrap items-stretch">
 						<ProductsToolbar
 							total={total}
 							isFiltered={isFiltered}
@@ -211,6 +248,29 @@ export function ProductsPage(): JSX.Element {
 					</PanelToolbar>
 				)}
 				{renderList()}
+				{hasSelection || hasProcessOutcome(process) ? (
+					<SelectionBar
+						count={selection.selected.length}
+						actions={
+							<ProductActions
+								selected={selection.selected}
+								process={process}
+								importRun={importRun}
+								returnFocusTo={selectAll}
+							/>
+						}
+						returnFocusTo={selectAll}
+						onClear={selection.clear}
+					>
+						<ProcessOutcome process={process} />
+					</SelectionBar>
+				) : null}
+				<StatusAnnouncer
+					message={
+						hasSelection ? selectedAnnouncement(selection.selected.length) : ''
+					}
+				/>
+				<ProcessAnnouncer process={process} />
 			</Panel>
 			{/* Live data shows and hides it: above the list, it would move the rows under the pointer. */}
 			<StatusExplainer

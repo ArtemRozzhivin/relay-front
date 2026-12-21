@@ -177,7 +177,8 @@ toast, unless the caller handles that error code itself.
   `RelayError.code` is always a string: the API's code for `kind: 'api'`,
   `'NETWORK_ERROR'` for `network`, `'UNKNOWN_ERROR'` for `unknown` and
   `'ABORTED'` for `aborted` (`CLIENT_ERROR_CODES`, `@/shared/api`), so `handledCodes.includes(error.code)`
-  works for every kind. `RelayError.message` is the shared copy **without** the
+  works for every kind. A flow that shows every failure itself passes `EVERY_ERROR_CODE`
+  (`@/shared/api`), never a list of its own. `RelayError.message` is the shared copy **without** the
   "Reference: …" line: show it beside the `requestId`, as `ErrorState` does. A
   rate limit's message names no seconds either ("Too many requests — try again
   shortly."): a number stored with it would never count down.
@@ -874,6 +875,31 @@ src/features/<feature>/ui/<feature>-form.tsx        ← the form component
   started: true for no answer, an answer that isn't Relay's, an abort (it may come after the
   request was sent) and a `5xx`; false for Relay's refusals below `500`. While it is true, a
   resend keeps the key.
+- **One press, many jobs** (Products' bulk actions, `src/features/process-products`): plan the
+  batches in one pure function, each with its own key (`randomUuid`, `@/shared/lib`), never one key
+  for the press, and cap their count there, less the jobs of that type this tab sent that haven't
+  ended, so what the dialog promises is what goes. Send them one
+  at a time inside `useSingleFlight`, and stop at the first refusal: a parallel burst would overrun
+  Relay's unfinished-job caps, and a refusal must stop what comes after it. Keep a batch, with its
+  key, in session storage from just before its request until an answer settles it, and **merge**
+  that list: a press touches only the batches it sends, so a batch whose answer was lost outlives
+  every other press. It goes again only whole and under its key, and its SKUs go in no other batch
+  meanwhile; settle it against `GET /jobs?type=` (newest first, each job has its `idempotencyKey`)
+  back to when it was kept, less a few minutes of clock skew: found, it becomes a recorded job;
+  not found, judged for each batch as it is when the list answers, against how far back the pages
+  reached, and only when the read started a couple of minutes after its **last** send (a replay
+  may still be committing), it never committed, so forget it. Drop any answer that lands after the batches were cleared for a sign-out. A replay (`replayed: true`) of a job that already
+  ended starts nothing: send it once more under a new key. Record each job a press starts until its
+  final socket event (keep a status that arrives before the job is recorded, briefly, and apply it
+  when the answer records the job), and skip its SKUs on the next press: Relay has no per-product
+  guard, and takes an AI job's allowance just after a worker starts it, so subtract those until a
+  billing read whose request **started** a few seconds after the job's `RUNNING` event, or after
+  its end. Settle each job type on every connect, and before planning while that type has a kept
+  batch or an unfinished recorded job: once at a time per type, not within 30 s, reading the type's job list first and
+  single jobs (at most 5 at once) only for recorded ones the list didn't show, stopping at the
+  first `429`. Store the account id with them: clear on a sign-out or another account, keep across
+  an expiry. Report what started and what didn't, and leave the unsent where the user can send
+  them again; never resend on a timer.
 - Use `superRefine()` (or `.refine()`) for conditional validation that depends on
   another field's value.
 - The form hook owns **both** the form (`useForm` + `zodResolver`) **and** the side
@@ -1202,7 +1228,12 @@ One mechanism in `@/shared/lib/hooks` covers every way a focused thing can go:
 - **Dialogs** (`Modal`, through `useReturnFocus`) give focus back to the
   control that opened them; if that is disabled or gone by then, to the
   nearest control around it; if it leaves later (a refetch removes its row),
-  focus follows to its neighbour. A dialog needs no code of its own for this.
+  focus follows to its neighbour. A dialog needs no code of its own for this,
+  unless what it starts can remove its opener before it has closed: then
+  `returnFocusTo` names where focus goes instead (Products' Enrich dialog, whose
+  send can empty the selection bar, points at the header checkbox).
+  `useFocusRescue(landing, returnFocusToRef)` takes the same kind of first choice for a
+  control or bar that removes itself.
 - **A confirm dialog's message** (what retrying or revoking does) goes in
   `Modal`'s `description`, not its `children`: Radix links it to the dialog
   with `aria-describedby`, so a screen reader reads it with the title when
@@ -1224,14 +1255,14 @@ _Authoritative home for the styling and typography conventions. CLAUDE.md and th
 - **Colour roles.** Cobalt (`primary`, `primary-text`, `brand`) is the brand: primary buttons, links, the focus ring and the current sidebar entry. Amber (`signal`, `signal-text`) means **work is moving** and nothing else: a running or retrying status, the Live dot, a running progress bar. It never decorates and never marks something finished; the one exception is the mark: the logo's end node and its large drawing on Sign in and Register. Green (`success`) and red (`destructive`) mean done well and failed. Status badges take their tone from the `--status-*` tokens, which the contrast test in `src/shared/ui/badge/status-tokens.test.ts` checks in both themes; a new text or fill pair goes into that test.
 - **Progress** takes a `tone`: `signal` while the work moves, `quiet` once it finished (whatever the outcome), `primary` for an allowance used, `failed` past a limit.
 - **Radius by hierarchy:** controls (buttons, inputs, selects, badges) `rounded-sm` (6 px); panels and cards `rounded-lg` (10 px); dialogs `rounded-xl` (14 px). Shadows are for overlays only (menus, popovers, dialogs, toasts), never for a panel on the page.
-- **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs); code in a bordered box (a secret, a command, a header) is `CodeBlock` (`overflow` `wrap`, or `scroll` with the `label` its keyboard-reachable region needs; `copyLabel` adds its Copy). Don't copy their class strings.
+- **Kit pieces for repeated markup.** A link inside running text is `TextLink` (`next/link`, underlined); one standing on its own, in a table cell or a fact list, is `TextLink underline="hover"`; a boxed message above a form is `Notice` (`tone` `muted` or `destructive`, with the `role` the message needs, and an optional `icon` it sets on the first line); code in a bordered box (a secret, a command, a header) is `CodeBlock` (`overflow` `wrap`, or `scroll` with the `label` its keyboard-reachable region needs; `copyLabel` adds its Copy, ghost unless `copyVariant="outline"`, for a copy that is the point of the box). Don't copy their class strings.
 - **A dashboard page** is `PageShell` from `@/shared/ui`: it renders the `<main>`, the page padding, the `Container` (left-aligned, at most 1,200 px) and the `PageHeader`, so a page sets neither its padding nor its title's size. `PageHeader` is compact: the `title`, an optional one-line `description` in the user's words (what the page is for, sentence case, no notes on how Relay works inside), an optional `status` beside the title (a badge and its announcer) and the page's primary `action` on the right (New import on Products and Imports). A page whose title waits on its data (job details, a pipeline) or depends on an answer (admin API keys) leaves `title` out and renders `PageHeader` inside; its loading shell is a `PageShell` too. A nested page doesn't add a back link: the top bar's breadcrumbs lead back (`src/widgets/app-shell/lib/breadcrumbs-for.ts`). Sign in and Register are not dashboard pages: `AuthShell` (`@/widgets/auth-shell`, from `app/(auth)/layout.tsx`) gives them the `<main>`, the logo and, from 1,024 px, a quiet panel on what Relay does (the logo's line drawn large, its amber point the only amber), so each renders only its title, notices, form and link.
 - **A panel** is the one surface style for content on a page: `Panel` (a 1 px line, 10 px corners, the card surface, no shadow), with `PanelHeader` (`title` as an `H2`, `description`, `action`), `PanelToolbar` (filters and search), `PanelBody` and `PanelFooter` (Load more; it folds away once its button has gone). A list's table sits edge to edge inside its panel, the filter bar in the toolbar and Load more in the footer: the list widgets (`JobsTable`, `DeadLettersTable`) already put their Load more in a `PanelFooter`, so their page wraps them in a `Panel`.
 - **A titled section of a page** in a card is `SectionCard` (`headingId`, `title` as an `H2` that names the `section`, optional `description` and `action`; `className` on the section, `headerClassName`, `actionClassName` and `contentClassName` for a layout of its own). It looks like a panel, its header ruled off; its content is a `flex flex-col gap-4` column (`contentClassName="p-0"` lets a table run edge to edge).
 - **A table row** names its subject in ink (`TextLink tone="ink" underline="hover"`, or `font-medium text-foreground`): the job's type, the product's name. Its other links stay cobalt (View pipeline), so the eye finds the row first and the actions second. Column heads are muted sentence case, from `TableColumnsHeader`. A "View …" link never ends in an arrow.
 - **An "Any …" filter** over a fixed set of values is `FilterSelect` (`label`, `anyLabel`, `values`, `labels`, `value`, `onChange` with `null` for "Any"); it holds the sentinel Radix Select needs for "no filter".
 - **Clear filters**, in a filter bar or a no-match empty state, is `ClearFiltersButton` (`onClick`, `disabled`): it carries the copy and the focus rescue for when clearing removes it.
-- **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show."). Any other noun after a count is `nounFor(count, { one, other })`, its two forms kept with the page's copy.
+- **A list table** names its columns once and passes them to `TableColumnsHeader` and, while the first page loads, to `TableSkeleton` (with its `loadingLabel`, "Loading jobs…"). A table with a select-all box puts it in `TableColumnsHeader`'s `leading` cell and gives `TableSkeleton` `hasLeadingColumn`, so the placeholder keeps the same columns. What a filter change reads out through `ResultsAnnouncer` is `formatShownCount(count, hasMore, { one, other })` ("20 jobs shown, more to load.", "No jobs to show."). Any other noun after a count is `nounFor(count, { one, other })`, its two forms kept with the page's copy.
 - **Any other loading placeholder** puts `LoadingAnnouncer` (`label`, "Loading job…") beside its `aria-hidden` shapes, as `TableSkeleton` does. Its status region mounts empty and gets the label after mount, since screen readers skip a region that arrives with its text; nothing around it is `aria-busy`, which holds a live region's changes back.
 - **A status with a detail** (a failure reason, an attempt line) is `StatusBadge` (`label`, `tone`, `detail`, `detailAs`). `detailAs="text"` writes the detail under the badge; `"tooltip"` keeps a table row short: the badge stays text, not a control, screen readers read the detail with the label, and a hover shows it. A tap or click on it goes to the row, so write the detail out wherever the row opens.
 - **A relative time** ("3 minutes ago", the date and time in a tooltip) is `RelativeTime`: it moves on by itself each minute. Text that builds on `formatRelativeTime` elsewhere, such as a row's hidden name, needs `useNow(RELATIVE_TIME_REFRESH_MS)` in its component, or it stays as first rendered. `useNow` runs one timer per interval for every reader.
@@ -1289,12 +1320,15 @@ The harness (C10), all from `@/__tests__/test-utils` unless named:
 | The socket                    | `vi.mock('socket.io-client', () => import('@/__tests__/mocks/socket-io-client'))`, then `lastFakeSocket()` and its `simulate*` helpers; reconnect events fire on its Manager, as in the library                    |
 | `FormData` field order (node) | `await installNodeFormData()`                                                                                                                                                                                      |
 | An answer held, or let land   | `deferred<T>()` (a promise and its `resolve`) and `settle()` (50 ms; `await act(settle)` when React renders meanwhile) from `@/__tests__/async`, never a local copy                                                |
+| A 429 countdown run forward   | `await waitForCountdown()` from `@/__tests__/async` before the first `vi.advanceTimersByTime` (fake `setInterval`, real `setTimeout`): the countdown's interval starts in an effect, which can lag its message     |
 | Answers in turn               | `const next = inSequence(answers)` and `next()` per request (the last answer repeats), with the `Answer` type, from `@/__tests__/sequence`, never a local copy                                                     |
 | API key tests                 | `answerList`, `LOST_ANSWERS` (outcome unknown), `spyOnOutputs()` and `TOAST_METHODS` (where a secret could leak) from `@/__tests__/api-keys`, never a local copy                                                   |
+| Products' sent batches        | `keepLost`, `todo`, `skus` and `serveJobs` (a lost-answer batch kept, products to send, their SKUs, Relay's job list) from `@/__tests__/product-batches`, never a local copy                                       |
 
 After each test the setup resets the handlers, the token holder, the in-flight refresh, the job
-events kept for a job not yet cached, the socket mock and every `vi.stubGlobal`, so stub globals
-per test. A request no handler answers fails the test even when the code catches the error.
+events kept for a job not yet cached, Products' per-tab record of sends and its settling timers
+(`resetProductBatchesForTests`), the socket mock and every `vi.stubGlobal`, so stub globals per
+test. A request no handler answers fails the test even when the code catches the error.
 
 Every Relay API request MSW answers, and every answer it gives, is also checked against Relay's
 OpenAPI document, kept in `src/shared/api/msw/relay-openapi.json`, in jsdom and node tests alike:

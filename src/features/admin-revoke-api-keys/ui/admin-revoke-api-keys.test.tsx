@@ -12,7 +12,7 @@ import {
 import { toast } from '@/shared/ui';
 
 import { LOST_ANSWERS } from '@/__tests__/api-keys';
-import { deferred, settle } from '@/__tests__/async';
+import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import { adminViewer } from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
@@ -776,6 +776,7 @@ describe('AdminRevokeApiKeys: refusals', () => {
 		await user.click(confirmButton(dialog));
 		await within(dialog).findByRole('timer');
 		expect(status).toBeEmptyDOMElement();
+		await waitForCountdown();
 
 		act(() => vi.advanceTimersByTime(2000));
 		expect(status).toHaveTextContent('You can try again now.');

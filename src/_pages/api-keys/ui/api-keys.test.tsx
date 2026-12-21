@@ -92,7 +92,7 @@ describe('ApiKeysPage', () => {
 		expect(await screen.findByText('No API keys yet')).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Create a key with “New key” to let your own scripts call Relay.',
+				'A key lets a script, such as your store’s sync, work with your catalogue. Create your first one with New key.',
 			),
 		).toBeInTheDocument();
 		expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -222,9 +222,10 @@ describe('ApiKeysPage', () => {
 			expect(newKeyButton()).toHaveAccessibleDescription(FREE_FULL_HINT),
 		);
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
-		expect(
-			within(keysSection()).getByRole('link', { name: 'upgrade' }),
-		).toHaveAttribute('href', ROUTING_PATH.SETTINGS.BILLING);
+		expect(screen.getByRole('link', { name: 'upgrade' })).toHaveAttribute(
+			'href',
+			ROUTING_PATH.SETTINGS.BILLING,
+		);
 	});
 
 	it('WHEN a Pro account uses 2 of its 5 keys THEN "New key" is enabled beside them', async () => {
@@ -251,7 +252,7 @@ describe('ApiKeysPage', () => {
 		);
 		expect(newKeyButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(
-			within(keysSection()).queryByRole('link', { name: 'upgrade' }),
+			screen.queryByRole('link', { name: 'upgrade' }),
 		).not.toBeInTheDocument();
 	});
 
@@ -517,16 +518,36 @@ describe('ApiKeysPage', () => {
 		expect(list.calls()).toBe(1);
 	});
 
-	it('WHEN the page shows THEN rotation is explained beside the list', async () => {
-		answerList([[]]);
+	it('WHEN the plan has room for another key THEN rotation above the list is create, move the scripts, then revoke', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('PRO', 1)]);
+		renderPage();
+
+		await waitFor(() =>
+			expect(newKeyButton()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(
+			within(keysSection()).getByText(
+				'To rotate a key, create the new one, move your scripts to it, then revoke the old one.',
+			),
+		).toBeInTheDocument();
+	});
+
+	it('WHEN the account is at its key limit THEN rotation above the list is revoke first, then create, and says why and what stops', async () => {
+		answerList([[ACTIVE]]);
+		answerBilling([keyBilling('FREE', 1)]);
 		renderPage();
 
 		expect(
-			within(keysSection()).getByText(
-				/To rotate a key, create the new one, move your scripts to it, then revoke the old one\. At your plan's limit, revoke the old key first/,
+			await within(keysSection()).findByText(
+				'Your plan has no room for another key, so to rotate one, revoke the old key first, then create the new one. Scripts using the old key stop working until they get the new one.',
 			),
 		).toBeInTheDocument();
-		await screen.findByText('No API keys yet');
+		expect(
+			within(keysSection()).queryByText(
+				/create the new one, move your scripts/,
+			),
+		).not.toBeInTheDocument();
 	});
 
 	it('WHEN the page shows THEN the usage block uses the configured base URL and a placeholder, never a key', async () => {

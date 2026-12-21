@@ -103,15 +103,19 @@ export function CreateApiKeyForm({
 				name="scopes"
 				control={control}
 				render={({ field }) => (
-					<fieldset className="flex flex-col gap-3">
-						<legend className="mb-3 text-sm leading-none font-medium">
+					<fieldset className="flex flex-col gap-2">
+						<legend className="mb-2 text-sm leading-none font-medium">
 							Scopes{' '}
 							<Text as="span" size="sm" variant="secondary">
 								(choose at least one)
 							</Text>
 						</legend>
 						{API_KEY_SCOPES.map((scope, index) => (
-							<div key={scope} className="flex items-start gap-3">
+							<Label
+								key={scope}
+								htmlFor={`create-api-key-scope-${scope}`}
+								className="cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/60 has-[[data-state=checked]]:border-primary-text has-[[data-state=checked]]:bg-accent"
+							>
 								<Checkbox
 									ref={index === 0 ? field.ref : undefined}
 									id={`create-api-key-scope-${scope}`}
@@ -123,6 +127,8 @@ export function CreateApiKeyForm({
 										)
 									}
 									onBlur={field.onBlur}
+									// Named by the scope alone: the label around it also holds the description.
+									aria-labelledby={`create-api-key-scope-${scope}-label`}
 									aria-invalid={Boolean(errors.scopes)}
 									// On each box, not the fieldset: a screen reader reads a group's description unreliably.
 									aria-describedby={
@@ -131,19 +137,24 @@ export function CreateApiKeyForm({
 											: `create-api-key-scope-${scope}-description`
 									}
 								/>
-								<div className="flex flex-col gap-1">
-									<Label htmlFor={`create-api-key-scope-${scope}`}>
-										{API_KEY_SCOPE_LABELS[scope]}
-									</Label>
+								<span className="flex flex-col gap-1">
 									<Text
+										as="span"
+										id={`create-api-key-scope-${scope}-label`}
+										className="leading-none font-medium"
+									>
+										{API_KEY_SCOPE_LABELS[scope]}
+									</Text>
+									<Text
+										as="span"
 										id={`create-api-key-scope-${scope}-description`}
-										size="sm"
+										size="xs"
 										variant="secondary"
 									>
 										{API_KEY_SCOPE_DESCRIPTIONS[scope]}
 									</Text>
-								</div>
-							</div>
+								</span>
+							</Label>
 						))}
 						{errors.scopes ? (
 							<Text

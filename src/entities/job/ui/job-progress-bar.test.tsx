@@ -80,4 +80,37 @@ describe('JobProgressBar', () => {
 
 		expect(screen.getByText('Downloading images')).toBeInTheDocument();
 	});
+
+	it('WHEN the bar is kept for moving work and the job has finished THEN only its figures show', () => {
+		renderWithProviders(
+			<JobProgressBar
+				bar="while-moving"
+				job={job({
+					type: 'ai.enrich',
+					status: 'SUCCEEDED',
+					progress: { processed: 15, total: 15 },
+				})}
+			/>,
+		);
+
+		expect(screen.getByText('15 of 15')).toBeInTheDocument();
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the bar is kept for moving work and the job runs THEN the bar shows', () => {
+		renderWithProviders(
+			<JobProgressBar
+				bar="while-moving"
+				job={job({
+					type: 'ai.enrich',
+					status: 'RUNNING',
+					progress: { processed: 3, total: 15 },
+				})}
+			/>,
+		);
+
+		expect(
+			screen.getByRole('progressbar', { name: 'Progress' }),
+		).toHaveAttribute('aria-valuetext', '3 of 15');
+	});
 });

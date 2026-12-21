@@ -23,6 +23,7 @@ describe('ApiKeyUsage', () => {
 		expect(reference).toHaveAttribute('href', `${BASE_URL}/docs`);
 		expect(reference).toHaveAttribute('target', '_blank');
 		expect(reference).toHaveAttribute('rel', 'noopener noreferrer');
+		expect(reference).toHaveAttribute('data-slot', 'text-link');
 		expect(reference).toHaveAccessibleName(
 			'API reference (opens in a new tab)',
 		);
