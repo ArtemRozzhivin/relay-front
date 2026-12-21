@@ -46,7 +46,9 @@ export async function checkCsvFile(file: File): Promise<CsvFileCheck> {
 	const { header, rows, estimatedRows } = preview;
 	if (header === null) return refuse({ kind: 'no-header' });
 
-	const columns = new Set(header.cells.map((cell) => cell.toLowerCase()));
+	const columns = new Set(
+		header.cells.map((cell) => cell.trim().toLowerCase()),
+	);
 	const missing = REQUIRED_CSV_COLUMNS.filter((column) => !columns.has(column));
 
 	if (missing.length === 0) {

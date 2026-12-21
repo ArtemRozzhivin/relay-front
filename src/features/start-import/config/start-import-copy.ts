@@ -10,6 +10,7 @@ export const START_IMPORT_COPY = {
 	severalFiles: 'Drop one file at a time.',
 	checking: 'Checking the file…',
 	previewTitle: 'Preview',
+	notImported: 'not imported',
 	opensInNewTab: ' (opens in a new tab)',
 	noRows: 'The file has a header row but no products under it.',
 	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,

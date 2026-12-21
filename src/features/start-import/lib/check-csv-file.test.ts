@@ -102,6 +102,14 @@ describe('checkCsvFile', () => {
 			]);
 		});
 
+		it('WHEN a quoted header cell holds spaces around the name THEN it still names the column, as the API trims it', async () => {
+			const check = await checkCsvFile(
+				csvFile(['" sku "," Name ",price,currency\n']),
+			);
+
+			expect(check.ok).toBe(true);
+		});
+
 		it('WHEN blank lines come before the header THEN the first line with content is the header, as the API reads it', async () => {
 			const check = await checkCsvFile(
 				csvFile(['\n  \r\nsku,name,price,currency\nA-1,Mug,9.50,EUR\n']),
