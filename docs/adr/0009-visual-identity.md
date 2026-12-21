@@ -36,6 +36,10 @@ A new identity, landed as a foundation first and then page by page:
   - _Note, 2026-12-21:_ the mark is also drawn large in the brand panel of Sign in and Register.
     It is the one exception to amber meaning moving work: the logo's end node and its large
     drawing on Sign in and Register.
+  - _Note, 2026-12-21:_ the link-preview image (`app/opengraph-image.tsx`) shows the favicon's
+    mark, "Relay" and the site's one line on the light background. It is set in Geist, the font
+    Next bundles for these images, since Instrument Sans would need a network fetch at build time
+    or a font file in the repo.
 - **Shell and surfaces.** The sidebar groups its entries (Catalogue, Developers, Settings, Admin)
   under quiet sentence-case labels, shows the Failed jobs count, and ends with a plan meter; the
   top bar holds breadcrumbs on nested pages, the Live dot, the theme toggle and the account menu.

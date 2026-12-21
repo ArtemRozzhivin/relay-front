@@ -16,7 +16,11 @@ import { vi } from 'vitest';
 
 import { type AppStore, makeStore, type RootState } from '@/app/store';
 
-import { initialSessionState, type Viewer } from '@/entities/session';
+import {
+	initialSessionState,
+	StartupSettledContext,
+	type Viewer,
+} from '@/entities/session';
 
 import { ModalProvider, ModalRenderer } from '@/shared/ui';
 
@@ -34,11 +38,17 @@ export type ProviderOptions = {
 	searchParams?: string | Record<string, string> | URLSearchParams;
 	onUrlUpdate?: OnUrlUpdateFunction;
 	withModal?: boolean;
+	startupSettled?: boolean;
 };
 
 function createWrapper(
 	store: AppStore,
-	{ searchParams, onUrlUpdate, withModal = false }: ProviderOptions,
+	{
+		searchParams,
+		onUrlUpdate,
+		withModal = false,
+		startupSettled = true,
+	}: ProviderOptions,
 ) {
 	return function Providers({ children }: { children: ReactNode }) {
 		return (
@@ -48,14 +58,16 @@ function createWrapper(
 				hasMemory
 			>
 				<Provider store={store}>
-					{withModal ? (
-						<ModalProvider>
-							{children}
-							<ModalRenderer />
-						</ModalProvider>
-					) : (
-						children
-					)}
+					<StartupSettledContext value={startupSettled}>
+						{withModal ? (
+							<ModalProvider>
+								{children}
+								<ModalRenderer />
+							</ModalProvider>
+						) : (
+							children
+						)}
+					</StartupSettledContext>
 				</Provider>
 			</NuqsTestingAdapter>
 		);
@@ -70,6 +82,7 @@ export function renderWithProviders(
 		searchParams,
 		onUrlUpdate,
 		withModal,
+		startupSettled,
 		...renderOptions
 	}: ProviderOptions & Omit<RenderOptions, 'wrapper'> = {},
 ) {
@@ -77,6 +90,7 @@ export function renderWithProviders(
 		searchParams,
 		onUrlUpdate,
 		withModal,
+		startupSettled,
 	});
 
 	return { store, ...render(ui, { wrapper, ...renderOptions }) };
@@ -90,6 +104,7 @@ export function renderHookWithProviders<TResult, TProps>(
 		searchParams,
 		onUrlUpdate,
 		withModal,
+		startupSettled,
 		...hookOptions
 	}: ProviderOptions & Omit<RenderHookOptions<TProps>, 'wrapper'> = {},
 ) {
@@ -97,6 +112,7 @@ export function renderHookWithProviders<TResult, TProps>(
 		searchParams,
 		onUrlUpdate,
 		withModal,
+		startupSettled,
 	});
 
 	return { store, ...renderHook(hook, { wrapper, ...hookOptions }) };

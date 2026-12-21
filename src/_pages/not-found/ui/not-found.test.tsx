@@ -11,6 +11,11 @@ import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { NotFoundPage } from './not-found';
 
+// Vitest resolves next/dynamic to the Pages Router's loader; the App Router ships this one.
+vi.mock('next/dynamic', async () => ({
+	default: (await import('next/dist/shared/lib/app-dynamic')).default,
+}));
+
 vi.mock('next/navigation', () => ({
 	usePathname: () => '/no-such-page',
 	useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
@@ -35,29 +40,43 @@ afterEach(() => {
 });
 
 describe('NotFoundPage', () => {
-	it('WHEN it renders THEN the main landmark opens with the level-1 heading "Page not found" and the sentence under it', () => {
+	it('WHEN the user is signed in and the shell is still loading THEN the loader shows, and the page comes inside the shell', async () => {
 		renderWithProviders(<NotFoundPage />, { preloadedState: signedInState() });
 
-		const heading = within(screen.getByRole('main')).getByRole('heading', {
-			level: 1,
-			name: 'Page not found',
-		});
+		expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+		expect(screen.queryByRole('main')).not.toBeInTheDocument();
+		expect(await screen.findByRole('banner')).toBeVisible();
+		expect(
+			screen.getByRole('heading', { level: 1, name: 'Page not found' }),
+		).toBeVisible();
+	});
+
+	it('WHEN it renders THEN the main landmark opens with the level-1 heading "Page not found" and the sentence under it', async () => {
+		renderWithProviders(<NotFoundPage />, { preloadedState: signedInState() });
+
+		const heading = within(await screen.findByRole('main')).getByRole(
+			'heading',
+			{
+				level: 1,
+				name: 'Page not found',
+			},
+		);
 		expect(heading.nextElementSibling).toHaveTextContent(DESCRIPTION);
 	});
 
-	it('WHEN it renders THEN its one link goes back to Overview', () => {
+	it('WHEN it renders THEN its one link goes back to Overview', async () => {
 		renderWithProviders(<NotFoundPage />, { preloadedState: signedInState() });
 
-		const links = within(screen.getByRole('main')).getAllByRole('link');
+		const links = within(await screen.findByRole('main')).getAllByRole('link');
 		expect(links).toHaveLength(1);
 		expect(links[0]).toHaveAccessibleName('Back to Overview');
 		expect(links[0]).toHaveAttribute('href', '/');
 	});
 
-	it('WHEN the user is signed in THEN the page sits in the dashboard shell, with no navigation entry marked current', () => {
+	it('WHEN the user is signed in THEN the page sits in the dashboard shell, with no navigation entry marked current', async () => {
 		renderWithProviders(<NotFoundPage />, { preloadedState: signedInState() });
 
-		const nav = screen.getByRole('navigation', { name: 'Main' });
+		const nav = await screen.findByRole('navigation', { name: 'Main' });
 		expect(within(nav).getByRole('link', { name: 'Overview' })).toBeVisible();
 		expect(
 			within(nav)
@@ -71,6 +90,7 @@ describe('NotFoundPage', () => {
 		server.events.on('request:start', recordRequest);
 
 		renderWithProviders(<NotFoundPage />, { preloadedState: signedInState() });
+		await screen.findByRole('banner');
 		await act(settle);
 
 		expect(requests.toSorted()).toEqual([

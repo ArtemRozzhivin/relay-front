@@ -88,7 +88,14 @@ the same on Create an account.
 
 On a narrower screen the panel goes: the logo and that one line about Relay sit above the form.
 
-The browser tab reads "Sign in · Relay".
+The logo, the title and the panel are there as soon as the page opens. Until the dashboard knows
+whether a session exists, "Loading..." with a spinner holds the form's place, so the title doesn't
+move when the form takes over.
+
+The browser tab reads "Sign in · Relay". A link to the page pasted into a chat or a post unfolds
+into a card: the title, "Sign in to your dashboard. Relay imports and enriches your store’s
+catalogue in the background." and a wide image of the logo, "Relay" and that same line. Search
+engines file every address of this page, whatever return path it carries, as `/login`.
 
 ## Fields, filters & statuses
 
@@ -102,7 +109,7 @@ The browser tab reads "Sign in · Relay".
 
 | State             | When                                                                                   | What the user sees                                                                                                                                    |
 | ----------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading           | the page opens, until the dashboard knows whether a session exists                     | "Loading..." with a spinner                                                                                                                           |
+| Loading           | the page opens, until the dashboard knows whether a session exists                     | the logo, the title and the panel; "Loading..." with a spinner where the form goes                                                                    |
 | Signing in        | from pressing the button until Relay answers (at most 15 seconds)                      | the button reads "Signing in…", looks disabled and ignores presses                                                                                    |
 | Field error       | the email is empty                                                                     | "Enter your email address." under Email                                                                                                               |
 | Field error       | the email isn't an email address                                                       | "Enter a valid email address." under Email                                                                                                            |
@@ -120,8 +127,8 @@ The browser tab reads "Sign in · Relay".
 | Notice            | a new account was made but its automatic sign-in failed                                | "Your account is ready. Sign in to continue." and the email filled in                                                                                 |
 | Warning           | this browser was just signed out, but the dashboard's own server didn't confirm it     | "We couldn't finish signing you out on this device. Reconnect and sign out again."                                                                    |
 | Warning           | this browser was just signed out, but Relay didn't confirm that the other devices were | "You're signed out here, but we couldn't sign out your other devices. Sign in and sign out again to end them."                                        |
-| Success           | signed in                                                                              | "Loading..." briefly, then the return page or the overview                                                                                            |
-| Already signed in | the page is opened with a live session                                                 | "Loading...", then the return page or the overview                                                                                                    |
+| Success           | signed in                                                                              | "Loading..." in place of the form, briefly, then the return page or the overview                                                                      |
+| Already signed in | the page is opened with a live session                                                 | the logo, the title and the panel, "Loading..." where the form goes, then the return page or the overview                                             |
 
 ## Known limitations
 
@@ -133,15 +140,22 @@ The browser tab reads "Sign in · Relay".
 
 ## For developers
 
-- **Code:** `src/_pages/login` composes `SignInForm` from `src/features/sign-in`. Route file
-  `app/(auth)/login/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
-  `SessionGate`, so nothing here renders on the server, and in `AuthShell`
-  (`src/widgets/auth-shell`), which holds the `<main>`, the logo and the panel about Relay, so the
-  page renders only its title, notices, form and link. The page itself renders
-  `IncompleteSignOutNotice` from `src/features/sign-out`, which takes this tab's last sign-out
+- **Code:** `src/_pages/login`: `LoginPage` renders `AuthShell` (`src/widgets/auth-shell`) with
+  the title, around `LoginContent`, which composes `SignInForm` from `src/features/sign-in`, the
+  notices and the link. Route file `app/(auth)/login/page.tsx`. `SessionGate` passes `/login`
+  through, so the server renders the shell: the `<main>`, the logo, the title and the panel about
+  Relay. The shell wraps `LoginContent` in `RedirectIfSignedIn`, which keeps the loader in its
+  place until the start-up refresh has answered (a `<Suspense>` fallback in the built HTML, since
+  it reads `next`), then renders it for a signed-out visitor and sends a signed-in one on.
+  `LoginContent` renders `IncompleteSignOutNotice` from `src/features/sign-out`, which takes this tab's last sign-out
   outcome once. The outcome's kind waits in `sessionStorage` (this tab only, never the URL or the
   store), so it survives a full page load; the app shell renders the same notice, and the first to
   mount shows it.
+- **Link previews:** the route file sets `description` (`PAGE_DESCRIPTIONS.LOGIN`) and
+  `alternates.canonical` (`ROUTING_PATH.LOGIN`, so `/login?next=…` counts as `/login`); the root
+  layout adds the site name, the card type and `metadataBase`, and `app/opengraph-image.tsx` is the
+  image. The panel's line and the site description are one string, `SITE_STATEMENT`
+  (`src/shared/config/site.ts`).
 - **Data:** `useSignIn` (`src/entities/session`) posts to the app's own `/api/session/login`
   (`SESSION_ROUTES.LOGIN`), never to the API. The page reads `endReason`, the form
   `rememberedEmail`, from the session slice; `next` comes from the URL through nuqs. No RTK Query

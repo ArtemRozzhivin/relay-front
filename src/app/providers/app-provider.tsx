@@ -8,6 +8,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import { ROUTING_PATH } from '@/shared/config';
 import {
 	ErrorBoundary,
 	ModalProvider,
@@ -19,6 +20,12 @@ import { CloseModalsOnSessionChange } from './close-modals-on-session-change';
 import { ForgetProductBatchesOnSessionChange } from './forget-product-batches-on-session-change';
 import { RealtimeProvider } from './realtime-provider';
 import { SessionGate } from './session-gate';
+
+// Their AuthShell waits for the session before it shows the form, so the gate may render them on the server.
+const PAGES_THAT_WAIT_FOR_THE_SESSION: ReadonlySet<string> = new Set([
+	ROUTING_PATH.LOGIN,
+	ROUTING_PATH.REGISTER,
+]);
 
 // Modals and toasts: outside SessionGate so it can't unmount them, inside Redux so modals can read the store.
 export const AppProvider = ({
@@ -42,7 +49,9 @@ export const AppProvider = ({
 						<ModalProvider>
 							<CloseModalsOnSessionChange />
 							<ForgetProductBatchesOnSessionChange />
-							<SessionGate>
+							<SessionGate
+								passThrough={PAGES_THAT_WAIT_FOR_THE_SESSION.has(pathname)}
+							>
 								<RealtimeProvider>{children}</RealtimeProvider>
 							</SessionGate>
 							<ModalRenderer />

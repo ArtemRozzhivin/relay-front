@@ -121,7 +121,9 @@ itself under the lock.
   half the lifetime. Comparing `exp` with the browser's clock would misfire on a clock that's off.
 - On app start, call `refreshSession()` once: a session means signed in (and it carries the
   decoded `user`), `'signed-out'` means signed out, `'unavailable'` means "Can't reach Relay" with
-  a retry button (not the sign-in page). Show a full-page loader until it answers.
+  a retry button (not the sign-in page). Show a full-page loader until it answers; on sign-in and
+  register the dashboard shows the page's logo, title and brand panel at once (rendered on the
+  server) and keeps the loader in the form's place instead.
 
 **4. Guarding pages.** Next's request interceptor (`proxy.ts` in Next 16, formerly
 `middleware.ts`; check the installed version) may redirect to `/login` when the `relay_rt` cookie

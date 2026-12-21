@@ -179,6 +179,8 @@ describe('proxy matcher', () => {
 		'/login?next=%2Fjobs',
 		'/login/',
 		'/register',
+		'/opengraph-image',
+		'/opengraph-image?3f1a2b',
 		'/api/session/refresh',
 		'/_next/static/chunks/main.js',
 		'/samples/catalog.csv',

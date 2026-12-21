@@ -2,7 +2,11 @@ import { act, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { initialSessionState, signedIn } from '@/entities/session';
+import {
+	initialSessionState,
+	signedIn,
+	StartupSettledContext,
+} from '@/entities/session';
 
 import { server, sessionUrl } from '@/shared/api/msw';
 import { ROUTING_PATH, SESSION_ROUTES } from '@/shared/config';
@@ -32,6 +36,16 @@ function renderSignIn(options: Parameters<typeof renderWithProviders>[1]) {
 			<button type="button">Sign in</button>
 		</RedirectIfSignedIn>,
 		options,
+	);
+}
+
+function signInPage(startupSettled: boolean) {
+	return (
+		<StartupSettledContext value={startupSettled}>
+			<RedirectIfSignedIn>
+				<button type="button">Sign in</button>
+			</RedirectIfSignedIn>
+		</StartupSettledContext>
 	);
 }
 
@@ -99,6 +113,57 @@ describe('RedirectIfSignedIn', () => {
 			expect(router.replace).toHaveBeenCalledExactlyOnceWith('/');
 		},
 	);
+
+	it.each([
+		['signed out', signedOutState],
+		['signed in', signedInState()],
+		['unknown', { session: initialSessionState }],
+	])(
+		'WHEN the start-up refresh has not answered and the status reads %s THEN the loader holds the form’s place and nobody is redirected',
+		(_label, preloadedState) => {
+			renderSignIn({
+				preloadedState,
+				searchParams: { next: ROUTING_PATH.JOBS },
+				startupSettled: false,
+			});
+
+			expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+			expect(
+				screen.queryByRole('button', { name: 'Sign in' }),
+			).not.toBeInTheDocument();
+			expect(router.replace).not.toHaveBeenCalled();
+		},
+	);
+
+	it('WHEN the start-up refresh answers while the visitor is signed out THEN the form replaces the loader', () => {
+		const { rerender } = renderWithProviders(signInPage(false), {
+			preloadedState: signedOutState,
+		});
+		expect(screen.getByRole('status')).toBeInTheDocument();
+
+		rerender(signInPage(true));
+
+		expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible();
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		expect(router.replace).not.toHaveBeenCalled();
+	});
+
+	it('WHEN the start-up refresh answers with a session THEN the tab is sent to next, and the form never renders', () => {
+		const { rerender } = renderWithProviders(signInPage(false), {
+			preloadedState: signedInState(),
+			searchParams: { next: ROUTING_PATH.PRODUCTS },
+		});
+		expect(router.replace).not.toHaveBeenCalled();
+
+		rerender(signInPage(true));
+
+		expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+			ROUTING_PATH.PRODUCTS,
+		);
+		expect(
+			screen.queryByRole('button', { name: 'Sign in' }),
+		).not.toBeInTheDocument();
+	});
 
 	it('WHEN the visitor signs in on the page THEN they are sent to next', () => {
 		const { store } = renderSignIn({

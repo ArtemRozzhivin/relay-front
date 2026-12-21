@@ -17,6 +17,7 @@ import {
 import { selectSessionStatus, signedIn, signedOut } from '@/entities/session';
 
 import { selectSocketStatus, sessionEnded } from '@/shared/api';
+import { ROUTING_PATH } from '@/shared/config';
 import { toast, useModal } from '@/shared/ui';
 
 import { viewer } from '@/__tests__/fixtures';
@@ -29,10 +30,19 @@ const gate = vi.hoisted(() => ({ open: true }));
 vi.mock('./session-gate', async () => {
 	const { createElement } = await import('react');
 	return {
-		SessionGate: ({ children }: { children: ReactNode }) =>
+		SessionGate: ({
+			children,
+			passThrough = false,
+		}: {
+			children: ReactNode;
+			passThrough?: boolean;
+		}) =>
 			createElement(
 				'div',
-				{ 'data-testid': 'session-gate' },
+				{
+					'data-testid': 'session-gate',
+					'data-pass-through': String(passThrough),
+				},
 				gate.open ? children : null,
 			),
 	};
@@ -111,6 +121,48 @@ describe('AppProvider', () => {
 		);
 		expect(within(realtime).getByText('Overview')).toBeVisible();
 	});
+
+	it.each([ROUTING_PATH.LOGIN, ROUTING_PATH.REGISTER])(
+		'WHEN the address is %s THEN the gate passes the page through, its shell waiting for the session',
+		(pathname) => {
+			route.pathname = pathname;
+
+			render(
+				<AppProvider>
+					<p>Sign in</p>
+				</AppProvider>,
+			);
+
+			expect(screen.getByTestId('session-gate')).toHaveAttribute(
+				'data-pass-through',
+				'true',
+			);
+		},
+	);
+
+	it.each([
+		ROUTING_PATH.HOME,
+		ROUTING_PATH.JOBS,
+		ROUTING_PATH.ADMIN.API_KEYS,
+		'/login/help',
+		'/no-such-page',
+	])(
+		'WHEN the address is %s THEN the gate holds the page until the session is known',
+		(pathname) => {
+			route.pathname = pathname;
+
+			render(
+				<AppProvider>
+					<p>Overview</p>
+				</AppProvider>,
+			);
+
+			expect(screen.getByTestId('session-gate')).toHaveAttribute(
+				'data-pass-through',
+				'false',
+			);
+		},
+	);
 
 	it("WHEN a page reads the store THEN it gets the app's store, session and socket status included", () => {
 		render(

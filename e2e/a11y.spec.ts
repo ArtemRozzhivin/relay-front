@@ -35,16 +35,22 @@ async function jobsOfEveryOutcome(relay: RelayClient) {
 	return { done, failed };
 }
 
+// The title is in the served HTML; the form follows once the start-up refresh answers.
+const signedOutForm = async (page: Page, title: string) => {
+	await heading(page, title);
+	await expect(page.getByLabel('Email')).toBeVisible();
+};
+
 const SIGNED_OUT_PAGES: readonly SignedOutPage[] = [
 	{
 		name: 'Sign in',
 		path: '/login',
-		ready: (page) => heading(page, 'Sign in'),
+		ready: (page) => signedOutForm(page, 'Sign in'),
 	},
 	{
 		name: 'Create an account',
 		path: '/register',
-		ready: (page) => heading(page, 'Create an account'),
+		ready: (page) => signedOutForm(page, 'Create an account'),
 	},
 ];
 

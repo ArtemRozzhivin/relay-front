@@ -8,5 +8,6 @@ export function proxy(request: NextRequest): NextResponse {
 
 // An inline literal: Next reads the matcher statically, and a re-exported config fails the build.
 export const config = {
-	matcher: '/((?!login(?:/|$)|register(?:/|$)|api/|_next/|samples/|.*\\..*).*)',
+	matcher:
+		'/((?!login(?:/|$)|register(?:/|$)|opengraph-image(?:/|$)|api/|_next/|samples/|.*\\..*).*)',
 };

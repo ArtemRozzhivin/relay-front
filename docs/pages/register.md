@@ -75,7 +75,12 @@ catalogue in the background.", the logo's line drawn large, and "Import a catalo
 
 On a narrower screen the panel goes: the logo and that one line about Relay sit above the form.
 
-The browser tab reads "Create an account · Relay".
+The logo, the title and the panel are there as soon as the page opens; "Loading..." with a spinner
+holds the form's place until the dashboard knows whether a session exists, as on Sign in.
+
+The browser tab reads "Create an account · Relay". A shared link unfolds into a card with the
+title, "Create a Relay account to import your catalogue from a CSV, have AI fill in categories,
+tags and descriptions, and watch every job live." and the same image as Sign in.
 
 ## Fields, filters & statuses
 
@@ -89,7 +94,7 @@ The browser tab reads "Create an account · Relay".
 
 | State             | When                                                               | What the user sees                                                                                                                                    |
 | ----------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading           | the page opens, until the dashboard knows whether a session exists | "Loading..." with a spinner                                                                                                                           |
+| Loading           | the page opens, until the dashboard knows whether a session exists | the logo, the title and the panel; "Loading..." with a spinner where the form goes                                                                    |
 | Creating          | from pressing the button until the account is made and signed in   | the button reads "Creating your account…", looks disabled and ignores presses                                                                         |
 | Field error       | the email is empty                                                 | "Enter your email address." under Email                                                                                                               |
 | Field error       | the email isn't an email address                                   | "Enter a valid email address." under Email                                                                                                            |
@@ -104,8 +109,8 @@ The browser tab reads "Create an account · Relay".
 | Error             | Relay refused a field                                              | Relay's message under that field; one that names no field of the form shows above the button; "Some fields aren't valid." when Relay gives no details |
 | Error             | anything unexpected                                                | "Something went wrong. Reference: {reference}"                                                                                                        |
 | Moved to Sign in  | the account was made, the automatic sign-in failed                 | Sign in, with "Your account is ready. Sign in to continue." and the email filled in                                                                   |
-| Success           | the account was made and signed in                                 | "Loading..." briefly, then the return page or the overview                                                                                            |
-| Already signed in | the page is opened with a live session                             | "Loading...", then the return page or the overview                                                                                                    |
+| Success           | the account was made and signed in                                 | "Loading..." in place of the form, briefly, then the return page or the overview                                                                      |
+| Already signed in | the page is opened with a live session                             | the logo, the title and the panel, "Loading..." where the form goes, then the return page or the overview                                             |
 
 ## Known limitations
 
@@ -120,10 +125,14 @@ The browser tab reads "Create an account · Relay".
 
 ## For developers
 
-- **Code:** `src/_pages/register` composes `RegisterForm` from `src/features/register`. Route file
-  `app/(auth)/register/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
-  `SessionGate`, so nothing here renders on the server, and in `AuthShell`
-  (`src/widgets/auth-shell`), which holds the `<main>`, the logo and the panel about Relay.
+- **Code:** `src/_pages/register`: `RegisterPage` renders `AuthShell` (`src/widgets/auth-shell`)
+  with the title, around `RegisterContent`, which composes `RegisterForm` from
+  `src/features/register` and the link. Route file `app/(auth)/register/page.tsx`. As on Sign in,
+  `SessionGate` passes `/register` through, the server renders the shell (the `<main>`, the logo,
+  the title, the panel about Relay), and the shell's `RedirectIfSignedIn` holds the content back
+  until the start-up refresh has answered.
+- **Link previews:** as on Sign in; the route file sets `description` (`PAGE_DESCRIPTIONS.REGISTER`)
+  and `alternates.canonical` (`ROUTING_PATH.REGISTER`).
 - **Data:** `useRegister` (`src/entities/session`): `POST /auth/register` straight to the API
   through RTK Query (no handler, so each user's own address counts against the limit), then the
   sign-in through `/api/session/login`. On a failed sign-in step it has already dispatched

@@ -1,9 +1,12 @@
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, Suspense } from 'react';
 
+import { SITE_STATEMENT } from '@/shared/config';
 import { cn } from '@/shared/lib';
-import { Logo, Text } from '@/shared/ui';
+import { H1, Logo, Text } from '@/shared/ui';
 
 import { AUTH_SHELL_COPY } from '../config';
+import { AuthFormLoading } from './auth-form-loading';
+import { RedirectIfSignedIn } from './redirect-if-signed-in';
 import { RelayMotif } from './relay-motif';
 
 // At least 24rem, top-aligned: the title stays level with the statement; taller content moves it.
@@ -24,7 +27,7 @@ function BrandPanel(): JSX.Element {
 						size="4xl"
 						className="max-w-lg leading-tight font-medium tracking-tight font-stretch-90%"
 					>
-						{AUTH_SHELL_COPY.statement}
+						{SITE_STATEMENT}
 					</Text>
 					<div className="flex flex-col gap-4">
 						<RelayMotif />
@@ -47,18 +50,26 @@ function BrandPanel(): JSX.Element {
 	);
 }
 
-export function AuthShell({ children }: { children: ReactNode }): JSX.Element {
+export type AuthShellProps = { title: string; children: ReactNode };
+
+export function AuthShell({ title, children }: AuthShellProps): JSX.Element {
 	return (
 		<main className="grid min-h-dvh bg-card lg:grid-cols-2">
 			<div className="flex min-w-0 flex-col px-6 py-8 sm:px-10">
 				<div className="mx-auto flex w-full max-w-sm flex-col gap-3 lg:mx-0 lg:max-w-none">
 					<Logo />
 					<Text variant="secondary" className="lg:hidden">
-						{AUTH_SHELL_COPY.statement}
+						{SITE_STATEMENT}
 					</Text>
 				</div>
 				<div className="mx-auto flex w-full max-w-sm flex-1 flex-col pt-10 lg:justify-center lg:pt-0">
-					<div className={CONTENT_BOX}>{children}</div>
+					<div className={cn('flex flex-col gap-6', CONTENT_BOX)}>
+						<H1>{title}</H1>
+						{/* The guard reads the URL, so a static build renders this fallback in its place. */}
+						<Suspense fallback={<AuthFormLoading />}>
+							<RedirectIfSignedIn>{children}</RedirectIfSignedIn>
+						</Suspense>
+					</div>
 				</div>
 			</div>
 			<BrandPanel />
