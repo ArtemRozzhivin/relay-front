@@ -78,6 +78,49 @@ describe('JobResultSummary', () => {
 		).toBeInTheDocument();
 	});
 
+	it('WHEN the facts show as figures THEN a count of bad rows above zero is red, and a charge reference is code', () => {
+		const { unmount } = renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'import.csv',
+					status: 'SUCCEEDED',
+					result: { rows: 3, imported: 3, invalid: 0, invalidSamples: [] },
+				})}
+			/>,
+		);
+		expect(screen.getByText('0')).not.toHaveClass('text-destructive-text');
+		unmount();
+
+		renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'import.csv',
+					status: 'SUCCEEDED',
+					result: { rows: 3, imported: 2, invalid: 1, invalidSamples: [] },
+				})}
+			/>,
+		);
+		expect(screen.getByText('1')).toHaveClass('text-destructive-text');
+	});
+
+	it('WHEN a charge shows as figures THEN its reference is set as code, not as a figure', () => {
+		renderWithProviders(
+			<JobResultSummary
+				factsAs="figures"
+				job={job({
+					type: 'CHARGE',
+					status: 'SUCCEEDED',
+					result: { charged: 1500, reference: 'inv_1029' },
+				})}
+			/>,
+		);
+
+		expect(screen.getByText('inv_1029')).toHaveClass('font-mono');
+		expect(screen.getByText('1,500 cents')).toHaveClass('font-semibold');
+	});
+
 	it('WHEN the samples are collapsed THEN they sit in a closed disclosure titled Sample bad rows, with the hint and the table inside', () => {
 		renderWithProviders(
 			<JobResultSummary

@@ -26,11 +26,6 @@ type JobResultSummaryProps = {
 	className?: string;
 };
 
-const PROBLEM_FACTS: ReadonlySet<ResultFact['key']> = new Set([
-	'failed',
-	'invalid',
-]);
-
 function ResultFigures({
 	facts,
 }: {
@@ -39,7 +34,7 @@ function ResultFigures({
 	if (facts.length === 0) return null;
 	return (
 		<dl className="flex flex-wrap gap-x-10 gap-y-4">
-			{facts.map(({ key, label, value }) => (
+			{facts.map(({ key, label, value, kind, tone }) => (
 				<div key={key} className="flex min-w-0 flex-col gap-0.5">
 					<dt>
 						<Text as="span" size="xs" variant="secondary">
@@ -47,7 +42,7 @@ function ResultFigures({
 						</Text>
 					</dt>
 					<dd>
-						{key === 'reference' ? (
+						{kind === 'code' ? (
 							<Text as="span" className="font-mono break-all">
 								{value}
 							</Text>
@@ -57,9 +52,7 @@ function ResultFigures({
 								size="xl"
 								className={cn(
 									'font-semibold tabular-nums',
-									PROBLEM_FACTS.has(key) &&
-										value !== '0' &&
-										'text-destructive-text',
+									tone === 'problem' && 'text-destructive-text',
 								)}
 							>
 								{value}

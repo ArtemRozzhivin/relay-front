@@ -2,6 +2,7 @@ export * from './attempts-label';
 export * from './dead-letter-reason';
 export { formatAiCost } from './format-units';
 export * from './is-pipeline-import';
+export * from './job-error-kind';
 export * from './job-actions';
 export * from './job-status-view';
 export * from './job-type-label';
