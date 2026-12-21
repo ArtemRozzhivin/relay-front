@@ -84,7 +84,7 @@ export const DeadLetterRow = memo(function DeadLetterRow({
 					job={job}
 					warning={retryWarning?.(job)}
 					context={rowName}
-					emphasis="row"
+					variant="compact"
 					className="-my-1.5 flex-nowrap"
 				/>
 			</TableCell>

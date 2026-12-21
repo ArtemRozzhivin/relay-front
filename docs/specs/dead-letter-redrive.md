@@ -77,7 +77,7 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
    finish." and **Back** / **Start retrying**. **Back**, Escape or the close button send nothing.
 6. **Start retrying** starts the loop: `POST /jobs/retry` with the same filter (the same fixed
    `deadLetteredTo`), `limit: 500` and `dryRun: false`, a JSON number and boolean. The button
-   reads **Retrying…** and can't be pressed, with "Retried {n} so far" under it. That count isn't
+   reads **Retrying…** and can't be pressed, with "Retried {n} so far" beside it. That count isn't
    read out as it moves: screen readers hear "Retrying…" when the run starts and its outcome
    (steps 8 and 9) when it ends.
 7. The loop calls again while the last answer has `remaining > 0` **and** `redriven > 0`.

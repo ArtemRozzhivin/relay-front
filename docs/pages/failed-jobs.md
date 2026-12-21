@@ -279,9 +279,10 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
     `429` was received (`receivedAt`), so a `429` cached from an earlier visit shows only what is
     left of it, and that count's next success ends it. A `429` without a readable `Retry-After` has
     nothing to count down: it is the counts' `error`, shown by `CountsError` under the tabs.
-  - Each tab's number sits in a badge that is there from the first render, with the spinner, then
-    the number or a dash, inside it, at least three digits wide (`min-w-10`): a badge that came
-    with the number widened the tabs, wrapped them and moved the panel below them.
+  - Each tab's number sits in a `CountBadge` (failed above zero, muted at zero) that is there
+    from the first render, with the spinner, then the number or a dash, inside it, at least three
+    digits wide (`min-w-10`): a badge that came with the number widened the tabs, wrapped them and
+    moved the panel below them.
   - A count is re-asked on every mount until it has loaded once (RTK refetches an entry that was
     never fulfilled). One that loaded and then failed a refresh isn't: it keeps its number, and its
     error shows again on return.

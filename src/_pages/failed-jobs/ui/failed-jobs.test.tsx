@@ -241,6 +241,23 @@ describe('FailedJobsPage: counts per reason', () => {
 		}
 	});
 
+	it('WHEN a reason has failed jobs THEN its count takes the failed tone; a reason with none stays muted', async () => {
+		answerBulkRetry();
+		answerDeadLetters();
+
+		renderPage();
+		await countsShown();
+
+		const countIn = (errorCode: DeadLetterErrorCode) =>
+			tab(errorCode).querySelector('[data-slot="count-badge"]');
+		expect(countIn('TERMINAL_FAILURE')).toHaveAttribute('data-tone', 'failed');
+		expect(countIn('ATTEMPTS_EXHAUSTED')).toHaveAttribute(
+			'data-tone',
+			'failed',
+		);
+		expect(countIn('DELIVERY_ABANDONED')).toHaveAttribute('data-tone', 'muted');
+	});
+
 	it('WHEN a count is on its way THEN its tab already holds the badge, with a spinner in it, which screen readers skip', async () => {
 		const held = deferred();
 		answerBulkRetry({
@@ -256,14 +273,16 @@ describe('FailedJobsPage: counts per reason', () => {
 
 		renderPage();
 
-		const badge = tab('TERMINAL_FAILURE').querySelector('[data-slot="badge"]');
+		const badge = tab('TERMINAL_FAILURE').querySelector(
+			'[data-slot="count-badge"]',
+		);
 		expect(badge?.querySelector('svg')).toBeInTheDocument();
 		expect(tab('TERMINAL_FAILURE')).toHaveAccessibleName(TAB.TERMINAL_FAILURE);
 		held.resolve();
 		await countsShown();
-		expect(tab('TERMINAL_FAILURE').querySelector('[data-slot="badge"]')).toBe(
-			badge,
-		);
+		expect(
+			tab('TERMINAL_FAILURE').querySelector('[data-slot="count-badge"]'),
+		).toBe(badge);
 	});
 
 	it('WHEN the tab, the type and the dates change THEN no dry run is sent again (FAIL-03)', async () => {
@@ -537,6 +556,18 @@ describe('FailedJobsPage: counts per reason', () => {
 });
 
 describe('FailedJobsPage: the reason tabs and the filters in the URL', () => {
+	it('WHEN the tab panel takes keyboard focus THEN its outline is drawn inside, where the panel around it can’t clip it', async () => {
+		answerBulkRetry();
+		answerDeadLetters();
+
+		renderPage();
+		await countsShown();
+
+		const panel = screen.getByRole('tabpanel');
+		expect(panel).toHaveAttribute('tabindex', '0');
+		expect(panel).toHaveClass('focus-visible:-outline-offset-2');
+	});
+
 	it('WHEN the page opens without filters THEN the first tab is selected and the list is asked for that reason alone (FAIL-01, FAIL-02)', async () => {
 		answerBulkRetry();
 		const searches = answerDeadLetters();

@@ -4,7 +4,14 @@ import { type JSX, useState } from 'react';
 
 import { DEAD_LETTER_ERROR_CODES } from '@/entities/job';
 
-import { PageShell, Panel, Tabs, TabsContent } from '@/shared/ui';
+import {
+	PageShell,
+	Panel,
+	PanelBody,
+	PanelToolbar,
+	Tabs,
+	TabsContent,
+} from '@/shared/ui';
 
 import { FAILED_JOBS_COPY } from '../config';
 import {
@@ -63,7 +70,8 @@ export function FailedJobsPage(): JSX.Element {
 				className="gap-0"
 			>
 				<Panel>
-					<div className="flex flex-wrap items-end justify-between gap-x-6 border-b border-border px-4">
+					{/* No padding of its own: the tabs' underline sits on the band's bottom line. */}
+					<PanelToolbar className="justify-between gap-x-6 gap-y-0 py-0">
 						<ReasonTabList counts={counts.counts} disabled={isRedriving} />
 						<CountsStatus
 							isRefreshing={counts.isRefreshing}
@@ -72,15 +80,18 @@ export function FailedJobsPage(): JSX.Element {
 							onRefresh={counts.refreshAll}
 							className="py-2"
 						/>
-					</div>
+					</PanelToolbar>
 					{counts.error ? (
-						<CountsError
-							error={counts.error}
-							className="border-b border-border px-4 py-2"
-						/>
+						<PanelBody className="border-b border-border py-3">
+							<CountsError error={counts.error} />
+						</PanelBody>
 					) : null}
-					{/* One panel for whichever tab is picked, so the filters in it keep what is typed. */}
-					<TabsContent value={reason} className="flex flex-col">
+					{/* One panel for whichever tab is picked, so its filters keep what is typed; its focus outline
+					    is drawn inside, as the Panel clips anything outside it. */}
+					<TabsContent
+						value={reason}
+						className="flex flex-col focus-visible:-outline-offset-2"
+					>
 						<ReasonPanel
 							filter={filters.filter}
 							toolbar={(retryAll) => (

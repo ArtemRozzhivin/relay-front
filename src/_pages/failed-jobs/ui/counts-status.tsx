@@ -82,15 +82,11 @@ export function CountsStatus({
 
 type CountsErrorProps = {
 	error: RelayError;
-	className?: string;
 };
 
-export function CountsError({
-	error,
-	className,
-}: CountsErrorProps): JSX.Element {
+export function CountsError({ error }: CountsErrorProps): JSX.Element {
 	return (
-		<Text role="alert" className={className}>
+		<Text role="alert">
 			{FAILED_JOBS_COPY.countsFailed} {error.message}
 			{error.requestId ? ` ${referenceLabel(error.requestId)}` : null}
 		</Text>
