@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 
-import { rateLimitMessage, ROUTING_PATH } from '@/shared/config';
+import { jobsHref, rateLimitMessage } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import { useFocusRescue } from '@/shared/lib/hooks';
 import { Button, Notice, StatusAnnouncer, Text, TextLink } from '@/shared/ui';
@@ -63,7 +63,9 @@ export function ProcessOutcome({
 							<>
 								{' '}
 								<TextLink
-									href={`${ROUTING_PATH.JOBS}?type=${PRODUCT_ACTION_LIMITS[outcome.action].type}`}
+									href={jobsHref({
+										type: PRODUCT_ACTION_LIMITS[outcome.action].type,
+									})}
 								>
 									{COPY.seeJobs}
 								</TextLink>

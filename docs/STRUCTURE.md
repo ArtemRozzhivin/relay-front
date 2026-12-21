@@ -213,7 +213,8 @@ src/shared/
             #   use-retry-after-wait, use-now (the time, moved on by one shared timer per interval),
             #   use-single-flight (one task at a time for a control left pressable while busy),
             #   use-debounced-callback
-  config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH), page-titles (PAGE_TITLES),
+  config/   # env, api-routes (API_ROUTES), path-routes (ROUTING_PATH, and jobsHref for a link
+            #   into Jobs with its filters), page-titles (PAGE_TITLES),
             #   session-routes (SESSION_ROUTES), http, api-error-codes, error-copy,
             #   messages, realtime (timings), public-api-url, fetch-query-error-status,
             #   security-headers

@@ -1110,6 +1110,11 @@ with **nuqs** (`useQueryState(s)` with a parser such as
 sent: the API's strict query would answer `400`. Keep the hook in the page's `model/` (for example
 `_pages/jobs/model/use-jobs-filters.ts`).
 
+A link that opens a page with its filters set is built next to `ROUTING_PATH`, never by
+appending a query string: `jobsHref({ status: 'RUNNING' })` → `/jobs?status=RUNNING`. Its
+parameter names live in `JOBS_FILTER_PARAMS`, which the Jobs page's hook passes to nuqs as
+`urlKeys`, so the link and the page read the same names.
+
 A component that reads nuqs or `useSearchParams` must render below
 `SessionGate`, or inside a `<Suspense>` boundary:
 [`docs/STRUCTURE.md`](STRUCTURE.md#nextjs-integration) explains why.
@@ -1121,7 +1126,7 @@ A component that reads nuqs or `useSearchParams` must render below
 ### Location
 
 ```
-src/shared/config/path-routes.ts      ← frontend routes  → ROUTING_PATH
+src/shared/config/path-routes.ts      ← frontend routes  → ROUTING_PATH, jobsHref (a link into Jobs with filters)
 src/shared/config/page-titles.ts      ← each page's name, keyed like ROUTING_PATH → PAGE_TITLES
 src/shared/config/api-routes.ts       ← Relay API routes → API_ROUTES
 src/shared/config/session-routes.ts   ← this app's own session handlers → SESSION_ROUTES
@@ -1161,7 +1166,8 @@ All are re-exported from `@/shared/config`, which is server-safe.
   constant only in `realtime.ts`, except the session's deadlines: they live in
   `session-timeouts.ts`, derived from the handlers' API timeout they must outlast.
 - Never hardcode URL strings in components, hooks, or API files — always reference
-  `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`.
+  `ROUTING_PATH`, `API_ROUTES` or `SESSION_ROUTES`. A page link with a query string comes
+  from that page's builder (`jobsHref`), never from `${ROUTING_PATH.X}?…`.
 - A page's name comes only from `PAGE_TITLES`: the route file's `metadata.title`, its
   nav entry's label and any menu item that names it. Its type requires one title per
   `ROUTING_PATH` key, so a new route without a name fails type-check, and
