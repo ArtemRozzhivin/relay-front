@@ -25,8 +25,8 @@ describe('outcomeMessage', () => {
 	it.each([
 		[
 			'ends without a period THEN it gets one',
-			'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
-			'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes.',
+			'At most 50 image processing jobs can be unfinished at once; try again when one of them finishes',
+			'At most 50 image processing jobs can be unfinished at once; try again when one of them finishes.',
 		],
 		[
 			'already ends a sentence THEN it is kept as it is',

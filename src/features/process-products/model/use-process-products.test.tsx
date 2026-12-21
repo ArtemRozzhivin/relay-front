@@ -148,7 +148,7 @@ describe('useProcessProducts', () => {
 				? fail(
 						429,
 						'TOO_MANY_UNFINISHED_JOBS',
-						'At most 10 ai.enrich jobs can be unfinished at once; send this one when one of them finishes',
+						'At most 10 AI enrichment jobs can be unfinished at once; try again when one of them finishes',
 					)
 				: acceptJob(entry, index),
 		);
@@ -360,7 +360,7 @@ describe('useProcessProducts', () => {
 				? fail(
 						429,
 						'TOO_MANY_UNFINISHED_JOBS',
-						'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
+						'At most 50 image processing jobs can be unfinished at once; try again when one of them finishes',
 					)
 				: acceptJob(entry, index),
 		);
