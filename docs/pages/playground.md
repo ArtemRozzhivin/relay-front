@@ -202,5 +202,5 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
   - Inputs are text fields (`inputMode` numeric or decimal); the schema trims them and turns them
     into numbers, so an empty field fails instead of becoming 0. The ranges mirror the API's
     (`relay-api` `src/jobs/jobs.schema.ts`), whole numbers included.
-  - Every failure shows in the card (`handledCodes` lists all codes); only a network failure also
+  - Every failure shows in the card (`handledCodes` is `EVERY_ERROR_CODE`, `@/shared/api`); only a network failure also
     toasts, from the error middleware.

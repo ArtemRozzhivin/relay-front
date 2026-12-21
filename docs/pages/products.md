@@ -136,7 +136,8 @@ this page after signing in.
 - **Result:** a bar holds to the bottom of the screen at the foot of the list, so it stays in view
   however far down the products were ticked: "{N} selected", **Clear selection**, **Enrich with
   AI** and **Process images**. The rows don't move; scrolled to the end, the bar sits under **Load
-  more**. Screen readers hear "{N} products selected" at each change.
+  more**. Moving down the list with Tab scrolls each box and name clear of the bar, never under
+  it. Screen readers hear "{N} products selected" at each change.
 - **Next:** send them (below), or press **Clear selection**: the bar goes, and focus moves to the
   header box.
 - **Blocked when:** a new search or filter clears the selection: it would be another list.
@@ -151,10 +152,11 @@ this page after signing in.
 - **Starts from:** **Enrich with AI** in the selection bar.
 - **Goal:** have the AI read the selected products and write their category, tags, attributes,
   search listing and, where missing, description.
-- **Steps:** press **Enrich with AI**. The dialog reads the month's allowance again (until then,
-  its button reads "Checking your allowance…" and does nothing), then asks
-  "Enrich {N} products with AI?" and says "They go to the AI in {J} jobs and use {N} of the {L} AI
-  products left on your {Plan} plan this month." Press **Enrich {N} products**, or **Cancel**.
+- **Steps:** press **Enrich with AI**. The dialog reads the month's allowance and the latest
+  import again (until then, its button reads "Checking your allowance…" and does nothing), then
+  asks "Enrich {N} products with AI?" and says "They go to the AI in {J} jobs and use {N} of the
+  {L} AI products left on your {Plan} plan this month." Screen readers hear that, and any note
+  under it, once the check is done. Press **Enrich {N} products**, or **Cancel**.
 - **Result:** the products go to Relay in jobs of up to 20, one job after another. In the bar,
   "Sent {i} of {J} jobs…", then "Enrichment started for {N} products in {J} jobs." with **See them
   in Jobs**, which opens Jobs filtered to AI enrichment. The sent products are unticked; when all
@@ -168,10 +170,12 @@ this page after signing in.
   now" and asks to send these when those jobs finish. When fewer AI products are
   left this month than selected, only those are sent: "Only {L} AI products are left on your
   {Plan} plan this month, so {L} are sent and the other {K} stay selected: sent past the
-  allowance, they would come back as “Couldn't enrich”. It resets on {date}.", with "Upgrade for
-  5,000 a month" on Free. With none left, the dialog says so and sends nothing. One press sends at
-  most 10 jobs (200 products); the rest stay selected "for when these finish". When the allowance
-  can't be read, nothing is sent: the dialog shows the error with **Retry**.
+  allowance, they would come back as “Couldn't enrich”. It resets on {date}.", with "Upgrade to
+  Pro for 5,000 AI products a month" on Free. With none left, the dialog says so and sends nothing.
+  One press sends at most 10 jobs (200 products), fewer while enrichment jobs this tab sent are
+  still unfinished; the rest stay selected "for when these finish". When those jobs already take
+  all 10 places, the dialog is titled "Relay is already at its job limit" and sends nothing. When
+  the allowance can't be read, nothing is sent: the dialog shows the error with **Retry**.
 
 ### Process selected products' images
 
@@ -185,7 +189,8 @@ this page after signing in.
 - **Next:** a product enriched before its photo was made reads "Not enriched yet" once the photo
   is: "{n} products enriched without a photo will read “Not enriched yet” once their photo is made:
   enrich them again to use it." Images made here don't start an enrichment, as an import's do.
-- **Blocked when:** one press sends at most 50 jobs (2,500 products).
+- **Blocked when:** one press sends at most 50 jobs (2,500 products), fewer while image jobs this
+  tab sent are still unfinished; the rest stay selected "for when these finish".
 
 ### When Relay refuses a job
 
@@ -337,13 +342,14 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 | Link expiring              | the dialog is open as its links near the hour                        | **Open the large image** hides, and the list reloads; the link comes back with the reloaded list                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Copied                     | a copy button in the dialog is pressed                               | screen readers hear "Copied"; when the browser refuses the clipboard, the text is selected and screen readers hear "Couldn't copy. The text is selected: copy it by hand."                                                                                                                                                                                                                                                                                                                                                      |
 | Selected                   | one product or more is ticked                                        | "{N} selected", **Enrich with AI**, **Process images**, **Clear selection** in a bar at the bottom of the screen; screen readers hear "{N} products selected"                                                                                                                                                                                                                                                                                                                                                                   |
-| Confirming                 | **Enrich with AI** is pressed                                        | the dialog (Enrich selected products with AI); while billing loads, "Checking how many AI products are left this month…" and the button reads "Checking your allowance…", busy, and can't be pressed; when it can't be read, "How many AI products are left this month couldn’t be checked, so nothing is sent until it is.", the error with **Retry**, and the button can't be pressed                                                                                                                                         |
+| Confirming                 | **Enrich with AI** is pressed                                        | the dialog (Enrich selected products with AI); while billing and the latest import are read again, "Checking how many AI products are left this month…" and the button reads "Checking your allowance…", busy, and can't be pressed; once they have answered, screen readers hear the title, the text and its notes; when billing can't be read, "How many AI products are left this month couldn’t be checked, so nothing is sent until it is.", the error with **Retry**, and the button can't be pressed                     |
 | Import running             | the latest import is still running                                   | both actions can't be pressed; "An import is still enriching and processing products. Wait until it finishes." and **See the import** beside them                                                                                                                                                                                                                                                                                                                                                                               |
 | Nothing to send            | every product picked is already enriched, or no AI products are left | "Nothing to enrich" — "{n} already enriched are skipped.", or "No AI products left this month" — "Your {Plan} plan’s {limit} AI products for this month are used, so nothing is sent: products past the allowance come back as “Couldn't enrich”. It resets on {date}.", or, when this tab's own jobs on their way hold the rest, "No AI products free right now" — "The rest of this month’s AI products are set aside for products already on their way, so nothing is sent: send these when those jobs finish."; only **OK** |
+| Job limit                  | enrichment jobs this tab sent, still unfinished, take all 10 places  | "Relay is already at its job limit" — "Relay works on at most 10 enrichment jobs at once, so {K} products stay selected for when these finish."; only **OK**. **Process images** says "Nothing was sent." and the same line with 50 image jobs                                                                                                                                                                                                                                                                                  |
 | Sending                    | jobs are going out                                                   | "Sent {i} of {J} jobs…" in the bar; both actions marked busy and can't be pressed; screen readers hear "Sending {J} jobs for enrichment…" (or "image processing…")                                                                                                                                                                                                                                                                                                                                                              |
 | Sent                       | every job started                                                    | "{Enrichment / Image processing} started for {N} products in {J} jobs." with **See them in Jobs**, then what was left out or held back; read out once                                                                                                                                                                                                                                                                                                                                                                           |
-| Refused: too many jobs     | Relay already runs the most jobs of that type it takes               | "… Relay is already working on 10 enrichment jobs (50 image jobs), the most it takes at once. {K} products weren’t sent and stay selected: send them when some of those jobs finish."                                                                                                                                                                                                                                                                                                                                           |
-| Refused: too many requests | Relay asks to wait                                                   | "… Relay is taking too many requests right now. {K} products weren’t sent and stay selected: send them once the wait is over." and "Too many requests — try again in {N} s.", counting down; both actions can't be pressed until it ends                                                                                                                                                                                                                                                                                        |
+| Refused: too many jobs     | Relay already runs the most jobs of that type it takes               | "…" then "Too many jobs of this type are unfinished. Try again when one of them finishes." and "{K} products weren’t sent and stay selected: send them when some of those jobs finish."                                                                                                                                                                                                                                                                                                                                         |
+| Refused: too many requests | Relay asks to wait                                                   | "… Too many requests — try again shortly. {K} products weren’t sent and stay selected: send them once the wait is over." and "Too many requests — try again in {N} s.", counting down; both actions can't be pressed until it ends                                                                                                                                                                                                                                                                                              |
 | No answer                  | a job gets no answer, or a server error                              | "… Can't reach Relay. Check your connection." (or "Something went wrong. Reference: {reference}") "Job {i} may have started: sending it again won’t start it twice. {K} products weren’t sent and stay selected: send them again."                                                                                                                                                                                                                                                                                              |
 | No attributes              | the AI found none of the six attributes                              | "No attributes in the text or photo" in the dialog                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
@@ -384,8 +390,10 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - A selection covers the products loaded: the header box ticks those, not the whole catalogue;
   **Load more** to pick further.
 - One press enriches at most 200 products (10 jobs of 20) and processes at most 2,500 images (50
-  jobs of 50): Relay holds no more unfinished jobs of a type. Jobs already running, from another
-  press or a pipeline, count too, and the page learns of them only when Relay refuses a job.
+  jobs of 50): Relay holds no more unfinished jobs of a type. The page plans around the jobs this
+  tab sent that are still unfinished. Other unfinished jobs of that type count too, from another
+  tab, an API-key script or a retried import batch (an import's own batches on their first run
+  don't), and the page learns of them only when Relay refuses a job.
 - The allowance shown is read when the dialog opens, less what this tab has sent and Relay hasn't
   counted yet. Another tab, or a script with an API key, can use it meanwhile. A job past it is
   refused whole by Relay, and its products read “Couldn't enrich” with Relay's reason.
@@ -393,7 +401,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   account they belong to, until a sign-out or another account signs in; an expired session that
   the same account signs back into keeps them. Another tab doesn't know them. A job that ended
   while the live connection was down keeps its products "on their way" until the connection is
-  back, the dialog opens or images are pressed (at most every 30 seconds). A job whose answer was
+  back or the page is reloaded (at most every 30 seconds); opening the dialog or pressing images
+  reads it too, but only while a send of that type has lost its answer. A job whose answer was
   lost is looked up among the account's newest 300 jobs of its type: further down, it stays held
   until its products are all ticked and sent again.
 - A sent product's row doesn't change until its job finishes: there is no "Queued" mark. A job
@@ -419,7 +428,9 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - **Data:** `useProducts({ limit: 100, q, priceMin, priceMax, enrichment, category })`
   (`src/entities/product`) → the `getProducts` infinite query,
   `GET /products?limit=100&q=…&priceMin=…&priceMax=…&enrichment=…&category=…&cursor=…`, providing
-  `{Product,'LIST'}`, and `total` from the newest page. Nothing is written. Each search and filter
+  `{Product,'LIST'}`, and `total` from the newest page. The list itself writes nothing; the
+  selection bar's actions send `POST /jobs` and read `GET /billing`, `GET /jobs?type=` and
+  `GET /jobs/:id` (Selection and sending, below, and the spec). Each search and filter
   set is its own cache entry, so its cursors (a SKU position) never cross into another and **Load
   more** keeps them. `enrichment` and `category` are arrays (the page sends one value of each);
   the base query's `serializeParams` repeats an array parameter, as Relay requires. Relay refuses
@@ -529,17 +540,22 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   `sticky bottom-0`, shown while products are selected or a send has something to say: in the flow,
   so it adds its height after **Load more** rather than covering it, and the rows above never move.
   The panel is `overflow-clip` here, not the shared `overflow-hidden`: a scroll container would
-  hold the sticky bar to the panel instead of the page. A `StatusAnnouncer` and the feature's
-  `ProcessAnnouncer` stay mounted outside the bar, so the count and the run are read out. The bar's actions, the Enrich
-  dialog and the outcome come from `src/features/process-products` (`ProductActions`,
-  `ProcessOutcome`, `useProcessProducts`): batches, keys, refusals, and the per-tab record of sent
-  jobs and lost-answer batches (`model/product-batches.ts`) are in its spec. The page passes
-  `importRun` (running, loading or none, the pipeline's page and a recheck) from
-  `areProductsProcessing(useCurrentPipeline({ refetchOnMount: true }))`; a failed lookup counts as
-  none. Focus: the
-  bar and the dialog fall back to the header box (`useFocusRescue`'s preferred ref, `Modal`'s
-  `returnFocusTo`) when a send empties the selection. The checkbox cell stops its click from
-  reaching the row.
+  hold the sticky bar to the panel instead of the page. While mounted, the bar reserves its height
+  as the page's bottom `scroll-padding`, so focus moved down the list is never left under it. A
+  `StatusAnnouncer` and the feature's `ProcessAnnouncer` (over the shared `StatusAnnouncer`, keyed
+  by each answer so a repeated outcome is read again) stay mounted outside the bar, so the count
+  and the run are read out. The bar's actions, the Enrich dialog and the outcome come from
+  `src/features/process-products` (`ProductActions`, `ProcessOutcome`, `useProcessProducts`):
+  batches, keys, refusals, and the per-tab record of sent jobs and lost-answer batches
+  (`model/product-batches.ts`) are in its spec. The dialog mounts on the first press of **Enrich
+  with AI**, so ticking products reads no billing. The page passes `importRun` (running, loading or
+  none, the pipeline's page and `refresh`) from
+  `areProductsProcessing(useCurrentPipeline({ refetchOnMountOrArgChange: true }))`; a failed lookup
+  counts as none. Each press of **Enrich with AI** calls `refresh`, and the dialog waits for it. Focus: the bar and
+  the dialog fall back to the header box (`Modal`'s `returnFocusTo`, `useFocusRescue`'s `returnFocusToRef`) when a
+  send empties the selection. The header row and the loading placeholder share the select-all
+  column through `TableColumnsHeader`'s `leading` cell and `TableSkeleton`'s `hasLeadingColumn`.
+  The checkbox cell stops its click from reaching the row.
 - **Spec:** [`docs/specs/product-actions.md`](../specs/product-actions.md) — selecting products and
   sending them to enrichment or image processing. Nothing else on the page writes.
 - **Gotchas:**
