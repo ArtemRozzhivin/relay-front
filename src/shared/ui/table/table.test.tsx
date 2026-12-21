@@ -96,4 +96,21 @@ describe('TableColumnsHeader', () => {
 			'Name',
 		]);
 	});
+
+	it('WHEN a column is aligned right THEN its header is too, and the others keep the start', () => {
+		render(
+			<Table aria-label="Products">
+				<TableColumnsHeader
+					columns={['Product', { label: 'Price', align: 'right' }]}
+				/>
+			</Table>,
+		);
+
+		expect(screen.getByRole('columnheader', { name: 'Price' })).toHaveClass(
+			'text-right',
+		);
+		expect(
+			screen.getByRole('columnheader', { name: 'Product' }),
+		).not.toHaveClass('text-right');
+	});
 });

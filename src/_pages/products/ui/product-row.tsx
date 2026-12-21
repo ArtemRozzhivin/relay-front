@@ -51,7 +51,7 @@ export const ProductRow = memo(function ProductRow({
 		<TableRow
 			ref={rescueFocus}
 			data-state={selected ? 'selected' : undefined}
-			className="cursor-pointer"
+			className="cursor-pointer data-[state=selected]:bg-primary/6 data-[state=selected]:hover:bg-primary/10"
 			onClick={openFromRow}
 		>
 			{/* A click that misses the box still lands in its cell: it mustn't open the product. */}
@@ -62,31 +62,45 @@ export const ProductRow = memo(function ProductRow({
 					aria-label={selectProduct(product.sku)}
 				/>
 			</TableCell>
-			<TableCell>
-				{/* Decorative here: the product's name is in the same row. */}
-				<ProductThumbnail image={product.image} alt="" onExpired={onExpired} />
-			</TableCell>
-			<TableCell>
-				<Text as="span" className="font-mono">
-					{product.sku}
-				</Text>
-			</TableCell>
-			<TableCell>
-				<div className="flex flex-col items-start gap-1">
-					<button
-						type="button"
-						aria-haspopup="dialog"
-						onClick={() => onOpen(product.id)}
-						className="rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline"
-					>
-						{product.name}
-					</button>
-					{descriptionView(product).source === 'generated' ? (
-						<AiMark>{PRODUCTS_COPY.generatedDescriptionMarker}</AiMark>
-					) : null}
+			<TableCell className="w-full py-1.5">
+				<div className="flex items-center gap-3">
+					{/* Decorative here: the product's name is in the same row. */}
+					<ProductThumbnail
+						image={product.image}
+						alt=""
+						onExpired={onExpired}
+					/>
+					<div className="flex min-w-0 flex-col items-start">
+						<button
+							type="button"
+							aria-haspopup="dialog"
+							onClick={() => onOpen(product.id)}
+							className="block max-w-40 truncate rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline sm:max-w-xs xl:max-w-md"
+						>
+							{product.name}
+						</button>
+						<div className="flex items-center gap-3">
+							<Text
+								as="span"
+								size="xs"
+								variant="secondary"
+								className="font-mono"
+							>
+								{product.sku}
+							</Text>
+							{descriptionView(product).source === 'generated' ? (
+								<AiMark>
+									{/* A phone keeps the icon alone, so the price column stays on screen. */}
+									<span className="max-sm:sr-only">
+										{PRODUCTS_COPY.generatedDescriptionMarker}
+									</span>
+								</AiMark>
+							) : null}
+						</div>
+					</div>
 				</div>
 			</TableCell>
-			<TableCell>
+			<TableCell className="text-right">
 				<PriceLabel
 					priceCents={product.priceCents}
 					currency={product.currency}
@@ -95,6 +109,7 @@ export const ProductRow = memo(function ProductRow({
 			<TableCell>
 				<EnrichmentStatus
 					enrichment={product.enrichment}
+					tagsAs="line"
 					className="max-w-xs"
 				/>
 			</TableCell>

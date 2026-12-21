@@ -39,17 +39,19 @@ this page after signing in.
 
 ### Search the catalogue
 
-- **Starts from:** the search above the list, labelled "Search by SKU or name".
+- **Starts from:** the search at the start of the list's toolbar, "Search by SKU or name".
 - **Goal:** find products anywhere in the catalogue, loaded or not.
 - **Steps:** type part of a SKU or a name. Upper and lower case don't matter, nor spaces before or
   after the text; `%` and `_` are plain characters. The field takes up to 100 characters.
 - **Result:** once typing pauses for a moment, or at once on Enter, Relay is asked for the products
   that match, sorted by SKU, 100 at a time. Until they come, the products shown stay, dimmed, and
-  the count under the search is empty. Then they replace the list, and the count says how many
-  match in the whole catalogue ("12 match", "1 matches"). **Load more** brings the next matches. A
+  the count at the end of the toolbar keeps its last figure, dimmed, so the toolbar doesn't jump.
+  Then they replace the list, and the count says how
+  many match in the whole catalogue ("12 match", "1 matches"). **Load more** brings the next matches. A
   search asked within the last minute shows at once. When keyboard focus was on a product the
   matches don't include, it moves to the nearest control left: the nearest product still shown,
-  or the last control above the list (**Max price**, or **Clear filters** when it shows). The
+  or the last control above the list (**Max price**, or **Clear filters** when it shows; **Filters**
+  on a narrow screen while the filters are folded away). The
   search is kept in the address, so a reload or a shared link opens the same search; following a
   link or going Back while a search is still being typed drops what was typed.
 - **Next:** open a product, filter the matches, change the search, or empty it to see the whole
@@ -58,29 +60,33 @@ this page after signing in.
 
 ### Filter the catalogue
 
-- **Starts from:** the filters beside the search: **AI enrichment**, **Category**, **Min price**
-  and **Max price**.
+- **Starts from:** the filters beside the search: **AI enrichment** and **Category**, each showing
+  its name beside its choice ("AI enrichment Any"), and **Price**, a range from **Min** to **Max**
+  (read out as "Min price" and "Max price"). A set AI enrichment or Category is outlined in blue. On a narrow
+  screen they fold away behind **Filters**, which shows how many are set ("Filters 2", read out as
+  "Filters 2 set"); pressing it unfolds them under the search, and pressing it again folds them.
 - **Goal:** see only the products in an enrichment state, a category or a price range, anywhere in
   the catalogue, loaded or not.
 - **Steps:** pick an AI enrichment state (Any, Not enriched yet, Enriched, Couldn't enrich) or a
-  category (Any category, or one of the 12), or type a price in the main unit with at most two
+  category (Any, or one of the 12), or type a price in the main unit with at most two
   decimals ("49.99"; a comma works as the decimal point too). Either price can stay empty, and
   both bounds count: "50" to "100" includes €50.00 and €100.00. The filters and the search apply
   together: a product shows only if it matches all of them.
 - **Result:** a pick applies at once; a price once typing pauses for a moment, or at once on Enter
   or on leaving the field. Relay is asked for the matching products, sorted by SKU, 100 at a time,
-  as for a search: until they come, the products shown stay, dimmed, and the count is empty; then
+  as for a search: until they come, the products shown stay, dimmed, and so does the last count; then
   the count says how many match in the whole catalogue ("7 match"), and **Load more** brings the
   next ones. The filters are kept in the address with the search. **Clear filters** shows beside
   them once one is set, or a price is typed, and empties them all; the search stays.
 - **Only enriched products have a category**, so the filters never ask for a mix that can match
   nothing: picking a category while AI enrichment reads Not enriched yet or Couldn't enrich turns
-  it to Enriched, and picking Not enriched yet or Couldn't enrich puts the category back to Any
-  category. A link that holds both keeps the AI enrichment and ignores the category.
+  it to Enriched, and picking Not enriched yet or Couldn't enrich puts the category back to Any. A
+  link that holds both keeps the AI enrichment and ignores the category.
 - **Next:** open a product, change or clear the filters.
 - **Blocked when:** a price isn't an amount with at most two decimals, is below 0 or above
   9,999,999.99, or Min price is above Max price. The field is marked, the reason shows under the
-  filters (below), and the list keeps the last valid prices until it is fixed. A link with such a
+  filters (below), still in view while they are folded away, and the list keeps the last valid
+  prices until it is fixed. A link with such a
   price, or with a value the filters don't know, filters by none of them.
 
 ### Clear a search or filters that find nothing
@@ -116,8 +122,8 @@ this page after signing in.
 - **Starts from:** the dialog of a product the AI has enriched. In the list, "AI description" under
   a name marks a product with no description of its own for which the AI wrote one.
 - **Goal:** take a description, or a search title and description, into the store.
-- **Steps:** press **Copy description** beside a description the AI wrote, or the copy button
-  beside the search listing's title or description.
+- **Steps:** press **Copy description**, beside the heading of a description the AI wrote, or the
+  copy button beside the search listing's title or description.
 - **Result:** the text, exactly as shown, is copied, and screen readers hear "Copied". When the
   browser refuses the clipboard, the text is selected instead, with "Couldn't copy. The text is
   selected: copy it by hand." read out.
@@ -221,14 +227,19 @@ this page after signing in.
 ## What's on the page
 
 The title "Products", with "Your catalogue by SKU, with the category, tags and image each product
-has so far.", and **New import** on the right. Under it, one panel. At its top, the search and,
-beside it or under it on a narrow screen, the filters (**AI enrichment**, **Category**, **Min
-price**, **Max price**, and **Clear filters** once one is set); under them, how many products the
-catalogue holds ("1,240 products") or, with a search or a filter on, how many match ("12 match").
-Then the list of products: each row shows a box to select it, the thumbnail, the SKU, the name, the
-price, the category with its tags, and the image's status; the header's box selects every product
+has so far.", and **New import** on the right. Under it, one panel. At its top, one toolbar: the
+search, the filters (**AI enrichment**, **Category**, **Price** from **Min** to **Max**, and
+**Clear filters** once one is set) and, at its end, how many products the catalogue holds ("1,240
+products") or, with a search or a filter on, how many match ("12 match"). On a wide screen they
+share one line, the filters wrapping under the search when they don't fit; on a narrow one the
+search takes the first line, the count and **Filters** the second, and the filters unfold under
+them. Then the list of products, one row each: a box to select it; the product, its thumbnail
+beside its name, with its SKU, quieter, under the name; the price, aligned right; its AI
+enrichment, the category followed by its tags on one line, cut short when they don't fit (all of
+them show in the dialog), or "Not enriched yet" or "Couldn't enrich"; and the image's status. A
+long name is cut short too, and shows in full in the dialog. The header's box selects every product
 loaded. While products are selected, the bar (above) holds to the bottom of the screen, and the
-selected rows are highlighted. After a send, its message shows in that bar, until **Dismiss** or
+selected rows are tinted blue. After a send, its message shows in that bar, until **Dismiss** or
 the next send. **Load more** sits at the foot of the panel while more
 products remain. Under all of them, when a
 loaded product's image or category failed, or is waiting, a short note explains when Relay tries it
@@ -245,7 +256,7 @@ often than that.
 Thumbnails already on screen don't reload when the list does.
 
 A product with no description of its own, for which the AI wrote one, shows a small "AI
-description" under its name, so the seller sees which products have a description to copy. The
+description" beside its SKU, so the seller sees which products have a description to copy. The
 list shows no attributes: most are empty for most products.
 
 The browser tab reads "Products · Relay".
@@ -264,16 +275,19 @@ The notes, word for word:
 
 ### The product dialog
 
-Beside the image: the SKU, the price, the AI enrichment (its category and tags, "Not enriched yet",
-or "Couldn't enrich"), the image's status, and the description. A failure reason is written out
-under its status in full, however long, and wraps. What the AI wrote wraps too, even a long link or
-code with no spaces, so it never widens the dialog.
+Beside the image: the SKU and the price, the AI enrichment (its category and every tag, "Not
+enriched yet", or "Couldn't enrich") and the image's status. Under them, across the dialog, each
+under its heading and a rule: the description, then, once enriched, the attributes and the search
+listing. A failure reason is written out under its status in full, however long, and wraps. What
+the AI wrote wraps too, even a long link or code with no spaces, so it never widens the dialog; a
+long description keeps to a readable width and its paragraphs.
 
 The description shows in one of three ways:
 
 - the product's own description, as imported;
-- with none, the description the AI wrote, under "Written by AI · not saved to your store" and a
-  **Copy description** button. Relay never saves it as the product's description;
+- with none, the description the AI wrote, with **Copy description** beside the heading and
+  "Written by AI, not saved to your store" under it. Relay never saves it as the product's
+  description;
 - with neither, "No description." The AI writes nothing when the name and photo say too little,
   as for a product named just "Mug".
 
@@ -295,27 +309,26 @@ it, so they are neither shown, counted nor copied.
 
 ## Fields, filters & statuses
 
-| Name              | Type   | Required    | Rules / meaning                                                                                                                                                                                                                       |
-| ----------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search            | Filter | Optional    | Part of a SKU or a name, in any case, up to 100 characters, searched across the whole catalogue; not the category or the tags. Empty by default; kept in the address. Hidden only when the account has no products                    |
-| AI enrichment     | Filter | Optional    | Any · Not enriched yet · Enriched · Couldn't enrich: the state the list shows for the product. Any by default; kept in the address                                                                                                    |
-| Category          | Filter | Optional    | Any category, or one of the 12. Only an enriched product has one: a category turns AI enrichment to Enriched, Not enriched yet or Couldn't enrich turns the category to Any category. Kept in the address                             |
-| Min price         | Filter | Optional    | An amount in the main unit, at most two decimals, from 0 to 9,999,999.99; products priced at it or more, in their own currency. Empty by default; kept in the address, in cents                                                       |
-| Max price         | Filter | Optional    | As Min price, for products priced at it or less; not below Min price                                                                                                                                                                  |
-| Clear filters     | Button | Conditional | Beside the filters once one is set or a price is typed: empties AI enrichment, Category and both prices, not the search                                                                                                               |
-| Count             | Text   | Conditional | Under the search and filters: the catalogue's size ("1,240 products"), or with a search or a filter on how many match ("12 match", "1 matches", "None match"). Read out to screen readers as it changes                               |
-| Image             | Column | Always      | The thumbnail, in a small square. A placeholder when there is no image yet; a broken-image placeholder when the image failed, whose reason shows when hovered. The seller's own image link is never shown                             |
-| SKU               | Column | Always      | The product's SKU, as imported. The list is sorted by it                                                                                                                                                                              |
-| Name              | Column | Always      | The product's name; opens its dialog                                                                                                                                                                                                  |
-| Price             | Column | Always      | The price in the product's currency ("€89.99")                                                                                                                                                                                        |
-| Category and tags | Column | Always      | The category (one of Apparel, Footwear, Accessories, Beauty, Home, Kitchen, Electronics, Toys, Sports, Books, Food, Other) and up to 5 tags, once AI enrichment is done · "Not enriched yet" · "Couldn't enrich", with the reason why |
-| Image status      | Column | Always      | Ready · "No image" (the product has no image link) · Processing · Not processed · "Image failed", with its reason                                                                                                                     |
-| Processing        | Status | Conditional | A waiting image while the account's newest import is running, or while a batch of its images or categories, retried after it finished, still waits or runs                                                                            |
-| Not processed     | Status | Conditional | A waiting image at any other time                                                                                                                                                                                                     |
-| AI description    | Marker | Conditional | Under the name, when the product has no description of its own and the AI wrote one; absent when it has its own, or neither                                                                                                           |
-| Description       | Dialog | Always      | The product's own description · with none, the AI's, under "Written by AI · not saved to your store", with **Copy description** · "No description."                                                                                   |
-| Attributes        | Dialog | Conditional | Once enriched: the attributes the AI found, each labelled (Brand, Color, Material, Size, Gender, Age group); with none, "No attributes in the text or photo"                                                                          |
-| Search listing    | Dialog | Conditional | Once enriched: the search title (at most 60 characters) over the search description (at most 160), each with its length and a copy button                                                                                             |
+| Name           | Type   | Required      | Rules / meaning                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search         | Filter | Optional      | Part of a SKU or a name, in any case, up to 100 characters, searched across the whole catalogue; not the category or the tags. Empty by default; kept in the address. Hidden only when the account has no products                                                                                                                                      |
+| AI enrichment  | Filter | Optional      | Any · Not enriched yet · Enriched · Couldn't enrich: the state the list shows for the product. Its name shows inside it, beside the choice. Any by default; kept in the address                                                                                                                                                                         |
+| Category       | Filter | Optional      | Any, or one of the 12. Only an enriched product has one: a category turns AI enrichment to Enriched, Not enriched yet or Couldn't enrich turns the category to Any. Kept in the address                                                                                                                                                                 |
+| Min price      | Filter | Optional      | Shown as Min beside Price. An amount in the main unit, at most two decimals, from 0 to 9,999,999.99; products priced at it or more, in their own currency. Empty by default; kept in the address, in cents                                                                                                                                              |
+| Max price      | Filter | Optional      | Shown as Max. As Min price, for products priced at it or less; not below Min price                                                                                                                                                                                                                                                                      |
+| Clear filters  | Button | Conditional   | Beside the filters once one is set or a price is typed: empties AI enrichment, Category and both prices, not the search                                                                                                                                                                                                                                 |
+| Filters        | Button | Narrow screen | Folds the filters away under the search and unfolds them; shows how many are set ("Filters 2", read out as "Filters 2 set"). Hidden on a wide screen, where the filters always show                                                                                                                                                                     |
+| Count          | Text   | Conditional   | At the end of the toolbar, beside **Filters** on a narrow screen: the catalogue's size ("1,240 products"), or with a search or a filter on how many match ("12 match", "1 matches", "None match"). Read out to screen readers as it changes                                                                                                             |
+| Product        | Column | Always        | The thumbnail, in a small square it fills, beside the name, which opens the product's dialog and is cut short when long, and the SKU under the name. A placeholder when there is no image yet; a broken-image placeholder when the image failed, whose reason shows when hovered. The seller's own image link is never shown. The list is sorted by SKU |
+| Price          | Column | Always        | The price in the product's currency ("€89.99"), aligned right                                                                                                                                                                                                                                                                                           |
+| AI enrichment  | Column | Always        | Once AI enrichment is done, the category (one of Apparel, Footwear, Accessories, Beauty, Home, Kitchen, Electronics, Toys, Sports, Books, Food, Other) and up to 5 tags on one line, cut short when they don't fit · "Not enriched yet" · "Couldn't enrich", with the reason why                                                                        |
+| Image          | Column | Always        | The image's status: Ready · "No image" (the product has no image link) · Processing · Not processed · "Image failed", with its reason                                                                                                                                                                                                                   |
+| Processing     | Status | Conditional   | A waiting image while the account's newest import is running, or while a batch of its images or categories, retried after it finished, still waits or runs                                                                                                                                                                                              |
+| Not processed  | Status | Conditional   | A waiting image at any other time                                                                                                                                                                                                                                                                                                                       |
+| AI description | Marker | Conditional   | Beside the SKU, when the product has no description of its own and the AI wrote one (on a phone, its icon alone); absent when it has its own, or neither                                                                                                                                                                                                |
+| Description    | Dialog | Always        | The product's own description · with none, the AI's, with **Copy description** beside the heading and "Written by AI, not saved to your store" under it · "No description."                                                                                                                                                                             |
+| Attributes     | Dialog | Conditional   | Once enriched: the attributes the AI found, each labelled (Brand, Color, Material, Size, Gender, Age group); with none, "No attributes in the text or photo"                                                                                                                                                                                            |
+| Search listing | Dialog | Conditional   | Once enriched: the search title (at most 60 characters) over the search description (at most 160), each with its length and a copy button                                                                                                                                                                                                               |
 
 In the list, a reason shows when the status is hovered, and screen readers read it with the status
 ("Image failed: {reason}"); a tap on the status opens the dialog, which writes the reason out.
@@ -325,10 +338,10 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 | State                      | When                                                                 | What the user sees                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading                    | the page opens                                                       | placeholder rows in the shape of the list, under the search; screen readers hear "Loading products…"                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Searching                  | a search or a filter changes                                         | the products shown stay, dimmed and marked busy, and the count is empty until the matches come; screen readers hear "Loading products…". After a search or filter that found nothing or failed, placeholder rows instead                                                                                                                                                                                                                                                                                                        |
+| Searching                  | a search or a filter changes                                         | the products shown stay, dimmed and marked busy, and so does the last count until the matches come; screen readers hear "Loading products…". After a search or filter that found nothing or failed, placeholder rows instead                                                                                                                                                                                                                                                                                                    |
 | Loading more               | **Load more** is pressed                                             | a spinner in the button, which can't be pressed again until the products arrive                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Refreshing                 | an import changes them, so they are asked again                      | **Load more** shows a spinner; a press meanwhile loads more products as soon as the list is in                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Empty                      | the account has no products                                          | "No products yet" — "Products show up here, by SKU, once an import saves them." and the **Import your first CSV** button                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Empty                      | the account has no products                                          | "No products yet" — "Import your catalogue as a CSV, and each product shows up here with its image, category and tags." and the **Import your first CSV** button                                                                                                                                                                                                                                                                                                                                                                |
 | Empty                      | no product matches the search                                        | "No product matches “{text}”" — "The search looks at SKUs and names, not categories or tags." and the **Clear search** button                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Empty                      | no product matches the filters                                       | "No products match these filters" — "Try another price, AI enrichment or category, or clear the filters." and the **Clear filters** button                                                                                                                                                                                                                                                                                                                                                                                      |
 | Empty                      | no product matches the search and the filters                        | "No product matches “{text}” with these filters" — "Try another search or other filters, or clear them both." and the **Clear search and filters** button                                                                                                                                                                                                                                                                                                                                                                       |
@@ -414,10 +427,15 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 
 - **Code:** `src/_pages/products` — `ui/products.tsx` composes the page's own table
   (`products-table.tsx`, `product-row.tsx`), toolbar (`products-toolbar.tsx`: the search form
-  `products-search.tsx`, the filter bar `products-filter-bar.tsx` and the count), empty states,
-  `StatusExplainer` and `ProductDetailsModal` (the shared `Modal`, its facts in one column of `FactList`) from the product
-  entity's pieces: `ProductThumbnail` (`size="medium"` in the dialog), `ImageStatus`,
-  `EnrichmentStatus` (READY renders the category and tags, so they share one column), `PriceLabel`.
+  `products-search.tsx`, the filter bar `products-filter-bar.tsx`, the count, and the **Filters**
+  toggle that folds the filter controls below `lg`; the selects are `FilterSelect` with
+  `labelPosition="inside"`, the toolbar a `flex-wrap` line whose `order` classes move the count up
+  beside the toggle on a narrow screen), empty states, `StatusExplainer` and `ProductDetailsModal`
+  (the shared `Modal`: its facts in a two-column `FactList` beside the image, then the description,
+  attributes and search listing as ruled `section`s) from the product entity's pieces:
+  `ProductThumbnail` (a filled 40 px square in the row, the whole picture at `size="medium"` in the
+  dialog), `ImageStatus`, `EnrichmentStatus` (READY renders the category and tags: `TagChips` as
+  chips in the dialog, as one truncated line with `tagsAs="line"` in the row), `PriceLabel`.
   The statuses render through `StatusBadge` (`@/shared/ui`), as the job status does:
   `reasonAs="text"` in the dialog; the list's default `"tooltip"` is a badge that isn't a control,
   with the reason in visually hidden text and a hover tooltip, so a status never holds focus that a
@@ -470,7 +488,7 @@ In the list, a reason shows when the status is hovered, and screen readers read 
 - **While a list loads:** `useProducts` keeps the previous list's rows on any change of search or
   filter (`isReplacing`, the named exception in `docs/PATTERNS.md`), and the page dims them, marks
   them `aria-busy` and renders a `LoadingAnnouncer` outside them; the count line keeps its height
-  (`min-h-5`). Not `inert`: it would drop the focus it is there to keep. Each `ProductRow` and the
+  (`h-9`). Not `inert`: it would drop the focus it is there to keep. Each `ProductRow` and the
   toolbar carry `useFocusRescue`, so a row a search, filter or refetch removes, or the toolbar an
   empty account loses, leaves focus by a control or the region around it rather than on the body.
 - **Processing (PROD-15):** `lib/are-products-processing.ts` — `useCurrentPipeline().isRunning`
@@ -554,7 +572,8 @@ In the list, a reason shows when the status is hovered, and screen readers read 
   counts as none. Each press of **Enrich with AI** calls `refresh`, and the dialog waits for it. Focus: the bar and
   the dialog fall back to the header box (`Modal`'s `returnFocusTo`, `useFocusRescue`'s `returnFocusToRef`) when a
   send empties the selection. The header row and the loading placeholder share the select-all
-  column through `TableColumnsHeader`'s `leading` cell and `TableSkeleton`'s `hasLeadingColumn`.
+  column through `TableColumnsHeader`'s `leading` cell and `TableSkeleton`'s `hasLeadingColumn`;
+  the Price head aligns right through its column's `align`.
   The checkbox cell stops its click from reaching the row.
 - **Spec:** [`docs/specs/product-actions.md`](../specs/product-actions.md) — selecting products and
   sending them to enrichment or image processing. Nothing else on the page writes.

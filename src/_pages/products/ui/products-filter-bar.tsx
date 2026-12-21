@@ -34,6 +34,11 @@ const PRICE_LABELS: Record<PriceEdge, string> = {
 	max: PRODUCTS_COPY.priceMax,
 };
 
+const PRICE_PLACEHOLDERS: Record<PriceEdge, string> = {
+	min: PRODUCTS_COPY.priceMinPlaceholder,
+	max: PRODUCTS_COPY.priceMaxPlaceholder,
+};
+
 const PRICE_ERRORS: Record<PriceInputError, (label: string) => string> = {
 	format: priceFormat,
 	negative: priceNegative,
@@ -41,6 +46,8 @@ const PRICE_ERRORS: Record<PriceInputError, (label: string) => string> = {
 };
 
 const EDGES: readonly PriceEdge[] = ['min', 'max'];
+
+const SELECT_CLASS_NAME = 'sm:w-auto';
 
 type ProductsFilterBarProps = {
 	enrichment: ProductEnrichmentStatus | undefined;
@@ -50,6 +57,8 @@ type ProductsFilterBarProps = {
 		'inputs' | 'isInverted' | 'change' | 'commit'
 	>;
 	canClear: boolean;
+	controlsId: string;
+	collapsed: boolean;
 	onEnrichmentChange: (enrichment: ProductEnrichmentStatus | null) => void;
 	onCategoryChange: (category: Category | null) => void;
 	onClear: () => void;
@@ -61,6 +70,8 @@ export function ProductsFilterBar({
 	category,
 	price,
 	canClear,
+	controlsId,
+	collapsed,
 	onEnrichmentChange,
 	onCategoryChange,
 	onClear,
@@ -75,6 +86,8 @@ export function ProductsFilterBar({
 		min: { input: minId, error: minErrorId },
 		max: { input: maxId, error: maxErrorId },
 	};
+	const hasError =
+		price.isInverted || EDGES.some((edge) => price.inputs[edge].error !== null);
 
 	const priceInput = (edge: PriceEdge): JSX.Element => {
 		const { value, error } = price.inputs[edge];
@@ -84,13 +97,16 @@ export function ProductsFilterBar({
 		].filter((id) => id !== null);
 
 		return (
-			<div className="flex flex-col gap-2">
-				<Label htmlFor={ids[edge].input}>{PRICE_LABELS[edge]}</Label>
+			<>
+				<Label htmlFor={ids[edge].input} className="sr-only">
+					{PRICE_LABELS[edge]}
+				</Label>
 				<Input
 					id={ids[edge].input}
 					type="text"
 					inputMode="decimal"
 					autoComplete="off"
+					placeholder={PRICE_PLACEHOLDERS[edge]}
 					value={value}
 					onChange={(event) => price.change(edge, event.target.value)}
 					onBlur={price.commit}
@@ -101,9 +117,9 @@ export function ProductsFilterBar({
 					aria-describedby={
 						describedBy.length > 0 ? describedBy.join(' ') : undefined
 					}
-					className="w-28"
+					className="min-w-0 flex-1 tabular-nums sm:w-24 sm:flex-none"
 				/>
-			</div>
+			</>
 		);
 	};
 
@@ -111,9 +127,20 @@ export function ProductsFilterBar({
 		<div
 			role="group"
 			aria-label={PRODUCTS_COPY.filters}
-			className={cn('flex flex-col gap-2', className)}
+			// Folded, it still shows an invalid price's message: it says why the list ignores that price.
+			className={cn(
+				'flex flex-col gap-2',
+				collapsed && !hasError && 'max-lg:hidden',
+				className,
+			)}
 		>
-			<div className="flex flex-wrap items-end gap-4">
+			<div
+				id={controlsId}
+				className={cn(
+					'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:gap-3',
+					collapsed && 'max-lg:hidden',
+				)}
+			>
 				<FilterSelect
 					label={PRODUCTS_COPY.enrichment}
 					anyLabel={PRODUCTS_COPY.anyEnrichment}
@@ -121,6 +148,8 @@ export function ProductsFilterBar({
 					labels={ENRICHMENT_FILTER_LABELS}
 					value={enrichment}
 					onChange={onEnrichmentChange}
+					labelPosition="inside"
+					className={SELECT_CLASS_NAME}
 				/>
 				<FilterSelect
 					label={PRODUCTS_COPY.category}
@@ -129,12 +158,22 @@ export function ProductsFilterBar({
 					labels={CATEGORY_LABELS}
 					value={category}
 					onChange={onCategoryChange}
+					labelPosition="inside"
+					className={SELECT_CLASS_NAME}
 				/>
-				<div className="flex gap-4">
+				<div className="flex items-center gap-2">
+					<Text as="span" variant="secondary" aria-hidden="true">
+						{PRODUCTS_COPY.price}
+					</Text>
 					{priceInput('min')}
+					<Text as="span" variant="secondary" aria-hidden="true">
+						–
+					</Text>
 					{priceInput('max')}
 				</div>
-				{canClear ? <ClearFiltersButton onClick={onClear} /> : null}
+				{canClear ? (
+					<ClearFiltersButton onClick={onClear} className="self-start" />
+				) : null}
 			</div>
 			{EDGES.map((edge) => {
 				const { error } = price.inputs[edge];

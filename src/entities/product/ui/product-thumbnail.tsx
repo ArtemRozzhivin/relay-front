@@ -26,14 +26,37 @@ interface ProductThumbnailProps {
 }
 
 const thumbnailBox = cva(
-	'flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted',
+	'flex shrink-0 items-center justify-center overflow-hidden border bg-muted',
 	{
 		variants: {
-			size: { thumb: 'size-12', medium: 'size-72', large: 'size-96' },
+			size: {
+				thumb: 'size-10 rounded-sm',
+				medium: 'size-72 rounded-lg',
+				large: 'size-96 rounded-lg',
+			},
 		},
 		defaultVariants: { size: 'thumb' },
 	},
 );
+
+// A row's square is too small to letterbox in: it is filled, and the dialog shows the whole picture.
+const thumbnailImage = cva('size-full', {
+	variants: {
+		size: {
+			thumb: 'object-cover',
+			medium: 'object-contain',
+			large: 'object-contain',
+		},
+	},
+	defaultVariants: { size: 'thumb' },
+});
+
+const placeholderIcon = cva('', {
+	variants: {
+		size: { thumb: 'size-4', medium: 'size-10', large: 'size-12' },
+	},
+	defaultVariants: { size: 'thumb' },
+});
 
 type Attempt = {
 	src: string;
@@ -115,19 +138,30 @@ export function ProductThumbnail({
 					decoding="async"
 					onLoad={handleLoad}
 					onError={handleError}
-					className="size-full object-contain"
+					className={thumbnailImage({ size })}
 				/>
 			) : image?.status === 'FAILED' ? (
-				<FailedPlaceholder reason={image.error} />
+				<FailedPlaceholder
+					reason={image.error}
+					iconClassName={placeholderIcon({ size })}
+				/>
 			) : (
-				<ImagePlaceholder />
+				<ImagePlaceholder iconClassName={placeholderIcon({ size })} />
 			)}
 		</div>
 	);
 }
 
-function FailedPlaceholder({ reason }: { reason: string | null }): JSX.Element {
-	const placeholder = <ImagePlaceholder icon={ImageOff} />;
+function FailedPlaceholder({
+	reason,
+	iconClassName,
+}: {
+	reason: string | null;
+	iconClassName: string;
+}): JSX.Element {
+	const placeholder = (
+		<ImagePlaceholder icon={ImageOff} iconClassName={iconClassName} />
+	);
 	if (reason === null) return placeholder;
 
 	return (
