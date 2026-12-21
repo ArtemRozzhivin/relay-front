@@ -14,6 +14,7 @@ import {
 	Button,
 	Notice,
 	Panel,
+	PanelBody,
 	Progress,
 	StatusAnnouncer,
 	Text,
@@ -137,7 +138,7 @@ export function StartImport({
 			{header ? (
 				<div className="border-b border-border px-4 py-2.5">{header}</div>
 			) : null}
-			<div className="flex flex-col gap-4 p-4">
+			<PanelBody>
 				<CsvDropZone
 					disabled={isBusy || state.status === 'done'}
 					fileName={'file' in state ? state.file.name : null}
@@ -283,7 +284,7 @@ export function StartImport({
 						{START_IMPORT_COPY.tryAgain}
 					</Button>
 				) : null}
-			</div>
+			</PanelBody>
 
 			{checked ? (
 				<CsvPreview fileName={checked.file.name} csv={checked.csv} />

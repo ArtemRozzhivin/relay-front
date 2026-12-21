@@ -1,6 +1,6 @@
 import { type JSX, useId } from 'react';
 
-import { Panel, PanelHeader } from '@/shared/ui';
+import { Panel, PanelBody, PanelHeader } from '@/shared/ui';
 
 import { NEW_IMPORT_COPY as COPY } from '../config';
 import { RuleList } from './rule-list';
@@ -15,9 +15,9 @@ export function ReimportNotes({
 	return (
 		<Panel as="section" aria-labelledby={headingId} className={className}>
 			<PanelHeader headingId={headingId} title={COPY.reimportTitle} />
-			<div className="p-4">
+			<PanelBody>
 				<RuleList rules={COPY.reimport} />
-			</div>
+			</PanelBody>
 		</Panel>
 	);
 }

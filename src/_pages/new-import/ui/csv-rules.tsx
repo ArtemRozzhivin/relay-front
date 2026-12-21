@@ -6,7 +6,7 @@ import {
 	REQUIRED_CSV_COLUMNS,
 } from '@/features/start-import';
 
-import { Button, H3, Panel, PanelHeader, Text } from '@/shared/ui';
+import { Button, H3, Panel, PanelBody, PanelHeader, Text } from '@/shared/ui';
 
 import {
 	NEW_IMPORT_COPY as COPY,
@@ -17,13 +17,13 @@ import { RuleList } from './rule-list';
 
 function ColumnName({ children }: { children: string }): JSX.Element {
 	return (
-		<code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-body-xs text-foreground">
-			{children}
-		</code>
+		<Text as="span" size="xs" className="rounded-sm bg-muted px-1.5 py-0.5">
+			<code className="font-mono">{children}</code>
+		</Text>
 	);
 }
 
-function Fact({
+function RuleFact({
 	term,
 	children,
 }: {
@@ -32,10 +32,12 @@ function Fact({
 }): JSX.Element {
 	return (
 		<div className="flex items-baseline gap-3">
-			<dt className="w-20 shrink-0 text-body-xs text-muted-foreground">
-				{term}
+			<dt className="w-20 shrink-0">
+				<Text as="span" size="xs" variant="secondary">
+					{term}
+				</Text>
 			</dt>
-			<dd className="flex min-w-0 flex-wrap gap-1 text-body-xs">{children}</dd>
+			<dd className="flex min-w-0 flex-wrap gap-1">{children}</dd>
 		</div>
 	);
 }
@@ -46,20 +48,20 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 	return (
 		<Panel as="section" aria-labelledby={headingId} className={className}>
 			<PanelHeader headingId={headingId} title={COPY.rulesTitle} />
-			<div className="flex flex-col gap-5 p-4">
+			<PanelBody className="gap-5">
 				<div className="flex flex-col gap-2">
 					<H3>{COPY.columnsTitle}</H3>
 					<dl className="flex flex-col gap-2">
-						<Fact term={COPY.requiredColumns}>
+						<RuleFact term={COPY.requiredColumns}>
 							{REQUIRED_CSV_COLUMNS.map((column) => (
 								<ColumnName key={column}>{column}</ColumnName>
 							))}
-						</Fact>
-						<Fact term={COPY.optionalColumns}>
+						</RuleFact>
+						<RuleFact term={COPY.optionalColumns}>
 							{OPTIONAL_CSV_COLUMNS.map((column) => (
 								<ColumnName key={column}>{column}</ColumnName>
 							))}
-						</Fact>
+						</RuleFact>
 					</dl>
 					<Text size="xs" variant="secondary">
 						{COPY.columnsNote}
@@ -69,9 +71,11 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 					<H3>{COPY.formatsTitle}</H3>
 					<dl className="flex flex-col gap-2">
 						{COPY.formats.map(({ column, rule }) => (
-							<Fact key={column} term={<ColumnName>{column}</ColumnName>}>
-								{rule}
-							</Fact>
+							<RuleFact key={column} term={<ColumnName>{column}</ColumnName>}>
+								<Text as="span" size="xs">
+									{rule}
+								</Text>
+							</RuleFact>
 						))}
 					</dl>
 				</div>
@@ -86,7 +90,7 @@ export function CsvRules({ className }: { className?: string }): JSX.Element {
 						</a>
 					</Button>
 				</div>
-			</div>
+			</PanelBody>
 			<details className="group border-t border-border">
 				<summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-body-sm font-medium hover:bg-muted/60 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
 					<ChevronRight
