@@ -33,6 +33,9 @@ A new identity, landed as a foundation first and then page by page:
   meets again at an amber one, the shape of an import that fans out to AI enrichment and images
   and meets at the summary. It is the `Logo` lockup, the favicon
   (`app/icon.svg`, a 32 px PNG fallback) and the Apple touch icon.
+  - _Note, 2026-12-21:_ the mark is also drawn large in the brand panel of Sign in and Register.
+    It is the one exception to amber meaning moving work: the logo's end node and its large
+    drawing on Sign in and Register.
 - **Shell and surfaces.** The sidebar groups its entries (Catalogue, Developers, Settings, Admin)
   under quiet sentence-case labels, shows the Failed jobs count, and ends with a plan meter; the
   top bar holds breadcrumbs on nested pages, the Live dot, the theme toggle and the account menu.
