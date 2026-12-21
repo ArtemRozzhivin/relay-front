@@ -13,7 +13,14 @@ import {
 import { FactListSkeleton, Progress, Skeleton, Text } from '@/shared/ui';
 
 import { PIPELINE_STAGES_COPY as COPY } from '../config';
-import type { BatchStage, ImportStage } from '../lib';
+import {
+	batchLinesBeyondRecord,
+	type BatchStage,
+	type ImportStage,
+	type StageDetailsScope,
+} from '../lib';
+
+type ShownScope = Exclude<StageDetailsScope, 'none'>;
 
 export function FinishingImport({
 	finishing,
@@ -44,14 +51,25 @@ export function StageDetail({
 
 const IMPORT_RESULT_FACTS = 3;
 
+function SamplesAndDownloadPlaceholder(): JSX.Element {
+	return (
+		<div aria-hidden="true" className="flex flex-col gap-3">
+			<Skeleton className="h-5 w-32" />
+			<Skeleton className="h-9 w-52" />
+		</div>
+	);
+}
+
 // Sized like the body the import's status will bring, so the stages below stay put when it loads.
 function ImportStagePlaceholder({
 	stage,
-	summaryInvalidRows,
+	scope,
 }: {
 	stage: ImportStage;
-	summaryInvalidRows: number | null;
+	scope: ShownScope;
 }): JSX.Element | null {
+	if (scope === 'beyond-record') return <SamplesAndDownloadPlaceholder />;
+
 	switch (stage.state) {
 		case 'running':
 			return (
@@ -65,11 +83,9 @@ function ImportStagePlaceholder({
 				<div aria-hidden="true" className="flex flex-col gap-3">
 					<div className="flex flex-col gap-4">
 						<FactListSkeleton count={IMPORT_RESULT_FACTS} />
-						{summaryInvalidRows === 0 ? null : (
-							<Skeleton className="h-5 w-32" />
-						)}
+						<Skeleton className="h-5 w-32" />
 					</div>
-					{summaryInvalidRows === 0 ? null : <Skeleton className="h-9 w-52" />}
+					<Skeleton className="h-9 w-52" />
 				</div>
 			);
 		case 'failed':
@@ -89,26 +105,33 @@ function ImportStagePlaceholder({
 
 type ImportStageBodyProps = {
 	stage: ImportStage;
+	scope: ShownScope;
 	finishing: boolean;
 	loading: boolean;
-	summaryInvalidRows: number | null;
 };
 
 export function ImportStageBody({
 	stage,
+	scope,
 	finishing,
 	loading,
-	summaryInvalidRows,
 }: ImportStageBodyProps): JSX.Element | null {
 	const { job } = stage;
 	if (job === null) {
 		return loading ? (
-			<ImportStagePlaceholder
-				stage={stage}
-				summaryInvalidRows={summaryInvalidRows}
-			/>
+			<ImportStagePlaceholder stage={stage} scope={scope} />
 		) : (
-			<StageDetail detail={stage.detail} />
+			// Without its job the stage has no facts: its state keeps the section from standing empty.
+			<StageDetail detail={stage.detail ?? stage.label} />
+		);
+	}
+
+	if (scope === 'beyond-record') {
+		return (
+			<>
+				<JobResultSummary job={job} collapseSamples factsAs="none" />
+				<DownloadErrorReportButton job={job} className="self-start" />
+			</>
 		);
 	}
 
@@ -141,7 +164,25 @@ export function BatchProgress({
 	);
 }
 
-export function BatchStageBody({ stage }: { stage: BatchStage }): JSX.Element {
+export function BatchStageBody({
+	stage,
+	scope,
+}: {
+	stage: BatchStage;
+	scope: ShownScope;
+}): JSX.Element {
+	if (scope === 'beyond-record') {
+		return (
+			<>
+				{batchLinesBeyondRecord(stage).map((line) => (
+					<Text key={line} variant="secondary">
+						{line}
+					</Text>
+				))}
+			</>
+		);
+	}
+
 	return (
 		<>
 			<BatchProgress stage={stage} />

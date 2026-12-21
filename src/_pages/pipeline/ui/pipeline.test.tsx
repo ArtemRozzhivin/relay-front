@@ -215,8 +215,15 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+const track = () => screen.getByRole('list', { name: 'Pipeline stages' });
+
+const trackStop = (title: string) =>
+	within(track())
+		.getAllByRole('listitem')
+		.find((item) => item.firstElementChild?.textContent === title);
+
 function stageItem(title: string): HTMLElement {
-	const list = screen.getByRole('list', { name: 'Pipeline stages' });
+	const list = screen.getByRole('list', { name: 'Stage details' });
 	const item = within(list).getByRole('heading', { name: title }).closest('li');
 	if (item === null) throw new Error(`No stage named ${title}`);
 	return item;
@@ -340,7 +347,7 @@ describe('PipelinePage: the import job — PIPE-01, X-STATE-01', () => {
 });
 
 describe('PipelinePage: the import job loading', () => {
-	it('WHEN the import job is still loading THEN the Import stage holds placeholders until it lands, and the summary below doesn’t wait for it', async () => {
+	it('WHEN a finished pipeline’s import job is still loading THEN the Import section holds placeholders for the samples and the download only, and the summary below doesn’t wait for it', async () => {
 		const subject = pipeline({ status: 'COMPLETED' });
 		const importJob = deferred();
 		answerPipeline(() => subject);
@@ -360,12 +367,19 @@ describe('PipelinePage: the import job loading', () => {
 		const stage = stageItem('Import');
 		expect(
 			stage.querySelectorAll('[aria-hidden="true"] [data-slot="skeleton"]'),
-		).toHaveLength(5);
-		expect(within(stage).queryByText('Imported')).toBeNull();
+		).toHaveLength(2);
 
 		importJob.resolve();
 
-		expect(await within(stage).findByText('Imported')).toBeInTheDocument();
+		expect(
+			await within(stage).findByRole('button', {
+				name: 'Download error report',
+			}),
+		).toBeInTheDocument();
+		expect(within(stage).getByRole('group')).toHaveTextContent(
+			'Sample bad rows',
+		);
+		expect(within(stage).queryByText('Imported')).toBeNull();
 		expect(stage.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
 	});
 });
@@ -442,7 +456,7 @@ describe('PipelinePage: rate limited — X-429-01', () => {
 });
 
 describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16', () => {
-	it('WHEN a finished pipeline loads THEN the header, the import job’s stage and the summary show', async () => {
+	it('WHEN a finished pipeline loads THEN the header, the summary and only what the summary lacks of each stage show', async () => {
 		const subject = pipeline({ status: 'COMPLETED_WITH_ERRORS' });
 		const importGets = answerImportJob(subject);
 		answerPipeline(() => subject);
@@ -457,9 +471,16 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 		});
 		const header = title.closest('header');
 		if (header === null) throw new Error('No page header');
+		expect(title.nextElementSibling).toHaveTextContent('Completed with errors');
 		expect(
-			within(header).getByText('Completed with errors'),
-		).toBeInTheDocument();
+			within(header)
+				.getByRole('list', { name: 'Pipeline stages' })
+				.compareDocumentPosition(within(header).getByText('Created')) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(trackStop('Summary')).toHaveTextContent(
+			'SummaryCompleted with errors',
+		);
 		expect(screen.getByText('Created')).toBeInTheDocument();
 		expect(screen.getByText('Finished')).toBeInTheDocument();
 		expect(screen.getByText(subject.correlationId)).toBeInTheDocument();
@@ -467,12 +488,24 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 			screen.getByRole('link', { name: 'View import job' }),
 		).toHaveAttribute('href', `/jobs/${subject.importJobId}`);
 
-		await waitFor(() =>
-			expect(
-				within(stageItem('Import')).getByText('Imported'),
-			).toBeInTheDocument(),
-		);
+		const importStage = stageItem('Import');
+		expect(
+			await within(importStage).findByRole('button', {
+				name: 'Download error report',
+			}),
+		).toBeInTheDocument();
+		expect(within(importStage).queryByText('Imported')).toBeNull();
 		expect(importGets).toStrictEqual([subject.importJobId]);
+		expect(stageItem('AI enrichment')).toHaveTextContent(
+			/^AI enrichmentProducts from a failed image batch weren’t enriched\.$/,
+		);
+		expect(
+			within(screen.getByRole('list', { name: 'Stage details' })).queryByRole(
+				'heading',
+				{ name: 'Images' },
+			),
+		).toBeNull();
+		expect(screen.getAllByText('Imported')).toHaveLength(1);
 
 		const summary = screen.getByRole('region', { name: 'Summary' });
 		expect(
@@ -482,6 +515,38 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 		).toBeInTheDocument();
 		expect(within(summary).getByText('98')).toBeInTheDocument();
 		expect(within(summary).getByText('79')).toBeInTheDocument();
+	});
+
+	it('WHEN a run finished cleanly THEN the summary is its only record: no stage details and no Stages heading', async () => {
+		const subject = pipeline({
+			status: 'COMPLETED',
+			summary: {
+				...pipelineSummary('COMPLETED'),
+				import: { rows: 118, imported: 118, invalid: 0 },
+			},
+		});
+		const importGets = answerImportJob(
+			subject,
+			importOf(subject, {
+				result: { rows: 118, imported: 118, invalid: 0, invalidSamples: [] },
+			}),
+		);
+		answerPipeline(() => subject);
+		answerAiJobs([[aiBatch(null, OLDER)]]);
+
+		renderPage(subject.id);
+
+		const summary = await screen.findByRole('region', { name: 'Summary' });
+		expect(within(summary).getAllByText('Batches')).toHaveLength(2);
+		await waitFor(() => expect(importGets).toHaveLength(1));
+		await settle();
+		expect(
+			screen.queryByRole('list', { name: 'Stage details' }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', { level: 2, name: 'Stages' }),
+		).not.toBeInTheDocument();
+		expect(screen.getAllByText('Rows read')).toHaveLength(1);
 	});
 
 	it('WHEN the pipeline is running THEN there is no summary, no finish time and no AI cost scan', async () => {
@@ -507,9 +572,12 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 		const { store } = renderPage(base.id);
 		expect(
 			await within(
-				await screen.findByRole('list', { name: 'Pipeline stages' }),
+				await screen.findByRole('list', { name: 'Stage details' }),
 			).findByText('2 of 6 batches done'),
 		).toBeInTheDocument();
+		expect(trackStop('AI enrichment')).toHaveTextContent(
+			'AI enrichment2 of 6 batches',
+		);
 
 		jobs = {
 			'import.csv': { SUCCEEDED: 1 },
@@ -529,6 +597,9 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 				'5 of 6 batches done',
 			),
 		).toBeInTheDocument();
+		expect(trackStop('AI enrichment')).toHaveTextContent(
+			'AI enrichment5 of 6 batches',
+		);
 		expect(gets).toHaveLength(2);
 	});
 });
@@ -845,9 +916,14 @@ describe('PipelinePage: the summary step — PIPE-11', () => {
 
 		await renderLoaded(subject);
 
+		expect(trackStop('Summary')).toHaveTextContent(
+			'SummarySummary step failed',
+		);
 		const summary = stageItem('Summary');
 		expect(
-			within(summary).getByText('Summary step failed'),
+			within(summary).getByText(
+				'The summary step failed. Until it is retried, the pipeline stays running and no new import can start.',
+			),
 		).toBeInTheDocument();
 		await user.click(
 			await within(summary).findByRole('button', { name: 'Retry' }),

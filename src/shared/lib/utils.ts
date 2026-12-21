@@ -22,7 +22,7 @@ const twMerge = extendTailwindMerge({
 			],
 			shadow: ['card'],
 			container: ['container', 'container-sm'],
-			animate: ['progress-indeterminate'],
+			animate: ['progress-indeterminate', 'track-pulse'],
 		},
 	},
 });

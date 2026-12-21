@@ -35,19 +35,20 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 		error: importJobError,
 		refetch: refetchImportJob,
 	} = useJob(pipeline.importJobId);
-	const isFinal = isPipelineFinal(pipeline.status);
+	const record = isPipelineFinal(pipeline.status) ? pipeline.summary : null;
 
 	return (
 		<>
-			<PipelineHeader pipeline={pipeline} />
+			<PipelineHeader pipeline={pipeline} importJob={importJob} />
 			{pipeline.status === 'FAILED' ? <PipelineFailedNotice /> : null}
 			<AiAllowanceBanner />
-			{/* The stage cards' H3 titles need a section of their own, not the failure notice's. */}
-			<H2 className="sr-only">{COPY.stages}</H2>
 			<PipelineStages
 				pipeline={pipeline}
 				importJob={importJob}
 				importJobLoading={importJobLoading}
+				record={record}
+				// The stage sections' H3 titles need a section of their own, not the failure notice's.
+				heading={<H2 className="sr-only">{COPY.stages}</H2>}
 				summaryAction={
 					isSummaryStepFailed(pipeline) ? (
 						<SummaryStepRetry pipeline={pipeline} />
@@ -63,12 +64,9 @@ function PipelineView({ pipeline }: { pipeline: Pipeline }): JSX.Element {
 					onRetry={refetchImportJob}
 				/>
 			) : null}
-			{isFinal && pipeline.summary !== null ? (
-				<PipelineSummarySection
-					pipeline={pipeline}
-					summary={pipeline.summary}
-				/>
-			) : null}
+			{record === null ? null : (
+				<PipelineSummarySection pipeline={pipeline} summary={record} />
+			)}
 			<FailedBatches pipeline={pipeline} />
 		</>
 	);

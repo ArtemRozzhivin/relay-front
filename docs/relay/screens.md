@@ -249,8 +249,9 @@ Added at the end, so the line numbers cited elsewhere stay put. The contract is 
   **Load more** and a status filter (Running, Completed, Completed with errors, Failed) kept in the
   URL. Each item is a whole pipeline, as `GET /pipelines/:id` answers it.
 - A row: created, status ("Summary step failed" under Running when the `pipeline.finalize` job is
-  dead-lettered), the AI enrichment and Images batch stages derived as on the pipeline page,
-  imported and invalid rows from `summary.import` once final, and a link to `/pipelines/[id]`.
+  dead-lettered), the four stages on a mini relay track (`RelayTrack size="mini"`, derived as on
+  the pipeline page), imported and invalid rows from `summary.import` once final, and a link to
+  `/pipelines/[id]`.
 - Live: a `job.updated` with a `pipelineId` refetches the loaded pages, batched like the jobs list
   (once every n seconds with n pages loaded). No per-row `GET /pipelines/:id`.
 - No total, no date or text filter, newest first only.
