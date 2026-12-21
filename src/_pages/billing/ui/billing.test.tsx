@@ -29,6 +29,8 @@ const PAST_DUE = 'Your last payment failed; Stripe is retrying.';
 const TEST_MODE_NOTE =
 	'No real money moves: pay with the card 4242 4242 4242 4242, any future date and any CVC.';
 const DATE_LINE = /Renews on|until/;
+const MANAGE_NOTE =
+	"Change your card, see invoices or cancel on Stripe's billing page.";
 
 const answer =
 	(state: Billing): Answer =>
@@ -238,6 +240,16 @@ describe('BillingPage', () => {
 			expect(within(card).getByText(TEST_MODE_NOTE)).toBeVisible();
 		});
 
+		it('WHEN Upgrade is offered on a narrow card THEN the "Test mode" badge and Upgrade can wrap onto two lines', async () => {
+			serveBilling(answer(BILLING_STATES.freeNeverSubscribed));
+			renderPage();
+
+			const card = await loaded('Free plan');
+			const badge = within(card).getByText('Test mode');
+
+			expect(badge.parentElement).toHaveClass('flex-wrap');
+		});
+
 		it('WHEN only Manage billing is offered THEN no "Test mode" badge shows', async () => {
 			serveBilling(answer(BILLING_STATES.proRenewing));
 			renderPage();
@@ -247,6 +259,92 @@ describe('BillingPage', () => {
 			expect(within(card).queryByText('Test mode')).not.toBeInTheDocument();
 			expect(within(card).queryByText(TEST_MODE_NOTE)).not.toBeInTheDocument();
 		});
+
+		it("WHEN only Manage billing is offered THEN the card says what Stripe's billing page is for", async () => {
+			serveBilling(answer(BILLING_STATES.proRenewing));
+			renderPage();
+
+			const card = await loaded('Pro plan');
+
+			expect(within(card).getByText(MANAGE_NOTE)).toBeVisible();
+		});
+
+		it('WHEN Upgrade is offered THEN "Compare plans" sets the plan\'s own limits from GET /billing beside Pro\'s and its price', async () => {
+			serveBilling(
+				answer(
+					billing({
+						limits: { aiProductsPerMonth: 120, products: 600, apiKeys: 2 },
+					}),
+				),
+			);
+			renderPage();
+			await loaded('Free plan');
+
+			const compare = screen.getByRole('region', { name: 'Compare plans' });
+			expect(
+				within(compare)
+					.getAllByRole('columnheader')
+					.map((head) => head.textContent),
+			).toStrictEqual(['Limit', 'FreeYour plan', 'Pro$19/month']);
+			expect(
+				within(compare)
+					.getAllByRole('row')
+					.slice(1)
+					.map((row) =>
+						within(row)
+							.getAllByRole('cell')
+							.map((cell) => cell.textContent),
+					),
+			).toStrictEqual([
+				['120', '5,000'],
+				['600', '5,000'],
+				['2', '5'],
+			]);
+		});
+
+		it('WHEN "Compare plans" shows THEN each limit names its row, so a column read alone says which limit each number is', async () => {
+			serveBilling(answer(BILLING_STATES.freeNeverSubscribed));
+			renderPage();
+			await loaded('Free plan');
+
+			const compare = screen.getByRole('region', { name: 'Compare plans' });
+			expect(
+				within(compare)
+					.getAllByRole('rowheader')
+					.map((head) => head.textContent),
+			).toStrictEqual([
+				'AI products a month',
+				'Products in the store',
+				'Active API keys',
+			]);
+		});
+
+		it('WHEN "Compare plans" is wider than a narrow screen THEN its table is a named stop the keyboard can scroll', async () => {
+			serveBilling(answer(BILLING_STATES.freeNeverSubscribed));
+			renderPage();
+			await loaded('Free plan');
+
+			const table = screen.getByRole('table', { name: 'Plan limits' });
+			const scrollRegion = screen.getByRole('region', { name: 'Plan limits' });
+			expect(scrollRegion).toContainElement(table);
+			expect(scrollRegion).toHaveAttribute('tabindex', '0');
+		});
+
+		it.each([
+			{ row: 'Pro', state: BILLING_STATES.proRenewing, title: 'Pro plan' },
+			{ row: 'billing off', state: BILLING_STATES.off, title: 'Free plan' },
+		])(
+			'WHEN no upgrade is offered ($row) THEN no comparison shows',
+			async ({ state, title }) => {
+				serveBilling(answer(state));
+				renderPage();
+				await loaded(title);
+
+				expect(
+					screen.queryByRole('region', { name: 'Compare plans' }),
+				).not.toBeInTheDocument();
+			},
+		);
 
 		it('WHEN billing is off THEN the page renders no button at all, so nothing can call checkout or the portal', async () => {
 			serveBilling(
@@ -279,23 +377,17 @@ describe('BillingPage', () => {
 			renderPage();
 			await loaded('Pro plan');
 
-			expect(
-				within(meter('AI products this month')).getByText('12 of 5,000'),
-			).toBeVisible();
+			expect(meter('AI products this month')).toHaveTextContent('12 of 5,000');
 			expect(
 				within(meter('AI products this month')).getByText(
 					'Resets on January 1, 2027',
 				),
 			).toBeVisible();
-			expect(
-				within(meter('Products in the store')).getByText('312 of 5,000'),
-			).toBeVisible();
-			expect(
-				within(meter('Active API keys')).getByText('1 of 5'),
-			).toBeVisible();
+			expect(meter('Products in the store')).toHaveTextContent('312 of 5,000');
+			expect(meter('Active API keys')).toHaveTextContent('1 of 5');
 		});
 
-		it('WHEN usage is past a limit after a downgrade THEN that meter reads as over, with the true numbers', async () => {
+		it('WHEN usage is past a limit after a downgrade THEN that meter says it is over, with the true numbers and a full bar', async () => {
 			serveBilling(
 				answer(
 					billing({
@@ -306,9 +398,10 @@ describe('BillingPage', () => {
 			renderPage();
 			await loaded('Free plan');
 
+			expect(meter('Products in the store')).toHaveTextContent('3,000 of 500');
 			expect(
 				within(meter('Products in the store')).getByText(
-					"3,000 of 500: over the plan's limit",
+					"Over the plan's limit",
 				),
 			).toBeVisible();
 			expect(

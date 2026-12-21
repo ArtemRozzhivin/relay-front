@@ -50,7 +50,7 @@ import { API_ROUTES, SESSION_ROUTES } from '@/shared/config';
 import type { ApiSuccessResponse, Page, SignedIn } from '@/shared/types';
 import { Button, useModal } from '@/shared/ui';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, waitForCountdown } from '@/__tests__/async';
 
 import {
 	adminApiKey,
@@ -352,6 +352,21 @@ describe('renderWithProviders', () => {
 
 		expect(store.getState().session.status).toBe('signed-in');
 		expect(selectViewer(store.getState())).toStrictEqual(operator);
+	});
+});
+
+describe('waitForCountdown', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('WHEN the interval starts a few milliseconds after the call THEN it resolves only once the interval exists', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		setTimeout(() => setInterval(() => {}, 250), 20);
+
+		await waitForCountdown();
+
+		expect(vi.getTimerCount()).toBe(1);
 	});
 });
 

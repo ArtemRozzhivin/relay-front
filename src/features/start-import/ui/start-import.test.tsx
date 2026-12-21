@@ -220,7 +220,7 @@ describe('StartImport', () => {
 
 		const table = await screen.findByRole('table');
 		expect(
-			screen.getByRole('columnheader', { name: 'description' }),
+			screen.getByRole('columnheader', { name: 'Description' }),
 		).toBeInTheDocument();
 		expect(screen.getByRole('cell', { name: '<b>Mug</b>' })).toBeVisible();
 		expect(table.querySelector('b')).toBeNull();
@@ -384,7 +384,7 @@ describe('StartImport', () => {
 		expect(sent).toStrictEqual(['slip', 'bucket', 'pipelines']);
 	});
 
-	it('WHEN the submit gets no answer THEN it says so, offers only Try again, and Try again resends without uploading', async () => {
+	it('WHEN the submit gets no answer THEN it says so as an error, offers only Try again, and Try again resends without uploading', async () => {
 		let attempts = 0;
 		const started = startedPipeline();
 		const sent = answerFlow({
@@ -400,9 +400,11 @@ describe('StartImport', () => {
 
 		await user.click(enrichButton());
 
-		expect(await screen.findByRole('alert')).toHaveTextContent(
+		const failure = await screen.findByRole('alert');
+		expect(failure).toHaveTextContent(
 			"Can't reach Relay. Check your connection.",
 		);
+		expect(failure).toHaveAttribute('data-tone', 'destructive');
 		expect(enrichButton()).toHaveAttribute('aria-disabled', 'true');
 		expect(importOnlyButton()).toHaveAttribute('aria-disabled', 'true');
 		await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -566,7 +568,7 @@ describe('StartImport', () => {
 		await waitFor(() => expect(importOnlyButton()).toHaveFocus());
 	});
 
-	it('WHEN Cancel upload is pressed THEN the upload stops, the page says the import wasn’t started, and focus stays on a control', async () => {
+	it('WHEN Cancel upload is pressed THEN the upload stops, the page says quietly that the import wasn’t started, and focus stays on a control', async () => {
 		const upload = deferred();
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.UPLOADS.CREATE}`, () =>
@@ -587,9 +589,11 @@ describe('StartImport', () => {
 		cancel.focus();
 		await user.keyboard('{Enter}');
 
-		expect(await screen.findByRole('alert')).toHaveTextContent(
+		const cancelled = await screen.findByRole('alert');
+		expect(cancelled).toHaveTextContent(
 			"Upload cancelled: the import wasn't started.",
 		);
+		expect(cancelled).toHaveAttribute('data-tone', 'muted');
 		expect(
 			screen.queryByRole('button', { name: 'Cancel upload' }),
 		).not.toBeInTheDocument();

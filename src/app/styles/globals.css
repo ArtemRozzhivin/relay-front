@@ -353,4 +353,11 @@
 	html {
 		@apply font-sans;
 	}
+
+	/* Products' selection bar sticks over the list's foot: focus scrolled into view stops above it. */
+	html:has([data-slot='selection-bar']) {
+		scroll-padding-bottom: calc(
+			var(--selection-bar-height, 0px) + var(--spacing) * 4
+		);
+	}
 }

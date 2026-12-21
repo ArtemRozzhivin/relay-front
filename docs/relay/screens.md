@@ -140,7 +140,17 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   [domain.md §5](domain.md#5-products)).
 - Empty state: "No products yet — import your first CSV" → `/imports/new`; a search or filters with
   no match say so and offer to clear them.
-- Live: refetch (batched) when an import, image or AI job succeeds.
+- Live: refetch (batched) when an import, image or AI job succeeds, a standalone one
+  (`pipelineId: null`) included.
+- Select products (a box per row, one for every loaded row) and send them with `POST /jobs`:
+  **Enrich with AI** (`ai.enrich`, 20 SKUs a job) and **Process images** (`image.process`, 50).
+  Send batches one at a time, each with its own Idempotency-Key, and stop at the first refusal:
+  at most 10 unfinished AI jobs and 50 image jobs (`TOO_MANY_UNFINISHED_JOBS`, never retried on a
+  timer), 60 `POST /jobs` a minute. An AI batch past the month's allowance fails whole, every
+  product in it "Couldn't enrich", so confirm against `GET /billing` and send only what fits. A
+  standalone image job doesn't hand its products to enrichment as a pipeline's does, and a photo
+  made after an enrichment makes the product read "Not enriched yet" again.
+  **spec:** `product-actions.md`.
 - Gap: no filter by tag, attribute or image status, and no sort choice. A price range compares
   amounts as stored, whatever the currency; `currency` narrows it to one. Don't filter the loaded
   rows instead: the search and filters cover the whole catalogue.
@@ -200,19 +210,21 @@ out of the first version rather than drawing empty cards.
 
 For the user to decide on; the screens above work around each one.
 
-| Missing                                                              | Would give                                                                                                    |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GET /pipelines` (a list) — **done 2026-12-15**                      | The Pipelines list below; Import history keeps one `GET /pipelines/:id` per import                            |
-| `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters`          | A pipeline's failed batches and AI cost in one call                                                           |
-| Statistics: jobs over time, success rate, durations, AI spend        | The overview's KPI cards and charts                                                                           |
-| Product search, total, filters — **done 2026-12-15, 2026-12-18**     | A usable catalog over 100 products                                                                            |
-| Per-attempt history                                                  | An attempts timeline on job details                                                                           |
-| Lower-cased emails — **done 2026-12-07**                             | `Bob@x.com` and `bob@x.com` are one account; the client still lower-cases, harmlessly                         |
-| `GET /auth/me`, and the user in the refresh answer                   | `createdAt` and a fresh role without decoding the token                                                       |
-| Password change and reset, account deletion                          | A complete account page                                                                                       |
-| A pipeline cancel, and pipeline events on the socket                 | Stopping a whole run; a pipeline page that doesn't refetch on every job event                                 |
-| Which AI model answered, or whether API keys are on                  | Honest labels ("demo model"), and a disabled "New key" before the click                                       |
-| A per-address limit that sees the real client behind the Next server | Sign-in and refresh not shared by every user once deployed ([integration.md §5](integration.md#5-deployment)) |
+| Missing                                                                        | Would give                                                                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `GET /pipelines` (a list) — **done 2026-12-15**                                | The Pipelines list below; Import history keeps one `GET /pipelines/:id` per import                            |
+| `pipelineId` filter on `GET /jobs` and `/jobs/dead-letters`                    | A pipeline's failed batches and AI cost in one call                                                           |
+| Statistics: jobs over time, success rate, durations, AI spend                  | The overview's KPI cards and charts                                                                           |
+| Product search, total, filters — **done 2026-12-15, 2026-12-18**               | A usable catalog over 100 products                                                                            |
+| Per-attempt history                                                            | An attempts timeline on job details                                                                           |
+| Lower-cased emails — **done 2026-12-07**                                       | `Bob@x.com` and `bob@x.com` are one account; the client still lower-cases, harmlessly                         |
+| `GET /auth/me`, and the user in the refresh answer                             | `createdAt` and a fresh role without decoding the token                                                       |
+| Password change and reset, account deletion                                    | A complete account page                                                                                       |
+| A pipeline cancel, and pipeline events on the socket                           | Stopping a whole run; a pipeline page that doesn't refetch on every job event                                 |
+| Which AI model answered, or whether API keys are on                            | Honest labels ("demo model"), and a disabled "New key" before the click                                       |
+| A per-address limit that sees the real client behind the Next server           | Sign-in and refresh not shared by every user once deployed ([integration.md §5](integration.md#5-deployment)) |
+| Enrich an enriched product again; images then enrichment in one standalone job | Re-asking the AI from Products; one press for a product's photo and the enrichment that uses it               |
+| How many jobs of a type are unfinished                                         | Planning a bulk send around the cap instead of learning it from a refusal                                     |
 
 ## Billing · `/settings/billing` — buildable now
 

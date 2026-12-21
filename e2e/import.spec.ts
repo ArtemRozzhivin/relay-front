@@ -49,7 +49,7 @@ test.describe('Import', () => {
 	);
 	test.describe.configure({ timeout: 300_000 });
 
-	test('WHEN the sample CSV is imported with "Import and enrich" THEN its stages reach Completed live, its products show with thumbnails, and Imports, Pipelines and the overview list it', async ({
+	test('WHEN the sample CSV is imported with "Import and enrich" THEN its stages reach Completed live, its products show with thumbnails and narrow to a price range, and Imports, Pipelines and the overview list it', async ({
 		page,
 		account,
 		browserName,
@@ -107,6 +107,26 @@ test.describe('Import', () => {
 				)
 				.toBe(true);
 		}
+
+		const filtered = page.waitForResponse((response) => {
+			const url = new URL(response.url());
+			return (
+				response.request().method() === 'GET' &&
+				response.url().startsWith(`${API_URL}/products?`) &&
+				url.searchParams.get('priceMin') === '10000' &&
+				url.searchParams.get('priceMax') === '13000'
+			);
+		});
+		await page.getByLabel('Min price', { exact: true }).fill('100');
+		const maxPrice = page.getByLabel('Max price', { exact: true });
+		await maxPrice.fill('130');
+		await maxPrice.press('Enter');
+		expect((await filtered).status()).toBe(200);
+		await expect(products).toHaveCount(2);
+		await expect(products).toContainText([
+			'RELAY-CAMERA-005',
+			'RELAY-RUNNER-010',
+		]);
 
 		await mainNav(page).getByRole('link', { name: 'Imports' }).click();
 		const imports = page

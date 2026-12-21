@@ -20,11 +20,14 @@ const SELECTED_MESSAGE =
 
 type CopyStatus = 'idle' | 'copied' | 'selected';
 
+export type CopyButtonVariant = 'ghost' | 'outline';
+
 interface CopyButtonProps {
 	value: string;
 	targetRef: RefObject<HTMLElement | null>;
 	label?: string;
 	showLabel?: boolean;
+	variant?: CopyButtonVariant;
 	className?: string;
 }
 
@@ -46,6 +49,7 @@ export function CopyButton({
 	targetRef,
 	label = 'Copy',
 	showLabel = false,
+	variant = 'ghost',
 	className,
 }: CopyButtonProps): JSX.Element {
 	const [status, setStatus] = useState<CopyStatus>('idle');
@@ -76,7 +80,7 @@ export function CopyButton({
 		<>
 			<Button
 				type="button"
-				variant="ghost"
+				variant={variant}
 				size={showLabel ? 'xs' : 'icon-xs'}
 				aria-label={showLabel ? undefined : label}
 				onClick={handleClick}

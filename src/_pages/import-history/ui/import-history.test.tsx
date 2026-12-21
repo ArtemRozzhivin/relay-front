@@ -241,7 +241,7 @@ describe('ImportHistoryPage', () => {
 		expect(gets).toStrictEqual([run.id]);
 	});
 
-	it('WHEN imports load THEN each row shows its file, kind, created time, imported and invalid rows from its result, status and a link named after the row (HIST-01)', async () => {
+	it('WHEN imports load THEN each row shows its created time, kind, status, imported and invalid rows from its result, file and a link named after the row (HIST-01)', async () => {
 		const createdAt = new Date(Date.now() - 3 * MINUTE).toISOString();
 		const done = standaloneImport({ createdAt });
 		const running = standaloneImport({ status: 'RUNNING', createdAt });
@@ -255,32 +255,32 @@ describe('ImportHistoryPage', () => {
 				.getAllByRole('columnheader')
 				.map((header) => header.textContent),
 		).toStrictEqual([
-			'File',
-			'Kind',
 			'Created',
+			'Kind',
+			'Status',
 			'Imported',
 			'Invalid rows',
-			'Status',
+			'File',
 			'Details',
 		]);
 		const fileOf = (subject: Job) =>
 			subject.type === 'import.csv' ? subject.payload.key.split('/')[2] : '';
 		expect(cellsOf(rowOf(done))).toStrictEqual([
-			fileOf(done),
-			'Import only',
 			'3 minutes ago',
+			'Import only',
+			'Done',
 			'118',
 			'2',
-			'Done',
+			fileOf(done),
 			`View job for ${fileOf(done)}, started 3 minutes ago`,
 		]);
 		expect(cellsOf(rowOf(running))).toStrictEqual([
-			fileOf(running),
-			'Import only',
 			'3 minutes ago',
-			'',
-			'',
+			'Import only',
 			'Running',
+			'',
+			'',
+			fileOf(running),
 			`View job for ${fileOf(running)}, started 3 minutes ago`,
 		]);
 	});

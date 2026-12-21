@@ -11,6 +11,7 @@ import { PageShell } from '@/shared/ui';
 
 import { NEW_IMPORT_COPY } from '../config';
 import { CsvRules } from './csv-rules';
+import { ReimportNotes } from './reimport-notes';
 import { StoreUsage } from './store-usage';
 
 export function NewImportPage(): JSX.Element {
@@ -29,15 +30,16 @@ export function NewImportPage(): JSX.Element {
 			description={NEW_IMPORT_COPY.intro}
 		>
 			{/* grid-cols-1, not the implicit auto track: that one grows to the preview table's width. */}
-			<div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
-				<div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-					{billing ? <StoreUsage billing={billing} /> : null}
-					<StartImport
-						runningPipelineId={runningPipelineId}
-						storeCapacity={storeCapacity}
-					/>
-				</div>
-				<CsvRules />
+			<div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+				<StartImport
+					header={billing ? <StoreUsage billing={billing} /> : null}
+					runningPipelineId={runningPipelineId}
+					storeCapacity={storeCapacity}
+					className="xl:col-span-2"
+				/>
+				{/* Spans both rows, so Importing again sits under the upload and the order stays the flow's. */}
+				<CsvRules className="xl:row-span-2" />
+				<ReimportNotes className="xl:col-span-2" />
 			</div>
 		</PageShell>
 	);

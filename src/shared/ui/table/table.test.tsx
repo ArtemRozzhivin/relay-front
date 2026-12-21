@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { watchLiveRegions } from '@/__tests__/live-region';
 
 import { Table, TableBody, TableCell, TableRow } from './table';
-import { TableSkeleton } from './table-skeleton';
+import { TableColumnsHeader, TableSkeleton } from './table-skeleton';
 
 function renderTable(scrollRegionLabel?: string) {
 	return render(
@@ -57,5 +57,43 @@ describe('TableSkeleton', () => {
 		).toStrictEqual(['Type', 'Status']);
 		expect(table?.querySelectorAll('tbody tr')).toHaveLength(3);
 		expect(table?.querySelectorAll('tbody td')).toHaveLength(6);
+	});
+
+	it('WHEN the table has a leading column THEN the placeholder rows have it too, before the named columns', () => {
+		const { container } = render(
+			<TableSkeleton
+				columns={['Type', 'Status']}
+				loadingLabel="Loading jobs…"
+				rows={2}
+				hasLeadingColumn
+			/>,
+		);
+
+		const table = container.querySelector('table');
+		expect(
+			[...(table?.querySelectorAll('th') ?? [])].map((th) => th.textContent),
+		).toStrictEqual(['', 'Type', 'Status']);
+		expect(table?.querySelectorAll('tbody tr:first-child td')).toHaveLength(3);
+	});
+});
+
+describe('TableColumnsHeader', () => {
+	it('WHEN given a leading cell THEN it comes first, before the named columns', () => {
+		render(
+			<Table aria-label="Products">
+				<TableColumnsHeader
+					columns={['SKU', 'Name']}
+					leading={<input type="checkbox" aria-label="Select all" />}
+				/>
+			</Table>,
+		);
+
+		const headers = screen.getAllByRole('columnheader');
+		expect(headers).toHaveLength(3);
+		expect(headers[0]).toContainElement(screen.getByLabelText('Select all'));
+		expect(headers.slice(1).map((th) => th.textContent)).toStrictEqual([
+			'SKU',
+			'Name',
+		]);
 	});
 });

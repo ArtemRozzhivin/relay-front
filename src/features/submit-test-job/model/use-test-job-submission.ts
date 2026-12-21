@@ -8,7 +8,7 @@ import {
 	useSubmitJob,
 } from '@/entities/job';
 
-import { CLIENT_ERROR_CODES } from '@/shared/api';
+import { EVERY_ERROR_CODE } from '@/shared/api';
 import { API_ERROR_CODES } from '@/shared/config';
 import { applyRateLimitFailure } from '@/shared/lib';
 import {
@@ -26,12 +26,6 @@ import {
 	readKeptIntent,
 	testJobFailureMessage,
 } from '../lib';
-
-// Every failure shows in the form, so the entity hook toasts none.
-const HANDLED_CODES: readonly string[] = [
-	...Object.values(API_ERROR_CODES),
-	CLIENT_ERROR_CODES.UNKNOWN_ERROR,
-];
 
 export type TestJobAction = 'submit' | 'send-again';
 
@@ -72,7 +66,7 @@ export function useTestJobSubmission({
 	rateLimit,
 	applyValidationFailure,
 }: UseTestJobSubmissionOptions): TestJobSubmission {
-	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
+	const { submitJob } = useSubmitJob({ handledCodes: EVERY_ERROR_CODE });
 	const keys = useIdempotencyKey();
 	const intent = useRef<KeptIntent | null>(null);
 	const { pending, run: exclusive } = useSingleFlight<TestJobAction>(

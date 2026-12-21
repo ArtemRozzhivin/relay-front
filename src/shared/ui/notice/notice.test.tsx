@@ -24,4 +24,18 @@ describe('Notice', () => {
 		expect(text).toHaveClass('text-destructive-text');
 		expect(text.parentElement).toHaveClass('bg-destructive/10', 'mb-2');
 	});
+
+	it('WHEN an icon is given THEN it comes before the text in a box one text line high, so it sits on the first line', () => {
+		render(
+			<Notice icon={<svg data-testid="icon" aria-hidden="true" />}>
+				Keep it somewhere safe.
+			</Notice>,
+		);
+
+		const icon = screen.getByTestId('icon');
+		const text = screen.getByText('Keep it somewhere safe.');
+		expect(icon.parentElement).toHaveClass('h-5', 'items-center');
+		expect(icon.parentElement?.nextElementSibling).toBe(text);
+		expect(text.parentElement).toHaveClass('flex', 'items-start');
+	});
 });

@@ -16,3 +16,4 @@ order; an ADR is never rewritten to say something else — a later one supersede
 | [0007](0007-contract-checked-msw-answers.md)      | Every mocked Relay request and answer is checked against a committed OpenAPI snapshot       | accepted | 2026-12-09 |
 | [0008](0008-host-on-vercel.md)                    | The dashboard is hosted on Vercel, its functions in Frankfurt beside the API                | accepted | 2026-12-16 |
 | [0009](0009-visual-identity.md)                   | Relay's own identity: cobalt, an amber signal for moving work, Instrument Sans, flat panels | accepted | 2026-12-18 |
+| [0010](0010-per-tab-record-of-product-sends.md)   | Products remember their sends per tab, in session storage, settled against Relay's job list | accepted | 2026-12-21 |

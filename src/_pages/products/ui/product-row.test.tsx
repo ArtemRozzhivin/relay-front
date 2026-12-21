@@ -107,7 +107,11 @@ describe('ProductRow enrichment', () => {
 		renderWithProviders(
 			<ProductsTable
 				products={items}
+				selectedSkus={new Set()}
+				allState={false}
 				processing={false}
+				onSelect={vi.fn()}
+				onSelectAll={vi.fn()}
 				onOpen={vi.fn()}
 				onExpired={vi.fn()}
 			/>,

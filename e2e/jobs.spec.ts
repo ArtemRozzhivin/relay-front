@@ -75,7 +75,7 @@ test.describe('Jobs', () => {
 		await expect(
 			jobHeader(page).getByText('Running', { exact: true }),
 		).toBeVisible({ timeout: LIVE_JOB_TIMEOUT });
-		// The first progress adds a row above Cancel; a press as it lands hits where the button was.
+		// Cancel mid-run: once a progress report is in, the job is surely past its start.
 		await expect(
 			jobHeader(page).getByRole('progressbar', { name: 'Progress' }),
 		).toBeVisible();

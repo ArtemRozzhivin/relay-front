@@ -47,7 +47,7 @@ The installed Next.js is 16 (`next@16.3.0`). Its docs ship in `node_modules/next
   }
   ```
 - **A dynamic route has a `loading.tsx`** (`jobs/[id]`, `pipelines/[id]`) that renders its page's loading shell from the `_pages` slice (`JobDetailsLoading`, `PipelineLoading`). Without one, Next 16 never prefetches a dynamic route's links, and a click shows nothing until the server render returns; with one, links prefetch up to it and a click paints the skeleton at once.
-- **The 404 is the root `app/not-found.tsx` alone.** Next answers `404` only for an unmatched URL, which it renders as `/_not-found` under the root layout, outside every route group. A page's `notFound()`, or a catch-all route that calls it, can't: `SessionGate` never renders route content on the server, so the server never sees the throw and answers `200`. `NotFoundPage` (`@/_pages/not-found`) therefore adds `AppShell` itself when the session is signed in. Don't add a `not-found.tsx` or a catch-all in a route group: the first would render inside the group's layout, doubling the shell; the second turns every unknown address into a `200`. A page's `notFound()` also keeps the page's own `metadata`, so a route that can be a 404 titles itself `PAGE_TITLES.NOT_FOUND` when it is one.
+- **The 404 is the root `app/not-found.tsx`; a dashboard page's `notFound()` is `app/(dashboard)/not-found.tsx`.** Next answers `404` only for an unmatched URL, which it renders as `/_not-found` under the root layout, outside every route group, so `NotFoundPage` (`@/_pages/not-found`) adds `AppShell` itself when the session is signed in. A page's `notFound()`, or a catch-all route that calls it, can't answer `404`: `SessionGate` never renders route content on the server, so the server never sees the throw and answers `200`. In the browser, the throw is caught by the group's not-found, inside the group's layout, so `app/(dashboard)/not-found.tsx` renders `NotFoundContent` without a shell. A first-level route group with no `not-found.tsx` of its own gets the root's from Next's build (Turbopack), and the root's shell then sits inside the group's: keep the group's file. Don't add a catch-all in a route group: it turns every unknown address into a `200`. A page's `notFound()` also keeps the page's own `metadata`, so a route that can be a 404 titles itself `PAGE_TITLES.NOT_FOUND` when it is one.
 - **The pages layer is `_pages`, not `pages`.** Next.js reserves `src/pages` for its legacy Pages Router and will try to route it. The underscore prefix (FSD's official Next.js recommendation) avoids the collision. `src/app` (the FSD app layer) is safe because the root `/app` takes precedence for the App Router.
 - **Data is fetched on the client.** The API knows the user only by a token held in the browser's memory, so Server Components, route files, `proxy.ts` and render code never call it with the user's token: pages fetch with RTK Query in client components ([`docs/relay/integration.md`](relay/integration.md)).
 - **The only server code that calls the API is the session slice, `src/features/session-server`.** Its handlers own the `relay_rt` (`__Host-relay_rt` in production) refresh-token cookie and call the API server-to-server ([`docs/relay/integration.md` §1](relay/integration.md#1-session), [`docs/specs/session.md`](specs/session.md)). The route files `app/api/session/{login,refresh,logout}/route.ts` only re-export a handler from the slice's public API, as a page file delegates to `_pages`. Handlers read `request.cookies` and write `response.cookies`; never `cookies()` from `next/headers`, which throws outside a request scope (as in tests).
@@ -144,6 +144,9 @@ src/app/
                #   invalidation batcher.
                # close-modals-on-session-change: closes every modal on sign-out or a
                #   change of account.
+               # forget-product-batches-on-session-change: claims Products' per-tab
+               #   record of sends for the signed-in account; clears it on a sign-out,
+               #   keeps it across an expiry.
   store/       # makeStore(preloadedState?), root-reducer (api, session,
                #   socketStatus), typed useAppDispatch/useAppSelector for app only
   styles/      # globals.css (Tailwind v4 @theme tokens, status tones)
@@ -156,7 +159,8 @@ src/app/
 ```
 src/shared/
   ui/       # the UI kit — import from @/shared/ui: shadcn primitives (input, select,
-            #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones,
+            #   table, tabs, progress, …), Button, Text/H1–H6, Modal, Badge tones, CountBadge (a count
+            #   beside a label, muted or failed),
             #   ErrorState, EmptyState, LoadMoreButton, CopyButton,
             #   CodeBlock (code in a bordered box, wrapping or scrolling, with its copy button),
             #   CopyableReference (a request id or reference with its copy button), toast,
@@ -165,7 +169,8 @@ src/shared/
             #   its loading placeholder; rowActivation, what a click on a clickable row asks for),
             #   RelativeTime ("3 minutes ago" with the date in a tooltip,
             #   refreshed each minute),
-            #   FactList and FactListSkeleton (labelled facts on a grid), DateTime (an instant as <time>),
+            #   FactList and FactListSkeleton (labelled facts on a grid, or one per row with
+            #   layout="rows"), DateTime (an instant as <time>),
             #   StatusBadge (a status badge with its detail as text under it, or read out with the
             #   label and shown on hover), PageShell and PageHeader (a dashboard page's <main>,
             #   padding, Container and its title, description, status and actions), Panel and its
@@ -188,8 +193,11 @@ src/shared/
             #   guards (isRecord, isText, trimmedText: for reading unknown answers),
             #   form (applyServerFieldErrors, parseValidationDetails, and applyValidationFailure /
             #   applyRateLimitFailure: the form-level line after a 400 or a 429),
-            #   validation/{email,password,uuid}, jwt (decodeJwtPayload, authUserFromToken,
-            #   readNumericClaim),
+            #   validation/{email,password,uuid}, browser/random-uuid (randomUuid: a v4 UUID, also
+            #   outside a secure context), browser/session-json (readSessionJson,
+            #   writeSessionJson: one tab's JSON in sessionStorage; never throw, so private
+            #   mode or a full quota reads as nothing and writes nothing),
+            #   jwt (decodeJwtPayload, authUserFromToken, readNumericClaim),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
             #   money (formatMoney), text/format-number (formatCount, formatShownCount), date (format-date,
             #   format-date-time, format-relative-time, format-duration); all

@@ -1,6 +1,11 @@
 import type { SubmitJobRequest } from '@/entities/job';
 
-import { isRecord, isUuid } from '@/shared/lib';
+import {
+	isRecord,
+	isUuid,
+	readSessionJson,
+	writeSessionJson,
+} from '@/shared/lib';
 
 export type KeptIntent = { request: SubmitJobRequest; key: string };
 
@@ -18,31 +23,14 @@ const isKeptIntent = (value: unknown, type: TestJobType): value is KeptIntent =>
 	value.request.type === type;
 
 export function readKeptIntent(type: TestJobType): KeptIntent | null {
-	try {
-		const stored: unknown = JSON.parse(
-			window.sessionStorage.getItem(storageKey(type)) ?? 'null',
-		);
-		return isKeptIntent(stored, type) ? stored : null;
-	} catch {
-		return null;
-	}
+	const stored = readSessionJson(storageKey(type));
+	return isKeptIntent(stored, type) ? stored : null;
 }
 
 export function keepIntent(intent: KeptIntent): void {
-	try {
-		window.sessionStorage.setItem(
-			storageKey(intent.request.type),
-			JSON.stringify(intent),
-		);
-	} catch {
-		// Private mode or a full quota: the key then lives in this page's memory alone.
-	}
+	writeSessionJson(storageKey(intent.request.type), intent);
 }
 
 export function forgetIntent(type: TestJobType): void {
-	try {
-		window.sessionStorage.removeItem(storageKey(type));
-	} catch {
-		// Nothing could be kept either.
-	}
+	writeSessionJson(storageKey(type), null);
 }

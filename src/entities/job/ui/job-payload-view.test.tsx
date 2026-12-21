@@ -60,8 +60,8 @@ describe('JobPayloadView', () => {
 				<JobPayloadView job={job({ type, payload: { skus } })} />,
 			);
 
-			expect(screen.getByText('Skus (3)')).toBeInTheDocument();
-			const list = screen.getByRole('list', { name: 'Skus' });
+			expect(screen.getByText('SKUs (3)')).toBeInTheDocument();
+			const list = screen.getByRole('list', { name: 'SKUs' });
 			expect(
 				within(list)
 					.getAllByRole('listitem')

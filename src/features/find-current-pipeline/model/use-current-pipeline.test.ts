@@ -293,7 +293,7 @@ describe('useCurrentPipeline', () => {
 		});
 	});
 
-	it('WHEN refetch follows a failed list THEN the list is asked again and the pipeline found', async () => {
+	it('WHEN retry follows a failed list THEN the list is asked again and the pipeline found', async () => {
 		const running = pipeline();
 		const searches = serve(
 			API_ROUTES.JOBS.LIST,
@@ -304,14 +304,14 @@ describe('useCurrentPipeline', () => {
 		const { result } = renderCurrentPipeline();
 		await waitFor(() => expect(result.current.error).not.toBeNull());
 
-		result.current.refetch();
+		result.current.retry();
 
 		await waitFor(() => expect(result.current.pipeline).toStrictEqual(running));
 		expect(result.current.error).toBeNull();
 		expect(searches).toHaveLength(2);
 	});
 
-	it('WHEN refetch follows a failed pipeline THEN the pipeline is asked again', async () => {
+	it('WHEN retry follows a failed pipeline THEN the pipeline is asked again', async () => {
 		const running = pipeline();
 		serveImports([importOf(running)]);
 		const gets = serve(
@@ -322,10 +322,43 @@ describe('useCurrentPipeline', () => {
 		const { result } = renderCurrentPipeline();
 		await waitFor(() => expect(result.current.error).not.toBeNull());
 
-		result.current.refetch();
+		result.current.retry();
 
 		await waitFor(() => expect(result.current.pipeline).toStrictEqual(running));
 		expect(result.current.error).toBeNull();
 		expect(gets).toHaveLength(2);
+	});
+
+	it('WHEN refresh is called THEN the list and the pipeline are both asked again, and it is refreshing until both have answered', async () => {
+		const running = pipeline();
+		const finished = pipeline({ id: running.id, status: 'COMPLETED' });
+		const searches = serveImports([importOf(running)], [importOf(running)]);
+		const pipelineAnswer = deferred();
+		const gets = serve(
+			API_ROUTES.PIPELINES.BY_ID(running.id),
+			() => ok(running),
+			async () => {
+				await pipelineAnswer.promise;
+				return ok(finished);
+			},
+		);
+		const { result } = renderCurrentPipeline();
+		await waitFor(() => expect(result.current.pipeline).toStrictEqual(running));
+		let isDone = false;
+
+		const refreshing = result.current.refresh().then(() => {
+			isDone = true;
+		});
+		await waitFor(() => expect(searches).toHaveLength(2));
+		await waitFor(() => expect(gets).toHaveLength(2));
+		expect(isDone).toBe(false);
+		expect(result.current.isRefreshing).toBe(true);
+		pipelineAnswer.resolve();
+		await refreshing;
+
+		await waitFor(() => expect(result.current.isRefreshing).toBe(false));
+		await waitFor(() =>
+			expect(result.current.pipeline).toStrictEqual(finished),
+		);
 	});
 });

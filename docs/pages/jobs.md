@@ -77,8 +77,10 @@ and comes back to this page, filters included, after signing in.
 The title "Jobs", with "Every job Relay has run for your store, newest first." Then one panel:
 the Status and Type filters at its top, and under them the list of jobs, newest first: each row
 shows the job's type, its status, its progress, its attempts, when it was created, and a link to
-its pipeline when it belongs to one. **Load more** sits at the foot of the panel while older jobs
-remain. The list never says how many jobs there are in total.
+its pipeline when it belongs to one. The type reads strongest; attempts and the time read quieter.
+Only work in flight shows a progress bar, in amber, so the jobs still moving stand out from the
+finished ones. **Load more** sits at the foot of the panel while older jobs remain. The list never
+says how many jobs there are in total.
 
 While the page is open, rows follow their jobs live: progress, attempts and messages change in
 place. When a job changes status, or a new job starts, the list reloads by itself within a few
@@ -88,16 +90,16 @@ The browser tab reads "Jobs · Relay".
 
 ## Fields, filters & statuses
 
-| Name     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                               |
-| -------- | ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status   | Filter | Optional    | **Any status** (the default), Waiting, Running, Done, Failed or Cancelled. One at a time. Waiting also holds jobs being retried, and Running jobs being stopped: "Retrying" and "Stopping…" can't be picked. Kept in the address              |
-| Type     | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. Mock job and Charge only in a dashboard built with test jobs on (local runs and demos), never in production. One at a time. Kept in the address       |
-| Type     | Column | Always      | The job's type, as in the Type filter. A link to the job's page                                                                                                                                                                               |
-| Status   | Column | Always      | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with "Attempt {n} of {max}" once an attempt has failed · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                       |
-| Progress | Column | Conditional | "{done} of {total}" with a bar; "{n} rows read" or "{n} processed" when the job reports no total; "Stopped at …" for a cancelled job. The job's own progress message, when it has one, shows under it. Empty when the job reports no progress |
-| Attempts | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                             |
-| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                             |
-| Pipeline | Column | Conditional | **View pipeline**, a link to the pipeline the job belongs to. Empty for a job outside a pipeline                                                                                                                                              |
+| Name     | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                                                |
+| -------- | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status   | Filter | Optional    | **Any status** (the default), Waiting, Running, Done, Failed or Cancelled. One at a time. Waiting also holds jobs being retried, and Running jobs being stopped: "Retrying" and "Stopping…" can't be picked. Kept in the address                                                                                                               |
+| Type     | Filter | Optional    | **Any type** (the default), Mock job, Charge, Import, Images, AI enrichment or Summary. Mock job and Charge only in a dashboard built with test jobs on (local runs and demos), never in production. One at a time. Kept in the address                                                                                                        |
+| Type     | Column | Always      | The job's type, as in the Type filter. A link to the job's page                                                                                                                                                                                                                                                                                |
+| Status   | Column | Always      | Waiting · Retrying, with "Attempt {n} failed: {reason}" · Running, with "Attempt {n} of {max}" once an attempt has failed · Stopping…, when a stop was asked and the job hasn't stopped yet · Done · Failed · Cancelled                                                                                                                        |
+| Progress | Column | Conditional | "{done} of {total}", with a bar while the job is waiting or running; a finished job keeps the figures without the bar. "{n} rows read" or "{n} processed" when the job reports no total; "Stopped at …" for a failed or cancelled job. The job's own progress message, when it has one, shows under it. Empty when the job reports no progress |
+| Attempts | Column | Always      | "{n} of {max}". Never shows more than the maximum                                                                                                                                                                                                                                                                                              |
+| Created  | Column | Always      | How long ago the job was created ("3 minutes ago"), moving on each minute. Hovering it, or focusing it with the keyboard, shows the date and time                                                                                                                                                                                              |
+| Pipeline | Column | Conditional | **View pipeline**, a link to the pipeline the job belongs to. Empty for a job outside a pipeline                                                                                                                                                                                                                                               |
 
 ## States & messages
 
@@ -164,6 +166,9 @@ shown, more to load.", "No jobs to show.").
   - Which empty state shows depends on the parsed filters, so `?status=bogus` with no jobs shows "No
     jobs yet", not the no-match state.
   - "Any" is the Select value `any`: Radix Select refuses an empty item value.
+  - Rows use `JobProgressBar bar="while-moving"`: a final job's row keeps its figures and drops the
+    bar. The pipeline stages keep the default (`always`), where a finished bar shows how far a
+    stage got.
   - URL writes use nuqs's defaults: `history: 'replace'`, shallow.
   - The Type filter and its parser take `pickableJobTypes()` (`src/entities/job`), not
     `JOB_TYPES`: without `NEXT_PUBLIC_TEST_JOB_TYPES=true` it leaves out `MOCK` and `CHARGE`, so

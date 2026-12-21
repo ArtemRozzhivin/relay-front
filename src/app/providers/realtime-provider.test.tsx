@@ -12,6 +12,13 @@ import {
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import {
+	getProductBatches,
+	recordSentJob,
+	startSending,
+	stopSending,
+} from '@/features/process-products/model/product-batches';
+
 import { billingApi } from '@/entities/billing';
 import {
 	type Job,
@@ -766,6 +773,58 @@ describe('RealtimeProvider · every connect refetches what is on screen (RT-04)'
 		expect(reads).toHaveLength(1);
 		expect(selectLoadedJobListPages(store.getState())).toBe(2);
 	});
+
+	it('WHEN the socket connects THEN the jobs this tab sent for products, still on their way, are looked up in their type’s list, and one that ended meanwhile is let go', async () => {
+		const ended = job({ type: 'image.process', status: 'SUCCEEDED' });
+		recordSentJob('image.process', { id: ended.id, status: 'QUEUED' }, [
+			'SKU-1',
+		]);
+		const lookups: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				const type = new URL(request.url).searchParams.get('type');
+				if (type !== null) lookups.push(type);
+				return ok(page(type === 'image.process' ? [ended] : []));
+			}),
+		);
+		await renderRealtime();
+
+		lastFakeSocket().simulateConnect();
+
+		await vi.waitFor(() => expect(getProductBatches().sent).toStrictEqual([]));
+		expect(lookups).toStrictEqual(['image.process']);
+	});
+
+	it('WHEN the socket connects THEN a batch whose answer was lost is looked up among its type’s jobs, and joins the jobs on their way when Relay has it', async () => {
+		const key = '0b8e3c1a-5f7e-4a51-9a39-2f0c8f6d1e77';
+		startSending('ai.enrich', { skus: ['SKU-1'], key });
+		stopSending('ai.enrich', key, { keep: true });
+		const committed = job({
+			type: 'ai.enrich',
+			status: 'QUEUED',
+			idempotencyKey: key,
+			createdAt: new Date().toISOString(),
+		});
+		const lookups: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				const type = new URL(request.url).searchParams.get('type');
+				if (type !== null) lookups.push(type);
+				return ok(page(type === 'ai.enrich' ? [committed] : []));
+			}),
+		);
+		await renderRealtime();
+
+		lastFakeSocket().simulateConnect();
+
+		await vi.waitFor(() =>
+			expect(getProductBatches().sent).toStrictEqual([
+				expect.objectContaining({ id: committed.id, skus: ['SKU-1'] }),
+			]),
+		);
+		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([]);
+		expect(lookups).toStrictEqual(['ai.enrich']);
+	});
 });
 
 describe("RealtimeProvider · connect_error 'unauthorized' (RT-03)", () => {
@@ -1239,6 +1298,26 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 			expect(reads).toStrictEqual([]);
 		},
 	);
+
+	it('WHEN a job this tab sent for products ends THEN its products are no longer on their way', async () => {
+		const out = job({ type: 'image.process', status: 'RUNNING' });
+		await renderRealtime();
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		recordSentJob('image.process', { id: out.id, status: 'QUEUED' }, ['SKU-1']);
+
+		socket.serverEmit(
+			'job.updated',
+			jobUpdatedEvent(out, { status: 'RUNNING' }),
+		);
+		expect(getProductBatches().sent).toHaveLength(1);
+		socket.serverEmit(
+			'job.updated',
+			jobUpdatedEvent(out, { status: 'SUCCEEDED', updatedAt: LATER }),
+		);
+
+		expect(getProductBatches().sent).toStrictEqual([]);
+	});
 
 	it('WHEN a cached image batch succeeds THEN the products refresh and billing does not', async () => {
 		const store = makeStore(signedInState());
