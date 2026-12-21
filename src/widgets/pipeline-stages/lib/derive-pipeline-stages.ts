@@ -14,13 +14,11 @@ import {
 import {
 	type BatchStageCounts,
 	countBatchStage,
-	type FinalPipelineStatus,
 	isPipelineFinal,
 	isSummaryStepFailed,
 	isUnfinished,
 	type Pipeline,
 	type PipelineJobCounts,
-	pipelineStatusView,
 } from '@/entities/pipeline';
 
 import { formatCount, nounFor } from '@/shared/lib';
@@ -62,6 +60,7 @@ export type BatchStage = StageView & {
 
 export type SummaryStage = StageView & {
 	key: 'summary';
+	recorded: string | null;
 };
 
 export type PipelineStage = ImportStage | BatchStage | SummaryStage;
@@ -87,12 +86,6 @@ const IMPORT_STATES: Record<JobStatus, PipelineStageState> = {
 	SUCCEEDED: 'done',
 	DEAD_LETTERED: 'failed',
 	CANCELLED: 'cancelled',
-};
-
-const FINAL_STATES: Record<FinalPipelineStatus, PipelineStageState> = {
-	COMPLETED: 'done',
-	COMPLETED_WITH_ERRORS: 'done-with-errors',
-	FAILED: 'failed',
 };
 
 type StageBadge = { label: string; tone: BadgeTone };
@@ -333,13 +326,15 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 	const title = JOB_TYPE_LABELS['pipeline.finalize'];
 	const { status, jobs } = pipeline;
 
+	// Writing the status is the step's work: once written, the step is done whatever its job reads.
 	if (isPipelineFinal(status)) {
 		return {
 			key: 'summary',
 			title,
-			state: FINAL_STATES[status],
-			...pipelineStatusView(status),
+			state: 'done',
+			...BATCH_VIEWS.done,
 			detail: null,
+			recorded: COPY.summaryRecorded[status],
 		};
 	}
 
@@ -353,6 +348,7 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 			label: COPY.summaryFailed,
 			tone: 'failed',
 			detail: COPY.summaryFailedDetail,
+			recorded: null,
 		};
 	}
 
@@ -363,6 +359,7 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 			state: 'running',
 			...BATCH_VIEWS.running,
 			detail: COPY.writingSummary,
+			recorded: null,
 		};
 	}
 
@@ -372,6 +369,7 @@ function deriveSummaryStage(pipeline: Pipeline): SummaryStage {
 		state: 'waiting',
 		...BATCH_VIEWS.waiting,
 		detail: null,
+		recorded: null,
 	};
 }
 

@@ -1,3 +1,5 @@
+import type { FinalPipelineStatus } from '@/entities/pipeline';
+
 export const PIPELINE_STAGES_COPY = {
 	listLabel: 'Pipeline stages',
 	detailsLabel: 'Stage details',
@@ -21,6 +23,11 @@ export const PIPELINE_STAGES_COPY = {
 	summaryFailed: 'Summary step failed',
 	summaryFailedDetail:
 		'The summary step failed. Until it is retried, the pipeline stays running and no new import can start.',
+	summaryRecorded: {
+		COMPLETED: 'recorded the pipeline as completed',
+		COMPLETED_WITH_ERRORS: 'recorded the pipeline as completed with errors',
+		FAILED: 'recorded the pipeline as failed',
+	} satisfies Record<FinalPipelineStatus, string>,
 	finishingImport: 'Finishing import…',
 	progressLabel: (stage: string) => `${stage} progress`,
 	trackBatches: (done: string, total: string, noun: string) =>

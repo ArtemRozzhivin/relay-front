@@ -97,14 +97,22 @@ would read Nothing to do, reads Not started with that line: its products needed 
 
 **Summary** — from the pipeline's status and `pipeline.jobs['pipeline.finalize']`.
 
-| Pipeline  | `pipeline.finalize` counts | Badge                                                  | Line                                                                                                                                 |
-| --------- | -------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Final     | —                          | **Completed** / **Completed with errors** / **Failed** | —                                                                                                                                    |
-| `RUNNING` | `DEAD_LETTERED` ≥ 1        | Summary step failed                                    | "The summary step failed. Until it is retried, the pipeline stays running and no new import can start." + the page's Retry (PIPE-11) |
-| `RUNNING` | `QUEUED` or `RUNNING`      | Running                                                | "Writing the summary"                                                                                                                |
-| `RUNNING` | absent                     | Waiting                                                | —                                                                                                                                    |
+| Pipeline  | `pipeline.finalize` counts | Badge               | Line                                                                                                                                 |
+| --------- | -------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Final     | any                        | Done                | —                                                                                                                                    |
+| `RUNNING` | `DEAD_LETTERED` ≥ 1        | Summary step failed | "The summary step failed. Until it is retried, the pipeline stays running and no new import can start." + the page's Retry (PIPE-11) |
+| `RUNNING` | `QUEUED` or `RUNNING`      | Running             | "Writing the summary"                                                                                                                |
+| `RUNNING` | absent                     | Waiting             | —                                                                                                                                    |
 
-The page shows the summary's figures itself (PIPE-06, F4.8); the stage shows only the status.
+A final pipeline's summary stage is Done whatever `pipeline.finalize` reads: that job is the only
+writer of the status, writes it once and can't be cancelled
+(`relay-api/src/jobs/handlers/pipeline-finalize/pipeline-finalize.handler.ts`,
+`relay-api/src/jobs/api/jobs.service.ts` `cancel`), so its work is done once the status is final,
+and a pipeline whose import was cancelled still gets one and turns `FAILED`. The status it wrote
+is the page's badge, not the stage's: on the track a failure stays on the stage where it happened.
+The track's full status adds what the step recorded ("Done, recorded the pipeline as completed",
+"… as completed with errors", "… as failed"). The page shows the summary's figures itself
+(PIPE-06, F4.8); the stage shows only its step's state.
 
 #### Absent keys
 
@@ -214,8 +222,9 @@ counts; it never derives or "corrects" one from another.
 - **Its words:** the full track writes each stage's title and short status (its badge label; for a
   running batch stage "{done} of {total} batches", or "{done} batches so far" while images hand
   batches on). The mini track writes nothing: its name, and the tooltip it shows on hover or
-  focus, give each stage's badge label and, for a batch stage, its batches line. The tooltip isn't
-  also its description, so a screen reader hears the stages once.
+  focus, give each stage's badge label and, for a batch stage, its batches line; for a finished
+  pipeline's Summary, what it recorded. The tooltip isn't also its description, so a screen reader
+  hears the stages once.
 
 #### Once the summary is the record
 
@@ -284,22 +293,22 @@ already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline
 
 ## States & transitions
 
-| From                      | Event                                       | To                                                                   | Side effects                                                 |
-| ------------------------- | ------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
-| —                         | `POST /pipelines` answers `202`             | `RUNNING`; Import Waiting, batch stages "Waiting for the import"     | `getPipeline` upserted; read again if events beat it         |
-| Import Waiting            | The import starts and reports rows          | Import Running, "{n} rows read"                                      | `getJob` patched by events; the pipeline refetched (R8)      |
-| Import Running            | No progress for 10 s                        | + "Finishing import…"                                                | —                                                            |
-| Import Running            | It fans out (no event of its own)           | Batch stages Running, or Nothing to do                               | Seen at the next refetch: the batches' own events trigger it |
-| Import Running            | It fans out image batches only              | Images Running; AI enrichment Waiting, "Waiting for images. …"       | As above                                                     |
-| AI enrichment Waiting     | An image batch hands its products on        | AI enrichment Running, "{n} batches done so far", no bar             | —                                                            |
-| AI enrichment Waiting     | The last image batch fails, none handed on  | AI enrichment Not started, "Products from a failed image batch …"    | —                                                            |
-| AI enrichment Running     | The last image batch finishes               | From its counts: "{done} of {total} batches done", with its bar      | —                                                            |
-| Import Running            | It succeeds                                 | Import Done with its counts and report                               | —                                                            |
-| Import Running or Waiting | It fails or is cancelled before fanning out | Import Failed or Cancelled; batch stages Not started; then `FAILED`  | The summary job runs at once                                 |
-| Batch stages Running      | The last batch finishes                     | Summary Running, "Writing the summary"                               | —                                                            |
-| Summary Running           | The summary job succeeds                    | `COMPLETED`, `COMPLETED_WITH_ERRORS` or `FAILED`; the summary is set | Refetching stops unless a count is still unfinished          |
-| Summary Running           | The summary job dead-letters                | Stays `RUNNING`; "Summary step failed"                               | Blocks new pipelines until retried (the page's Retry)        |
-| Final                     | A batch is retried                          | The stage reads Running with the PIPE-14 note; status unchanged      | The pipeline refetches while the batch is unfinished         |
+| From                      | Event                                       | To                                                                                 | Side effects                                                 |
+| ------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| —                         | `POST /pipelines` answers `202`             | `RUNNING`; Import Waiting, batch stages "Waiting for the import"                   | `getPipeline` upserted; read again if events beat it         |
+| Import Waiting            | The import starts and reports rows          | Import Running, "{n} rows read"                                                    | `getJob` patched by events; the pipeline refetched (R8)      |
+| Import Running            | No progress for 10 s                        | + "Finishing import…"                                                              | —                                                            |
+| Import Running            | It fans out (no event of its own)           | Batch stages Running, or Nothing to do                                             | Seen at the next refetch: the batches' own events trigger it |
+| Import Running            | It fans out image batches only              | Images Running; AI enrichment Waiting, "Waiting for images. …"                     | As above                                                     |
+| AI enrichment Waiting     | An image batch hands its products on        | AI enrichment Running, "{n} batches done so far", no bar                           | —                                                            |
+| AI enrichment Waiting     | The last image batch fails, none handed on  | AI enrichment Not started, "Products from a failed image batch …"                  | —                                                            |
+| AI enrichment Running     | The last image batch finishes               | From its counts: "{done} of {total} batches done", with its bar                    | —                                                            |
+| Import Running            | It succeeds                                 | Import Done with its counts and report                                             | —                                                            |
+| Import Running or Waiting | It fails or is cancelled before fanning out | Import Failed or Cancelled; batch stages Not started; then `FAILED`                | The summary job runs at once                                 |
+| Batch stages Running      | The last batch finishes                     | Summary Running, "Writing the summary"                                             | —                                                            |
+| Summary Running           | The summary job succeeds                    | Summary Done; `COMPLETED`, `COMPLETED_WITH_ERRORS` or `FAILED`; the summary is set | Refetching stops unless a count is still unfinished          |
+| Summary Running           | The summary job dead-letters                | Stays `RUNNING`; "Summary step failed"                                             | Blocks new pipelines until retried (the page's Retry)        |
+| Final                     | A batch is retried                          | The stage reads Running with the PIPE-14 note; status unchanged                    | The pipeline refetches while the batch is unfinished         |
 
 ## Rules & invariants
 
@@ -318,6 +327,8 @@ already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline
 - **Never:** offer a pipeline cancel, including a Cancel on the import stage (U13, PIPE-13, M9).
 - **Never:** derive or correct the pipeline's status from its summary, or the summary from the
   counts.
+- **Never:** show the pipeline's status as the Summary stage's: the stage is the step that wrote
+  it, Done on every final pipeline, a `FAILED` one included.
 - **Never:** show a quiet import, a flapping AI batch or a killed worker's job as stuck, timed out
   or failed (R14–R16).
 - **Never:** offer a retry of a `FAILED` pipeline's import as a way to finish it (U13); the page
@@ -328,29 +339,29 @@ already says (`importDetailsScope`, `batchDetailsScope` in `src/widgets/pipeline
 
 ## Failure & edge cases
 
-| Case                                                                                                       | Expected behavior                                                                                                       | User sees                                                      |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The track's state, and placeholders where the body will be     |
-| The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | Its state only: no rows, no samples, no download               |
-| The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                  |
-| A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary **Failed** |
-| The import fails before the start's answer is handled (an all-bad file, an idle worker)                    | The answer shows, then a read brings `FAILED` ([`realtime.md`](realtime.md) R8)                                         | Running, then "This pipeline failed"                           |
-| The pipeline page's first read fails while other jobs report                                               | The error shows; events don't read it again                                                                             | Its error state, or not found for a `404`                      |
-| A `FAILED` pipeline's import is retried and succeeds                                                       | No batch is written                                                                                                     | Import Done; batch stages still Not started                    |
-| `COMPLETED_WITH_ERRORS` with `failedBatches: 0`                                                            | Status shown as given; stages from the counts                                                                           | Every stage Done; Summary **Completed with errors**            |
-| A batch failed, then was retried to success after the pipeline finished                                    | Stage from the counts, summary unchanged                                                                                | The stage Done; the summary still counts the failed batch      |
-| The summary job dead-letters                                                                               | The pipeline stays `RUNNING` and blocks new imports                                                                     | "Summary step failed" and the page's Retry                     |
-| The page opens while the import is already quiet                                                           | The 10 s count from when the page first sees the value                                                                  | "Finishing import…" after up to 10 s                           |
-| AI batches handed back while the provider is busy (R15)                                                    | Counts move between `RUNNING` and `QUEUED`                                                                              | AI enrichment stays Running; done doesn't move                 |
-| A worker is killed mid-run (R16)                                                                           | Its jobs stay `RUNNING` ~30 s, then resume                                                                              | Stages keep reading Running; no stuck state                    |
-| A batch retried from another tab or a script while this tab holds a final pipeline with nothing unfinished | R8 doesn't fire; the counts catch up at the next reconnect or reload ([`realtime.md`](realtime.md#failure--edge-cases)) | Stale counts until then (a known limit)                        |
-| Every product has an image to make                                                                         | The import writes image batches only; AI batches appear as each image batch finishes                                    | "Waiting for images. …", then "{n} batches done so far"        |
-| The text-only products' AI batches all finish while image batches run                                      | AI enrichment's total is still growing                                                                                  | Running, "{n} batches done so far", never Done at 100 %        |
-| An image batch dead-letters or is cancelled                                                                | It hands nothing on; the pipeline ends `COMPLETED_WITH_ERRORS`; AI enrichment Not started if none came                  | "Products from a failed image batch weren’t enriched."         |
-| A failed image batch is retried while the pipeline's other batches run                                     | It counts as an image batch going, though it hands nothing on                                                           | AI enrichment Running with no bar until it ends                |
-| A failed image batch is retried after the summary job exists (its step failed, say)                        | No AI batch can come any more                                                                                           | AI enrichment keeps its total and state                        |
-| A job status or pipeline status the build doesn't know                                                     | Shown as the API names it, neutral; not counted as running, since the API refuses a start only on `RUNNING`             | The raw status                                                 |
-| The error report has expired                                                                               | [`job-actions.md`](job-actions.md)                                                                                      | "The error report has expired (they're kept 7 days)."          |
+| Case                                                                                                       | Expected behavior                                                                                                       | User sees                                                                   |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| The import job is still loading                                                                            | The status from the counts; placeholders shaped like the body that status brings                                        | The track's state, and placeholders where the body will be                  |
+| The import job failed to load                                                                              | The import stage's status comes from the pipeline's counts                                                              | Its state only: no rows, no samples, no download                            |
+| The import job is newer than the pipeline (it succeeded, the refetch is due)                               | Batch stages keep waiting until the pipeline catches up (about a second)                                                | Import Done; "Waiting for the import" briefly                               |
+| A script cancels the import before it fans out                                                             | The pipeline turns `FAILED`                                                                                             | Import Cancelled; batch stages Not started; Summary Done; status **Failed** |
+| The import fails before the start's answer is handled (an all-bad file, an idle worker)                    | The answer shows, then a read brings `FAILED` ([`realtime.md`](realtime.md) R8)                                         | Running, then "This pipeline failed"                                        |
+| The pipeline page's first read fails while other jobs report                                               | The error shows; events don't read it again                                                                             | Its error state, or not found for a `404`                                   |
+| A `FAILED` pipeline's import is retried and succeeds                                                       | No batch is written                                                                                                     | Import Done; batch stages still Not started                                 |
+| `COMPLETED_WITH_ERRORS` with `failedBatches: 0`                                                            | Status shown as given; stages from the counts                                                                           | Every stage Done; status **Completed with errors**                          |
+| A batch failed, then was retried to success after the pipeline finished                                    | Stage from the counts, summary unchanged                                                                                | The stage Done; the summary still counts the failed batch                   |
+| The summary job dead-letters                                                                               | The pipeline stays `RUNNING` and blocks new imports                                                                     | "Summary step failed" and the page's Retry                                  |
+| The page opens while the import is already quiet                                                           | The 10 s count from when the page first sees the value                                                                  | "Finishing import…" after up to 10 s                                        |
+| AI batches handed back while the provider is busy (R15)                                                    | Counts move between `RUNNING` and `QUEUED`                                                                              | AI enrichment stays Running; done doesn't move                              |
+| A worker is killed mid-run (R16)                                                                           | Its jobs stay `RUNNING` ~30 s, then resume                                                                              | Stages keep reading Running; no stuck state                                 |
+| A batch retried from another tab or a script while this tab holds a final pipeline with nothing unfinished | R8 doesn't fire; the counts catch up at the next reconnect or reload ([`realtime.md`](realtime.md#failure--edge-cases)) | Stale counts until then (a known limit)                                     |
+| Every product has an image to make                                                                         | The import writes image batches only; AI batches appear as each image batch finishes                                    | "Waiting for images. …", then "{n} batches done so far"                     |
+| The text-only products' AI batches all finish while image batches run                                      | AI enrichment's total is still growing                                                                                  | Running, "{n} batches done so far", never Done at 100 %                     |
+| An image batch dead-letters or is cancelled                                                                | It hands nothing on; the pipeline ends `COMPLETED_WITH_ERRORS`; AI enrichment Not started if none came                  | "Products from a failed image batch weren’t enriched."                      |
+| A failed image batch is retried while the pipeline's other batches run                                     | It counts as an image batch going, though it hands nothing on                                                           | AI enrichment Running with no bar until it ends                             |
+| A failed image batch is retried after the summary job exists (its step failed, say)                        | No AI batch can come any more                                                                                           | AI enrichment keeps its total and state                                     |
+| A job status or pipeline status the build doesn't know                                                     | Shown as the API names it, neutral; not counted as running, since the API refuses a start only on `RUNNING`             | The raw status                                                              |
+| The error report has expired                                                                               | [`job-actions.md`](job-actions.md)                                                                                      | "The error report has expired (they're kept 7 days)."                       |
 
 ## Security & privacy
 

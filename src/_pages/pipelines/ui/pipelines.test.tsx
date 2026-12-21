@@ -162,8 +162,8 @@ describe('PipelinesPage', () => {
 			),
 		).toStrictEqual([
 			'Import: Done. AI enrichment: Running, 2 of 6 batches done. Images: Done, 3 of 3 batches done. Summary: Waiting.',
-			'Import: Done. AI enrichment: Done, 6 of 6 batches done. Images: Done, 3 of 3 batches done. Summary: Completed.',
-			'Import: Failed. AI enrichment: Not started. Images: Not started. Summary: Failed.',
+			'Import: Done. AI enrichment: Done, 6 of 6 batches done. Images: Done, 3 of 3 batches done. Summary: Done, recorded the pipeline as completed.',
+			'Import: Failed. AI enrichment: Not started. Images: Not started. Summary: Done, recorded the pipeline as failed.',
 		]);
 	});
 
@@ -180,7 +180,7 @@ describe('PipelinesPage', () => {
 
 		expect(within(rows()[0]).getByRole('img')).toHaveFocus();
 		expect(await screen.findByRole('tooltip')).toHaveTextContent(
-			'Import DoneAI enrichment Done, 6 of 6 batches doneImages Done, 3 of 3 batches doneSummary Completed',
+			'Import DoneAI enrichment Done, 6 of 6 batches doneImages Done, 3 of 3 batches doneSummary Done, recorded the pipeline as completed',
 		);
 	});
 
@@ -516,7 +516,7 @@ describe('PipelinesPage', () => {
 
 		await waitFor(() => expect(cellsOf(rows()[0])[1]).toBe('Completed'));
 		expect(within(rows()[0]).getByRole('img')).toHaveAccessibleName(
-			/Summary: Completed\.$/,
+			/Summary: Done, recorded the pipeline as completed\.$/,
 		);
 		expect(searches).toStrictEqual(['', '']);
 	});
