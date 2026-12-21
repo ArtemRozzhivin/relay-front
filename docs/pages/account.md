@@ -103,8 +103,8 @@ The browser tab reads "Account · Relay".
 
 ## For developers
 
-- **Code:** `src/_pages/account` reads `selectViewer` and `ROLE_LABELS` from
-  `src/entities/session` and renders `SignOutButton` from `src/features/sign-out` (the button
+- **Code:** `src/_pages/account` reads `selectViewer`, `ROLE_LABELS` and `ViewerAvatar` (the
+  initial in a circle, shared with the user menu) from `src/entities/session` and renders `SignOutButton` from `src/features/sign-out` (the button
   carries the label, the DC15 explanation and the one-sign-out-per-tab flag it shares with the user
   menu). The page is one `Panel` of two labelled sections (`SettingsRow`, local to the page: an
   `H2` and help on the left, the content on the right from `md`). Route file

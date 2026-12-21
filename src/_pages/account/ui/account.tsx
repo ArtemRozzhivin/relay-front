@@ -5,7 +5,12 @@ import { useSelector } from 'react-redux';
 
 import { SignOutButton } from '@/features/sign-out';
 
-import { ROLE_LABELS, selectViewer, type Viewer } from '@/entities/session';
+import {
+	ROLE_LABELS,
+	selectViewer,
+	type Viewer,
+	ViewerAvatar,
+} from '@/entities/session';
 
 import { formatDate } from '@/shared/lib';
 import { type Fact, FactList, H2, PageShell, Panel, Text } from '@/shared/ui';
@@ -46,15 +51,15 @@ function SettingsRow({
 	return (
 		<section
 			aria-labelledby={headingId}
-			className="grid gap-x-8 gap-y-4 p-5 md:grid-cols-[14rem_minmax(0,1fr)]"
+			className="flex flex-col gap-4 p-5 md:flex-row md:gap-8"
 		>
-			<div className="flex flex-col gap-1">
+			<div className="flex flex-col gap-1 md:w-56 md:shrink-0">
 				<H2 id={headingId}>{title}</H2>
 				<Text size="xs" variant="secondary">
 					{help}
 				</Text>
 			</div>
-			<div className="min-w-0">{children}</div>
+			<div className="min-w-0 flex-1">{children}</div>
 		</section>
 	);
 }
@@ -77,15 +82,11 @@ export function AccountPage(): JSX.Element | null {
 					help="A new role shows here within 15 minutes, or the next time you sign in."
 				>
 					<div className="flex items-start gap-4">
-						<span
-							aria-hidden="true"
-							className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-body-md font-semibold text-sidebar-accent-foreground uppercase"
-						>
-							{viewer.email.charAt(0)}
-						</span>
+						<ViewerAvatar email={viewer.email} size="md" />
 						<FactList
 							facts={accountFacts(viewer)}
-							className="min-w-0 flex-1 grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]"
+							columns="wide-first"
+							className="min-w-0 flex-1"
 						/>
 					</div>
 				</SettingsRow>
