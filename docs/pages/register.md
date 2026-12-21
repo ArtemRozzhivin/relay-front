@@ -67,9 +67,9 @@ top, and the form: the title "Create an account", the Email field, the Password 
 "At least 8 characters.", the message of the last failed attempt, and the **Create account**
 button. Under the form, the "Already have an account? Sign in" link. The title sits where it does
 on Sign in, so moving between the two doesn't shift it, and a message that appears grows the form
-downwards.
+downwards; the title stays where it is unless several messages show at once.
 
-On the right, the same quiet panel as on Sign in: "Relay imports and enriches your store's
+On the right, the same quiet panel as on Sign in: "Relay imports and enriches your store’s
 catalogue in the background.", the logo's line drawn large, and "Import a catalogue from a CSV",
 "AI fills in categories, tags and descriptions" and "Watch every job live" at its stops.
 

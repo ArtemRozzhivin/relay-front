@@ -12,25 +12,25 @@ For the Relay dashboard, a shipped page shows **no mocked data** ([`docs/relay/R
 
 ## Index
 
-| Page                             | Routes               | Status  |
-| -------------------------------- | -------------------- | ------- |
-| [Overview](overview.md)          | `/`                  | partial |
-| [Jobs](jobs.md)                  | `/jobs`              | real    |
-| [Job details](job-details.md)    | `/jobs/[id]`         | real    |
-| [Pipelines](pipelines.md)        | `/pipelines`         | real    |
-| [Pipeline](pipeline.md)          | `/pipelines/[id]`    | partial |
-| [New import](new-import.md)      | `/imports/new`       | real    |
-| [Imports](import-history.md)     | `/imports`           | partial |
-| [Failed jobs](failed-jobs.md)    | `/failed`            | real    |
-| [Products](products.md)          | `/products`          | partial |
-| [Playground](playground.md)      | `/playground`        | real    |
-| [API keys](api-keys.md)          | `/settings/api-keys` | real    |
-| [Billing](billing.md)            | `/settings/billing`  | real    |
-| [Account](account.md)            | `/settings`          | partial |
-| [Admin keys](admin-api-keys.md)  | `/admin/api-keys`    | real    |
-| [Sign in](login.md)              | `/login`             | real    |
-| [Create an account](register.md) | `/register`          | real    |
-| [Page not found](not-found.md)   | any other address    | real    |
+| Page                              | Routes               | Status  |
+| --------------------------------- | -------------------- | ------- |
+| [Overview](overview.md)           | `/`                  | partial |
+| [Jobs](jobs.md)                   | `/jobs`              | real    |
+| [Job details](job-details.md)     | `/jobs/[id]`         | real    |
+| [Pipelines](pipelines.md)         | `/pipelines`         | real    |
+| [Pipeline](pipeline.md)           | `/pipelines/[id]`    | partial |
+| [New import](new-import.md)       | `/imports/new`       | real    |
+| [Imports](import-history.md)      | `/imports`           | partial |
+| [Failed jobs](failed-jobs.md)     | `/failed`            | real    |
+| [Products](products.md)           | `/products`          | partial |
+| [Playground](playground.md)       | `/playground`        | real    |
+| [API keys](api-keys.md)           | `/settings/api-keys` | real    |
+| [Billing](billing.md)             | `/settings/billing`  | real    |
+| [Account](account.md)             | `/settings`          | partial |
+| [All API keys](admin-api-keys.md) | `/admin/api-keys`    | real    |
+| [Sign in](login.md)               | `/login`             | real    |
+| [Create an account](register.md)  | `/register`          | real    |
+| [Page not found](not-found.md)    | any other address    | real    |
 
 ## Writing a page doc
 

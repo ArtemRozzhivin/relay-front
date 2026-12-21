@@ -77,9 +77,10 @@ The warning shows once, and only in the tab that signed out. It is still there i
 be reloaded before the warning could show, for example because the dashboard's own server was
 unreachable at the time. Then the Email and Password fields, the message of the last failed
 attempt, and the **Sign in** button. Under the form, the "No account yet? Create one" link. A
-message that appears grows the form downwards; the title stays where it is.
+message that appears grows the form downwards; the title stays where it is unless several messages
+show at once.
 
-On the right, a quiet panel says what Relay does: "Relay imports and enriches your store's
+On the right, a quiet panel says what Relay does: "Relay imports and enriches your store’s
 catalogue in the background." Under it, the logo's line drawn large, splitting in two and meeting
 again at its amber point, with what happens after signing in at its stops: "Import a catalogue from
 a CSV", "AI fills in categories, tags and descriptions" and "Watch every job live". The panel is
@@ -136,10 +137,11 @@ The browser tab reads "Sign in · Relay".
   `app/(auth)/login/page.tsx`; `app/(auth)/layout.tsx` wraps it in `RedirectIfSignedIn`, below
   `SessionGate`, so nothing here renders on the server, and in `AuthShell`
   (`src/widgets/auth-shell`), which holds the `<main>`, the logo and the panel about Relay, so the
-  page renders the title, the notices, the form and its link only. It also renders `IncompleteSignOutNotice` from
-  `src/features/sign-out`, which takes this tab's last sign-out outcome once. The outcome's kind
-  waits in `sessionStorage` (this tab only, never the URL or the store), so it survives a full page
-  load; the app shell renders the same notice, and the first to mount shows it.
+  page renders only its title, notices, form and link. The page itself renders
+  `IncompleteSignOutNotice` from `src/features/sign-out`, which takes this tab's last sign-out
+  outcome once. The outcome's kind waits in `sessionStorage` (this tab only, never the URL or the
+  store), so it survives a full page load; the app shell renders the same notice, and the first to
+  mount shows it.
 - **Data:** `useSignIn` (`src/entities/session`) posts to the app's own `/api/session/login`
   (`SESSION_ROUTES.LOGIN`), never to the API. The page reads `endReason`, the form
   `rememberedEmail`, from the session slice; `next` comes from the URL through nuqs. No RTK Query
