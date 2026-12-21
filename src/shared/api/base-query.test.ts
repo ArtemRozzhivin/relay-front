@@ -416,7 +416,7 @@ describe('baseQuery — errors', () => {
 
 	it('WHEN a 429 has no Retry-After THEN retryAfterSeconds is null and it is a cap', async () => {
 		const message =
-			'At most 3 import.csv jobs can be unfinished at once; send this one when one of them finishes';
+			'At most 3 CSV import jobs can be unfinished at once; try again when one of them finishes';
 		server.use(
 			http.post(`${API_URL}${API_ROUTES.JOBS.CREATE}`, () =>
 				fail(429, 'TOO_MANY_UNFINISHED_JOBS', message),
