@@ -1,6 +1,7 @@
 'use client';
 
 import { type JSX, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 import {
 	RATE_LIMIT_OVER_MESSAGE,
@@ -14,7 +15,6 @@ import { Button, StatusAnnouncer, Text } from '@/shared/ui';
 import { FAILED_JOBS_COPY } from '../config';
 
 type CountsStatusProps = {
-	error: RelayError | null;
 	isRefreshing: boolean;
 	waitSeconds: number;
 	disabled: boolean;
@@ -23,7 +23,6 @@ type CountsStatusProps = {
 };
 
 export function CountsStatus({
-	error,
 	isRefreshing,
 	waitSeconds,
 	disabled,
@@ -44,35 +43,52 @@ export function CountsStatus({
 	}
 
 	return (
-		<div className={cn('flex flex-col gap-1', className)}>
-			<div className="flex flex-wrap items-center gap-3">
-				<Text variant="secondary">{FAILED_JOBS_COPY.countsNote}</Text>
-				{/* aria-disabled, not disabled: focus stays on it while the counts come or a wait runs. */}
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					aria-disabled={isBlocked}
-					aria-busy={isRefreshing}
-					onClick={() => {
-						if (!isBlocked) onRefresh();
-					}}
-				>
-					{FAILED_JOBS_COPY.refreshCounts}
-				</Button>
-			</div>
+		<div
+			className={cn(
+				'flex flex-wrap items-center justify-end gap-x-3 gap-y-1',
+				className,
+			)}
+		>
 			{isWaiting ? (
-				<Text role="timer" aria-live="off" variant="secondary">
+				<Text role="timer" aria-live="off" size="xs" variant="secondary">
 					{rateLimitMessage(waitSeconds)}
 				</Text>
 			) : null}
+			<Text size="xs" variant="secondary">
+				{FAILED_JOBS_COPY.countsNote}
+			</Text>
+			{/* aria-disabled, not disabled: focus stays on it while the counts come or a wait runs. */}
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				aria-disabled={isBlocked}
+				aria-busy={isRefreshing}
+				onClick={() => {
+					if (!isBlocked) onRefresh();
+				}}
+			>
+				<RefreshCw
+					aria-hidden="true"
+					data-icon="inline-start"
+					className={cn(isRefreshing && 'motion-safe:animate-spin')}
+				/>
+				{FAILED_JOBS_COPY.refreshCounts}
+			</Button>
 			<StatusAnnouncer message={waitNews} />
-			{error ? (
-				<Text role="alert">
-					{FAILED_JOBS_COPY.countsFailed} {error.message}
-					{error.requestId ? ` ${referenceLabel(error.requestId)}` : null}
-				</Text>
-			) : null}
 		</div>
+	);
+}
+
+type CountsErrorProps = {
+	error: RelayError;
+};
+
+export function CountsError({ error }: CountsErrorProps): JSX.Element {
+	return (
+		<Text role="alert">
+			{FAILED_JOBS_COPY.countsFailed} {error.message}
+			{error.requestId ? ` ${referenceLabel(error.requestId)}` : null}
+		</Text>
 	);
 }

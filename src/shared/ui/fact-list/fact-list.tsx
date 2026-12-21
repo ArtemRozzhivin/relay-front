@@ -13,46 +13,86 @@ export type Fact = {
 	wide?: boolean;
 };
 
-const factGridVariants = cva('grid gap-x-6 gap-y-3', {
+const factListVariants = cva('', {
 	variants: {
-		columns: {
-			auto: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
-			'wide-first': 'grid-cols-1 sm:grid-cols-4',
+		layout: {
+			grid: 'grid gap-x-6 gap-y-3',
+			rows: 'flex flex-col',
 		},
+		columns: { auto: '', 'wide-first': '' },
 	},
-	defaultVariants: { columns: 'auto' },
+	compoundVariants: [
+		{
+			layout: 'grid',
+			columns: 'auto',
+			className: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+		},
+		{
+			layout: 'grid',
+			columns: 'wide-first',
+			className: 'grid-cols-1 sm:grid-cols-4',
+		},
+	],
+	defaultVariants: { layout: 'grid', columns: 'auto' },
 });
 
-type FactListProps = VariantProps<typeof factGridVariants> & {
+// A wide fact spans the grid's row, or stacks its label over its value in rows.
+const factVariants = cva('flex min-w-0', {
+	variants: {
+		layout: {
+			grid: 'flex-col gap-0.5',
+			rows: 'gap-3 border-b border-border py-2 first:pt-0 last:border-b-0 last:pb-0',
+		},
+		wide: { true: '', false: '' },
+		lead: { true: '', false: '' },
+	},
+	compoundVariants: [
+		{ layout: 'grid', lead: true, className: 'sm:col-span-2' },
+		{ layout: 'grid', wide: true, className: 'col-span-full' },
+		{ layout: 'rows', wide: true, className: 'flex-col gap-1' },
+		{ layout: 'rows', wide: false, className: 'items-baseline' },
+	],
+	defaultVariants: { layout: 'grid', wide: false, lead: false },
+});
+
+type FactListProps = VariantProps<typeof factListVariants> & {
 	facts: readonly Fact[];
 	className?: string;
 };
 
 export function FactList({
 	facts,
-	columns,
+	layout = 'grid',
+	columns = 'auto',
 	className,
 }: FactListProps): JSX.Element | null {
 	if (facts.length === 0) return null;
+	const isRows = layout === 'rows';
 
 	return (
-		<dl className={cn(factGridVariants({ columns }), className)}>
+		<dl className={cn(factListVariants({ layout, columns }), className)}>
 			{facts.map(({ key, label, value, wide = false }, index) => (
 				<div
 					key={key}
-					className={cn(
-						'flex min-w-0 flex-col gap-0.5',
-						columns === 'wide-first' && index === 0 && 'sm:col-span-2',
-						wide && 'col-span-full',
-					)}
+					className={factVariants({
+						layout,
+						wide,
+						lead: columns === 'wide-first' && index === 0,
+					})}
 				>
-					<dt>
+					<dt className={cn(isRows && 'w-28 shrink-0')}>
 						<Text as="span" size="xs" variant="secondary">
 							{label}
 						</Text>
 					</dt>
-					<dd>
-						<Text as="div" className="font-medium break-words tabular-nums">
+					<dd className={cn(isRows && 'min-w-0 flex-1')}>
+						<Text
+							as="div"
+							className={cn(
+								'break-words tabular-nums',
+								!isRows && 'font-medium',
+							)}
+						>
 							{value}
 						</Text>
 					</dd>
@@ -72,7 +112,7 @@ export function FactListSkeleton({
 	className,
 }: FactListSkeletonProps): JSX.Element {
 	return (
-		<div className={cn(factGridVariants(), className)}>
+		<div className={cn(factListVariants(), className)}>
 			{Array.from({ length: count }, (_, index) => (
 				<Skeleton key={index} className="h-10.5" />
 			))}

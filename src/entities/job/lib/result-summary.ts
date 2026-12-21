@@ -8,6 +8,8 @@ export type ResultFact = {
 	key: keyof typeof JOB_RESULT_LABELS;
 	label: string;
 	value: string;
+	kind: 'count' | 'code' | 'text';
+	tone: 'default' | 'problem';
 };
 
 export type ResultSummary = {
@@ -20,12 +22,23 @@ export type ResultSummary = {
 
 const MAX_INVALID_SAMPLES = 10;
 
-function fact(key: keyof typeof JOB_RESULT_LABELS, value: string): ResultFact {
-	return { key, label: JOB_RESULT_LABELS[key], value };
+function fact(
+	key: keyof typeof JOB_RESULT_LABELS,
+	value: string,
+	kind: ResultFact['kind'] = 'text',
+): ResultFact {
+	return { key, label: JOB_RESULT_LABELS[key], value, kind, tone: 'default' };
 }
 
 function count(key: keyof typeof JOB_RESULT_LABELS, value: number): ResultFact {
-	return fact(key, formatCount(value));
+	return fact(key, formatCount(value), 'count');
+}
+
+function problemCount(
+	key: keyof typeof JOB_RESULT_LABELS,
+	value: number,
+): ResultFact {
+	return { ...count(key, value), tone: value > 0 ? 'problem' : 'default' };
 }
 
 const EMPTY: ResultSummary = {
@@ -47,7 +60,7 @@ export function resultSummary(job: Job): ResultSummary | null {
 				facts: [
 					count('rows', rows),
 					count('imported', imported),
-					count('invalid', invalid),
+					problemCount('invalid', invalid),
 				],
 				invalidSamples: invalidSamples.slice(0, MAX_INVALID_SAMPLES),
 			};
@@ -59,7 +72,7 @@ export function resultSummary(job: Job): ResultSummary | null {
 				facts: [
 					count('requested', r.requested),
 					count('enriched', r.enriched),
-					count('failed', r.failed),
+					problemCount('failed', r.failed),
 					count('superseded', r.superseded),
 					count('alreadyReady', r.alreadyReady),
 				],
@@ -73,7 +86,7 @@ export function resultSummary(job: Job): ResultSummary | null {
 				facts: [
 					count('requested', r.requested),
 					count('processed', r.processed),
-					count('failed', r.failed),
+					problemCount('failed', r.failed),
 					count('superseded', r.superseded),
 					count('alreadyReady', r.alreadyReady),
 					count('withoutImage', r.withoutImage),
@@ -93,7 +106,7 @@ export function resultSummary(job: Job): ResultSummary | null {
 				...EMPTY,
 				facts: [
 					fact('charged', formatCents(job.result.charged)),
-					fact('reference', job.result.reference),
+					fact('reference', job.result.reference, 'code'),
 				],
 				deduplicated: job.result.deduplicated === true,
 			};

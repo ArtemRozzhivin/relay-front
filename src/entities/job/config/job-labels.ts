@@ -1,3 +1,4 @@
+import type { CountNoun } from '@/shared/lib';
 import type { BadgeTone } from '@/shared/ui';
 
 import type { DeadLetterErrorCode } from '../model/job-error-code';
@@ -81,7 +82,7 @@ export const JOB_PAYLOAD_LABELS = {
 	reference: CHARGE_REFERENCE_LABEL,
 	delayMs: 'Delay',
 	key: 'File key',
-	skus: 'Skus',
+	skus: 'SKUs',
 	pipelineId: 'Pipeline',
 } as const;
 
@@ -107,7 +108,7 @@ export const JOB_RESULT_COPY = {
 		'Line numbers count the header as line 1, as a spreadsheet does.',
 	line: 'Line',
 	reason: 'Reason',
-	notFound: 'Skus not found',
+	notFound: 'SKUs not found',
 	deduplicated:
 		'Deduplicated: a retry found this payment already made, so it was charged exactly once.',
 	pipelineSummary: 'This step writes the pipeline’s summary.',
@@ -115,3 +116,13 @@ export const JOB_RESULT_COPY = {
 } as const;
 
 export const JOB_PROGRESS_LABEL = 'Progress';
+
+export const JOB_PROGRESS_COPY = {
+	stoppedAt: (amount: string): string => `Stopped at ${amount}`,
+	processed: 'processed',
+} as const;
+
+export const ROWS_READ_NOUN: CountNoun = {
+	one: 'row read',
+	other: 'rows read',
+};

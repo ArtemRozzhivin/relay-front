@@ -109,6 +109,21 @@ describe('RetryJobButton: when it shows', () => {
 			'outline',
 		);
 	});
+
+	it('WHEN the variant is compact, as in a list row THEN both buttons step back to small outlines', () => {
+		renderWithProviders(
+			<RetryJobButton
+				job={job({ type: 'import.csv', status: 'DEAD_LETTERED' })}
+				variant="compact"
+			/>,
+		);
+
+		for (const name of ['Retry', 'Start over']) {
+			const button = screen.getByRole('button', { name });
+			expect(button).toHaveAttribute('data-variant', 'outline');
+			expect(button).toHaveAttribute('data-size', 'sm');
+		}
+	});
 });
 
 describe('RetryJobButton: retrying', () => {

@@ -3,6 +3,15 @@ import type { BadgeTone } from '@/shared/ui';
 import type { Category } from '../model/category';
 import type { AgeGroup, Gender } from '../model/product';
 
+export const PRODUCT_FIELD_LABELS = {
+	sku: 'SKU',
+	name: 'Name',
+	price: 'Price',
+	currency: 'Currency',
+	description: 'Description',
+	image: 'Image',
+} as const;
+
 export const CATEGORY_LABELS: Record<Category, string> = {
 	apparel: 'Apparel',
 	footwear: 'Footwear',

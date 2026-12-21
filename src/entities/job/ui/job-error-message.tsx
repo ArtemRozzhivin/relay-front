@@ -5,7 +5,7 @@ import { referenceErrorMessage } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import { Text } from '@/shared/ui';
 
-import { deadLetterReason, jobStatusView } from '../lib';
+import { deadLetterReason, jobErrorKind, jobStatusView } from '../lib';
 import type { Job } from '../model/job';
 
 const reasonLabelVariants = cva('font-medium', {
@@ -44,17 +44,17 @@ export function JobErrorMessage({
 	variant = 'full',
 	className,
 }: JobErrorMessageProps): JSX.Element | null {
-	const status = jobStatusView(job);
+	const kind = jobErrorKind(job);
 
-	if (status.state === 'retrying' && status.detail !== null) {
+	if (kind === 'retrying') {
 		return (
 			<Text className={cn('break-words whitespace-pre-line', className)}>
-				{status.detail}
+				{jobStatusView(job).detail}
 			</Text>
 		);
 	}
 
-	if (job.status !== 'DEAD_LETTERED' || job.error === null) return null;
+	if (kind !== 'failed' || job.error === null) return null;
 
 	const reason = deadLetterReason(job);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import { Fragment, type JSX, type ReactNode } from 'react';
 
 import {
 	DeadLettersTable,
@@ -17,7 +17,7 @@ import { ImportRetryWarning } from '@/features/retry-job';
 import { isPipelineImport, type Job, useDeadLetters } from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
-import { ErrorState, Panel, ResultsAnnouncer } from '@/shared/ui';
+import { ErrorState, PanelToolbar, ResultsAnnouncer } from '@/shared/ui';
 
 import { failedJobsShown } from '../config';
 
@@ -29,6 +29,7 @@ function importRetryWarning(job: Job): ReactNode | undefined {
 
 type ReasonPanelProps = {
 	filter: RedriveFilter;
+	toolbar: (retryAll: ReactNode) => ReactNode;
 	emptyState: ReactNode;
 	canRetryAll: boolean;
 	onRedriveFinished: (outcome: RedriveOutcome) => void;
@@ -37,6 +38,7 @@ type ReasonPanelProps = {
 
 export function ReasonPanel({
 	filter,
+	toolbar,
 	emptyState,
 	canRetryAll,
 	onRedriveFinished,
@@ -63,26 +65,32 @@ export function ReasonPanel({
 	) : null;
 
 	return (
-		<div className="flex flex-col gap-4">
-			<ResultsAnnouncer
-				query={JSON.stringify(filter)}
-				// An error state speaks for itself as an alert.
-				message={
-					isLoading
-						? null
-						: jobs.length === 0 && errorState
-							? ''
-							: failedJobsShown(jobs.length, hasMore)
-				}
-			/>
-			{/* Stays mounted on an empty list: its run, status and wait outlive the rows it re-drove. */}
-			<RedriveButton
-				filter={filter}
-				disabled={!canRetryAll || jobs.length === 0}
-				onFinished={onRedriveFinished}
-				onRunningChange={onRedriveRunningChange}
-			/>
-			<Panel>
+		<>
+			{/* The filters stay mounted across tabs; Retry all and the list start afresh on each one. */}
+			<PanelToolbar className="block">
+				{toolbar(
+					// Stays mounted on an empty list: its run, status and wait outlive the rows it re-drove.
+					<RedriveButton
+						key={filter.errorCode}
+						filter={filter}
+						disabled={!canRetryAll || jobs.length === 0}
+						onFinished={onRedriveFinished}
+						onRunningChange={onRedriveRunningChange}
+					/>,
+				)}
+			</PanelToolbar>
+			<Fragment key={filter.errorCode}>
+				<ResultsAnnouncer
+					query={JSON.stringify(filter)}
+					// An error state speaks for itself as an alert.
+					message={
+						isLoading
+							? null
+							: jobs.length === 0 && errorState
+								? ''
+								: failedJobsShown(jobs.length, hasMore)
+					}
+				/>
 				{isLoading ? (
 					<DeadLettersTableSkeleton />
 				) : jobs.length === 0 && errorState ? (
@@ -102,7 +110,7 @@ export function ReasonPanel({
 						{errorState}
 					</>
 				)}
-			</Panel>
-		</div>
+			</Fragment>
+		</>
 	);
 }

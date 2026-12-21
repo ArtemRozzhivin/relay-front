@@ -911,8 +911,9 @@ sections above say on the same point. Every entry below is on the API's `dev` an
   `The AI model gave no reply within 60000 ms`, with code `ATTEMPTS_EXHAUSTED`. domain.md's
   "Internal error" row no longer covers the AI provider. Show the message as it is.
 - **2026-12-18 · Filters on `GET /products`: price, currency, enrichment state, category.** On the
-  API's `dev` since 2026-12-18 (relay-api #33); the live server has it once `dev` is merged into
-  `main` and deployed. All optional, and-ed with each other and with `q`:
+  API's `dev` since 2026-12-18 (relay-api #33), and on `main` and the live server since 2026-12-19
+  (#34, `3edbbb9`, the commit the e2e workflow pins). All optional, and-ed with each other and
+  with `q`:
 
   | Parameter              | Values                       | Matches                                                                                                                   |
   | ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

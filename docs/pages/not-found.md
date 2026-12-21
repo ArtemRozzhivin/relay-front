@@ -65,17 +65,20 @@ checkers and search engines treat it as a page that doesn't exist.
 
 ## For developers
 
-- **Code:** `src/_pages/not-found` — `NotFoundPage`, a client component: `PageShell` titled
-  `PAGE_TITLES.NOT_FOUND`, the sentence, and a `TextLink` to `ROUTING_PATH.HOME`, wrapped in
-  `AppShell` (`src/widgets/app-shell`) when `selectSessionStatus` is `signed-in`. Route file:
-  `app/not-found.tsx`, the only `not-found` in the app.
-- **Why the root alone:** Next answers `404` only for an unmatched URL, rendered as its
-  `/_not-found` route under the root layout, outside the `(dashboard)` layout. A page's
-  `notFound()` (or a catch-all route calling it) answers `200`: `SessionGate` never renders route
-  content on the server, so the server never meets the throw. A production build confirmed both:
-  a dashboard catch-all served this page with `200` and no `noindex`, as does `/playground` with
-  test jobs off. So the page brings the shell itself instead of living in `app/(dashboard)/`. A
-  dashboard page's `notFound()` reaches the same root boundary, which replaces the dashboard layout.
+- **Code:** `src/_pages/not-found` — `NotFoundContent` (`PageShell` titled
+  `PAGE_TITLES.NOT_FOUND`, the sentence, and a `TextLink` to `ROUTING_PATH.HOME`), and
+  `NotFoundPage`, a client component that wraps it in `AppShell` (`src/widgets/app-shell`) when
+  `selectSessionStatus` is `signed-in`. Route files: `app/not-found.tsx` renders `NotFoundPage`;
+  `app/(dashboard)/not-found.tsx` renders `NotFoundContent` alone.
+- **Why two route files:** Next answers `404` only for an unmatched URL, rendered as its
+  `/_not-found` route under the root layout, outside the `(dashboard)` layout, so `NotFoundPage`
+  brings the shell itself. A page's `notFound()` (or a catch-all route calling it) answers `200`:
+  `SessionGate` never renders route content on the server, so the server never meets the throw. A
+  production build confirmed both: a dashboard catch-all served this page with `200` and no
+  `noindex`, as does `/playground` with test jobs off. In the browser, a dashboard page's
+  `notFound()` is caught inside the dashboard layout, by the `(dashboard)` group's not-found, which
+  therefore renders the content without a shell. Without `app/(dashboard)/not-found.tsx`, Next's
+  build (Turbopack) gives the group the root's not-found, and the sidebar and top bar showed twice.
 - **Title:** `app/not-found.tsx` exports `PAGE_TITLES.NOT_FOUND`, which Next reads for
   `/_not-found`. A page's `notFound()` keeps the page's own `metadata` instead, so
   `app/(dashboard)/playground/page.tsx` switches its title with the flag. `NOT_FOUND` is in

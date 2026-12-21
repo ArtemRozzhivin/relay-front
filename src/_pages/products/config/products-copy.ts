@@ -1,5 +1,6 @@
 import {
 	ENRICHMENT_STATE_LABELS,
+	PRODUCT_FIELD_LABELS,
 	PRODUCT_PRICE_MAX_CENTS,
 	type ProductEnrichmentStatus,
 } from '@/entities/product';
@@ -51,10 +52,10 @@ export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
 	};
 
 export const PRODUCTS_TABLE_COLUMNS = [
-	'Image',
-	'SKU',
-	'Name',
-	'Price',
+	PRODUCT_FIELD_LABELS.image,
+	PRODUCT_FIELD_LABELS.sku,
+	PRODUCT_FIELD_LABELS.name,
+	PRODUCT_FIELD_LABELS.price,
 	'Category and tags',
 	'Image status',
 ] as const;
@@ -97,11 +98,11 @@ export const PRODUCTS_COPY = {
 		'An import enriches a product with an image link only after trying its image: from its photo once it’s made, or from its text if the image failed.',
 	generatedDescriptionMarker: 'AI description',
 	details: {
-		sku: 'SKU',
-		price: 'Price',
+		sku: PRODUCT_FIELD_LABELS.sku,
+		price: PRODUCT_FIELD_LABELS.price,
 		enrichment: 'AI enrichment',
-		image: 'Image',
-		description: 'Description',
+		image: PRODUCT_FIELD_LABELS.image,
+		description: PRODUCT_FIELD_LABELS.description,
 		noDescription: 'No description.',
 		generatedDescriptionNote: 'Written by AI · not saved to your store',
 		copyDescription: 'Copy description',

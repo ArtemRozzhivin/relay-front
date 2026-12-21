@@ -171,6 +171,53 @@ describe('resultSummary — JOB-02, every field of docs/relay/api.md §3 (DC13)'
 		expect(summary?.deduplicated).toBe(false);
 	});
 
+	it('WHEN a count of things that went wrong is above zero THEN its tone is problem; at zero, and on every other count, default', () => {
+		const tones = (summary: ReturnType<typeof resultSummary>) =>
+			summary?.facts.map(({ key, kind, tone }) => [key, kind, tone]);
+
+		expect(
+			tones(
+				resultSummary(
+					succeeded('import.csv', {
+						rows: 3,
+						imported: 2,
+						invalid: 1,
+						invalidSamples: [],
+					}),
+				),
+			),
+		).toStrictEqual([
+			['rows', 'count', 'default'],
+			['imported', 'count', 'default'],
+			['invalid', 'count', 'problem'],
+		]);
+		expect(
+			resultSummary(
+				succeeded('ai.enrich', {
+					requested: 1,
+					enriched: 1,
+					failed: 0,
+					superseded: 0,
+					alreadyReady: 0,
+					notFound: [],
+				}),
+			)?.facts.find(({ key }) => key === 'failed')?.tone,
+		).toBe('default');
+	});
+
+	it('WHEN a MOCK or a CHARGE succeeded THEN its facts are text and a code, not counts', () => {
+		expect(
+			resultSummary(succeeded('MOCK', { sleptMs: 5000 }))?.facts.map(
+				({ kind }) => kind,
+			),
+		).toStrictEqual(['text']);
+		expect(
+			resultSummary(
+				succeeded('CHARGE', { charged: 1500, reference: 'inv_1029' }),
+			)?.facts.map(({ kind }) => kind),
+		).toStrictEqual(['text', 'code']);
+	});
+
 	it('WHEN a retried CHARGE found the payment already made THEN deduplicated is shown as the exactly-once proof', () => {
 		const summary = resultSummary(
 			succeeded('CHARGE', {

@@ -132,6 +132,28 @@ describe('JobsTable', () => {
 		);
 	});
 
+	it('WHEN a job has finished THEN its row keeps the progress figures with no bar', async () => {
+		answerJobs({
+			first: {
+				items: [
+					job({
+						type: 'ai.enrich',
+						status: 'SUCCEEDED',
+						progress: { processed: 15, total: 15 },
+						createdAt: minutesAgo(3),
+					}),
+				],
+				next: null,
+			},
+		});
+
+		renderTable();
+
+		const row = await rowOf('AI enrichment');
+		expect(within(row).getByText('15 of 15')).toBeInTheDocument();
+		expect(within(row).queryByRole('progressbar')).not.toBeInTheDocument();
+	});
+
 	it('WHEN a job is retrying or being stopped THEN its badge reads Retrying with the failed attempt, or Stopping… (JOBS-02)', async () => {
 		answerJobs({
 			first: {
