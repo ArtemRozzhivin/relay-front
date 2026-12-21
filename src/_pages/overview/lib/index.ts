@@ -1,1 +1,2 @@
-export * from './failed-count-view';
+export * from './failed-jobs-note';
+export * from './pipeline-view';

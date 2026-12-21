@@ -22,7 +22,7 @@ import { SkuList } from './sku-list';
 type JobResultSummaryProps = {
 	job: Job;
 	collapseSamples?: boolean;
-	factsAs?: 'list' | 'figures';
+	factsAs?: 'list' | 'figures' | 'none';
 	className?: string;
 };
 
@@ -153,11 +153,8 @@ export function JobResultSummary({
 
 	return (
 		<div className={cn('flex flex-col gap-4', className)}>
-			{factsAs === 'figures' ? (
-				<ResultFigures facts={facts} />
-			) : (
-				<FactList facts={facts} />
-			)}
+			{factsAs === 'figures' ? <ResultFigures facts={facts} /> : null}
+			{factsAs === 'list' ? <FactList facts={facts} /> : null}
 			{deduplicated ? (
 				<Text className="font-medium">{JOB_RESULT_COPY.deduplicated}</Text>
 			) : null}

@@ -1,26 +1,31 @@
 import type { JSX } from 'react';
+import Link from 'next/link';
+import { Upload } from 'lucide-react';
 
-import { PageShell } from '@/shared/ui';
+import { ROUTING_PATH } from '@/shared/config';
+import { Button, PageShell } from '@/shared/ui';
 
 import { OVERVIEW_COPY as COPY } from '../config';
-import { CurrentPipelineCard } from './current-pipeline-card';
-import { FailedJobsCard } from './failed-jobs-card';
-import { PlanCard } from './plan-card';
-import { QuickActions } from './quick-actions';
+import { LatestPipeline } from './latest-pipeline';
 import { RecentActivity } from './recent-activity';
+import { StatStrip } from './stat-strip';
 
 export function OverviewPage(): JSX.Element {
 	return (
-		<PageShell title={COPY.title} description={COPY.description}>
-			<div className="grid gap-6 lg:grid-cols-3">
-				<CurrentPipelineCard className="lg:col-span-2" />
-				<div className="flex flex-col gap-6">
-					<FailedJobsCard />
-					<QuickActions />
-					{/* Last in its column: it shows up only once billing has loaded, so it moves no other card. */}
-					<PlanCard />
-				</div>
-			</div>
+		<PageShell
+			title={COPY.title}
+			description={COPY.description}
+			action={
+				<Button asChild>
+					<Link href={ROUTING_PATH.IMPORTS.NEW}>
+						<Upload aria-hidden="true" />
+						{COPY.newImport}
+					</Link>
+				</Button>
+			}
+		>
+			<StatStrip />
+			<LatestPipeline />
 			<RecentActivity />
 		</PageShell>
 	);

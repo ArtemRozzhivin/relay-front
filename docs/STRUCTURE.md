@@ -199,8 +199,9 @@ src/shared/
             #   mode or a full quota reads as nothing and writes nothing),
             #   jwt (decodeJwtPayload, authUserFromToken, readNumericClaim),
             #   url (safeReturnPath, withReturnPath, withSafeReturnPath),
-            #   money (formatMoney), text/format-number (formatCount, formatShownCount), date (format-date,
-            #   format-date-time, format-relative-time, format-duration); all
+            #   money (formatMoney), text/format-number (formatCount, formatCappedCount ("100+"),
+            #   formatShownCount), date (format-date, format-date-time, format-relative-time,
+            #   format-duration); all
             #   format in DISPLAY_LOCALE (display-locale), with cached Intl formatters;
             #   text/without-hidden-characters (withoutHiddenCharacters: drops Tag, bidi and
             #   zero-width characters, so what is shown or copied is what the reader sees)

@@ -12,6 +12,10 @@ export function nounFor(count: number, noun: CountNoun): string {
 	return count === 1 ? noun.one : noun.other;
 }
 
+export function formatCappedCount(count: number, hasMore: boolean): string {
+	return hasMore ? `${formatCount(count)}+` : formatCount(count);
+}
+
 export function formatShownCount(
 	count: number,
 	hasMore: boolean,

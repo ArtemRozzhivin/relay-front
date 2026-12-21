@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from 'react';
+import { cva } from 'class-variance-authority';
 
 import { Skeleton } from '../skeleton';
 import { LoadingAnnouncer } from '../status-announcer';
@@ -13,8 +14,18 @@ import {
 
 const SKELETON_ROWS = 5;
 
+export type TableColumn = string | { label: string; align?: 'left' | 'right' };
+
+const columnHead = cva('', {
+	variants: { align: { left: '', right: 'text-right' } },
+	defaultVariants: { align: 'left' },
+});
+
+const labelOf = (column: TableColumn): string =>
+	typeof column === 'string' ? column : column.label;
+
 interface TableColumnsHeaderProps {
-	columns: readonly string[];
+	columns: readonly TableColumn[];
 	// A narrow first cell before the named columns, as a select-all checkbox.
 	leading?: ReactNode;
 }
@@ -30,7 +41,14 @@ export function TableColumnsHeader({
 					<TableHead className="w-px">{leading}</TableHead>
 				)}
 				{columns.map((column) => (
-					<TableHead key={column}>{column}</TableHead>
+					<TableHead
+						key={labelOf(column)}
+						className={columnHead({
+							align: typeof column === 'string' ? undefined : column.align,
+						})}
+					>
+						{labelOf(column)}
+					</TableHead>
 				))}
 			</TableRow>
 		</TableHeader>
@@ -38,7 +56,7 @@ export function TableColumnsHeader({
 }
 
 interface TableSkeletonProps {
-	columns: readonly string[];
+	columns: readonly TableColumn[];
 	loadingLabel: string;
 	rows?: number;
 	hasLeadingColumn?: boolean;
@@ -69,7 +87,7 @@ export function TableSkeleton({
 								</TableCell>
 							) : null}
 							{columns.map((column) => (
-								<TableCell key={column}>
+								<TableCell key={labelOf(column)}>
 									<Skeleton className="h-4 w-full min-w-16" />
 								</TableCell>
 							))}

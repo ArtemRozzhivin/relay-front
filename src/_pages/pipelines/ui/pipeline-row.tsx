@@ -2,7 +2,7 @@
 
 import { type JSX, memo } from 'react';
 
-import { PipelineBatchStage } from '@/widgets/pipeline-stages';
+import { RelayTrack } from '@/widgets/pipeline-stages';
 
 import {
 	isSummaryStepFailed,
@@ -65,10 +65,7 @@ export const PipelineRow = memo(function PipelineRow({
 				/>
 			</TableCell>
 			<TableCell>
-				<PipelineBatchStage pipeline={pipeline} stage="enrich" />
-			</TableCell>
-			<TableCell>
-				<PipelineBatchStage pipeline={pipeline} stage="images" />
+				<RelayTrack pipeline={pipeline} size="mini" />
 			</TableCell>
 			<TableCell>
 				<Count value={importCounts?.imported} />

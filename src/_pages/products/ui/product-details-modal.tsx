@@ -23,7 +23,9 @@ import { StatusExplainer } from './status-explainer';
 const COPY = PRODUCTS_COPY.details;
 
 const DETAIL_FACTS_CLASS_NAME =
-	'min-w-0 flex-1 grid-cols-1 gap-y-4 sm:grid-cols-1 lg:grid-cols-1';
+	'min-w-0 flex-1 grid-cols-2 gap-y-4 sm:grid-cols-2 lg:grid-cols-2';
+
+const SECTION_CLASS_NAME = 'border-t border-border pt-5';
 
 type ProductDetailsModalProps = {
 	product: Product;
@@ -63,6 +65,7 @@ export function ProductDetailsModal({
 			key: 'enrichment',
 			label: COPY.enrichment,
 			value: <EnrichmentStatus enrichment={enrichment} reasonAs="text" />,
+			wide: true,
 		},
 		{
 			key: 'image',
@@ -70,18 +73,14 @@ export function ProductDetailsModal({
 			value: (
 				<ImageStatus image={image} processing={processing} reasonAs="text" />
 			),
-		},
-		{
-			key: 'description',
-			label: COPY.description,
-			value: <ProductDescription view={descriptionView(product)} />,
+			wide: true,
 		},
 	];
 
 	return (
 		<Modal open onClose={onClose} title={product.name} size="2xl" align="left">
-			<div className="flex flex-col gap-6">
-				<div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+			<div className="flex flex-col gap-5">
+				<div className="flex flex-col gap-5 sm:flex-row sm:items-start">
 					<div className="flex flex-col items-center gap-2">
 						<ProductThumbnail
 							image={image}
@@ -99,15 +98,23 @@ export function ProductDetailsModal({
 					</div>
 					<FactList facts={facts} className={DETAIL_FACTS_CLASS_NAME} />
 				</div>
+				<ProductDescription
+					view={descriptionView(product)}
+					className={SECTION_CLASS_NAME}
+				/>
 				{enrichment.status === 'READY' ? (
 					<>
-						<ProductAttributesList attributes={enrichment.attributes} />
-						<SeoListing seo={enrichment.seo} />
+						<ProductAttributesList
+							attributes={enrichment.attributes}
+							className={SECTION_CLASS_NAME}
+						/>
+						<SeoListing seo={enrichment.seo} className={SECTION_CLASS_NAME} />
 					</>
 				) : null}
 				<StatusExplainer
 					failed={hasFailedImageOrCategory(product)}
 					pending={hasPendingImageOrCategory(product)}
+					className={SECTION_CLASS_NAME}
 				/>
 			</div>
 		</Modal>

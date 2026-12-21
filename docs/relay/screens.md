@@ -180,11 +180,14 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
 What the API can feed today:
 
 - **The current pipeline**: the newest `import.csv` job with a `pipelineId`
-  (`GET /jobs?type=import.csv&limit=5`), then that pipeline's card with its stages.
+  (`GET /jobs?type=import.csv&limit=5`), then that pipeline, drawn on the relay track while it
+  runs or for 7 days after it finished.
 - **Recent activity**: `GET /jobs?limit=20`, kept live by the socket.
 - **Failed jobs**: `GET /jobs/dead-letters?limit=100` → the count of items, or "100+" when
   `nextCursor` is set, linking to `/failed`.
-- **Quick actions**: New import, Products.
+- **Jobs running now**: `GET /jobs?status=RUNNING&limit=100`, counted the same way.
+- **Products in the store, AI products this month**: `usage` against `limits` from `GET /billing`.
+- **New import**: in the page header; each figure links to its page.
 
 What it can't, and must not fake: jobs in the last 24 hours, success rate, average duration, AI
 spend, throughput chart, queue depth. They need statistics routes the API doesn't have; leave them
@@ -249,8 +252,9 @@ Added at the end, so the line numbers cited elsewhere stay put. The contract is 
   **Load more** and a status filter (Running, Completed, Completed with errors, Failed) kept in the
   URL. Each item is a whole pipeline, as `GET /pipelines/:id` answers it.
 - A row: created, status ("Summary step failed" under Running when the `pipeline.finalize` job is
-  dead-lettered), the AI enrichment and Images batch stages derived as on the pipeline page,
-  imported and invalid rows from `summary.import` once final, and a link to `/pipelines/[id]`.
+  dead-lettered), the four stages on a mini relay track (`RelayTrack size="mini"`, derived as on
+  the pipeline page), imported and invalid rows from `summary.import` once final, and a link to
+  `/pipelines/[id]`.
 - Live: a `job.updated` with a `pipelineId` refetches the loaded pages, batched like the jobs list
   (once every n seconds with n pages loaded). No per-row `GET /pipelines/:id`.
 - No total, no date or text filter, newest first only.

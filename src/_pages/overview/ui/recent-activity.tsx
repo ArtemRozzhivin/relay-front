@@ -27,6 +27,7 @@ export function RecentActivity(): JSX.Element {
 					<EmptyState
 						title={COPY.noActivity}
 						description={COPY.noActivityDescription}
+						className="py-6"
 					/>
 				}
 			/>

@@ -19,6 +19,7 @@ interface UseJobsReturn {
 	jobs: Job[];
 	hasMore: boolean;
 	loadMore: () => void;
+	hasData: boolean;
 	isLoading: boolean;
 	isLoadingMore: boolean;
 	isRefreshing: boolean;
@@ -53,6 +54,8 @@ export function useJobs(
 		loadMore: () => {
 			void fetchNextPage();
 		},
+		// A failed refresh keeps the rows already read, so this stays true through it.
+		hasData: currentData !== undefined,
 		// currentData, not data: after a filter change the old filter's rows must not pass for the new one's.
 		isLoading: currentData === undefined && isFetching,
 		isLoadingMore: isFetchingNextPage,

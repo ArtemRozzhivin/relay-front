@@ -1,6 +1,13 @@
 import type { JSX } from 'react';
 
-import { FactListSkeleton, LoadingAnnouncer, Skeleton } from '@/shared/ui';
+import { RelayTrackSkeleton } from '@/widgets/pipeline-stages';
+
+import {
+	FactListSkeleton,
+	LoadingAnnouncer,
+	Panel,
+	Skeleton,
+} from '@/shared/ui';
 
 import { PIPELINE_PAGE_COPY as COPY } from '../config';
 
@@ -10,15 +17,16 @@ export function PipelineSkeleton(): JSX.Element {
 	return (
 		<div>
 			<LoadingAnnouncer label={COPY.loading} />
-			<div aria-hidden="true" className="flex flex-col gap-6">
-				<Skeleton className="h-10 w-48" />
-				<FactListSkeleton count={SKELETON_FACTS} />
-				<Skeleton className="h-40 w-full" />
-				<div className="grid gap-4 md:grid-cols-2">
-					<Skeleton className="h-32" />
-					<Skeleton className="h-32" />
-				</div>
-				<Skeleton className="h-20 w-full" />
+			<div aria-hidden="true" className="flex flex-col gap-4">
+				<Skeleton className="h-8 w-48" />
+				<Panel>
+					<RelayTrackSkeleton className="p-4" />
+					<FactListSkeleton
+						count={SKELETON_FACTS}
+						className="border-t border-border px-4 py-3"
+					/>
+				</Panel>
+				<Skeleton className="mt-2 h-56 w-full rounded-lg" />
 			</div>
 		</div>
 	);

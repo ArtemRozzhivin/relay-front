@@ -1,6 +1,7 @@
 'use client';
 
 import { type JSX, type Ref, useId } from 'react';
+import { Search } from 'lucide-react';
 
 import { PRODUCT_SEARCH_MAX_LENGTH } from '@/entities/product';
 
@@ -34,17 +35,25 @@ export function ProductsSearch({
 				event.preventDefault();
 				onSubmit();
 			}}
-			className={cn('flex flex-col gap-2', className)}
+			className={cn('relative', className)}
 		>
-			<Label htmlFor={inputId}>{PRODUCTS_COPY.searchLabel}</Label>
+			<Label htmlFor={inputId} className="sr-only">
+				{PRODUCTS_COPY.searchLabel}
+			</Label>
+			<Search
+				aria-hidden="true"
+				className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+			/>
 			<Input
 				ref={inputRef}
 				id={inputId}
 				type="search"
 				value={input}
+				placeholder={PRODUCTS_COPY.searchLabel}
 				maxLength={PRODUCT_SEARCH_MAX_LENGTH}
 				autoComplete="off"
 				onChange={(event) => onChange(event.target.value)}
+				className="pl-8"
 			/>
 		</form>
 	);

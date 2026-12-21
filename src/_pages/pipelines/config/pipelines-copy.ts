@@ -1,12 +1,11 @@
-import { JOB_RESULT_LABELS, JOB_TYPE_LABELS } from '@/entities/job';
+import { JOB_RESULT_LABELS } from '@/entities/job';
 
 import { PAGE_TITLES } from '@/shared/config';
 
 export const PIPELINES_COLUMNS = [
 	'Created',
 	'Status',
-	JOB_TYPE_LABELS['ai.enrich'],
-	JOB_TYPE_LABELS['image.process'],
+	'Stages',
 	JOB_RESULT_LABELS.imported,
 	JOB_RESULT_LABELS.invalid,
 	'Details',

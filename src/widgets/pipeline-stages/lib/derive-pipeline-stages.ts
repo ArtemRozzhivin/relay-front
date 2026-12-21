@@ -66,6 +66,9 @@ export type SummaryStage = StageView & {
 
 export type PipelineStage = ImportStage | BatchStage | SummaryStage;
 
+export const isBatchStage = (stage: PipelineStage): stage is BatchStage =>
+	stage.key === 'enrich' || stage.key === 'images';
+
 export type DerivedPipelineStages = {
 	import: ImportStage;
 	enrich: BatchStage;

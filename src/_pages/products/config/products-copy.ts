@@ -7,6 +7,7 @@ import {
 
 import { API_MAX_PAGE_LIMIT } from '@/shared/config';
 import { type CountNoun, formatCount, nounFor } from '@/shared/lib';
+import type { TableColumn } from '@/shared/ui';
 
 // The largest page: a refetch costs one request per loaded page against the route's 300 a minute.
 export const PRODUCTS_PAGE_SIZE = API_MAX_PAGE_LIMIT;
@@ -59,14 +60,12 @@ export const ENRICHMENT_FILTER_LABELS: Record<ProductEnrichmentStatus, string> =
 		FAILED: ENRICHMENT_STATE_LABELS.failed,
 	};
 
-export const PRODUCTS_TABLE_COLUMNS = [
+export const PRODUCTS_TABLE_COLUMNS: readonly TableColumn[] = [
+	'Product',
+	{ label: PRODUCT_FIELD_LABELS.price, align: 'right' },
+	'AI enrichment',
 	PRODUCT_FIELD_LABELS.image,
-	PRODUCT_FIELD_LABELS.sku,
-	PRODUCT_FIELD_LABELS.name,
-	PRODUCT_FIELD_LABELS.price,
-	'Category and tags',
-	'Image status',
-] as const;
+];
 
 export const PRODUCTS_COPY = {
 	title: 'Products',
@@ -80,12 +79,17 @@ export const PRODUCTS_COPY = {
 		'The search looks at SKUs and names, not categories or tags.',
 	clearSearch: 'Clear search',
 	filters: 'Filters',
+	// After the visible count, so the button's name starts with what it shows: "Filters 2 set".
+	filtersSetSuffix: 'set',
 	enrichment: 'AI enrichment',
 	anyEnrichment: 'Any',
 	category: 'Category',
-	anyCategory: 'Any category',
+	anyCategory: 'Any',
+	price: 'Price',
 	priceMin: 'Min price',
 	priceMax: 'Max price',
+	priceMinPlaceholder: 'Min',
+	priceMaxPlaceholder: 'Max',
 	priceInverted: '“Min price” can’t be above “Max price”.',
 	noMatchingFilters: 'No products match these filters',
 	noMatchingFiltersDescription:
@@ -96,7 +100,7 @@ export const PRODUCTS_COPY = {
 	clearSearchAndFilters: 'Clear search and filters',
 	noProducts: 'No products yet',
 	noProductsDescription:
-		'Products show up here, by SKU, once an import saves them.',
+		'Import your catalogue as a CSV, and each product shows up here with its image, category and tags.',
 	importFirstCsv: 'Import your first CSV',
 	failedExplainer:
 		'A failed image or enrichment is tried again only by the next import, or retried batch, that includes the product: nothing retries it on its own. Importing the same catalogue again skips the products already done but sends the failed ones through again, and when Relay uses a paid AI model, their enrichment is paid for again.',
@@ -115,7 +119,7 @@ export const PRODUCTS_COPY = {
 		image: PRODUCT_FIELD_LABELS.image,
 		description: PRODUCT_FIELD_LABELS.description,
 		noDescription: 'No description.',
-		generatedDescriptionNote: 'Written by AI · not saved to your store',
+		generatedDescriptionNote: 'Written by AI, not saved to your store',
 		copyDescription: 'Copy description',
 		attributes: 'Attributes',
 		noAttributes: 'No attributes in the text or photo',

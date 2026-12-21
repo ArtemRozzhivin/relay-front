@@ -101,10 +101,12 @@ export function ProductsPage(): JSX.Element {
 	};
 	const { opened, open, close } = useOpenProduct(products);
 	const searchInput = useRef<HTMLInputElement>(null);
-	const canClearFilters =
-		filters.enrichment !== undefined ||
-		filters.category !== undefined ||
-		!price.isBlank;
+	const activeFilters = [
+		filters.enrichment !== undefined,
+		filters.category !== undefined,
+		!price.isBlank,
+	].filter(Boolean).length;
+	const canClearFilters = activeFilters > 0;
 	// An empty catalogue offers an import, not a search; a search or filter set or typed keeps the toolbar.
 	const isCatalogueEmpty =
 		!isFiltered && search.input === '' && !canClearFilters && total === 0;
@@ -224,16 +226,17 @@ export function ProductsPage(): JSX.Element {
 						<ProductsToolbar
 							total={total}
 							isFiltered={isFiltered}
+							isReplacing={isReplacing}
+							activeFilters={activeFilters}
 							search={
 								<ProductsSearch
 									input={search.input}
 									inputRef={searchInput}
 									onChange={search.change}
 									onSubmit={search.submit}
-									className="w-full max-w-sm"
 								/>
 							}
-							filters={
+							filters={(fold) => (
 								<ProductsFilterBar
 									enrichment={filters.enrichment}
 									category={filters.category}
@@ -242,8 +245,10 @@ export function ProductsPage(): JSX.Element {
 									onEnrichmentChange={filters.setEnrichment}
 									onCategoryChange={filters.setCategory}
 									onClear={clearFilters}
+									className="order-3 basis-full lg:order-none lg:basis-auto"
+									{...fold}
 								/>
-							}
+							)}
 						/>
 					</PanelToolbar>
 				)}
@@ -276,6 +281,7 @@ export function ProductsPage(): JSX.Element {
 			<StatusExplainer
 				failed={products.some(hasFailedImageOrCategory)}
 				pending={products.some(hasPendingImageOrCategory)}
+				className="max-w-prose"
 			/>
 			{opened === null ? null : (
 				<ProductDetailsModal
