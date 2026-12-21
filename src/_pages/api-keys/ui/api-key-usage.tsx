@@ -10,15 +10,7 @@ import {
 } from '@/entities/api-key';
 
 import { API_ROUTES } from '@/shared/config';
-import {
-	Badge,
-	CodeBlock,
-	H3,
-	Panel,
-	PanelHeader,
-	Text,
-	TextLink,
-} from '@/shared/ui';
+import { Badge, CodeBlock, H3, SectionCard, Text, TextLink } from '@/shared/ui';
 
 const USAGE_HEADING_ID = 'api-key-usage-heading';
 
@@ -55,18 +47,18 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 	const example = curlExample(baseUrl);
 
 	return (
-		<Panel as="section" aria-labelledby={USAGE_HEADING_ID}>
-			<PanelHeader
-				headingId={USAGE_HEADING_ID}
-				title="Using your key"
-				description={
-					<>
-						Scripts send the key with every request to Relay at{' '}
-						<code className="font-mono text-foreground">{baseUrl}</code>.
-					</>
-				}
-				action={<ReferenceLink baseUrl={baseUrl} />}
-			/>
+		<SectionCard
+			headingId={USAGE_HEADING_ID}
+			title="Using your key"
+			description={
+				<>
+					Scripts send the key with every request to Relay at{' '}
+					<code className="font-mono text-foreground">{baseUrl}</code>.
+				</>
+			}
+			action={<ReferenceLink baseUrl={baseUrl} />}
+			flush
+		>
 			<div className="grid divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
 				<div className="flex min-w-0 flex-col gap-5 p-4">
 					<div className="flex flex-col gap-2">
@@ -114,6 +106,6 @@ export function ApiKeyUsage({ baseUrl }: ApiKeyUsageProps): JSX.Element {
 					/>
 				</div>
 			</div>
-		</Panel>
+		</SectionCard>
 	);
 }

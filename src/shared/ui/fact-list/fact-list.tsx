@@ -18,6 +18,7 @@ const factListVariants = cva('', {
 		layout: {
 			grid: 'grid gap-x-6 gap-y-3',
 			rows: 'flex flex-col',
+			figures: 'flex flex-wrap gap-x-10 gap-y-4',
 		},
 		columns: { auto: '', 'wide-first': '' },
 	},
@@ -42,6 +43,7 @@ const factVariants = cva('flex min-w-0', {
 		layout: {
 			grid: 'flex-col gap-0.5',
 			rows: 'gap-3 border-b border-border py-2 first:pt-0 last:border-b-0 last:pb-0',
+			figures: 'flex-col gap-0.5',
 		},
 		wide: { true: '', false: '' },
 		lead: { true: '', false: '' },
@@ -86,15 +88,20 @@ export function FactList({
 						</Text>
 					</dt>
 					<dd className={cn(isRows && 'min-w-0 flex-1')}>
-						<Text
-							as="div"
-							className={cn(
-								'break-words tabular-nums',
-								!isRows && 'font-medium',
-							)}
-						>
-							{value}
-						</Text>
+						{/* A figure's value brings its own type: a Figure, or a code that isn't one. */}
+						{layout === 'figures' ? (
+							value
+						) : (
+							<Text
+								as="div"
+								className={cn(
+									'break-words tabular-nums',
+									!isRows && 'font-medium',
+								)}
+							>
+								{value}
+							</Text>
+						)}
 					</dd>
 				</div>
 			))}

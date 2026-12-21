@@ -4,8 +4,7 @@ import { type Billing, PLAN_NAMES } from '@/entities/billing';
 
 import { formatCount } from '@/shared/lib';
 import {
-	Panel,
-	PanelHeader,
+	SectionCard,
 	Table,
 	TableBody,
 	TableCell,
@@ -35,12 +34,12 @@ function PlanHead({ name, note }: { name: string; note: string }): JSX.Element {
 
 export function ComparePlans({ billing }: { billing: Billing }): JSX.Element {
 	return (
-		<Panel as="section" aria-labelledby={COMPARE_HEADING_ID}>
-			<PanelHeader
-				headingId={COMPARE_HEADING_ID}
-				title={COPY.compare}
-				description={COPY.compareDescription}
-			/>
+		<SectionCard
+			headingId={COMPARE_HEADING_ID}
+			title={COPY.compare}
+			description={COPY.compareDescription}
+			flush
+		>
 			<Table
 				aria-label={COPY.compareTable}
 				scrollRegionLabel={COPY.compareTable}
@@ -71,6 +70,6 @@ export function ComparePlans({ billing }: { billing: Billing }): JSX.Element {
 					))}
 				</TableBody>
 			</Table>
-		</Panel>
+		</SectionCard>
 	);
 }

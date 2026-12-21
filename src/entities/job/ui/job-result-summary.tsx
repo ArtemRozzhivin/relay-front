@@ -3,7 +3,9 @@ import type { JSX } from 'react';
 import { ROUTING_PATH } from '@/shared/config';
 import { cn } from '@/shared/lib';
 import {
+	type Fact,
 	FactList,
+	Figure,
 	Table,
 	TableBody,
 	TableCell,
@@ -26,43 +28,21 @@ type JobResultSummaryProps = {
 	className?: string;
 };
 
-function ResultFigures({
-	facts,
-}: {
-	facts: readonly ResultFact[];
-}): JSX.Element | null {
-	if (facts.length === 0) return null;
-	return (
-		<dl className="flex flex-wrap gap-x-10 gap-y-4">
-			{facts.map(({ key, label, value, kind, tone }) => (
-				<div key={key} className="flex min-w-0 flex-col gap-0.5">
-					<dt>
-						<Text as="span" size="xs" variant="secondary">
-							{label}
-						</Text>
-					</dt>
-					<dd>
-						{kind === 'code' ? (
-							<Text as="span" className="font-mono break-all">
-								{value}
-							</Text>
-						) : (
-							<Text
-								as="span"
-								size="xl"
-								className={cn(
-									'font-semibold tabular-nums',
-									tone === 'problem' && 'text-destructive-text',
-								)}
-							>
-								{value}
-							</Text>
-						)}
-					</dd>
-				</div>
-			))}
-		</dl>
-	);
+function figureFact({ key, label, value, kind, tone }: ResultFact): Fact {
+	return {
+		key,
+		label,
+		value:
+			kind === 'code' ? (
+				<Text as="span" className="font-mono break-all">
+					{value}
+				</Text>
+			) : (
+				<Figure tone={tone === 'problem' ? 'destructive' : 'default'}>
+					{value}
+				</Figure>
+			),
+	};
 }
 
 function InvalidSamplesTable({
@@ -153,7 +133,9 @@ export function JobResultSummary({
 
 	return (
 		<div className={cn('flex flex-col gap-4', className)}>
-			{factsAs === 'figures' ? <ResultFigures facts={facts} /> : null}
+			{factsAs === 'figures' ? (
+				<FactList layout="figures" facts={facts.map(figureFact)} />
+			) : null}
 			{factsAs === 'list' ? <FactList facts={facts} /> : null}
 			{deduplicated ? (
 				<Text className="font-medium">{JOB_RESULT_COPY.deduplicated}</Text>

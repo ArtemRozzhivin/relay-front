@@ -42,4 +42,5 @@ export * from './page-shell';
 export * from './section-card';
 export * from './logo';
 export * from './panel';
+export * from './figure';
 // plop:component
