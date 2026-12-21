@@ -9,6 +9,7 @@ import { getAccessToken } from '@/shared/api';
 import { fail, server, sessionUrl, TEST_REQUEST_ID } from '@/shared/api/msw';
 import { ROUTING_PATH, SESSION_ROUTES } from '@/shared/config';
 
+import { waitForCountdown } from '@/__tests__/async';
 import { fakeAccessToken, relayUser } from '@/__tests__/fixtures';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
@@ -219,8 +220,8 @@ describe('SignInForm', () => {
 			'aria-disabled',
 			'true',
 		);
-		// The countdown's interval starts in an effect; under load it can still be pending here.
-		await act(async () => {});
+		await waitForCountdown();
+		expect(vi.getTimerCount()).toBe(1);
 
 		act(() => vi.advanceTimersByTime(2000));
 		expect(status).toHaveTextContent('You can try again now.');
