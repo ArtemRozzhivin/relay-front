@@ -1,22 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isImageUrlColumn, previewImageUrl } from './preview-image-url';
-
-describe('isImageUrlColumn', () => {
-	it.each(['imageUrl', 'imageurl', ' IMAGEURL '])(
-		'WHEN the header is %j THEN it is the image column, as the API reads it',
-		(header) => {
-			expect(isImageUrlColumn(header)).toBe(true);
-		},
-	);
-
-	it.each(['image', 'image_url', 'imageUrl2', ''])(
-		'WHEN the header is %j THEN it is not',
-		(header) => {
-			expect(isImageUrlColumn(header)).toBe(false);
-		},
-	);
-});
+import { previewImageUrl } from './preview-image-url';
 
 describe('previewImageUrl', () => {
 	it('WHEN the cell is an https link with spaces around it THEN the link comes back without them', () => {

@@ -9,7 +9,14 @@ export type RequiredCsvColumn = (typeof REQUIRED_CSV_COLUMNS)[number];
 
 export const OPTIONAL_CSV_COLUMNS = ['description', 'imageUrl'] as const;
 
-export const SAMPLE_CSV_HEADER = 'sku,name,price,currency,description,imageUrl';
+export const CSV_COLUMN_NAMES = [
+	...REQUIRED_CSV_COLUMNS,
+	...OPTIONAL_CSV_COLUMNS,
+] as const;
+
+export type CsvColumn = (typeof CSV_COLUMN_NAMES)[number];
+
+export const SAMPLE_CSV_HEADER = CSV_COLUMN_NAMES.join(',');
 
 export const MAX_FILE_MB = 50;
 
@@ -28,8 +35,5 @@ export const PREVIEW_COLUMNS = 24;
 
 // About two lines of the narrowest clamped column: shorter text is never cut, so needs no toggle.
 export const CLAMPED_CELL_CHARS = 60;
-
-// Lowercase: the API matches header names in any case.
-export const IMAGE_URL_COLUMN = 'imageurl';
 
 export const MAX_IMAGE_URL_LENGTH = 2000;

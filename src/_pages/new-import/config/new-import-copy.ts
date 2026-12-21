@@ -1,5 +1,7 @@
 import {
+	type CsvColumn,
 	MAX_FILE_MB,
+	OPTIONAL_CSV_COLUMNS_TEXT,
 	REQUIRED_CSV_COLUMNS_TEXT,
 } from '@/features/start-import';
 
@@ -8,6 +10,12 @@ import { formatCount } from '@/shared/lib';
 export const SAMPLE_CSV_FILE_NAME = 'relay-sample-products.csv';
 
 export const SAMPLE_CSV_HREF = `/samples/${SAMPLE_CSV_FILE_NAME}`;
+
+const FORMATS: readonly { column: CsvColumn; rule: string }[] = [
+	{ column: 'price', rule: 'Like 19.99, with no thousands separators' },
+	{ column: 'currency', rule: 'Three letters, such as EUR or USD' },
+	{ column: 'imageUrl', rule: 'A public http or https link to an image' },
+];
 
 export const NEW_IMPORT_COPY = {
 	title: 'New import',
@@ -20,17 +28,13 @@ export const NEW_IMPORT_COPY = {
 	columnsNote:
 		'Named in the first row, in any order and any case, and separated by commas.',
 	formatsTitle: 'Formats',
-	formats: [
-		{ column: 'price', rule: 'Like 19.99, with no thousands separators' },
-		{ column: 'currency', rule: 'Three letters, such as EUR or USD' },
-		{ column: 'imageUrl', rule: 'A public http or https link to an image' },
-	],
+	formats: FORMATS,
 	sampleNote:
 		'Not sure where to start? The sample holds ten products with every column filled in, ready to import as it is.',
 	downloadSample: 'Download the sample CSV',
 	rulesDisclosure: 'File rules',
 	rules: [
-		`The first row names the columns: ${REQUIRED_CSV_COLUMNS_TEXT} are required, description and imageUrl are optional. Any order and any upper or lower case work; other columns are ignored.`,
+		`The first row names the columns: ${REQUIRED_CSV_COLUMNS_TEXT} are required, ${OPTIONAL_CSV_COLUMNS_TEXT} are optional. Any order and any upper or lower case work; other columns are ignored.`,
 		'Relay finds the columns by these names only: rename yours in the file before you upload it.',
 		'Commas separate the columns, not semicolons. Put a cell that holds a comma in double quotes.',
 		'price is written like 19.99: up to 7 digits before the point and 2 after, with no thousands separators and no decimal comma.',

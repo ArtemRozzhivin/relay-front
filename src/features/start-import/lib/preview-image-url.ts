@@ -1,8 +1,4 @@
-import { IMAGE_URL_COLUMN, MAX_IMAGE_URL_LENGTH } from '../config';
-
-export function isImageUrlColumn(header: string): boolean {
-	return header.trim().toLowerCase() === IMAGE_URL_COLUMN;
-}
+import { MAX_IMAGE_URL_LENGTH } from '../config';
 
 export function previewImageUrl(cell: string): string | null {
 	const text = cell.trim();

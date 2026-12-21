@@ -279,8 +279,8 @@ Importing again, word for word:
   link, passed to `StartImport` as its `header`; `ui/csv-rules.tsx` is the "What the file needs"
   panel and `ui/reimport-notes.tsx` the "Importing again" one; the copy and the sample's path are
   in `config/new-import-copy.ts`. The preview draws each column Relay reads by its kind
-  (`previewColumnKind`) and cuts text past `CLAMPED_CELL_CHARS` (`config/csv-file.ts`) to two
-  lines. Route file `app/(dashboard)/imports/new/page.tsx`.
+  (`CSV_COLUMNS`, in `src/features/start-import/config/csv-columns.ts`) and cuts text past
+  `CLAMPED_CELL_CHARS` (`config/csv-file.ts`) to two lines. Route file `app/(dashboard)/imports/new/page.tsx`.
 - **Data:** the lookup reads `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` for
   the newest import with a `pipelineId` (M1). The page passes the pipeline's id as
   `runningPipelineId` only while `isRunning`; loading and errors pass `null`, as the spec allows

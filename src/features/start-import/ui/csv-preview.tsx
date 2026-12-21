@@ -21,16 +21,11 @@ import {
 	moreColumnsNote,
 	PREVIEW_COLUMNS,
 	previewCaption,
+	type PreviewColumnKind,
 	previewRowsNote,
 	START_IMPORT_COPY,
 } from '../config';
-import {
-	type CheckedCsv,
-	csvColumnHeadings,
-	type PreviewColumnKind,
-	previewColumnKind,
-	previewImageUrl,
-} from '../lib';
+import { type CheckedCsv, csvColumnHeadings, previewImageUrl } from '../lib';
 import { CsvImageCell } from './csv-image-cell';
 
 // Widths sit on a block inside the cell: a table cell's own min-width is only a hint to the layout.
@@ -64,9 +59,7 @@ export const CsvPreview = memo(function CsvPreview({
 	const headings = csvColumnHeadings(csv.header.cells);
 	const hiddenColumns = csv.header.columns - columns.length;
 	const { rows } = csv;
-	const kinds = columns.map((cell, column) =>
-		headings[column].isImported ? previewColumnKind(cell) : 'other',
-	);
+	const kinds = columns.map((_, column) => headings[column].kind);
 	const canClamp = rows.some((row) =>
 		kinds.some(
 			(kind, column) =>

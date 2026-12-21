@@ -94,9 +94,9 @@ the header's last column (the API ignores cells past it). The file's name is sho
 preview, as text.
 
 - **Known columns read in plain words.** A header Relay reads, matched as the API matches it
-  (trimmed, in any case), is headed with its label from `CSV_COLUMN_LABELS`: SKU, Name, Price,
-  Currency, Description, Image (`imageUrl`), the names `PRODUCT_FIELD_LABELS` gives the Products
-  page too. The columns keep the file's order.
+  (trimmed, in any case; `csvColumnOf`), is headed with its label from `CSV_COLUMNS`: SKU, Name,
+  Price, Currency, Description, Image (`imageUrl`), the names `PRODUCT_FIELD_LABELS` gives the
+  Products page too. The columns keep the file's order.
 - **Columns Relay ignores are marked.** Any other header shows as the file writes it, in a lighter
   heading with "not imported" under it (part of its name for screen readers), its cells greyed. So
   a file's own `Image` column can't pass for the `imageUrl` one. When two headers name one column
@@ -454,16 +454,22 @@ readers hear the shared "You can try again now."
 - **Pages:** `docs/pages/new-import.md` (`/imports/new`, written with the page), and the pipeline
   and job pages it leads to.
 - **Code:** `src/features/start-import`:
-  - `config/` — `REQUIRED_CSV_COLUMNS`, `SAMPLE_CSV_HEADER`, `MAX_FILE_MB`, `MAX_FILE_BYTES`,
-    `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`, `CSV_COLUMN_LABELS`,
+  - `config/` — the columns: `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, `CSV_COLUMN_NAMES`
+    (both, typed `CsvColumn`), `SAMPLE_CSV_HEADER` (built from the names) and `CSV_COLUMNS`, each
+    column's label and how the preview draws it (`PreviewColumnKind`), so a new column is one name
+    and one entry there, and a missed entry fails type-check. Then `MAX_FILE_MB`, `MAX_FILE_BYTES`,
+    `PREVIEW_BYTES`, `PREVIEW_ROWS`, `MAX_PREVIEW_CELLS`, `PREVIEW_COLUMNS`,
     `SLIP_EXPIRY_PLAUSIBLE_MS`; the check and upload copy, whose limits and column names come from
-    these constants (`REQUIRED_CSV_COLUMNS_TEXT`); the screen's copy (`START_IMPORT_COPY`,
-    `previewCaption`, `moreColumnsNote`, `rowsPastLimitNote`). The slice's index also exports `MAX_FILE_MB` and
-    `REQUIRED_CSV_COLUMNS_TEXT`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
+    these constants (`REQUIRED_CSV_COLUMNS_TEXT`, `OPTIONAL_CSV_COLUMNS_TEXT`); the screen's copy
+    (`START_IMPORT_COPY`, `previewCaption`, `moreColumnsNote`, `rowsPastLimitNote`). The slice's
+    index also exports `MAX_FILE_MB`, `REQUIRED_CSV_COLUMNS`, `OPTIONAL_CSV_COLUMNS`, their two
+    `…_TEXT` lists and `CsvColumn`, which the page's rules use, and `IMPORT_CHOICE_LABELS`, the two
     buttons' names, which the Imports page's Kind column uses.
   - `lib/` — `checkCsvFile` (+ `csvProblemMessage`), `readCsvPreview` (with `estimateCsvRows`),
-    `csvColumnHeadings`, `uploadFailureMessage`; `startImportFailureMessage`, `isAmbiguousSubmitFailure`,
-    `canResendSubmit` (the submit's failure classes); `isSameFile`; `isFileReadable`.
+    `csvColumnOf` (a header's column, matched as the API matches it; the file check and the
+    preview both use it), `csvColumnHeadings`, `uploadFailureMessage`; `startImportFailureMessage`,
+    `isAmbiguousSubmitFailure`, `canResendSubmit` (the submit's failure classes); `isSameFile`;
+    `isFileReadable`.
   - `api/` — `uploadToPresignedPost`, `toUploadPercent`.
   - `model/` — `useStartImport()`, returning `state`, `fileProblem`, `failure`, `isWaiting`,
     `lastStartUnsure`, `isBusy`, `canStart`, `canRetrySubmit`, `isResending`, `chooseFiles`,
