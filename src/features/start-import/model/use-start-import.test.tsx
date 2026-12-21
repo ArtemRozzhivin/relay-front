@@ -195,6 +195,24 @@ describe('useStartImport', () => {
 			expect(result.current.canStart).toBe(false);
 		});
 
+		it('WHEN a cell holds a quote the API refuses THEN no slip is spent and the problem names its line', async () => {
+			const flow = answerFlow();
+			const { result } = renderFlow();
+
+			await act(() =>
+				result.current.chooseFiles([
+					csvFile('sku,name,price,currency\nA-1,12" Pizza pan,9.50,EUR\n'),
+				]),
+			);
+			await act(() => result.current.start('pipeline'));
+
+			expect(flow.steps()).toStrictEqual([]);
+			expect(result.current.fileProblem).toBe(
+				'Line 2 has a " that Relay can\'t read, in the name column. Put the whole cell in double quotes and write each " inside it twice, as in "12"" Pizza pan".',
+			);
+			expect(result.current.canStart).toBe(false);
+		});
+
 		it('WHEN several files are dropped THEN none is taken', async () => {
 			const { result } = renderFlow();
 

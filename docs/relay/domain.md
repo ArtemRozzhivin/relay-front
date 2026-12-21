@@ -230,6 +230,10 @@ them: the newer input wins, and it is the next run's to do
 - Up to 50 MB. A product with an existing `sku` is updated, not duplicated; a sku twice in one
   file keeps its last row. A re-import **never deletes** products missing from the file.
 - A row over 64 KB, or with more than 1 000 cells, fails the whole file as "not valid CSV".
+- So does a misplaced quote: the parser (csv-parse, without `relax_quotes`) lets a `"` only open
+  a cell, after any spaces, and close it, followed by nothing but spaces before the comma or the
+  line's end. `12" Pizza pan` and `"12" Pizza pan` both fail the file; `"12"" Pizza pan"` is the
+  way to write it (`src/jobs/handlers/import-csv/import-csv.parse.ts`).
 - Image links must point at the **public internet**, on port 80 or 443, without a user name or
   password in them: the worker refuses private and local addresses, so `localhost` images fail
   on purpose. It accepts JPEG, PNG, WebP, GIF and AVIF up to 10 MB, downloaded within 15

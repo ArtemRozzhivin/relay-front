@@ -279,6 +279,77 @@ describe('checkCsvFile', () => {
 		});
 	});
 
+	describe('WHEN a quote sits where the API refuses it', () => {
+		const problemOf = async (text: string) => {
+			const check = await checkCsvFile(csvFile([text]));
+			return check.ok ? null : check.problem;
+		};
+
+		it('WHEN a cell Relay reads holds a quote it doesn’t open with THEN it is refused, naming the line and the column', async () => {
+			expect(
+				await problemOf(
+					'SKU,Name,price,currency\nA-1,12" Pizza pan,9.50,EUR\n',
+				),
+			).toStrictEqual({ kind: 'stray-quote', line: 2, column: 'name' });
+		});
+
+		it('WHEN text follows a closing quote THEN it is refused the same way', async () => {
+			expect(
+				await problemOf(
+					'sku,name,price,currency\nA-1,Mug,9.50,EUR\nA-2,"12" Pizza pan,9.50,EUR\n',
+				),
+			).toStrictEqual({ kind: 'stray-quote', line: 3, column: 'name' });
+		});
+
+		it.each([
+			[
+				'a column Relay ignores',
+				'sku,name,price,currency,Size\nA-1,Pan,9.50,EUR,12"\n',
+			],
+			[
+				'no column: past the header’s last',
+				'sku,name,price,currency\nA-1,Pan,9.50,EUR,12"\n',
+			],
+		])(
+			'WHEN the quote is in %s THEN the column is given by its number',
+			async (_case, text) => {
+				expect(await problemOf(text)).toStrictEqual({
+					kind: 'stray-quote',
+					line: 2,
+					column: 5,
+				});
+			},
+		);
+
+		it('WHEN a quote in the header hides a required column THEN the quote is what is refused', async () => {
+			expect(
+				await problemOf('sku,"na"me,price,currency\nA-1,Mug,9.50,EUR\n'),
+			).toStrictEqual({ kind: 'stray-quote', line: 1, column: 2 });
+		});
+
+		it('WHEN the header has every column and a quote in another THEN it is refused', async () => {
+			expect(
+				await problemOf('sku,name,price,currency,Size 12"\n'),
+			).toStrictEqual({ kind: 'stray-quote', line: 1, column: 5 });
+		});
+
+		it('WHEN the header misses a column and a row holds a stray quote THEN the missing column comes first, as the API reads the header first', async () => {
+			expect(
+				await problemOf('sku,name,price\nA-1,12" Pizza pan,9.50\n'),
+			).toStrictEqual({ kind: 'missing-columns', missing: ['currency'] });
+		});
+
+		it('WHEN every quote is escaped as CSV wants THEN it passes', async () => {
+			const check = await checkCsvFile(
+				csvFile(['sku,name,price,currency\r\nA-1,"12"" Pizza pan",9.50,EUR']),
+			);
+
+			expect(check.ok && check.csv.rows).toStrictEqual([
+				['A-1', '12" Pizza pan', '9.50', 'EUR'],
+			]);
+		});
+	});
+
 	it("WHEN the browser can't read the file THEN it is refused as unreadable", async () => {
 		const file = csvFile(['sku,name,price,currency\n']);
 		const unreadable = {
@@ -316,6 +387,14 @@ describe('csvProblemMessage', () => {
 		[
 			{ kind: 'missing-columns', missing: ['name', 'price'] },
 			'The first row must name the columns sku, name, price and currency. Missing: name, price.',
+		],
+		[
+			{ kind: 'stray-quote', line: 3, column: 'name' },
+			'Line 3 has a " that Relay can\'t read, in the name column. Put the whole cell in double quotes and write each " inside it twice, as in "12"" Pizza pan".',
+		],
+		[
+			{ kind: 'stray-quote', line: 1, column: 5 },
+			'Line 1 has a " that Relay can\'t read, in column 5. Put the whole cell in double quotes and write each " inside it twice, as in "12"" Pizza pan".',
 		],
 	])('WHEN the problem is %o THEN the copy is the spec’s', (problem, copy) => {
 		expect(csvProblemMessage(problem)).toBe(copy);

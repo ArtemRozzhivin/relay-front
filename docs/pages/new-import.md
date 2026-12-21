@@ -163,7 +163,8 @@ The rules under **File rules**, word for word:
 - "The first row names the columns: sku, name, price and currency are required, description and
   imageUrl are optional. Any order and any upper or lower case work; other columns are ignored."
 - "Relay finds the columns by these names only: rename yours in the file before you upload it."
-- "Commas separate the columns, not semicolons. Put a cell that holds a comma in double quotes."
+- "Commas separate the columns, not semicolons. Put a cell that holds a comma or a " in double
+  quotes, and write each " inside it twice."
 - "price is written like 19.99: up to 7 digits before the point and 2 after, with no thousands
   separators and no decimal comma."
 - "currency is a three-letter code, such as EUR or USD."
@@ -231,6 +232,7 @@ Importing again, word for word:
 | Refused           | no header row can be found                                      | "This file has no header row Relay can read. Its first row must name the columns sku, name, price and currency."                                                                                                           |
 | Refused           | the columns are separated by semicolons                         | "This file separates its columns with semicolons. Relay reads commas only: save it again with commas between the columns."                                                                                                 |
 | Refused           | a required column is missing                                    | "The first row must name the columns sku, name, price and currency. Missing: {columns}."                                                                                                                                   |
+| Refused           | a cell holds a " where Relay refuses it, in the first 64 KB     | "Line {n} has a " that Relay can't read, in the {column} column. Put the whole cell in double quotes and write each " inside it twice, as in "12"" Pizza pan"." ("in column {n}" in the header or a column Relay ignores)  |
 | Starting          | a start button was pressed                                      | "Getting an upload link…", "Uploading the file…" with the progress bar, "Starting the import…"                                                                                                                             |
 | Starting          | the upload link expired before the upload began, the first time | "The upload link expired before the upload started, so a new one was used: that's another of today's 20 uploads." and the start goes on                                                                                    |
 | Success           | the import started                                              | "Import started. Opening it…", then the pipeline or job page                                                                                                                                                               |
@@ -256,6 +258,10 @@ Importing again, word for word:
   at most 10 rows and can't say whether they are valid. Bad rows show only once the import has
   run. For the store-limit note it counts the rows of a file up to 64 KB, and estimates a larger
   one's from its first 64 KB (rows much longer or shorter further on make the estimate off).
+- Quotes are checked only in the rows within the first 64 KB. A `"` Relay can't read further on
+  (inside a cell that doesn't start with one, or after a cell's closing quote) passes the check,
+  and Relay then fails the whole import after the upload: "The file is not valid CSV near line
+  {n}: …" on its job.
 - A picture in the preview is the browser's own fetch: one that shows may still fail in Relay, which
   follows no redirect and takes only an image answer, and a link Relay would take may not show (a
   site that refuses pictures shown on other sites). The browser asks each link's site for the

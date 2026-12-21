@@ -270,7 +270,8 @@ The file goes from the browser **straight to S3**, with a slip the API signs. Re
 1. **Check the file first**, in the browser: it ends in `.csv`, is 1 byte to 50 MB, and its header
    row (the first line with content, CSV quoting applies), **split on commas**, holds `sku`, `name`, `price` and `currency` (case doesn't matter). The
    API reads commas only: a semicolon-separated export (common from Excel in Europe) would be
-   refused after the upload. Each slip counts against
+   refused after the upload, and so would a misplaced `"` (domain.md § The CSV the import reads),
+   which the dashboard looks for in the rows of the part it reads. Each slip counts against
    **20 a day**, so don't spend one on a file you'd refuse. This is also the moment for a preview
    of the first rows: there is no preview on the API side.
 2. **Ask for the slip right before uploading:** `POST /uploads`. It is valid for **60 seconds**,

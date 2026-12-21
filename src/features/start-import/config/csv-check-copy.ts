@@ -25,3 +25,14 @@ export const CSV_CHECK_COPY = {
 export function missingColumnsMessage(missing: readonly string[]): string {
 	return `The first row must name the columns ${REQUIRED_CSV_COLUMNS_TEXT}. Missing: ${missing.join(', ')}.`;
 }
+
+export function strayQuoteMessage(
+	line: number,
+	column: string | number,
+): string {
+	const where =
+		typeof column === 'number'
+			? `in column ${column}`
+			: `in the ${column} column`;
+	return `Line ${line} has a " that Relay can't read, ${where}. Put the whole cell in double quotes and write each " inside it twice, as in "12"" Pizza pan".`;
+}

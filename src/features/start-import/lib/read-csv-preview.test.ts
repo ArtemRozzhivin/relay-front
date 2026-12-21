@@ -241,4 +241,220 @@ describe('readCsvPreview', () => {
 			expect(rows).toStrictEqual([]);
 		});
 	});
+
+	describe('WHEN the rows are counted', () => {
+		const ROW = 'A-0001,Mug,9.50,EUR\n';
+
+		const countOf = async (rows: string) =>
+			(await readCsvPreview(csvFile([HEADER, rows]))).estimatedRows;
+
+		it.each([
+			['\n', 'A-1,Mug,9.50,EUR\nA-2,Cup,4.00,EUR\n'],
+			['\r\n', 'A-1,Mug,9.50,EUR\r\nA-2,Cup,4.00,EUR\r\n'],
+			['\r', 'A-1,Mug,9.50,EUR\rA-2,Cup,4.00,EUR\r'],
+		])('WHEN two rows end with %j THEN 2', async (_lineEnding, rows) => {
+			expect(await countOf(rows)).toBe(2);
+		});
+
+		it('WHEN the last row has no line break THEN it still counts', async () => {
+			expect(await countOf('A-1,Mug,9.50,EUR\nA-2,Cup,4.00,EUR')).toBe(2);
+		});
+
+		it('WHEN nothing follows the header THEN 0', async () => {
+			expect(await countOf('')).toBe(0);
+		});
+
+		it('WHEN blank lines and lines of spaces or tabs come between rows THEN they are not rows, as the API skips them', async () => {
+			expect(
+				await countOf('\nA-1,Mug,9.50,EUR\n\n   \n\t\r\nA-2,Cup,4.00,EUR\n\n'),
+			).toBe(2);
+		});
+
+		it('WHEN a line holds only commas or an empty quoted cell THEN it is a row (an invalid one, for the API)', async () => {
+			expect(await countOf(',,,\n""\n')).toBe(2);
+		});
+
+		it('WHEN a quoted cell holds line breaks and escaped quotes THEN they end no row', async () => {
+			expect(
+				await countOf(
+					'A-1,"Mug\nwith a ""handle""\r\nand a lid",9.50,EUR\nA-2,Cup,4.00,EUR\n',
+				),
+			).toBe(2);
+		});
+
+		it('WHEN a cell holds a stray quote THEN the line breaks after it still end rows', async () => {
+			expect(
+				await countOf(
+					'A-1,12" Pizza pan,9.50,EUR\nA-2,Cup,4.00,EUR\nA-3,Bowl,2.00,EUR\n',
+				),
+			).toBe(3);
+		});
+
+		it('WHEN the file is over 64 KiB and its rows are all as long THEN the estimate is its exact row count, the row the read cuts left out', async () => {
+			const { estimatedRows, rowsAreExact } = await readCsvPreview(
+				csvFile([HEADER, ROW.repeat(5_000)]),
+			);
+
+			expect((PREVIEW_BYTES - HEADER.length) % ROW.length).not.toBe(0);
+			expect(estimatedRows).toBe(5_000);
+			expect(rowsAreExact).toBe(false);
+		});
+
+		it('WHEN the read ends inside a quoted cell THEN its line breaks end no row', async () => {
+			const file = csvFile([
+				HEADER,
+				ROW.repeat(3_000),
+				`A-3001,"Mug${'\n'.repeat(10_000)}",9.50,EUR\n`,
+				ROW.repeat(1_000),
+			]);
+
+			const { estimatedRows } = await readCsvPreview(file);
+
+			expect(estimatedRows).toBe(
+				Math.round((file.size - HEADER.length) / ROW.length),
+			);
+		});
+
+		it('WHEN no row ends within the read THEN there is no estimate', async () => {
+			const { estimatedRows } = await readCsvPreview(
+				csvFile([HEADER, `A-1,"${'x'.repeat(PREVIEW_BYTES)}"\n`]),
+			);
+
+			expect(estimatedRows).toBe(null);
+		});
+	});
+
+	describe('WHEN a quote sits where the API refuses it', () => {
+		const strayQuoteOf = async (parts: BlobPart[]) =>
+			(await readCsvPreview(csvFile(parts))).strayQuote;
+
+		it('WHEN an unquoted cell holds a quote THEN its line and cell are given, and the preview shows it as written', async () => {
+			const { rows, strayQuote } = await readCsvPreview(
+				csvFile([HEADER, 'A-1,12" Pizza pan,9.50,EUR\n']),
+			);
+
+			expect(strayQuote).toStrictEqual({ line: 2, cell: 1, inHeader: false });
+			expect(rows).toStrictEqual([['A-1', '12" Pizza pan', '9.50', 'EUR']]);
+		});
+
+		it.each([
+			['text right after it', 'A-1,"Mug"s,9.50,EUR\n'],
+			['text after a space', 'A-1,"12" Pizza pan,9.50,EUR\n'],
+			['a second quoted part', 'A-1,"Mug" "large",9.50,EUR\n'],
+		])(
+			'WHEN a closing quote is followed by %s THEN the cell is given',
+			async (_case, row) => {
+				expect(await strayQuoteOf([HEADER, row])).toStrictEqual({
+					line: 2,
+					cell: 1,
+					inHeader: false,
+				});
+			},
+		);
+
+		it.each([
+			['text and a space', 'A-1,Mug "large",9.50,EUR\n'],
+			[
+				'a zero-width space, which trim() keeps',
+				`A-1,${String.fromCharCode(0x200b)}"Mug",9.50,EUR\n`,
+			],
+		])(
+			'WHEN a quote follows %s THEN it opens no cell and is given',
+			async (_case, row) => {
+				expect(await strayQuoteOf([HEADER, row])).toStrictEqual({
+					line: 2,
+					cell: 1,
+					inHeader: false,
+				});
+			},
+		);
+
+		it.each([
+			['an escaped quote', 'A-1,"12"" Pizza pan",9.50,EUR\n'],
+			['only an escaped quote', 'A-1,"""",9.50,EUR\n'],
+			['spaces around its quotes', 'A-1,  "Mug"  ,9.50,EUR\n'],
+			['quotes and no line break after it', 'A-1,Mug,9.50,"EUR"'],
+		])('WHEN a cell holds %s THEN no quote is given', async (_case, row) => {
+			expect(await strayQuoteOf([HEADER, row])).toBe(null);
+		});
+
+		it('WHEN any blank trim() removes comes before an opening quote or after a closing one THEN the quotes are read as the API reads them', async () => {
+			const blanks = Array.from({ length: 0x10000 }, (_, code) =>
+				String.fromCharCode(code),
+			).filter((char) => char.trim() === '' && char !== '\r' && char !== '\n');
+			const lines = blanks.map(
+				(blank) => `A-1,${blank}"Mug, large"${blank},9.50,EUR\n`,
+			);
+
+			const { rows, strayQuote, estimatedRows } = await readCsvPreview(
+				csvFile([HEADER, ...lines]),
+			);
+
+			expect(blanks).toHaveLength(23);
+			expect(strayQuote).toBe(null);
+			expect(estimatedRows).toBe(23);
+			expect(rows[0]).toStrictEqual(['A-1', 'Mug, large', '9.50', 'EUR']);
+		});
+
+		it('WHEN the header holds a quote THEN it is given on the header line', async () => {
+			expect(
+				await strayQuoteOf(['sku,na"me,price,currency\nA-1,Mug,9.50,EUR\n']),
+			).toStrictEqual({ line: 1, cell: 1, inHeader: true });
+		});
+
+		it('WHEN blank lines come before the header THEN they count in the line number', async () => {
+			expect(
+				await strayQuoteOf([
+					'\n\r\nsku,name,price,currency\nA-1,12" pan,9,EUR\n',
+				]),
+			).toStrictEqual({ line: 4, cell: 1, inHeader: false });
+		});
+
+		it('WHEN the file ends its lines in CRLF THEN each CRLF is one line, in a quoted cell too', async () => {
+			expect(
+				await strayQuoteOf([
+					'sku,name,price,currency\r\nA-1,"Mug\r\nlarge",9.50,EUR\r\nB-2,12" pan,4,USD\r\n',
+				]),
+			).toStrictEqual({ line: 4, cell: 1, inHeader: false });
+		});
+
+		it('WHEN the last cell of the last line holds a quote and no line break follows THEN it is given', async () => {
+			expect(await strayQuoteOf([HEADER, 'A-1,Mug,9.50,EU"R'])).toStrictEqual({
+				line: 2,
+				cell: 3,
+				inHeader: false,
+			});
+		});
+
+		it('WHEN several cells hold a stray quote THEN the first is given', async () => {
+			expect(
+				await strayQuoteOf([
+					HEADER,
+					'A-1,Mug,9.50,EUR\nB-2,Cup",4,US"D\nC-3,Bowl",1,EUR\n',
+				]),
+			).toStrictEqual({ line: 3, cell: 1, inHeader: false });
+		});
+
+		it('WHEN the quote is in a row past the 10 the preview keeps THEN it is still given', async () => {
+			const lines = Array.from({ length: 25 }, (_, row) =>
+				row === 19 ? `S-${row},12" pan,1.00,EUR\n` : `S-${row},Pan,1.00,EUR\n`,
+			);
+
+			const { rows, strayQuote } = await readCsvPreview(
+				csvFile([HEADER, ...lines]),
+			);
+
+			expect(rows).toHaveLength(10);
+			expect(strayQuote).toStrictEqual({ line: 21, cell: 1, inHeader: false });
+		});
+
+		it('WHEN the quote is in the row the 64 KiB read cuts THEN it is left to the API', async () => {
+			expect(
+				await strayQuoteOf([
+					HEADER,
+					`A-1,12" pan,${'x'.repeat(PREVIEW_BYTES)},EUR\n`,
+				]),
+			).toBe(null);
+		});
+	});
 });
