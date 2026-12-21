@@ -7,7 +7,7 @@ import { useSubmitJob } from '@/entities/job';
 import { useStartPipeline } from '@/entities/pipeline';
 import { useCreateUploadSlip } from '@/entities/upload';
 
-import { CLIENT_ERROR_CODES } from '@/shared/api';
+import { EVERY_ERROR_CODE } from '@/shared/api';
 import {
 	API_ERROR_CODES,
 	HTTP_STATUS_CODES,
@@ -38,12 +38,6 @@ import type {
 	StartImportState,
 	StartImportStatus,
 } from './start-import-state';
-
-// The flow shows every failure inline, beside its Try again, so the entity hooks toast none.
-const HANDLED_CODES: readonly string[] = [
-	...Object.values(API_ERROR_CODES),
-	CLIENT_ERROR_CODES.UNKNOWN_ERROR,
-];
 
 const BUSY: ReadonlySet<StartImportStatus> = new Set([
 	'requesting-slip',
@@ -129,10 +123,12 @@ export function useStartImport(): UseStartImportReturn {
 	const [lastStartUnsure, setLastStartUnsure] = useState(false);
 	const [isSeveralFilesRefused, setIsSeveralFilesRefused] = useState(false);
 	const { createUploadSlip } = useCreateUploadSlip({
-		handledCodes: HANDLED_CODES,
+		handledCodes: EVERY_ERROR_CODE,
 	});
-	const { startPipeline } = useStartPipeline({ handledCodes: HANDLED_CODES });
-	const { submitJob } = useSubmitJob({ handledCodes: HANDLED_CODES });
+	const { startPipeline } = useStartPipeline({
+		handledCodes: EVERY_ERROR_CODE,
+	});
+	const { submitJob } = useSubmitJob({ handledCodes: EVERY_ERROR_CODE });
 	const idempotencyKey = useIdempotencyKey();
 	const {
 		remaining: waitSeconds,

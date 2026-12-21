@@ -19,5 +19,5 @@ A query doesn't change that: `logo.svg?url` is still a component, not a URL.
 For a file URL (`<img src>`, `background-image`), put the file in `public/`
 and use its path (`/icons/logo.svg`).
 
-Type declarations for `*.svg` imports live in `@/shared/lib/svg.d.ts`.
+Type declarations for `*.svg` imports live beside them, in `svg.d.ts`.
 Drop icons in `icons/` and raster images in `images/`.

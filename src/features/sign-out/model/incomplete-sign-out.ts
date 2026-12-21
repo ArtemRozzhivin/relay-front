@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { readSessionJson, writeSessionJson } from '@/shared/lib';
+
 export type IncompleteSignOut = 'cookie' | 'revocation';
 
 // Outlives the full page load Next falls back to when its server is unreachable; no credential.
@@ -11,31 +13,15 @@ const isIncompleteSignOut = (value: unknown): value is IncompleteSignOut =>
 	value === 'cookie' || value === 'revocation';
 
 function readStored(): IncompleteSignOut | null {
-	try {
-		const stored = window.sessionStorage.getItem(INCOMPLETE_SIGN_OUT_KEY);
-		return isIncompleteSignOut(stored) ? stored : null;
-	} catch {
-		return null;
-	}
-}
-
-function writeStored(value: IncompleteSignOut | null): void {
-	try {
-		if (value === null) {
-			window.sessionStorage.removeItem(INCOMPLETE_SIGN_OUT_KEY);
-		} else {
-			window.sessionStorage.setItem(INCOMPLETE_SIGN_OUT_KEY, value);
-		}
-	} catch {
-		// Private mode or a full quota: the warning lives in this page's memory alone.
-	}
+	const stored = readSessionJson(INCOMPLETE_SIGN_OUT_KEY);
+	return isIncompleteSignOut(stored) ? stored : null;
 }
 
 let pending: IncompleteSignOut | null = readStored();
 const listeners = new Set<() => void>();
 
 function setPending(value: IncompleteSignOut | null): void {
-	writeStored(value);
+	writeSessionJson(INCOMPLETE_SIGN_OUT_KEY, value);
 	if (pending === value) return;
 
 	pending = value;

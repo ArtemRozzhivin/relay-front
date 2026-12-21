@@ -1,4 +1,5 @@
 export * from './auth';
+export * from './browser';
 export * from './date';
 export * from './form';
 export * from './guards';
