@@ -1,8 +1,10 @@
 import type { JSX, ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
 
-import { cn, formatCount } from '@/shared/lib';
+import { cn } from '@/shared/lib';
 import { Progress, Text } from '@/shared/ui';
+
+import { allowanceView } from '../lib';
 
 const OVER_LIMIT = "Over the plan's limit";
 
@@ -39,8 +41,8 @@ export function UsageMeter({
 	note,
 	className,
 }: UsageMeterProps): JSX.Element {
-	const amount = `${formatCount(used)} of ${formatCount(limit)}`;
-	const isOver = used > limit;
+	const view = allowanceView(used, limit);
+	const { amount, isOver } = view;
 	const amountClassName = amountVariants({
 		layout,
 		tone: isOver ? 'over' : 'default',
@@ -63,9 +65,9 @@ export function UsageMeter({
 						{label}
 					</Text>
 					<Text as="span" size="xl" className={amountClassName}>
-						{formatCount(used)}
+						{view.used}
 						<Text as="span" variant="secondary">
-							{` of ${formatCount(limit)}`}
+							{` ${view.ofLimit}`}
 						</Text>
 					</Text>
 				</>

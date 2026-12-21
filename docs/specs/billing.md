@@ -135,8 +135,11 @@ API is the authority, and its own error says why it refused.
   error report." ([csv-import.md](csv-import.md)).
 - **Pipeline:** on Free at `usage.aiProducts >= limits.aiProductsPerMonth`, "This month's AI allowance
   is used. Upgrade for 5,000 a month." Never on Pro.
-- **Overview:** a "Plan" card with the plan's name, the AI meter and its UTC reset date, and "View
-  billing". It renders nothing until `GET /billing` answers, so billing never breaks the Overview.
+- **Overview:** two figures in its strip: products in the store against the plan's limit, with the
+  plan's name, and AI products this month against the allowance, with its UTC reset date; the
+  latter leads to Billing. Until `GET /billing` answers they hold placeholders; when it fails they
+  read "—" ("Not available" to screen readers) and the strip says why, with Retry. A failed refresh
+  keeps the figures.
 - **Live:** a mounted `GET /billing` is also asked again when an import or AI batch ends, and on every
   socket connect ([realtime.md](realtime.md) R10).
 

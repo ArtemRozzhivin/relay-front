@@ -172,7 +172,7 @@ to the plan card's heading, so screen readers read the new plan.
   while `planCardView(billing).canUpgrade`. The plan card's rows are `planCardView`, the meters
   `usageMeters` and the comparison `planComparison` (`lib`, Pro's side from `PRO_OFFER`); the copy
   is in `config`. Each meter in the strip is `UsageMeter` (`entities/billing`) with
-  `layout="figure"`; the overview uses its one-line `row` layout. Route file: `app/(dashboard)/settings/billing/page.tsx`. Nav entry:
+  `layout="figure"`. Route file: `app/(dashboard)/settings/billing/page.tsx`. Nav entry:
   `src/widgets/app-shell/config/nav-items.ts`.
 - **Data:** `GET /billing` through `useGetBilling` (tag `Billing`; the shell's `PlanMeter` reads
   the same query once per dashboard visit), asked on every mount, again on

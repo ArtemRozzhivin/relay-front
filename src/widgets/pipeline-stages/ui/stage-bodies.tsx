@@ -22,11 +22,7 @@ import {
 
 type ShownScope = Exclude<StageDetailsScope, 'none'>;
 
-export function FinishingImport({
-	finishing,
-}: {
-	finishing: boolean;
-}): JSX.Element {
+function FinishingImport({ finishing }: { finishing: boolean }): JSX.Element {
 	// Mounted while the import runs, so the note is read out when it appears.
 	return (
 		<Text role="status" size="xs" variant="secondary" className="empty:sr-only">
@@ -147,11 +143,7 @@ export function ImportStageBody({
 	);
 }
 
-export function BatchProgress({
-	stage,
-}: {
-	stage: BatchStage;
-}): JSX.Element | null {
+function BatchProgress({ stage }: { stage: BatchStage }): JSX.Element | null {
 	if (stage.percent === null) return null;
 
 	return (
