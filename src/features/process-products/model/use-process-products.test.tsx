@@ -1,87 +1,39 @@
 import { act, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Product } from '@/entities/product';
 
-import { apiUrl, fail, ok, server } from '@/shared/api/msw';
-import { API_ROUTES } from '@/shared/config';
+import { fail, ok } from '@/shared/api/msw';
 import { isUuid } from '@/shared/lib';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import {
 	product,
-	productEnrichment,
 	productImage,
 	readyEnrichment,
 	submittedJob,
 } from '@/__tests__/fixtures';
+import { acceptJob, serveJobs, skus, todo } from '@/__tests__/product-batches';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
-import { PRODUCT_ACTION_LIMITS, type ProductAction } from '../config';
+import type { ProductAction } from '../config';
 import { planSend, type SendPlan } from '../lib';
 import {
 	claimProductBatches,
 	forgetProductBatches,
 	getProductBatches,
 	noteProductJobEvent,
-	skusOnTheirWay,
+	sendContextFor,
 } from './product-batches';
-import { forgetSettleTimingForTests } from './settle-product-batches';
 import { useProcessProducts } from './use-process-products';
 
-type Sent = { type: string; skus: string[]; key: string | null };
-
-type Answer = (sent: Sent, index: number) => Response | Promise<Response>;
-
-const accepted: Answer = ({ type, skus }) =>
-	ok(
-		submittedJob({
-			type: type as 'ai.enrich',
-			payload: { skus },
-		}),
-		{ status: 202 },
-	);
-
-function serveJobs(answer: Answer = accepted): Sent[] {
-	const sent: Sent[] = [];
-	server.use(
-		http.post(`${apiUrl}${API_ROUTES.JOBS.CREATE}`, async ({ request }) => {
-			const body = (await request.json()) as {
-				type: string;
-				payload: { skus: string[] };
-			};
-			const entry = {
-				type: body.type,
-				skus: body.payload.skus,
-				key: request.headers.get('Idempotency-Key'),
-			};
-			sent.push(entry);
-			return answer(entry, sent.length - 1);
-		}),
-	);
-	return sent;
-}
-
-const skus = (count: number): string[] =>
-	Array.from({ length: count }, (_, index) => `SKU-${index + 1}`);
-
-const todo = (sku: string): Product =>
-	product({
-		sku,
-		imageUrl: `https://shop.example/${sku}.jpg`,
-		image: productImage('PENDING'),
-		enrichment: productEnrichment('PENDING'),
-	});
-
 function planFor(action: ProductAction, items: Product[]): SendPlan {
-	const { type } = PRODUCT_ACTION_LIMITS[action];
-	const batches = getProductBatches();
-	return planSend(action, items, {
-		aiProductsLeft: null,
-		kept: batches.kept[type],
-		onTheirWay: skusOnTheirWay(batches, type),
-	});
+	return planSend(
+		action,
+		items,
+		sendContextFor(getProductBatches(), action, null),
+	);
 }
 
 function renderProcess() {
@@ -96,11 +48,6 @@ function renderProcess() {
 	};
 	return { ...rendered, onSettled, send };
 }
-
-beforeEach(() => {
-	forgetProductBatches();
-	forgetSettleTimingForTests();
-});
 
 describe('useProcessProducts', () => {
 	it.each([
@@ -138,7 +85,7 @@ describe('useProcessProducts', () => {
 		const first = deferred();
 		const sent = serveJobs(async (entry, index) => {
 			if (index === 0) await first.promise;
-			return accepted(entry, index);
+			return acceptJob(entry, index);
 		});
 		const { result } = renderProcess();
 
@@ -167,7 +114,7 @@ describe('useProcessProducts', () => {
 		const first = deferred();
 		const sent = serveJobs(async (entry, index) => {
 			if (index === 0) await first.promise;
-			return accepted(entry, index);
+			return acceptJob(entry, index);
 		});
 		const { result } = renderProcess();
 
@@ -178,7 +125,7 @@ describe('useProcessProducts', () => {
 			);
 		});
 		await waitFor(() => expect(sent).toHaveLength(1));
-		await new Promise((done) => setTimeout(done, 50));
+		await settle();
 		expect(sent).toHaveLength(1);
 		expect(result.current.sending).toBe('enrich');
 		expect(result.current.progress).toStrictEqual({
@@ -203,7 +150,7 @@ describe('useProcessProducts', () => {
 						'TOO_MANY_UNFINISHED_JOBS',
 						'At most 10 ai.enrich jobs can be unfinished at once; send this one when one of them finishes',
 					)
-				: accepted(entry, index),
+				: acceptJob(entry, index),
 		);
 		const { result, send, onSettled } = renderProcess();
 		const done = product({ sku: 'DONE-1' });
@@ -228,7 +175,7 @@ describe('useProcessProducts', () => {
 				? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
 						headers: { 'Retry-After': '30' },
 					})
-				: accepted(entry, index),
+				: acceptJob(entry, index),
 		);
 		const { result, send } = renderProcess();
 
@@ -258,7 +205,7 @@ describe('useProcessProducts', () => {
 				? ok(submittedJob({ type: 'ai.enrich', replayed: true }), {
 						status: 202,
 					})
-				: accepted(entry, index);
+				: acceptJob(entry, index);
 		});
 		const { result, send, onSettled } = renderProcess();
 
@@ -288,7 +235,7 @@ describe('useProcessProducts', () => {
 
 	it('WHEN the page is opened again after a batch got no answer THEN sending the rest still carries that batch’s key', async () => {
 		const sent = serveJobs((entry, index) =>
-			index === 0 ? HttpResponse.error() : accepted(entry, index),
+			index === 0 ? HttpResponse.error() : acceptJob(entry, index),
 		);
 		const first = renderProcess();
 		await first.send('images', skus(10).map(todo));
@@ -309,7 +256,7 @@ describe('useProcessProducts', () => {
 						'IDEMPOTENCY_KEY_REUSED',
 						'This Idempotency-Key was used with a different request',
 					)
-				: accepted(entry, index),
+				: acceptJob(entry, index),
 		);
 		const { send } = renderProcess();
 
@@ -346,7 +293,7 @@ describe('useProcessProducts', () => {
 
 	it('WHEN a batch got no answer THEN its key outlives an unrelated press and an empty one, its products wait for the whole batch, and then it replays with that key', async () => {
 		const sent = serveJobs((entry, index) =>
-			index === 0 ? HttpResponse.error() : accepted(entry, index),
+			index === 0 ? HttpResponse.error() : acceptJob(entry, index),
 		);
 		const { result, send, onSettled } = renderProcess();
 		const other = ['OTHER-1', 'OTHER-2'].map(todo);
@@ -388,7 +335,7 @@ describe('useProcessProducts', () => {
 					{ status: 202 },
 				);
 			}
-			return accepted(entry, index);
+			return acceptJob(entry, index);
 		});
 		const { result, send } = renderProcess();
 
@@ -415,7 +362,7 @@ describe('useProcessProducts', () => {
 						'TOO_MANY_UNFINISHED_JOBS',
 						'At most 50 image.process jobs can be unfinished at once; send this one when one of them finishes',
 					)
-				: accepted(entry, index),
+				: acceptJob(entry, index),
 		);
 		const { result, send } = renderProcess();
 		const enriched = (sku: string): Product =>

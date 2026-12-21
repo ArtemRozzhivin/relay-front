@@ -6,11 +6,14 @@ import { makeStore } from '@/app/store';
 import type { Job, JobStatus } from '@/entities/job';
 
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
-import { API_ROUTES } from '@/shared/config';
+import { API_MAX_PAGE_LIMIT, API_ROUTES } from '@/shared/config';
 
 import { deferred } from '@/__tests__/async';
 import { fakeUuid, job } from '@/__tests__/fixtures';
+import { keepLost } from '@/__tests__/product-batches';
 
+import type { ProductJobType } from '../config';
+import { resetSettleTimingForTests } from './batch-state';
 import {
 	claimProductBatches,
 	forgetProductBatches,
@@ -19,26 +22,14 @@ import {
 	startSending,
 	stopSending,
 } from './product-batches';
-import {
-	forgetSettleTimingForTests,
-	settleProductBatches,
-} from './settle-product-batches';
+import { settleProductBatches } from './settle-product-batches';
 
 const MINUTE = 60_000;
 const VIEWER = '2a8d5e1f-7b3c-4d9e-8f0a-1b2c3d4e5f60';
 const NOW = Date.parse('2026-12-18T10:00:00.000Z');
 
-const settle = () => settleProductBatches(makeStore().dispatch);
-
-function keepLost(
-	type: Job['type'] & ('ai.enrich' | 'image.process'),
-	skus: string[],
-): string {
-	const key = fakeUuid();
-	startSending(type, { skus, key });
-	stopSending(type, key, { keep: true });
-	return key;
-}
+const settle = (types?: readonly ProductJobType[]) =>
+	settleProductBatches(makeStore().dispatch, types);
 
 function serveJobReads(
 	statusOf: (id: string) => JobStatus | 'missing' | 'limited',
@@ -65,26 +56,34 @@ function serveJobReads(
 	return { reads, mostAtOnce: () => mostAtOnce };
 }
 
-function serveJobList(pages: Job[][]) {
+// Each type's list, page by page; `hasMore` leaves the last page's cursor on, as a longer list would.
+function serveJobList(
+	pages: Job[][],
+	{ hasMore = false }: { hasMore?: boolean } = {},
+) {
 	const reads: URLSearchParams[] = [];
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
 			const params = new URL(request.url).searchParams;
 			reads.push(params);
 			const at = Number(params.get('cursor') ?? '0');
+			const isLast = at + 1 >= pages.length;
 			return ok(
-				page(pages[at] ?? [], at + 1 < pages.length ? String(at + 1) : null),
+				page(pages[at] ?? [], isLast && !hasMore ? null : String(at + 1)),
 			);
 		}),
 	);
 	return reads;
 }
 
-const created = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+const older = (type: ProductJobType, msAgo: number) =>
+	job({ type, createdAt: created(msAgo) });
+
+function created(msAgo: number): string {
+	return new Date(NOW - msAgo).toISOString();
+}
 
 beforeEach(() => {
-	forgetProductBatches();
-	forgetSettleTimingForTests();
 	vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 
@@ -93,49 +92,111 @@ afterEach(() => {
 });
 
 describe('settleProductBatches · the jobs this tab sent', () => {
-	it('WHEN they are read again THEN one that ended is let go, an unknown one forgotten, and a running one kept as started', async () => {
+	it('WHEN the type’s list shows them THEN one that ended is let go, a running one kept as started, one missing from the whole list forgotten, and none is read one by one', async () => {
 		const [ended, unknown, running] = [fakeUuid(), fakeUuid(), fakeUuid()];
 		for (const id of [ended, unknown, running]) {
 			recordSentJob('image.process', { id, status: 'QUEUED' }, ['SKU-1']);
 		}
-		serveJobReads((id) =>
-			id === ended ? 'SUCCEEDED' : id === unknown ? 'missing' : 'RUNNING',
-		);
+		const lists = serveJobList([
+			[
+				job({ id: running, type: 'image.process', status: 'RUNNING' }),
+				job({ id: ended, type: 'image.process', status: 'SUCCEEDED' }),
+			],
+		]);
+		const single = serveJobReads(() => 'QUEUED');
 
 		await settle();
 
+		expect(lists).toHaveLength(1);
+		expect(lists[0].get('type')).toBe('image.process');
+		expect(lists[0].get('limit')).toBe(String(API_MAX_PAGE_LIMIT));
+		expect(single.reads).toStrictEqual([]);
 		expect(getProductBatches().sent).toStrictEqual([
 			expect.objectContaining({ id: running, startedAt: NOW }),
 		]);
 	});
 
-	it('WHEN there are many THEN at most 5 are read at once, and none again within 30 seconds', async () => {
+	it('WHEN the list pages read show them all THEN no further page is read', async () => {
+		const id = fakeUuid();
+		recordSentJob('image.process', { id, status: 'QUEUED' }, ['SKU-1']);
+		const lists = serveJobList(
+			[[job({ id, type: 'image.process', status: 'RUNNING' })], []],
+			{ hasMore: true },
+		);
+
+		await settle();
+
+		expect(lists).toHaveLength(1);
+	});
+
+	it('WHEN the pages read don’t show some THEN only those are read one by one, at most 5 at once, and none again within 30 seconds', async () => {
 		for (let at = 0; at < 12; at += 1) {
 			recordSentJob('image.process', { id: fakeUuid(), status: 'QUEUED' }, [
 				`SKU-${at}`,
 			]);
 		}
+		const lists = serveJobList(
+			[
+				[older('image.process', 0)],
+				[older('image.process', 0)],
+				[older('image.process', 0)],
+			],
+			{ hasMore: true },
+		);
 		const served = serveJobReads(() => 'QUEUED');
 
 		await settle();
 		await settle();
 
+		expect(lists).toHaveLength(3);
 		expect(served.reads).toHaveLength(12);
 		expect(served.mostAtOnce()).toBeLessThanOrEqual(5);
 	});
 
-	it('WHEN a read is rate-limited THEN the rest are left for the next connect', async () => {
+	it('WHEN a read one by one is rate-limited THEN the rest are left for the next connect', async () => {
 		for (let at = 0; at < 12; at += 1) {
 			recordSentJob('image.process', { id: fakeUuid(), status: 'QUEUED' }, [
 				`SKU-${at}`,
 			]);
 		}
+		serveJobList([[older('image.process', 0)]], { hasMore: true });
 		const served = serveJobReads(() => 'limited');
 
 		await settle();
 
 		expect(served.reads).toHaveLength(5);
 		expect(getProductBatches().sent).toHaveLength(12);
+	});
+
+	it('WHEN the list is rate-limited THEN nothing is read one by one, and the next type waits too', async () => {
+		recordSentJob('ai.enrich', { id: fakeUuid(), status: 'QUEUED' }, ['A']);
+		recordSentJob('image.process', { id: fakeUuid(), status: 'QUEUED' }, ['B']);
+		const lists: string[] = [];
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, ({ request }) => {
+				lists.push(new URL(request.url).searchParams.get('type') ?? '');
+				return fail(429, 'TOO_MANY_REQUESTS', 'Too many requests');
+			}),
+		);
+		const single = serveJobReads(() => 'QUEUED');
+
+		await settle();
+
+		expect(lists).toStrictEqual(['ai.enrich']);
+		expect(single.reads).toStrictEqual([]);
+		expect(getProductBatches().sent).toHaveLength(2);
+	});
+
+	it('WHEN only one type is asked for THEN only its jobs are read', async () => {
+		recordSentJob('ai.enrich', { id: fakeUuid(), status: 'QUEUED' }, ['A']);
+		recordSentJob('image.process', { id: fakeUuid(), status: 'QUEUED' }, ['B']);
+		const lists = serveJobList([[]]);
+
+		await settle(['ai.enrich']);
+
+		expect(lists.map((params) => params.get('type'))).toStrictEqual([
+			'ai.enrich',
+		]);
 	});
 });
 
@@ -149,7 +210,6 @@ describe('settleProductBatches · batches whose answer was lost', () => {
 			createdAt: created(0),
 		});
 		const reads = serveJobList([[committed]]);
-		serveJobReads(() => 'QUEUED');
 
 		await settle();
 
@@ -192,7 +252,7 @@ describe('settleProductBatches · batches whose answer was lost', () => {
 		await settle();
 		expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
 
-		forgetSettleTimingForTests();
+		resetSettleTimingForTests();
 		vi.setSystemTime(NOW + 3 * MINUTE);
 		await settle();
 
@@ -204,7 +264,7 @@ describe('settleProductBatches · batches whose answer was lost', () => {
 		vi.setSystemTime(NOW - 30 * MINUTE);
 		keepLost('ai.enrich', ['SKU-1']);
 		vi.setSystemTime(NOW);
-		const newer = () => job({ type: 'ai.enrich', createdAt: created(MINUTE) });
+		const newer = () => older('ai.enrich', MINUTE);
 		const reads = serveJobList([[newer()], [newer()], [newer()], [newer()]]);
 
 		await settle();
@@ -227,10 +287,55 @@ describe('settleProductBatches · batches whose answer was lost', () => {
 		await settle();
 		expect(getProductBatches().kept['ai.enrich']).toHaveLength(1);
 
-		forgetSettleTimingForTests();
+		resetSettleTimingForTests();
 		vi.setSystemTime(NOW + 3 * MINUTE);
 		await settle();
 		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([]);
+	});
+
+	it('WHEN a kept batch is sent again while the job list is out, and that answer is lost too THEN it stays kept: the list was read before that send', async () => {
+		vi.setSystemTime(NOW - 10 * MINUTE);
+		const key = keepLost('ai.enrich', ['SKU-1']);
+		vi.setSystemTime(NOW);
+		const listed = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async () => {
+				await listed.promise;
+				return ok(page([older('ai.enrich', 20 * MINUTE)]));
+			}),
+		);
+
+		const settling = settle();
+		startSending('ai.enrich', { skus: ['SKU-1'], key });
+		stopSending('ai.enrich', key, { keep: true });
+		listed.resolve();
+		await settling;
+
+		expect(
+			getProductBatches().kept['ai.enrich'].map((batch) => batch.key),
+		).toStrictEqual([key]);
+	});
+
+	it('WHEN a kept batch is settled by its own answer while the job list is out THEN the reading leaves it gone', async () => {
+		vi.setSystemTime(NOW - 10 * MINUTE);
+		const key = keepLost('ai.enrich', ['SKU-1']);
+		vi.setSystemTime(NOW);
+		const listed = deferred();
+		server.use(
+			http.get(`${apiUrl}${API_ROUTES.JOBS.LIST}`, async () => {
+				await listed.promise;
+				return ok(page([]));
+			}),
+		);
+
+		const settling = settle();
+		startSending('ai.enrich', { skus: ['SKU-1'], key });
+		stopSending('ai.enrich', key, { keep: false });
+		listed.resolve();
+		await settling;
+
+		expect(getProductBatches().kept['ai.enrich']).toStrictEqual([]);
+		expect(getProductBatches().sent).toStrictEqual([]);
 	});
 
 	it('WHEN one batch is further back than the pages read THEN a newer one the pages do cover is still forgotten', async () => {
@@ -268,7 +373,6 @@ describe('settleProductBatches · batches whose answer was lost', () => {
 			[job({ type: 'ai.enrich', createdAt: created(12 * MINUTE) })],
 			[committed],
 		]);
-		serveJobReads(() => 'QUEUED');
 
 		await settle();
 

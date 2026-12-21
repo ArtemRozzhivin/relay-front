@@ -42,9 +42,7 @@ export const PROCESS_PRODUCTS_COPY = {
 	nothingToEnrich: 'Nothing to enrich',
 	noAllowanceLeft: 'No AI products left this month',
 	nothingSent: 'Nothing was sent.',
-	capReached: (action: ProductAction): string =>
-		`Relay is already working on ${formatCount(PRODUCT_ACTION_LIMITS[action].maxBatches)} ${ACTION_JOBS[action]}, the most it takes at once.`,
-	rateLimited: 'Relay is taking too many requests right now.',
+	capFullTitle: 'Relay is already at its job limit',
 	importRunning:
 		'An import is still enriching and processing products. Wait until it finishes.',
 } as const;
@@ -105,8 +103,8 @@ export const alreadyOnTheirWay = (products: number): string =>
 export const waitingForUnanswered = (products: number): string =>
 	`${staySelected(products)}: an earlier send with ${products === 1 ? 'it' : 'them'} got no answer and may have started, so ${products === 1 ? 'it goes' : 'they go'} again only with every product of that send selected.`;
 
-export const upgradeOffer = (perMonth: number): string =>
-	`Upgrade for ${formatCount(perMonth)} a month`;
+export const upgradeOffer = (plan: string, perMonth: number): string =>
+	`Upgrade to ${plan} for ${formatCount(perMonth)} AI products a month`;
 
 export const started = (
 	action: ProductAction,

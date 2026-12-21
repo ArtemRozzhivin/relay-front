@@ -84,18 +84,20 @@ export function ProductsPage(): JSX.Element {
 	const process = useProcessProducts({ onSettled: selection.deselect });
 	const onExpired = useRefetchOnExpiry(refetch);
 	// A cached pipeline the socket missed the end of would hold the actions: read it on each visit.
-	const currentPipeline = useCurrentPipeline({ refetchOnMount: true });
+	const currentPipeline = useCurrentPipeline({
+		refetchOnMountOrArgChange: true,
+	});
 	const processing = areProductsProcessing(currentPipeline);
 	const importRun: ImportRun = {
 		status: processing
 			? 'running'
-			: currentPipeline.isLoading
+			: currentPipeline.isLoading || currentPipeline.isRefreshing
 				? 'loading'
 				: 'none',
 		href: currentPipeline.pipeline
 			? ROUTING_PATH.PIPELINE_DETAILS(currentPipeline.pipeline.id)
 			: null,
-		recheck: currentPipeline.recheck,
+		refresh: currentPipeline.refresh,
 	};
 	const { opened, open, close } = useOpenProduct(products);
 	const searchInput = useRef<HTMLInputElement>(null);
@@ -124,6 +126,7 @@ export function ProductsPage(): JSX.Element {
 				<TableSkeleton
 					columns={PRODUCTS_TABLE_COLUMNS}
 					loadingLabel={PRODUCTS_COPY.loading}
+					hasLeadingColumn
 				/>
 			);
 		}

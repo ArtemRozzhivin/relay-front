@@ -136,7 +136,7 @@ export const jobApi = api.injectEndpoints({
 			providesTags: [JOB_LIST_TAG],
 		}),
 		// One page read outside any list on screen: no tags, so no refetch touches it, and not kept.
-		readJobsPage: build.query<Page<Job>, GetJobsParams>({
+		getJobsPage: build.query<Page<Job>, GetJobsParams>({
 			query: (params) => ({
 				url: API_ROUTES.JOBS.LIST,
 				method: HTTP_METHODS.GET,

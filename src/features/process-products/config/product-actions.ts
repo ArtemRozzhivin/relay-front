@@ -17,3 +17,7 @@ export const PRODUCT_ACTION_LIMITS = {
 	enrich: { type: 'ai.enrich', batchSize: 20, maxBatches: 10 },
 	images: { type: 'image.process', batchSize: 50, maxBatches: 50 },
 } as const satisfies Record<ProductAction, ActionLimits>;
+
+export const BATCH_JOB_TYPES: readonly ProductJobType[] = PRODUCT_ACTIONS.map(
+	(action) => PRODUCT_ACTION_LIMITS[action].type,
+);

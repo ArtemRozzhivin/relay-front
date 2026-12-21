@@ -2,14 +2,7 @@ import type { JSX, Ref } from 'react';
 
 import type { Product } from '@/entities/product';
 
-import {
-	Checkbox,
-	Table,
-	TableBody,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from '@/shared/ui';
+import { Checkbox, Table, TableBody, TableColumnsHeader } from '@/shared/ui';
 
 import { PRODUCTS_COPY, PRODUCTS_TABLE_COLUMNS } from '../config';
 import type { SelectAllState } from '../model';
@@ -40,21 +33,17 @@ export function ProductsTable({
 }: ProductsTableProps): JSX.Element {
 	return (
 		<Table aria-label={PRODUCTS_COPY.tableLabel}>
-			<TableHeader>
-				<TableRow>
-					<TableHead className="w-px">
-						<Checkbox
-							ref={selectAllRef}
-							checked={allState}
-							onCheckedChange={(checked) => onSelectAll(checked === true)}
-							aria-label={PRODUCTS_COPY.selectAll}
-						/>
-					</TableHead>
-					{PRODUCTS_TABLE_COLUMNS.map((column) => (
-						<TableHead key={column}>{column}</TableHead>
-					))}
-				</TableRow>
-			</TableHeader>
+			<TableColumnsHeader
+				columns={PRODUCTS_TABLE_COLUMNS}
+				leading={
+					<Checkbox
+						ref={selectAllRef}
+						checked={allState}
+						onCheckedChange={(checked) => onSelectAll(checked === true)}
+						aria-label={PRODUCTS_COPY.selectAll}
+					/>
+				}
+			/>
 			<TableBody>
 				{products.map((product) => (
 					<ProductRow
