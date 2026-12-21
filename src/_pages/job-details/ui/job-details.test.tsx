@@ -379,6 +379,94 @@ describe('JobDetailsPage: what it shows', () => {
 		expect(fact('Progress')).toBeNull();
 	});
 
+	it("WHEN a job of a type that reports progress waits for its first report THEN the Progress section is already there, holding the bar row's place", async () => {
+		const subject = job({ type: 'import.csv', status: 'QUEUED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Import');
+		const progress = screen.getByRole('region', { name: 'Progress' });
+		expect(
+			within(progress).getByText('Waiting for the first report…'),
+		).toHaveClass('text-body-xs');
+		expect(within(progress).queryByRole('progressbar')).toBeNull();
+	});
+
+	it('WHEN a job of a type that never reports progress waits THEN no Progress section shows', async () => {
+		const subject = job({ type: 'CHARGE', status: 'QUEUED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Charge');
+		expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+		expect(screen.queryByText('Waiting for the first report…')).toBeNull();
+	});
+
+	it('WHEN the first report comes over the socket THEN it fills the Progress section in place of the placeholder', async () => {
+		const subject = job({ type: 'import.csv', status: 'QUEUED' });
+		answerJob(subject.id, subject);
+
+		const { store } = renderPage(subject.id);
+
+		await title('Import');
+		const progress = screen.getByRole('region', { name: 'Progress' });
+		await act(async () => {
+			store.dispatch(
+				applyJobEvent(
+					jobUpdatedEvent(subject, {
+						status: 'RUNNING',
+						progress: { processed: 500 },
+						updatedAt: LATER,
+					}),
+				),
+			);
+			await settle();
+		});
+
+		expect(screen.getByRole('region', { name: 'Progress' })).toBe(progress);
+		expect(within(progress).getByText('500 rows read')).toBeInTheDocument();
+		expect(
+			within(progress).queryByText('Waiting for the first report…'),
+		).toBeNull();
+	});
+
+	it('WHEN a Mock job with progress 3 of 3 is Done THEN Details shows Progress 3 of 3, as its Result counts nothing', async () => {
+		const subject = job({ status: 'SUCCEEDED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		expect(fact('Progress')).toHaveTextContent('3 of 3');
+		expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+	});
+
+	it("WHEN a Done job's Result counts its work THEN Details has no Progress line", async () => {
+		const subject = job({ type: 'import.csv', status: 'SUCCEEDED' });
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Import');
+		expect(fact('Rows read')).toHaveTextContent('120');
+		expect(fact('Progress')).toBeNull();
+	});
+
+	it('WHEN a job failed part-way THEN Details says where it stopped', async () => {
+		const subject = job({
+			status: 'DEAD_LETTERED',
+			progress: { processed: 4, total: 10 },
+		});
+		answerJob(subject.id, subject);
+
+		renderPage(subject.id);
+
+		await title('Mock job');
+		expect(fact('Progress')).toHaveTextContent('Stopped at 4 of 10');
+	});
+
 	it('WHEN the job was cancelled part-way THEN where it stopped is a Details row, with no bar and no Progress section', async () => {
 		const subject = job({
 			status: 'CANCELLED',

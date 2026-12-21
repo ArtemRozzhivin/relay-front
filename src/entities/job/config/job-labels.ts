@@ -1,3 +1,4 @@
+import type { CountNoun } from '@/shared/lib';
 import type { BadgeTone } from '@/shared/ui';
 
 import type { DeadLetterErrorCode } from '../model/job-error-code';
@@ -115,3 +116,13 @@ export const JOB_RESULT_COPY = {
 } as const;
 
 export const JOB_PROGRESS_LABEL = 'Progress';
+
+export const JOB_PROGRESS_COPY = {
+	stoppedAt: (amount: string): string => `Stopped at ${amount}`,
+	processed: 'processed',
+} as const;
+
+export const ROWS_READ_NOUN: CountNoun = {
+	one: 'row read',
+	other: 'rows read',
+};

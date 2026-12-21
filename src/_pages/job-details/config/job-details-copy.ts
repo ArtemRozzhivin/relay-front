@@ -6,6 +6,7 @@ export const JOB_DETAILS_COPY = {
 	details: 'Details',
 	whatWentWrong: 'What went wrong',
 	progress: 'Progress',
+	awaitingProgress: 'Waiting for the first report…',
 	result: 'Result',
 	input: 'Input',
 	attempts: 'Attempts',

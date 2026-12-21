@@ -1,27 +1,30 @@
 import type { JSX } from 'react';
 
 import {
-	isJobFinal,
 	isKnownJobType,
 	type Job,
+	jobErrorKind,
 	JobErrorMessage,
 	JobPayloadView,
 	JobProgressBar,
 	JobResultSummary,
 	JobStatusAnnouncer,
 	JobStatusBadge,
-	jobStatusView,
 	jobTypeLabel,
 	progressView,
+	reportsProgress,
 	resultSummary,
 } from '@/entities/job';
 
 import { cn } from '@/shared/lib';
-import { PageHeader, SectionCard } from '@/shared/ui';
+import { PageHeader, SectionCard, Text } from '@/shared/ui';
 
 import { JOB_DETAILS_COPY } from '../config';
+import { progressPlacement } from '../lib';
 import { JobActions } from './job-actions';
 import { JobFacts } from './job-facts';
+
+export const DETAILS_COLUMN_CLASS_NAME = 'lg:w-96 lg:shrink-0';
 
 const SECTION_IDS = {
 	error: 'job-error',
@@ -36,13 +39,11 @@ type JobDetailsViewProps = {
 };
 
 export function JobDetailsView({ job }: JobDetailsViewProps): JSX.Element {
-	const hasFailed = job.status === 'DEAD_LETTERED' && job.error !== null;
-	const status = jobStatusView(job);
-	const isRetrying = status.state === 'retrying' && status.detail !== null;
-	// A finished job's progress is one line in Details, not a card of its own.
-	const hasProgress =
-		isRetrying ||
-		(!isJobFinal(job.status) && progressView(job).kind !== 'none');
+	const errorKind = jobErrorKind(job);
+	const hasFailed = errorKind === 'failed';
+	const isRetrying = errorKind === 'retrying';
+	const hasProgress = progressPlacement(job) === 'section';
+	const hasReport = progressView(job).kind !== 'none';
 	const hasResult = resultSummary(job) !== null;
 	const hasInput = isKnownJobType(job.type);
 	const hasMain = hasFailed || hasProgress || hasResult || hasInput;
@@ -78,7 +79,14 @@ export function JobDetailsView({ job }: JobDetailsViewProps): JSX.Element {
 								headingId={SECTION_IDS.progress}
 								title={JOB_DETAILS_COPY.progress}
 							>
-								<JobProgressBar job={job} />
+								{hasReport ? (
+									<JobProgressBar job={job} />
+								) : reportsProgress(job.type) ? (
+									// An xs line is as tall as the bar's row, so the first report replaces it in place.
+									<Text size="xs" variant="secondary">
+										{JOB_DETAILS_COPY.awaitingProgress}
+									</Text>
+								) : null}
 								{isRetrying ? <JobErrorMessage job={job} /> : null}
 							</SectionCard>
 						) : null}
@@ -103,7 +111,10 @@ export function JobDetailsView({ job }: JobDetailsViewProps): JSX.Element {
 				<SectionCard
 					headingId={SECTION_IDS.details}
 					title={JOB_DETAILS_COPY.details}
-					className={cn('min-w-0', hasMain ? 'lg:w-96 lg:shrink-0' : 'flex-1')}
+					className={cn(
+						'min-w-0',
+						hasMain ? DETAILS_COLUMN_CLASS_NAME : 'flex-1',
+					)}
 				>
 					<JobFacts job={job} />
 				</SectionCard>
