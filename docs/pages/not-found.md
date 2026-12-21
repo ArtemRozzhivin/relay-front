@@ -78,7 +78,7 @@ checkers and search engines treat it as a page that doesn't exist.
   `noindex`, as does `/playground` with test jobs off. In the browser, a dashboard page's
   `notFound()` is caught inside the dashboard layout, by the `(dashboard)` group's not-found, which
   therefore renders the content without a shell. Without `app/(dashboard)/not-found.tsx`, Next's
-  build gives the group the root's not-found, and the sidebar and top bar showed twice.
+  build (Turbopack) gives the group the root's not-found, and the sidebar and top bar showed twice.
 - **Title:** `app/not-found.tsx` exports `PAGE_TITLES.NOT_FOUND`, which Next reads for
   `/_not-found`. A page's `notFound()` keeps the page's own `metadata` instead, so
   `app/(dashboard)/playground/page.tsx` switches its title with the flag. `NOT_FOUND` is in
