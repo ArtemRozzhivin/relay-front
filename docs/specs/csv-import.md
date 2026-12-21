@@ -108,7 +108,9 @@ preview, as text.
   limit) shows as a 36 px picture linking to it in a new tab (`rel="noreferrer"`); every other
   value stays text, so a `javascript:` or `data:` link is never a link or a picture. The picture
   loads with `referrerPolicy="no-referrer"`, so the link's site doesn't learn the page's address.
-  One that fails to load shows a broken-image mark and the link's text. A picture that shows proves
+  One that fails to load shows a broken-image mark and the link's text, 160 to 240 px wide and
+  wrapping anywhere, so it stays readable in a column with no width of its own; any other value in
+  the column is held to 240 px, as in an unknown column. A picture that shows proves
   nothing about the import: the API's image worker follows no redirect and takes only an image
   answer.
 - **Wide files stay cheap.** 64 KiB of commas is a header of 65 000 empty columns, which the check
@@ -116,9 +118,13 @@ preview, as text.
   record (`MAX_PREVIEW_CELLS`) and only counts the rest (`header.columns`), so a required column
   past the 256th is reported missing. The preview draws at most 24 columns (`PREVIEW_COLUMNS`),
   then "+ {N} more columns"; header cells wrap at 240 px. Body text is cut to two lines
-  (`line-clamp-2`), and when any cell holds more than `CLAMPED_CELL_CHARS` (60) characters,
-  **Show full text** (`aria-pressed`) shows every cell whole: a button, not a tooltip, so the
-  keyboard and touch reach it. The whole text is always in the cell for screen readers.
+  (`line-clamp-2`), a failed picture's link text included; a SKU never wraps, so it is never cut.
+  Whether any text is cut is measured, not guessed from its length: after layout, and again
+  whenever a cell changes size (a narrower panel, a late font, a picture that fails: a
+  `ResizeObserver` on the cells), any cut block whose `scrollHeight` passes its `clientHeight`
+  brings **Show full text**. It shows every cell whole and turns into **Cut long text**, which
+  cuts them again: a button whose label says what it does next, not a tooltip, so the keyboard and
+  touch reach it. The whole text is always in the cell for screen readers.
   The table scrolls sideways in its own region, a tab stop named "Preview" and the preview's only
   landmark, under the "Preview" heading (H2).
 
@@ -358,9 +364,10 @@ renewed-slip note ("The upload link expired before the upload started, so a new 
 another of today's 20 uploads.") and the running-pipeline hint ("A pipeline is already running:
 Import and enrich waits until it finishes. Import only still works." + "Open the running pipeline"),
 **Cancel upload**, the may-have-started warning ("Your last start may have gone through. Check Jobs
-before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns". While a
-`TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends, screen
-readers hear the shared "You can try again now."
+before you start again.", "Jobs" linking to `/jobs`) and the preview's "+ {N} more columns",
+"not imported" under an ignored column's heading, and **Show full text** / **Cut long text**.
+While a `TOO_MANY_REQUESTS` countdown runs, its line counts down (read out once); when it ends,
+screen readers hear the shared "You can try again now."
 
 | Step   | When                                                                | Copy                                                                                                                                                                                                                       |
 | ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

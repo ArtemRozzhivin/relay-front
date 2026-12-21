@@ -12,6 +12,7 @@ export const START_IMPORT_COPY = {
 	previewTitle: 'Preview',
 	notImported: 'not imported',
 	showFullText: 'Show full text',
+	cutLongText: 'Cut long text',
 	opensInNewTab: ' (opens in a new tab)',
 	noRows: 'The file has a header row but no products under it.',
 	importAndEnrich: IMPORT_CHOICE_LABELS.pipeline,

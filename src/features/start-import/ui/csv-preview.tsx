@@ -1,6 +1,7 @@
 'use client';
 
-import { type JSX, memo, useState } from 'react';
+import { type JSX, memo, useLayoutEffect, useRef, useState } from 'react';
+import { cva } from 'class-variance-authority';
 
 import { cn } from '@/shared/lib';
 import {
@@ -17,29 +18,48 @@ import {
 } from '@/shared/ui';
 
 import {
-	CLAMPED_CELL_CHARS,
 	moreColumnsNote,
 	PREVIEW_COLUMNS,
 	previewCaption,
-	type PreviewColumnKind,
 	previewRowsNote,
 	START_IMPORT_COPY,
 } from '../config';
 import { type CheckedCsv, csvColumnHeadings, previewImageUrl } from '../lib';
 import { CsvImageCell } from './csv-image-cell';
 
+// On a heading and its cells alike, so the two line up.
+const columnVariants = cva('whitespace-normal', {
+	variants: {
+		kind: {
+			sku: '',
+			name: '',
+			price: 'text-right',
+			description: '',
+			image: '',
+			other: '',
+		},
+	},
+});
+
 // Widths sit on a block inside the cell: a table cell's own min-width is only a hint to the layout.
-const CELL_TEXT: Record<PreviewColumnKind, string> = {
-	sku: 'font-mono text-body-xs whitespace-nowrap',
-	name: 'min-w-36 max-w-60 font-medium wrap-break-word',
-	price: 'text-right',
-	description:
-		'min-w-52 max-w-80 text-body-xs text-muted-foreground wrap-break-word',
-	image: '',
-	other: 'max-w-60 wrap-break-word',
-};
+const cellTextVariants = cva('', {
+	variants: {
+		kind: {
+			sku: 'font-mono whitespace-nowrap',
+			name: 'min-w-36 max-w-60 font-medium wrap-break-word',
+			price: '',
+			description: 'min-w-52 max-w-80 wrap-break-word',
+			image: 'max-w-60 wrap-break-word',
+			other: 'max-w-60 wrap-break-word',
+		},
+	},
+});
 
 const CLAMP = 'line-clamp-2';
+
+// A pixel of rounding is not a cut line.
+const isCut = (block: HTMLElement): boolean =>
+	block.scrollHeight - block.clientHeight > 1;
 
 type CsvPreviewProps = {
 	fileName: string;
@@ -54,24 +74,37 @@ export const CsvPreview = memo(function CsvPreview({
 	rowsAreEstimated = false,
 }: CsvPreviewProps): JSX.Element {
 	const [showFullText, setShowFullText] = useState(false);
-	const columns = csv.header.cells.slice(0, PREVIEW_COLUMNS);
+	const [hasCutText, setHasCutText] = useState(false);
+	const tableRef = useRef<HTMLDivElement>(null);
 	// From every cell: a column past the preview's last can still be the one Relay reads instead.
-	const headings = csvColumnHeadings(csv.header.cells);
-	const hiddenColumns = csv.header.columns - columns.length;
-	const { rows } = csv;
-	const kinds = columns.map((_, column) => headings[column].kind);
-	const canClamp = rows.some((row) =>
-		kinds.some(
-			(kind, column) =>
-				kind !== 'image' && (row[column] ?? '').length > CLAMPED_CELL_CHARS,
-		),
+	const headings = csvColumnHeadings(csv.header.cells).slice(
+		0,
+		PREVIEW_COLUMNS,
 	);
+	const hiddenColumns = csv.header.columns - headings.length;
+	const { rows } = csv;
 	const clamp = showFullText ? undefined : CLAMP;
 	const rowsNote = previewRowsNote(
 		rows.length,
 		csv.estimatedRows,
 		rowsAreEstimated,
 	);
+
+	useLayoutEffect(() => {
+		const table = tableRef.current;
+		// Nothing is cut while the full text shows, and the toggle must stay to cut it again.
+		if (showFullText || table === null) return;
+
+		const measure = (): void => {
+			const blocks = table.querySelectorAll<HTMLElement>('[data-clamped]');
+			setHasCutText(Array.from(blocks).some(isCut));
+		};
+		measure();
+		// A narrower panel, a late font or a picture that fails to load rewraps the cells.
+		const observer = new ResizeObserver(measure);
+		table.querySelectorAll('td').forEach((cell) => observer.observe(cell));
+		return () => observer.disconnect();
+	}, [showFullText, csv]);
 
 	return (
 		// Not a landmark itself: the table's scroll region is the one named Preview.
@@ -94,81 +127,92 @@ export const CsvPreview = memo(function CsvPreview({
 							{rowsNote}
 						</Text>
 					)}
-					{canClamp ? (
+					{hasCutText ? (
 						<Button
 							type="button"
 							variant="outline"
 							color="secondary"
 							size="xs"
-							aria-pressed={showFullText}
 							onClick={() => setShowFullText((shown) => !shown)}
 						>
-							{START_IMPORT_COPY.showFullText}
+							{showFullText
+								? START_IMPORT_COPY.cutLongText
+								: START_IMPORT_COPY.showFullText}
 						</Button>
 					) : null}
 				</div>
 			</div>
-			<div className="border-t border-border">
+			<div ref={tableRef} className="border-t border-border">
 				<Table scrollRegionLabel={START_IMPORT_COPY.previewTitle}>
 					<TableCaption className="sr-only">
 						{previewCaption(rows.length)}
 					</TableCaption>
 					<TableHeader>
 						<TableRow>
-							{columns.map((_, column) => {
-								const { label, isImported } = headings[column];
-
-								return (
-									<TableHead
-										key={column}
-										className={cn(
-											'max-w-60 whitespace-normal wrap-break-word',
-											kinds[column] === 'price' && 'text-right',
-											!isImported && 'font-normal',
-										)}
-									>
-										{label}
-										{isImported ? null : (
-											<>
-												{' '}
-												<Text
-													as="span"
-													size="xs"
-													variant="secondary"
-													className="block"
-												>
-													{START_IMPORT_COPY.notImported}
-												</Text>
-											</>
-										)}
-									</TableHead>
-								);
-							})}
+							{headings.map(({ label, kind, isImported }, column) => (
+								<TableHead
+									key={column}
+									className={cn(
+										columnVariants({ kind }),
+										'max-w-60 wrap-break-word',
+										!isImported && 'font-normal',
+									)}
+								>
+									{label}
+									{isImported ? null : (
+										<>
+											{' '}
+											<Text
+												as="span"
+												size="xs"
+												variant="secondary"
+												className="block"
+											>
+												{START_IMPORT_COPY.notImported}
+											</Text>
+										</>
+									)}
+								</TableHead>
+							))}
 						</TableRow>
 					</TableHeader>
 					<TableBody>
 						{rows.map((row, index) => (
 							<TableRow key={index}>
 								{/* The API ignores cells past the header's last column, so the preview does too. */}
-								{columns.map((_, column) => {
+								{headings.map(({ kind, isImported }, column) => {
 									const cell = row[column] ?? '';
-									const kind = kinds[column];
 									const imageUrl =
 										kind === 'image' ? previewImageUrl(cell) : null;
+									// A SKU never wraps, so it is never cut.
+									const isClamped = kind !== 'sku';
 
 									return (
-										<TableCell key={column} className="whitespace-normal">
+										<TableCell
+											key={column}
+											className={columnVariants({ kind })}
+										>
 											{imageUrl === null ? (
-												<div
+												<Text
+													as="div"
+													size={
+														kind === 'sku' || kind === 'description'
+															? 'xs'
+															: 'sm'
+													}
+													variant={
+														kind === 'description' || !isImported
+															? 'secondary'
+															: 'base'
+													}
+													data-clamped={isClamped || undefined}
 													className={cn(
-														CELL_TEXT[kind],
-														!headings[column].isImported &&
-															'text-muted-foreground',
-														clamp,
+														cellTextVariants({ kind }),
+														isClamped && clamp,
 													)}
 												>
 													{cell}
-												</div>
+												</Text>
 											) : (
 												<CsvImageCell
 													url={imageUrl}

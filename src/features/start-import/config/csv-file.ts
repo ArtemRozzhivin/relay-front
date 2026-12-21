@@ -33,7 +33,4 @@ export const MAX_PREVIEW_CELLS = 256;
 
 export const PREVIEW_COLUMNS = 24;
 
-// About two lines of the narrowest clamped column: shorter text is never cut, so needs no toggle.
-export const CLAMPED_CELL_CHARS = 60;
-
 export const MAX_IMAGE_URL_LENGTH = 2000;

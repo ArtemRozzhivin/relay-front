@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CheckedCsv } from '../lib';
 import { CsvPreview } from './csv-preview';
@@ -180,6 +180,16 @@ describe('CsvPreview images', () => {
 		expect(screen.getByRole('cell', { name: 'mug.jpg' })).toBeVisible();
 	});
 
+	it("WHEN an image cell's text isn't a link THEN it is held to the width of any other text column, and cut like it", () => {
+		renderPreview(
+			['sku', 'name', 'price', 'currency', 'imageUrl', 'Brand'],
+			[['A-1', 'Mug', '9.50', 'EUR', 'mug.jpg', 'Acme']],
+		);
+
+		expect(cellText('mug.jpg')).toHaveClass('max-w-60', 'line-clamp-2');
+		expect(cellText('Acme')).toHaveClass('max-w-60', 'line-clamp-2');
+	});
+
 	it('WHEN a link sits in another column THEN it stays text', () => {
 		renderPreview(
 			['sku', 'name', 'price', 'currency', 'description'],
@@ -192,9 +202,6 @@ describe('CsvPreview images', () => {
 });
 
 describe('CsvPreview header', () => {
-	const LONG =
-		'A glazed stoneware mug with a wide handle, a matte outside and room for a large coffee.';
-
 	it('WHEN the whole file was read THEN it says how many rows the file holds, and how many of them show', () => {
 		render(
 			<CsvPreview
@@ -226,27 +233,110 @@ describe('CsvPreview header', () => {
 
 		expect(screen.getByText('3 rows')).toBeVisible();
 	});
+});
 
-	it('WHEN a cell holds more than two lines of text THEN it is cut to two lines until Show full text is pressed, and its whole text stays in the cell', async () => {
-		const user = userEvent.setup();
-		renderPreview(['sku', 'description'], [['A-1', LONG]]);
+describe('CsvPreview cut text', () => {
+	const NAME = 'Organic cotton crew-neck t-shirt, washed navy';
+	const SKU = `SKU-${'7'.repeat(76)}`;
+	const overflowing = new Set<string>();
+	let resize: () => void = () => {};
 
-		const cell = screen.getByRole('cell', { name: LONG });
-		const toggle = screen.getByRole('button', { name: 'Show full text' });
-		expect(toggle).toHaveAttribute('aria-pressed', 'false');
-		expect(cell.firstElementChild).toHaveClass('line-clamp-2');
+	// jsdom lays nothing out: a block's text overflows when a test says so, and a resize is a call.
+	function stubLayout(): void {
+		vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(32);
+		vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+			function (this: HTMLElement) {
+				const text = this.textContent ?? '';
+				return [...overflowing].some((cut) => text.includes(cut)) ? 48 : 32;
+			},
+		);
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(callback: () => void) {
+					resize = callback;
+				}
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			},
+		);
+	}
 
-		await user.click(toggle);
-
-		expect(toggle).toHaveAttribute('aria-pressed', 'true');
-		expect(cell.firstElementChild).not.toHaveClass('line-clamp-2');
+	afterEach(() => {
+		overflowing.clear();
+		resize = () => {};
+		vi.restoreAllMocks();
 	});
 
-	it('WHEN no cell is long enough to be cut THEN there is no Show full text', () => {
-		renderPreview(['sku', 'description'], [['A-1', 'Blue mug']]);
+	const toggle = (name: string) => screen.queryByRole('button', { name });
 
-		expect(
-			screen.queryByRole('button', { name: 'Show full text' }),
-		).not.toBeInTheDocument();
+	it("WHEN a cell's text runs past its two lines THEN Show full text shows it whole and turns into Cut long text, which cuts it again", async () => {
+		const user = userEvent.setup();
+		stubLayout();
+		overflowing.add(NAME);
+		renderPreview(['sku', 'name'], [['A-1', NAME]]);
+
+		const name = cellText(NAME);
+		expect(name).toHaveClass('line-clamp-2');
+
+		await user.click(toggle('Show full text') as HTMLElement);
+
+		expect(name).not.toHaveClass('line-clamp-2');
+		expect(toggle('Show full text')).not.toBeInTheDocument();
+		const cutAgain = toggle('Cut long text') as HTMLElement;
+		expect(cutAgain).not.toHaveAttribute('aria-pressed');
+
+		await user.click(cutAgain);
+
+		expect(name).toHaveClass('line-clamp-2');
+		expect(toggle('Show full text')).toBeInTheDocument();
+	});
+
+	it('WHEN no cut text runs past its two lines THEN there is no Show full text, however long a SKU is, as a SKU is never cut', () => {
+		stubLayout();
+		overflowing.add(SKU);
+		renderPreview(['sku', 'name'], [[SKU, NAME]]);
+
+		expect(cellText(SKU)).not.toHaveClass('line-clamp-2');
+		expect(toggle('Show full text')).not.toBeInTheDocument();
+	});
+
+	it('WHEN the table is resized THEN Show full text comes and goes with the text it cuts', () => {
+		stubLayout();
+		renderPreview(['sku', 'description'], [['A-1', NAME]]);
+		expect(toggle('Show full text')).not.toBeInTheDocument();
+
+		overflowing.add(NAME);
+		act(() => resize());
+
+		expect(toggle('Show full text')).toBeInTheDocument();
+
+		overflowing.clear();
+		act(() => resize());
+
+		expect(toggle('Show full text')).not.toBeInTheDocument();
+	});
+
+	it("WHEN a picture fails to load and its link's text runs past two lines THEN Show full text shows, and the text keeps a readable width", async () => {
+		const user = userEvent.setup();
+		stubLayout();
+		overflowing.add(IMAGE);
+		renderPreview(
+			['sku', 'name', 'price', 'currency', 'imageUrl'],
+			[['A-1', 'Mug', '9.50', 'EUR', IMAGE]],
+		);
+		expect(toggle('Show full text')).not.toBeInTheDocument();
+
+		fireEvent.error(imageLink().querySelector('img') as HTMLImageElement);
+		act(() => resize());
+
+		const text = within(imageLink()).getByText(IMAGE);
+		expect(text).toHaveClass('min-w-40', 'wrap-anywhere', 'line-clamp-2');
+		expect(text).not.toHaveClass('break-all');
+
+		await user.click(toggle('Show full text') as HTMLElement);
+
+		expect(text).not.toHaveClass('line-clamp-2');
 	});
 });

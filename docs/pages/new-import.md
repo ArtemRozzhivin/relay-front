@@ -48,17 +48,20 @@ import** quick action, and **Import your first CSV** on an empty Products page.
   its first 64 KB, where the rows are estimated; "3 rows" when every row shows), the columns and up
   to the first 10 rows, as plain text, with "+ {N} more columns" past the 24th column. The columns
   keep the file's order. SKUs show in a code font, names in bold, prices right-aligned and
-  descriptions in grey. Text longer than two lines is cut to two; **Show full text**, beside the
-  row count when some text is that long, shows it whole and cuts it again on a second press.
-  Screen readers always hear the whole text. On a narrow screen the table scrolls sideways. Each column Relay reads is headed in plain words, whatever its case or the
+  descriptions in grey. Text past two lines of its column is cut to two, except SKUs, which never
+  wrap. Whenever some text is cut (checked as the table is drawn and again whenever it changes
+  size), **Show full text** beside the row count shows every cell whole and turns into **Cut long
+  text**, which cuts them again. Screen readers always hear the whole text. On a narrow screen the
+  table scrolls sideways. Each column Relay reads is headed in plain words, whatever its case or the
   spaces around it in the file: sku as SKU, name as Name, price as Price, currency as Currency,
   description as Description and imageUrl as Image. A column Relay doesn't read keeps the file's
   own name in a lighter heading with "not imported" under it, and its cells are greyed; so is the
   earlier of two columns with one name (sku and SKU), since Relay reads the last. Screen readers
   hear the heading as "{name} not imported". An http or https link in the imageUrl column Relay
   reads shows as the picture instead, 36 px square, opening the link in a new tab; a picture that
-  doesn't load shows a broken-image mark and the link's text. Screen readers hear each picture as
-  its link followed by "(opens in a new tab)". They
+  doesn't load shows a broken-image mark and the link's text, at least 160 px wide and cut like any
+  other text. Other text in that column is as wide as in any other column. Screen readers hear each
+  picture as its link followed by "(opens in a new tab)". They
   also hear the drop zone described as "Chosen file: {file}.", and the table's caption: "The header
   and the first {n} rows of the file." ("…the first row…" for one row, "The header row of the file."
   for none). Nothing is sent to Relay for a refused file, so it doesn't use an upload.
@@ -194,7 +197,7 @@ Importing again, word for word:
 | Products in your store            | Status | Conditional | "{used} of {limit} products in your store.": the products the account holds now, of what its plan allows (500 on Free, 5,000 on Pro, as Relay says). Can read more than the limit after a move to Free. Not shown while the plan loads or when it can't be loaded |
 | Upgrade to Pro for 5,000 products | Link   | Conditional | After the count, on Free only, when Relay has billing on: opens Billing                                                                                                                                                                                           |
 | Store-limit note                  | Status | Conditional | Above the start buttons when the store's products plus the file's rows go past the plan's limit. The rows are counted exactly in a file of up to 64 KB, and estimated from its first 64 KB in a larger one                                                        |
-| Show full text                    | Button | Conditional | Beside the preview's row count, when some cell holds more than about two lines of text: shows every cell whole; pressed again, cuts them to two lines again                                                                                                       |
+| Show full text                    | Button | Conditional | Beside the preview's row count, when some cell's text is cut to two lines (checked as the table is drawn and whenever it changes size): shows every cell whole and turns into **Cut long text**, which cuts them to two lines again                               |
 | Try again                         | Button | Conditional | Shown after a start that may have gone through, or that Relay refused for a limit; sends the same start again without a new upload                                                                                                                                |
 | Upload progress                   | Status | Conditional | While the file uploads: a bar and its percentage. At 100 % every byte has left the browser and the page waits for the file storage's answer                                                                                                                       |
 | Cancel upload                     | Button | Conditional | While the file uploads: stops the upload. The import isn't started, the file stays chosen, and a start button starts over                                                                                                                                         |
@@ -278,9 +281,11 @@ Importing again, word for word:
   (`src/entities/billing`); `ui/store-usage.tsx` is the product count, its bar and its upgrade
   link, passed to `StartImport` as its `header`; `ui/csv-rules.tsx` is the "What the file needs"
   panel and `ui/reimport-notes.tsx` the "Importing again" one; the copy and the sample's path are
-  in `config/new-import-copy.ts`. The preview draws each column Relay reads by its kind
-  (`CSV_COLUMNS`, in `src/features/start-import/config/csv-columns.ts`) and cuts text past
-  `CLAMPED_CELL_CHARS` (`config/csv-file.ts`) to two lines. Route file `app/(dashboard)/imports/new/page.tsx`.
+  in `config/new-import-copy.ts`. The preview (`src/features/start-import/ui/csv-preview.tsx`)
+  draws each column Relay reads by its kind (`CSV_COLUMNS`, in the feature's
+  `config/csv-columns.ts`) and cuts every body cell but a SKU to two lines. **Show full text**
+  appears when a cut block's text overflows it, measured after layout and again whenever a cell
+  changes size (a `ResizeObserver` on the cells). Route file `app/(dashboard)/imports/new/page.tsx`.
 - **Data:** the lookup reads `GET /jobs?type=import.csv&limit=5`, then `GET /pipelines/:id` for
   the newest import with a `pipelineId` (M1). The page passes the pipeline's id as
   `runningPipelineId` only while `isRunning`; loading and errors pass `null`, as the spec allows

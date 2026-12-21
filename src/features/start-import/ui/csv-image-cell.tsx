@@ -4,7 +4,7 @@ import { type JSX, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 
 import { cn } from '@/shared/lib';
-import { ImagePlaceholder } from '@/shared/ui';
+import { ImagePlaceholder, Text } from '@/shared/ui';
 
 import { START_IMPORT_COPY } from '../config';
 
@@ -45,19 +45,24 @@ export function CsvImageCell({
 					/>
 				)}
 			</div>
-			<span
-				className={
-					failed
-						? cn(
-								'min-w-0 text-body-xs break-all text-muted-foreground',
-								clampClassName,
-							)
-						: 'sr-only'
-				}
-			>
-				{text}
-				<span className="sr-only">{START_IMPORT_COPY.opensInNewTab}</span>
-			</span>
+			{failed ? (
+				// Wide enough to read which link is broken: the image column has no width of its own.
+				<Text
+					as="span"
+					size="xs"
+					variant="secondary"
+					data-clamped
+					className={cn('max-w-60 min-w-40 wrap-anywhere', clampClassName)}
+				>
+					{text}
+					<span className="sr-only">{START_IMPORT_COPY.opensInNewTab}</span>
+				</Text>
+			) : (
+				<span className="sr-only">
+					{text}
+					<span>{START_IMPORT_COPY.opensInNewTab}</span>
+				</span>
+			)}
 		</a>
 	);
 }
