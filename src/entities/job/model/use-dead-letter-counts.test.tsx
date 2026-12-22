@@ -12,6 +12,7 @@ import { deferred, settle } from '@/__tests__/async';
 import { deadLetterCounts } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
+import { jobApi } from '../api/job';
 import { DEAD_LETTERS_TAG } from '../api/job-tags';
 import type { DeadLetterFilter } from './dead-letter-filter';
 import type {
@@ -143,6 +144,95 @@ describe('useFetchDeadLetterCounts', () => {
 		await expect(fetched).resolves.toStrictEqual({ ok: true, data: answer });
 		await waitFor(() => expect(result.current.page.counts?.total).toBe(7));
 		expect(asked).toHaveLength(2);
+	});
+
+	it('WHEN the dead letters are invalidated while a read no one else holds is out THEN it still answers its counts, and holds the entry no longer once answered', async () => {
+		const held = deferred();
+		const answer = deadLetterCounts({ ATTEMPTS_EXHAUSTED: 4 });
+		const asked = answerCounts([
+			async () => {
+				await held.promise;
+				return ok(answer);
+			},
+			deadLetterCounts({ ATTEMPTS_EXHAUSTED: 3 }),
+		]);
+		const { result, store } = renderHookWithProviders(() =>
+			useFetchDeadLetterCounts(),
+		);
+		const window: DeadLetterCountsFilter = {
+			deadLetteredTo: '2026-12-22T09:59:52.000Z',
+		};
+
+		let fetched: Promise<Result<DeadLetterCounts>> | undefined;
+		act(() => {
+			fetched = result.current.fetchDeadLetterCounts(window);
+		});
+		await waitFor(() => expect(asked).toHaveLength(1));
+		act(() => {
+			store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
+		});
+		held.resolve();
+
+		await expect(fetched).resolves.toStrictEqual({ ok: true, data: answer });
+		await act(settle);
+		const reads = asked.length;
+		act(() => {
+			store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
+		});
+		await act(settle);
+		expect(asked).toHaveLength(reads);
+	});
+
+	it('WHEN it joins a read that holds no subscription and the entry is removed meanwhile THEN it answers a failure, not nothing', async () => {
+		const held = deferred();
+		answerCounts([
+			async () => {
+				await held.promise;
+				return ok(deadLetterCounts({ ATTEMPTS_EXHAUSTED: 4 }));
+			},
+		]);
+		const { result, store } = renderHookWithProviders(() =>
+			useFetchDeadLetterCounts(),
+		);
+		const window: DeadLetterCountsFilter = {
+			deadLetteredTo: '2026-12-22T09:59:52.000Z',
+		};
+		act(() => {
+			store.dispatch(
+				jobApi.endpoints.getDeadLetterCounts.initiate(window, {
+					subscribe: false,
+				}),
+			);
+		});
+
+		let fetched: Promise<Result<DeadLetterCounts>> | undefined;
+		act(() => {
+			fetched = result.current.fetchDeadLetterCounts(window);
+		});
+		act(() => {
+			store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
+		});
+		held.resolve();
+
+		await expect(fetched).resolves.toMatchObject({ ok: false });
+	});
+
+	it('WHEN the caller says its failure is shown elsewhere THEN nothing is toasted', async () => {
+		const error = vi.spyOn(toast, 'error');
+		answerCounts([() => fail(500, 'INTERNAL_ERROR', 'Internal server error')]);
+		const { result } = renderHookWithProviders(() =>
+			useFetchDeadLetterCounts(),
+		);
+
+		const failed = await act(() =>
+			result.current.fetchDeadLetterCounts({}, { toastFailure: false }),
+		);
+
+		expect(failed).toMatchObject({
+			ok: false,
+			error: { code: 'INTERNAL_ERROR' },
+		});
+		expect(error).not.toHaveBeenCalled();
 	});
 
 	it('WHEN the filter handed over holds an errorCode THEN it is not sent, and the entry refreshed is the one without it', async () => {

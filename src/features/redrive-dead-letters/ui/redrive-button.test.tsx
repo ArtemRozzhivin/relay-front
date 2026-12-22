@@ -8,7 +8,13 @@ import { makeStore } from '@/app/store';
 
 import { type DeadLetterCounts, jobApi } from '@/entities/job';
 
-import { apiUrl, fail, ok, server } from '@/shared/api/msw';
+import {
+	apiUrl,
+	expectOffContractAnswer,
+	fail,
+	ok,
+	server,
+} from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 import { toast } from '@/shared/ui';
 
@@ -302,6 +308,84 @@ describe('RedriveButton: the counts and the confirm', () => {
 		);
 		expect(windowReads).toHaveLength(0);
 		expect(loops).toHaveLength(0);
+	});
+
+	it("WHEN the dead letters change while the window is counted, as when jobs keep failing THEN the dialog still opens with the window's count", async () => {
+		const user = userEvent.setup();
+		const held = deferred();
+		const { windowReads } = answerRedrive(heldWindowCount(held.promise, 3));
+		const store = makeStore();
+		renderWithProviders(<RedriveButton filter={TAB} />, { store });
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+		await waitFor(() => expect(windowReads).toHaveLength(1));
+		act(() => {
+			store.dispatch(
+				jobApi.util.invalidateTags([{ type: 'Job', id: 'DEAD_LETTERS' }]),
+			);
+		});
+		held.resolve();
+
+		expect(await screen.findByRole('dialog')).toHaveAccessibleName(
+			'Retry 3 failed jobs?',
+		);
+	});
+
+	it('WHEN checking throws, as on counts without byErrorCode THEN it is toasted and Retry all is offered again, never left on Checking…', async () => {
+		expectOffContractAnswer('counts without byErrorCode, so checking throws');
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		answerRedrive(3, [], () => ok({ total: 3, settledBefore: SETTLED_BEFORE }));
+		renderWithProviders(<RedriveButton filter={TAB} />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		await waitFor(() =>
+			expect(error).toHaveBeenCalledExactlyOnceWith(
+				'Something went wrong. Please try again.',
+			),
+		);
+		expect(screen.getByRole('button', { name: 'Retry all' })).toHaveAttribute(
+			'aria-disabled',
+			'false',
+		);
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it("WHEN the counts are on screen and Retry all's read of them fails THEN it leaves the failure to them: no toast, and Retry all is offered again", async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		const { windowReads } = answerRedrive(3, [], () =>
+			fail(500, 'INTERNAL_ERROR', 'Internal server error'),
+		);
+		renderWithProviders(<RedriveButton filter={TAB} countsOnScreen />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retry all' })).toHaveAttribute(
+				'aria-disabled',
+				'false',
+			),
+		);
+		await act(settle);
+		expect(error).not.toHaveBeenCalled();
+		expect(windowReads).toHaveLength(0);
+	});
+
+	it("WHEN the counts are on screen and the window's count fails THEN it is toasted all the same: no counts on screen show that read", async () => {
+		const user = userEvent.setup();
+		const error = vi.spyOn(toast, 'error');
+		answerRedrive(() => fail(500, 'INTERNAL_ERROR', 'Internal server error'));
+		renderWithProviders(<RedriveButton filter={TAB} countsOnScreen />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		await waitFor(() =>
+			expect(error).toHaveBeenCalledExactlyOnceWith(
+				expect.stringMatching(/^Something went wrong\. Reference: /),
+			),
+		);
 	});
 
 	it('WHEN Back is clicked in the dialog THEN nothing is retried and Retry all is offered again', async () => {
@@ -1013,6 +1097,24 @@ describe('RedriveButton: rate limits', () => {
 		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
 		expect(windowReads).toHaveLength(1);
 		expect(loops).toHaveLength(0);
+	});
+
+	it("WHEN the counts are on screen and Retry all's read of them is rate limited THEN no wait shows beside Retry all: the counts show theirs", async () => {
+		const user = userEvent.setup();
+		const { windowReads } = answerRedrive(3, [], rateLimited(15));
+		renderWithProviders(<RedriveButton filter={TAB} countsOnScreen />);
+
+		await user.click(screen.getByRole('button', { name: 'Retry all' }));
+
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Retry all' })).toHaveAttribute(
+				'aria-disabled',
+				'false',
+			),
+		);
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(screen.getByRole('status')).toBeEmptyDOMElement();
+		expect(windowReads).toHaveLength(0);
 	});
 
 	it('WHEN the counts read is rate limited THEN the window is not counted, Retry all waits out Retry-After with the wait copy, and nothing is toasted', async () => {

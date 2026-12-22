@@ -16,8 +16,9 @@ import {
 
 const NO_HANDLED_CODES: readonly string[] = [];
 
-// Never the cached answer, and no subscription left behind to refetch on every dead-letter change.
-const FRESH = { subscribe: false, forceRefetch: true } as const;
+// Never the cached answer. Subscribed while out: an invalidation meanwhile then refetches the entry
+// rather than removing it from under the read, which would answer nothing.
+const FRESH = { forceRefetch: true } as const;
 
 type CountsRead = ReturnType<
 	ReturnType<typeof jobApi.endpoints.getDeadLetterCounts.initiate>
@@ -27,9 +28,14 @@ interface UseFetchDeadLetterCountsOptions {
 	handledCodes?: readonly string[];
 }
 
+interface FetchDeadLetterCountsOptions {
+	toastFailure?: boolean;
+}
+
 interface UseFetchDeadLetterCountsReturn {
 	fetchDeadLetterCounts: (
 		filter: DeadLetterCountsFilter,
+		options?: FetchDeadLetterCountsOptions,
 	) => Promise<Result<DeadLetterCounts>>;
 }
 
@@ -44,6 +50,7 @@ export function useFetchDeadLetterCounts({
 	const fetchDeadLetterCounts = useCallback(
 		async (
 			filter: DeadLetterCountsFilter,
+			{ toastFailure = true }: FetchDeadLetterCountsOptions = {},
 		): Promise<Result<DeadLetterCounts>> => {
 			const arg = deadLetterCountsFilter(filter);
 			// Joined, not started again: RTK counts a skipped read as one that ended, which can run a
@@ -54,13 +61,24 @@ export function useFetchDeadLetterCounts({
 			const read =
 				running ??
 				dispatch(jobApi.endpoints.getDeadLetterCounts.initiate(arg, FRESH));
-			try {
-				const counts = await read.unwrap();
-				return { ok: true, data: counts };
-			} catch (caught) {
+			const failed = (caught: unknown): Result<DeadLetterCounts> => {
 				const error = getRelayError(caught);
-				toastRequestFailure(error, { handledCodes, toastNetworkFailure: true });
+				if (toastFailure) {
+					toastRequestFailure(error, {
+						handledCodes,
+						toastNetworkFailure: true,
+					});
+				}
 				return { ok: false, error };
+			};
+			try {
+				// Undefined when a joined read holds no subscription and its entry was removed meanwhile.
+				const counts: DeadLetterCounts | undefined = await read.unwrap();
+				return counts === undefined ? failed(null) : { ok: true, data: counts };
+			} catch (caught) {
+				return failed(caught);
+			} finally {
+				if (running === undefined) read.unsubscribe();
 			}
 		},
 		[dispatch, handledCodes],

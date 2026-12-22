@@ -108,7 +108,8 @@ export function FailedJobsPage(): JSX.Element {
 								/>
 							)}
 							emptyState={emptyState}
-							canRetryAll={!hasDateError}
+							// Retry all reads these counts first: their wait is its wait.
+							canRetryAll={!hasDateError && counts.waitSeconds === 0}
 							onRedriveRunningChange={setIsRedriving}
 						/>
 					</TabsContent>

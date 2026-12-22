@@ -71,6 +71,7 @@ export function ReasonPanel({
 						key={filter.errorCode}
 						filter={filter}
 						disabled={!canRetryAll || jobs.length === 0}
+						countsOnScreen
 						onRunningChange={onRedriveRunningChange}
 					/>,
 				)}

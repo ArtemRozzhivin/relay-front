@@ -9,6 +9,7 @@ import {
 	useRetryDeadLetters,
 } from '@/entities/job';
 
+import { getRelayError, toastRequestFailure } from '@/shared/api';
 import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
 import type { DistributiveOmit } from '@/shared/types';
@@ -23,6 +24,8 @@ import {
 const LOOP_LIMIT = 500;
 
 const HANDLED_CODES: readonly string[] = [API_ERROR_CODES.TOO_MANY_REQUESTS];
+
+const NO_HANDLED_CODES: readonly string[] = [];
 
 // Null when no Retry-After could be read: there is no wait to count down.
 export type RedriveRateLimit = { retryAfterSeconds: number | null };
@@ -62,6 +65,7 @@ const isSending = (run: Run): boolean =>
 
 interface UseRedriveDeadLettersOptions {
 	filter: RedriveFilter;
+	countsOnScreen?: boolean;
 }
 
 interface UseRedriveDeadLettersReturn {
@@ -77,6 +81,7 @@ interface UseRedriveDeadLettersReturn {
 
 export function useRedriveDeadLetters({
 	filter,
+	countsOnScreen = false,
 }: UseRedriveDeadLettersOptions): UseRedriveDeadLettersReturn {
 	const { retryDeadLetters } = useRetryDeadLetters({
 		handledCodes: HANDLED_CODES,
@@ -154,17 +159,23 @@ export function useRedriveDeadLetters({
 	);
 
 	const start = useCallback(async (): Promise<void> => {
-		await runOnce('check', async () => {
+		const check = async (): Promise<void> => {
 			const count = async (
 				counted: DeadLetterCountsFilter,
+				failureShown = false,
 			): Promise<DeadLetterCounts | null> => {
-				const result = await fetchDeadLetterCounts(counted);
+				const result = await fetchDeadLetterCounts(counted, {
+					toastFailure: !failureShown,
+				});
 				if (!isMounted()) {
 					setRun(IDLE);
 					return null;
 				}
 				if (result.ok) return result.data;
-				if (result.error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS) {
+				if (
+					failureShown ||
+					result.error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS
+				) {
 					setRun(IDLE);
 					return null;
 				}
@@ -175,8 +186,9 @@ export function useRedriveDeadLetters({
 			};
 
 			setRun({ phase: 'counting', key });
-			// Fresh, not the page's cached counts: its settledBefore is the end the run is fixed to.
-			const latest = await count(filter);
+			// Fresh, not the cached counts: its settledBefore is the end the run is fixed to. It reads their
+			// entry, so counts on screen already show its failure, and a 429's wait.
+			const latest = await count(filter, countsOnScreen);
 			if (latest === null) return;
 
 			const request =
@@ -201,8 +213,28 @@ export function useRedriveDeadLetters({
 					? { phase: 'nothing', key }
 					: { phase: 'confirming', key, request, remaining },
 			);
+		};
+
+		await runOnce('check', async () => {
+			try {
+				await check();
+			} catch (caught) {
+				// A check that throws would otherwise leave the button busy for good.
+				toastRequestFailure(getRelayError(caught), {
+					handledCodes: NO_HANDLED_CODES,
+				});
+				setRun(IDLE);
+			}
 		});
-	}, [filter, key, runOnce, isMounted, fetchDeadLetterCounts, waitOut]);
+	}, [
+		filter,
+		key,
+		countsOnScreen,
+		runOnce,
+		isMounted,
+		fetchDeadLetterCounts,
+		waitOut,
+	]);
 
 	const confirm = useCallback(async (): Promise<void> => {
 		if (run.phase !== 'confirming' || run.key !== key) return;

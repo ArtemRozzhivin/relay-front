@@ -1214,6 +1214,66 @@ describe('FailedJobsPage: retrying', () => {
 		expect(posts).toHaveLength(0);
 	});
 
+	it("WHEN Retry all's read of the counts fails on the server THEN one message shows, the counts' alert, with no toast, and Retry all is offered again", async () => {
+		const error = vi.spyOn(toast, 'error');
+		let failing = false;
+		const { countReads, posts } = answerCountsAndRedrive({
+			counts: () =>
+				failing
+					? () => fail(500, 'INTERNAL_ERROR', 'Internal server error')
+					: COUNTS,
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		failing = true;
+
+		await user.click(retryAll());
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			/^Couldn't load the counts\. /,
+		);
+		await waitFor(() =>
+			expect(retryAll()).toHaveAttribute('aria-disabled', 'false'),
+		);
+		expect(error).not.toHaveBeenCalled();
+		expect(countReads).toHaveLength(2);
+		expect(posts).toHaveLength(0);
+	});
+
+	it("WHEN Retry all's read of the counts is rate limited THEN one wait shows, by Refresh counts, and Retry all waits it out too, with no toast", async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		const error = vi.spyOn(toast, 'error');
+		let limited = false;
+		answerCountsAndRedrive({
+			counts: () => (limited ? rateLimited(20) : COUNTS),
+		});
+		answerDeadLetters();
+		const { user } = renderPage();
+		await countsShown();
+		await screen.findByRole('table', { name: 'Failed jobs' });
+		limited = true;
+
+		await user.click(retryAll());
+
+		expect(await screen.findByRole('timer')).toHaveTextContent(
+			'Too many requests — try again in 20 s.',
+		);
+		expect(screen.getAllByRole('timer')).toHaveLength(1);
+		await waitFor(() =>
+			expect(retryAll()).toHaveAttribute('aria-disabled', 'true'),
+		);
+		expect(refreshCounts()).toHaveAttribute('aria-disabled', 'true');
+		expect(error).not.toHaveBeenCalled();
+		await waitForCountdown();
+
+		act(() => vi.advanceTimersByTime(20_000));
+
+		expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+		expect(retryAll()).toHaveAttribute('aria-disabled', 'false');
+	});
+
 	it('WHILE a Retry all loop runs THEN the tabs, the filters and Refresh counts are disabled; WHEN it ends THEN they are enabled and the tabs count what is left', async () => {
 		const held = deferred();
 		let left = COUNTS.ATTEMPTS_EXHAUSTED;
