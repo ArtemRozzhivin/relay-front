@@ -4,7 +4,7 @@ import type { InvalidationTag } from '@/shared/api';
 
 import { jobApi } from '../api/job';
 import { DEAD_LETTERS_TAG, JOB_LIST_TAG } from '../api/job-tags';
-import { jobEventFields } from '../lib/job-event-fields';
+import { jobEventFields, movesJobTimes } from '../lib/job-event-fields';
 import { isNewerJobCopy } from '../lib/newest-job';
 import { rememberEarlyJobEvent } from './early-job-events';
 import type { Job } from './job';
@@ -51,7 +51,7 @@ export const applyJobEvent =
 		let applied = false;
 		let statusChanged = false;
 		let leftDeadLetters = false;
-		let turnedFinal = false;
+		let timesMoved = false;
 
 		const detailsEntry = jobApi.endpoints.getJob.select(event.id)(state);
 		const details = detailsEntry.data;
@@ -66,7 +66,7 @@ export const applyJobEvent =
 				applied = true;
 				statusChanged = details.status !== event.status;
 				leftDeadLetters = leavesDeadLetters(details, event);
-				turnedFinal = isJobFinal(event.status) && !isJobFinal(details.status);
+				timesMoved = movesJobTimes(details, event);
 				dispatch(
 					jobApi.util.updateQueryData('getJob', event.id, (draft) => {
 						Object.assign(draft, fields);
@@ -112,7 +112,7 @@ export const applyJobEvent =
 		const joinedDeadLetters =
 			event.status === 'DEAD_LETTERED' && (!held || applied);
 		if (joinedDeadLetters || leftDeadLetters) tags.push(DEAD_LETTERS_TAG);
-		if (turnedFinal || detailsLoadingFinal) {
+		if (timesMoved || detailsLoadingFinal) {
 			tags.push({ type: 'Job', id: event.id });
 		}
 		return tags;

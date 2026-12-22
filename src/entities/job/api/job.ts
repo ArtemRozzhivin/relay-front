@@ -13,6 +13,7 @@ import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
+import { mergeJobAnswer, movesJobTimes } from '../lib/job-event-fields';
 import { isNewerJobCopy } from '../lib/newest-job';
 import type { CancelJobResponse } from '../model/cancel-job';
 import {
@@ -93,8 +94,8 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 	// The upsert keeps that read's requestId, so its older answer would replace this copy.
 	const readOut = entry.status === QueryStatus.pending;
 	await dispatch(jobApi.util.upsertQueryData('getJob', job.id, job));
-	// The event lacks finishedAt and modelUsage, and a final job sends no more events to bring them.
-	const fieldsMissing = isJobFinal(job.status) && !isJobFinal(newest.status);
+	// The kept event moved times it doesn't carry, and no later event of this attempt reads them.
+	const fieldsMissing = movesJobTimes(newest, job);
 	// Missed while the socket was down, or dropped from a record the answer outlasted.
 	const eventsMissed =
 		!isJobFinal(job.status) &&
@@ -152,6 +153,7 @@ export const jobApi = api.injectEndpoints({
 			}),
 			transformResponse: (response: GetJobResponse) => response.data,
 			providesTags: (_job, _error, id) => [{ type: 'Job', id }],
+			merge: mergeJobAnswer,
 		}),
 		submitJob: build.mutation<SubmittedJob, SubmitJobArgs>({
 			query: ({ idempotencyKey, ...body }) => ({

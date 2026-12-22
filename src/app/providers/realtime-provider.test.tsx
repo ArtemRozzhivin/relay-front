@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import {
 	afterEach,
@@ -12,6 +12,8 @@ import {
 
 import { type AppStore, makeStore } from '@/app/store';
 
+import { JobDetailsPage } from '@/_pages/job-details';
+
 import {
 	getProductBatches,
 	recordSentJob,
@@ -23,6 +25,7 @@ import { billingApi } from '@/entities/billing';
 import {
 	type Job,
 	jobApi,
+	type JobStatus,
 	type JobUpdatedEvent,
 	selectLoadedJobListPages,
 } from '@/entities/job';
@@ -67,14 +70,17 @@ import {
 	SOCKET_STABLE_AFTER_MS,
 	SOCKET_UNAVAILABLE_RETRY_MS,
 } from '@/shared/config';
+import { formatDateTime } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
+import { settle } from '@/__tests__/async';
 import {
 	BILLING_STATES,
 	fakeAccessToken,
 	fakeUuid,
 	FIXTURE_TIMES,
 	job,
+	jobError,
 	jobUpdatedEvent,
 	pipeline,
 	pipelineSummary,
@@ -1337,6 +1343,123 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 		expect(invalidationsOf(dispatch, 'Product', 'LIST')).toHaveLength(1);
 		expect(billingInvalidations(dispatch)).toHaveLength(0);
 	});
+});
+
+describe('RealtimeProvider · a job page as its job runs (JOB-15)', () => {
+	const fact = (label: string): HTMLElement | null =>
+		screen.queryByText(label, { selector: 'dt *' })?.closest('div') ?? null;
+
+	it.each<[string, JobStatus]>([
+		['Done', 'SUCCEEDED'],
+		['Failed', 'DEAD_LETTERED'],
+	])(
+		'WHEN the socket says the job started, reported progress and ended %s THEN Latest start shows a window after the start, Finished and Took a window after the end, each from one read, and the reports read nothing',
+		async (badge, finalStatus) => {
+			// RTK tells the page about a patch on an animation frame, so the fake clock follows real time.
+			vi.useRealTimers();
+			vi.useFakeTimers({
+				shouldAdvanceTime: true,
+				toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'],
+			});
+			const store = makeStore(signedInState());
+			const queued = job({ status: 'QUEUED' });
+			const running = {
+				...queued,
+				status: 'RUNNING',
+				attempts: 1,
+				progress: { processed: 1, total: 3 },
+				startedAt: FIXTURE_TIMES.started,
+				updatedAt: FIXTURE_TIMES.progressed,
+			} as Job;
+			const ended = {
+				...running,
+				status: finalStatus,
+				progress: { processed: 3, total: 3 },
+				result: finalStatus === 'SUCCEEDED' ? { sleptMs: 30 } : null,
+				error:
+					finalStatus === 'DEAD_LETTERED'
+						? jobError('ATTEMPTS_EXHAUSTED', { attempt: 1 })
+						: null,
+				finishedAt: FIXTURE_TIMES.finished,
+				updatedAt: FIXTURE_TIMES.finished,
+			} as Job;
+			let answer: Job = queued;
+			const reads: string[] = [];
+			server.use(
+				http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(queued.id)}`, () => {
+					reads.push(queued.id);
+					return ok(answer);
+				}),
+			);
+			const { rerender } = renderWithProviders(
+				<RealtimeProvider>{null}</RealtimeProvider>,
+				{ store },
+			);
+			await runtimeLoaded();
+			const socket = lastFakeSocket();
+			socket.simulateConnect();
+			rerender(
+				<RealtimeProvider>
+					<JobDetailsPage id={queued.id} />
+				</RealtimeProvider>,
+			);
+			expect(await screen.findByText('Waiting')).toBeInTheDocument();
+			expect(reads).toHaveLength(1);
+
+			const emit = async (event: JobUpdatedEvent) => {
+				socket.serverEmit('job.updated', event);
+				await act(settle);
+			};
+			const windowEnds = () =>
+				act(() => vi.advanceTimersByTimeAsync(INVALIDATION_BATCH_MS));
+
+			answer = running;
+			await emit(jobUpdatedEvent(running));
+			expect(screen.getByText('Running')).toBeInTheDocument();
+			expect(fact('Latest start')).toBeNull();
+			expect(reads).toHaveLength(1);
+			await windowEnds();
+			await waitFor(() =>
+				expect(fact('Latest start')).toHaveTextContent(
+					formatDateTime(FIXTURE_TIMES.started),
+				),
+			);
+			expect(reads).toHaveLength(2);
+
+			await emit(
+				jobUpdatedEvent(running, {
+					progress: { processed: 2, total: 3 },
+					updatedAt: '2026-12-01T09:00:03.000Z',
+				}),
+			);
+			await emit(
+				jobUpdatedEvent(running, {
+					progress: { processed: 3, total: 3 },
+					updatedAt: '2026-12-01T09:00:04.000Z',
+				}),
+			);
+			await windowEnds();
+			await act(settle);
+			expect(screen.getByText('3 of 3')).toBeInTheDocument();
+			expect(reads).toHaveLength(2);
+
+			answer = ended;
+			await emit(jobUpdatedEvent(ended));
+			expect(screen.getByText(badge)).toBeInTheDocument();
+			expect(fact('Finished')).toBeNull();
+			expect(fact('Took')).toBeNull();
+			expect(reads).toHaveLength(2);
+			await windowEnds();
+			await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
+			expect(fact('Finished')).toHaveTextContent(
+				formatDateTime(FIXTURE_TIMES.finished),
+			);
+			expect(fact('Latest start')).toHaveTextContent(
+				formatDateTime(FIXTURE_TIMES.started),
+			);
+			expect(reads).toHaveLength(3);
+		},
+	);
 });
 
 describe('RealtimeProvider · list windows (L26, RT-15)', () => {

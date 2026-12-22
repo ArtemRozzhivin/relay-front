@@ -322,7 +322,7 @@ describe('applyJobEvent', () => {
 			const tags = await apply(store, event);
 
 			expect(details.result.current.job).toStrictEqual(merged(queued, event));
-			expect(tags).toStrictEqual([LIST]);
+			expect(tags).toStrictEqual([LIST, { type: 'Job', id: queued.id }]);
 		});
 	});
 
@@ -433,7 +433,7 @@ describe('applyJobEvent', () => {
 		});
 	});
 
-	describe('R6 · turned final refetches the job', () => {
+	describe('R6 · a start, an end or a re-drive refetches the job', () => {
 		it('WHEN the cached details were not final and the event is THEN {Job,LIST} and {Job,id} are returned (RT-09, JOB-15)', async () => {
 			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
 			const done = job({ status: 'SUCCEEDED' });
@@ -464,6 +464,98 @@ describe('applyJobEvent', () => {
 			);
 
 			expect(tags).toStrictEqual([]);
+		});
+
+		it.each<[string, Partial<Job>, Partial<JobUpdatedEvent>]>([
+			[
+				'a worker starts a waiting job',
+				{ status: 'QUEUED', attempts: 0 },
+				{ status: 'RUNNING', attempts: 1 },
+			],
+			[
+				'another worker starts a running job again',
+				{ status: 'RUNNING', attempts: 1 },
+				{ status: 'RUNNING', attempts: 2 },
+			],
+			[
+				'a worker starts a job handed back without using an attempt',
+				{ status: 'QUEUED', attempts: 1 },
+				{ status: 'RUNNING', attempts: 1 },
+			],
+			[
+				'a person retries a failed job',
+				{ status: 'DEAD_LETTERED', attempts: 5 },
+				{ status: 'QUEUED', attempts: 0, error: undefined },
+			],
+		])(
+			'WHEN %s THEN {Job,id} is returned, as the event carries no startedAt or finishedAt',
+			async (_, from, to) => {
+				const cached = job({ ...from, updatedAt: AT.cached });
+				const store = newStore();
+				await mountDetails(store, cached);
+
+				const tags = await apply(
+					store,
+					jobUpdatedEvent(cached, { ...to, updatedAt: AT.after }),
+				);
+
+				expect(tags).toContainEqual({ type: 'Job', id: cached.id });
+			},
+		);
+
+		it('WHEN a running job reports progress THEN no tag is returned, however many reports come', async () => {
+			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, running);
+
+			for (const [processed, updatedAt] of [
+				[2, AT.after],
+				[3, AT.later],
+			] as const) {
+				const tags = await apply(
+					store,
+					jobUpdatedEvent(running, {
+						progress: { processed, total: 3 },
+						updatedAt,
+					}),
+				);
+				expect(tags).toStrictEqual([]);
+			}
+		});
+
+		it('WHEN an attempt fails and the job waits for the next one THEN only {Job,LIST} is returned: its start and finish stay as they were', async () => {
+			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, running);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(running, {
+					status: 'QUEUED',
+					error: jobError('ATTEMPT_FAILED'),
+					progress: undefined,
+					updatedAt: AT.after,
+				}),
+			);
+
+			expect(tags).toStrictEqual([LIST]);
+		});
+
+		it('WHEN only a list holds the job THEN a start returns {Job,LIST} alone', async () => {
+			const queued = job({ status: 'QUEUED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountJobs(store, [[queued]]);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(queued, {
+					status: 'RUNNING',
+					attempts: 1,
+					updatedAt: AT.after,
+				}),
+			);
+
+			expect(tags).toStrictEqual([LIST]);
 		});
 
 		it('WHEN only a list holds the job THEN a final event returns {Job,LIST} alone', async () => {
@@ -592,7 +684,7 @@ describe('applyJobEvent', () => {
 			expect(tags).toStrictEqual([]);
 		});
 
-		it('WHEN only the details hold a dead-lettered job and it is re-driven THEN {Job,LIST} and the dead letters are returned', async () => {
+		it('WHEN only the details hold a dead-lettered job and it is re-driven THEN {Job,LIST}, the dead letters and {Job,id} are returned', async () => {
 			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
 			const store = newStore();
 			await mountDetails(store, dead);
@@ -607,7 +699,11 @@ describe('applyJobEvent', () => {
 				}),
 			);
 
-			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
+			expect(tags).toStrictEqual([
+				LIST,
+				DEAD_LETTERS,
+				{ type: 'Job', id: dead.id },
+			]);
 		});
 
 		it('WHEN a job no cached copy holds is queued, as a dead letter beyond the loaded pages re-driven elsewhere would be THEN only {Job,LIST} is returned', async () => {

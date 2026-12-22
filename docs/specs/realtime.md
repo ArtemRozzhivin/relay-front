@@ -245,6 +245,10 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
   ([`integration.md` §2](../relay/integration.md#2-realtime)); `updatedAt` has millisecond
   precision on the wire
   (`relay-api/src/jobs/events/job-events.ts:33`), so two writes can tie._
+  The same rule holds for a `GET /jobs/:id` answer that lands after an event it predates (a read
+  sent before the event, such as R6's own): the `getJob` endpoint's `merge` (`mergeJobAnswer`)
+  keeps the cached copy's R2 fields when the copy is newer and takes only the others from the
+  answer, so a status never steps back on screen and the answer's times still land.
 - **R2 · Absent means null.** A copy takes `status`, `attempts`, `updatedAt`,
   `result: e.result ?? null`, `error: e.error ?? null`, `progress: e.progress ?? null` and
   `cancelRequested: e.cancelRequested ?? false` (RT-06). A retry clears a job's error by leaving
@@ -277,12 +281,20 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
   100 of them loaded; refetching them on every `{Job,'LIST'}` cost a 100-row page about every 3 s
   while a pipeline ran._
 
-- **R6 · Turned final → `{Job,id}`.** When the event's status is final and the cached `getJob`
-  copy's wasn't → `{Job,id}`. Only a mounted `getJob` refetches, for the fields the event lacks
-  (`finishedAt`, `modelUsage`): lists provide no per-item tags, and RTK drops an unmounted entry
-  instead of refetching it (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2502-2509`;
-  L13, DC9, RT-09). A final event that lands while that `getJob` is still loading, with no data yet,
-  also returns `{Job,id}`: its answer may predate the event, and a final job sends no more events.
+- **R6 · Its times moved → `{Job,id}`.** The event carries no `startedAt` or `finishedAt`, so when
+  it moves them on the cached `getJob` copy it applies to → `{Job,id}` (`movesJobTimes`): an
+  attempt starts (the event says `RUNNING` and the copy wasn't `RUNNING` or had another `attempts`:
+  a claim, or another worker's after a crash), the status turns final, or a final job is retried
+  (`QUEUED` again: Relay clears both times). Progress, a cancel request and an attempt handed back
+  (`RUNNING` → `QUEUED`, its start kept) move neither, so a running job's events read nothing.
+  Only a mounted `getJob` refetches, for the fields the event lacks (`startedAt`, `finishedAt`,
+  `modelUsage`): lists provide no per-item tags, and RTK drops an unmounted entry instead of
+  refetching it (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:2502-2509`;
+  L13, DC9, RT-09). The read goes out when the batcher's window ends, so the times show about a
+  second after the status that moved them, and a start and an end within one window cost one
+  read; the window also lets a read already out land first (below). A final event that lands
+  while that `getJob` is still loading, with no data yet, also returns `{Job,id}`: its answer may
+  predate the event, and a final job sends no more events.
   RTK's delayed invalidation refetches once the first answer lands, unless an `initiate` was
   skipped meanwhile: RTK counts a skip as a request that ended
   (`node_modules/@reduxjs/toolkit/dist/query/rtk-query.modern.mjs:1164, 2463-2471`), so the
@@ -311,10 +323,11 @@ rule the older answer would stay on screen for good, with no request to correct 
 - **Taken by the answer.** The answer handler picks the newer of the cached `getJob` copy and the
   answer (R1, its tie rule included), applies the kept event to it when the event is newer (R1, R2),
   and writes the result. Each kept event is taken once, by the first answer for its job.
-- **Turned final → one `GET`.** When the kept event is what made the copy final, one
-  `GET /jobs/:id` follows at once, unsubscribed, for the fields the event lacks (`startedAt`,
-  `finishedAt`, `modelUsage`): R6 for a copy that no page subscribes to yet, since the page opens
-  right after the answer and a final job sends nothing more. The copy shows meanwhile. Not when a
+- **Times moved → one `GET`.** When the kept event moved the copy's times (R6: it started an
+  attempt, made the job final, or retried it), one `GET /jobs/:id` follows at once, unsubscribed,
+  for the fields the event lacks (`startedAt`, `finishedAt`, `modelUsage`): R6 for a copy that no
+  page subscribes to yet, since the page opens right after the answer, a final job sends nothing
+  more, and a running one's next events don't move its start. The copy shows meanwhile. Not when a
   read of the job started after the copy was written: it is out, and brings those fields itself
   (R6 on why no `initiate` on a pending entry).
 - **Missed → one `GET`.** The same single read follows when the written copy is unfinished and the
@@ -323,8 +336,9 @@ rule the older answer would stay on screen for good, with no request to correct 
   the action took a minute or more, or a final event was pushed out by the cap meanwhile.
 - **A read already out → one `GET`.** The same single read follows whenever a read of the job was
   out as the answer landed (a page's first read, an R6 or connect refetch). That read may have been
-  answered before the action, and RTK would let it replace the copy: writing an answer into an
-  entry keeps the entry's `requestId`, and a read's answer is taken when its `requestId` matches.
+  answered before the action, and RTK would take its older times into the copy (R1 keeps only the
+  newer status and the other event fields): writing an answer into an entry keeps the entry's
+  `requestId`, and a read's answer is taken when its `requestId` matches.
   The write leaves the entry fulfilled, so the new read isn't skipped, and its new `requestId`
   makes RTK drop the older read's answer. The answer shows meanwhile.
 - **Another session → nothing.** An answer whose session ended while it was out (a sign-out, or a
@@ -384,7 +398,7 @@ missing `pipelineId` → nothing, as no row moves. Never `{Pipeline,id}` for the
 per-item tags, and R8 refreshes the single copies.
 
 Views decide by `status`. A job retried in another tab keeps its old `finishedAt` in the cache until
-it turns final again, so `finishedAt` and "Took" are shown only for a final status
+R6's read lands, so `finishedAt` and "Took" are shown only for a final status
 ([`domain.md`, "Statuses"](../relay/domain.md#statuses)).
 
 #### What an answer or a first read can miss
@@ -527,7 +541,7 @@ handler and the account: `relay-api/node_modules/@nestjs/throttler/dist/throttle
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `GET /jobs` (`relay-api/src/jobs/api/jobs.controller.ts:192`)                | `{Job,'LIST'}`: one request per loaded page of each mounted `getJobs`                  | about 60 a minute (L26)                                                  |
 | `GET /jobs/dead-letters` (`relay-api/src/jobs/api/jobs.controller.ts:160`)   | `{Job,'DEAD_LETTERS'}`: one request per loaded page of each mounted `getDeadLetters`   | about 60 a minute (L26), only while jobs join or leave the dead letters  |
-| `GET /jobs/:id` (`relay-api/src/jobs/api/jobs.controller.ts:172`)            | R6: one per job that turns final while its details are mounted, or one per answer      | one per job, at most once a second; one per action                       |
+| `GET /jobs/:id` (`relay-api/src/jobs/api/jobs.controller.ts:172`)            | R6: one per start, end or retry of a job whose details are mounted, or one per answer  | one per job, at most once a second; one per action                       |
 | `GET /pipelines` (`relay-api/src/jobs/api/pipelines.controller.ts:77`)       | R11: one request per loaded page of each mounted `getPipelines` per window             | about 60 a minute (L26), only while a pipeline's jobs move               |
 | `GET /pipelines/:id` (`relay-api/src/jobs/api/pipelines.controller.ts:89`)   | R8: one per mounted, unfinished pipeline per window; up to 3 after an overtaken read   | 60 a minute while such a pipeline is on screen                           |
 | `GET /products` (`relay-api/src/products/products.controller.ts:23`)         | R9: one request per loaded page per window                                             | about 60 a minute (L26)                                                  |
@@ -554,8 +568,8 @@ for those it didn't show.
 - A list row is patched only when its status is unchanged.
 - `live` comes only from the socket's `connect`.
 - **Never:** `GET` a job because an event mentioned it, or poll a job. The exceptions are single
-  reads: R6 for a job that turned final while mounted, one per action answer that an event made
-  final or that the record may have missed events for, and Products' settling of this tab's own
+  reads: R6 for a job whose times moved while mounted, one per action answer whose times an event
+  moved or that the record may have missed events for, and Products' settling of this tab's own
   unfinished product jobs its job-list read didn't show (on `connect`, at most once per 30 s per
   job type, 5 at a time).
 - **Never:** start a read on an entry whose read is already out. Writing an action's answer into
@@ -590,7 +604,7 @@ for those it didn't show.
 | Signed out on another device                                                                              | This tab's socket stays connected until its own session ends (its next refresh gets `401`, at most the access token's life)                                                                                                                                                                                         | Live, then the sign-in page within 15 minutes   |
 | A bulk retry re-drives 500 jobs, or a pipeline of 5 000 products runs                                     | Hundreds of events: `{Job,'LIST'}` once per window (`{Job,'DEAD_LETTERS'}` too for the re-driven rows on screen, and for each job that dead-letters), each unfinished pipeline once a second, products once per window; no GET per job                                                                              | Lists and stages move in steps of a few seconds |
 | Events arrive out of order                                                                                | R1 keeps the newer copy                                                                                                                                                                                                                                                                                             | No flicker backwards                            |
-| A job's events arrive before the answer of the submit, cancel or retry that moved it (an idle worker)     | The events are kept; the answer takes the newer one and writes that; one that made the job final brings one `GET /jobs/:id` ([An event before the answer](#an-event-before-the-answer))                                                                                                                             | The newer state; its times a moment later       |
+| A job's events arrive before the answer of the submit, cancel or retry that moved it (an idle worker)     | The events are kept; the answer takes the newer one and writes that; one that moved the job's times (a start, an end) brings one `GET /jobs/:id` ([An event before the answer](#an-event-before-the-answer))                                                                                                        | The newer state; its times a moment later       |
 | A pipeline's jobs report before its start's answer is handled (an all-bad import, an idle worker)         | The answer is written, then a read brings the pipeline as it is, again while events overtake it (up to 3)                                                                                                                                                                                                           |
 | A pipeline read fails (a `404`, a `5xx`, a `429`) while other jobs' events keep coming                    | Not read again: the error stays until a reconnect, a remount or the user's retry                                                                                                                                                                                                                                    |
 | The socket reconnects while a submit, cancel, retry or start is out                                       | An unfinished answer is written, then one read brings the job or pipeline as it is                                                                                                                                                                                                                                  |
@@ -598,9 +612,9 @@ for those it didn't show.
 | The same event twice                                                                                      | The second ties and applies the same values; the status is unchanged, so no tag                                                                                                                                                                                                                                     | Nothing                                         |
 | An event for an old job beyond the loaded pages (retried from the failed view)                            | R7: `{Job,'LIST'}`; the refetch changes nothing visible. That is the price of not fetching the job                                                                                                                                                                                                                  | Nothing                                         |
 | A dead letter no loaded page holds is retried in another tab or by a script                               | R7 gives `{Job,'LIST'}` only, so the dead letters aren't refetched: no loaded row changes. Only the edge of what's loaded can lag until the next dead-letter refetch (a job joining or leaving, a retry here, a reconnect): a count of 101 left with 100 still reads "100+", a last **Load more** may bring nothing | At most "100+" or one **Load more** too many    |
-| A refetch that started before an event lands after it                                                     | Its older server state replaces the patched copy until the job's next event (progress comes at least twice a second while it runs); a final status isn't lost: R5 and R6 refetch after it                                                                                                                           | A progress bar may step back once               |
+| A refetch that started before an event lands after it                                                     | A `getJob` copy keeps the event's fields and takes the rest from the answer (R1); a list row takes the older answer until the job's next event (progress comes at least twice a second while it runs); a final status isn't lost: R5 and R6 refetch after it                                                        | A list's progress bar may step back once        |
 | A finished pipeline on screen while a batch of it is retried from another tab or a script                 | This tab's cached counts hold no `QUEUED` or `RUNNING`, so R8 doesn't fire; the counts catch up at the next reconnect or reload. A retry from this tab invalidates `{Pipeline,id}` itself                                                                                                                           | The stage counts lag (a known limit, PIPE-14)   |
-| A job retried in another tab while its details are open                                                   | R3 patches status, attempts, error, result, progress; `finishedAt` stays stale but isn't shown for a non-final status                                                                                                                                                                                               | Waiting, then Running                           |
+| A job retried in another tab while its details are open                                                   | R3 patches status, attempts, error, result, progress; R6 reads it again, which clears its old start and finish (not shown meanwhile for a non-final status)                                                                                                                                                         | Waiting, then Running                           |
 | An event with a status the client doesn't know                                                            | Nothing patched; `{Job,'LIST'}` and `{Job,'DEAD_LETTERS'}`                                                                                                                                                                                                                                                          | The refetched lists                             |
 | Two tabs                                                                                                  | Two sockets, two batchers, budgets per tab ([Rate budget](#rate-budget))                                                                                                                                                                                                                                            | Both live                                       |
 | React Strict Mode runs the provider's effect twice                                                        | The first run's cleanup cancels its start before the runtime has loaded: one socket per tab                                                                                                                                                                                                                         | Nothing                                         |

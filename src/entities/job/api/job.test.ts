@@ -494,6 +494,65 @@ describe('a read of the job that is out when the answer lands', () => {
 	});
 });
 
+describe('a read of the job that an event overtakes', () => {
+	it('WHEN an event finishes the job while a read of it is out THEN the older answer keeps it finished and brings the start the event lacks', async () => {
+		const store = makeStore();
+		const queued = job({ status: 'QUEUED' });
+		const running: Job = {
+			...queued,
+			status: 'RUNNING',
+			attempts: 1,
+			progress: { processed: 1, total: 3 },
+			startedAt: FIXTURE_TIMES.started,
+			updatedAt: FIXTURE_TIMES.progressed,
+		};
+		const done: Job = {
+			...running,
+			status: 'SUCCEEDED',
+			progress: { processed: 3, total: 3 },
+			result: { sleptMs: 30 },
+			finishedAt: FIXTURE_TIMES.finished,
+			updatedAt: FIXTURE_TIMES.finished,
+		};
+		await store.dispatch(
+			jobApi.util.upsertQueryData('getJob', queued.id, queued),
+		);
+		const read = holdRequests('get', API_ROUTES.JOBS.BY_ID(queued.id), running);
+		store.dispatch(
+			jobApi.endpoints.getJob.initiate(queued.id, { forceRefetch: true }),
+		);
+		await waitFor(() => expect(read.seen).toHaveLength(1));
+
+		store.dispatch(applyJobEvent(jobUpdatedEvent(done)));
+		read.release();
+		await settle();
+
+		expect(cachedJob(store, queued.id)).toStrictEqual({
+			...done,
+			finishedAt: null,
+		});
+	});
+
+	it('WHEN a read answers the job as it is in the cache, or newer THEN the answer replaces the copy', async () => {
+		const store = makeStore();
+		const done = job({ status: 'SUCCEEDED' });
+		await store.dispatch(
+			jobApi.util.upsertQueryData('getJob', done.id, {
+				...done,
+				startedAt: null,
+				finishedAt: null,
+			}),
+		);
+		countRequests('get', API_ROUTES.JOBS.BY_ID(done.id), done);
+
+		await store.dispatch(
+			jobApi.endpoints.getJob.initiate(done.id, { forceRefetch: true }),
+		);
+
+		expect(cachedJob(store, done.id)).toStrictEqual(done);
+	});
+});
+
 describe('a job event that lands before the answer', () => {
 	const LATER = '2026-12-01T09:00:09.000Z';
 
@@ -526,36 +585,32 @@ describe('a job event that lands before the answer', () => {
 		);
 	});
 
-	it('WHEN the job starts running before the submit answer is handled THEN getJob holds the running job and nothing is read', async () => {
+	it('WHEN the job starts running before the submit answer is handled THEN getJob holds the running job at once, and one read brings its start', async () => {
 		const store = makeStore();
 		const answer = submittedJob();
 		const { replayed: _replayed, ...queued } = answer;
 		const progress = { processed: 1, total: 3 };
-		const reads = countRequests(
-			'get',
-			API_ROUTES.JOBS.BY_ID(answer.id),
-			queued,
-		);
-
-		await submitAfterEvent(
-			store,
-			answer,
-			jobUpdatedEvent(queued, {
-				status: 'RUNNING',
-				attempts: 1,
-				progress,
-				updatedAt: FIXTURE_TIMES.progressed,
-			}),
-		);
-
-		expect(cachedJob(store, answer.id)).toStrictEqual({
+		const running: Job = {
 			...queued,
 			status: 'RUNNING',
 			attempts: 1,
 			progress,
+			startedAt: FIXTURE_TIMES.started,
 			updatedAt: FIXTURE_TIMES.progressed,
+		};
+		const read = holdRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), running);
+
+		await submitAfterEvent(store, answer, jobUpdatedEvent(running));
+
+		expect(cachedJob(store, answer.id)).toStrictEqual({
+			...running,
+			startedAt: null,
 		});
-		expect(reads).toHaveLength(0);
+		expect(read.seen).toHaveLength(1);
+		read.release();
+		await waitFor(() =>
+			expect(cachedJob(store, answer.id)).toStrictEqual(running),
+		);
 	});
 
 	it('WHEN an event older than a retry answer lands first THEN getJob holds the answer', async () => {
@@ -585,7 +640,7 @@ describe('a job event that lands before the answer', () => {
 		expect(reads).toHaveLength(0);
 	});
 
-	it('WHEN only a dead-letter row holds the job and it runs again before the retry answer THEN getJob holds the running job', async () => {
+	it('WHEN only a dead-letter row holds the job and it runs again before the retry answer THEN getJob holds the running job, and one read brings its start', async () => {
 		const store = makeStore();
 		const dead = job({ status: 'DEAD_LETTERED' });
 		const retried: Job = {
@@ -598,7 +653,15 @@ describe('a job event that lands before the answer', () => {
 			finishedAt: null,
 			updatedAt: '2026-12-01T09:00:08.000Z',
 		};
+		const running: Job = {
+			...retried,
+			status: 'RUNNING',
+			attempts: 1,
+			startedAt: '2026-12-01T09:00:08.500Z',
+			updatedAt: LATER,
+		};
 		countRequests('get', API_ROUTES.JOBS.DEAD_LETTERS, page([dead]));
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(dead.id), running);
 		await store.dispatch(jobApi.endpoints.getDeadLetters.initiate({}));
 
 		await answerAfterEvent(
@@ -613,12 +676,10 @@ describe('a job event that lands before the answer', () => {
 			() => store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id })),
 		);
 
-		expect(cachedJob(store, dead.id)).toStrictEqual({
-			...retried,
-			status: 'RUNNING',
-			attempts: 1,
-			updatedAt: LATER,
-		});
+		await waitFor(() =>
+			expect(cachedJob(store, dead.id)).toStrictEqual(running),
+		);
+		expect(reads).toHaveLength(1);
 	});
 
 	it('WHEN the event and a cancel answer share their updatedAt THEN the final one is kept', async () => {

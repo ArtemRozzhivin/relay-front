@@ -236,7 +236,13 @@ type JobUpdated = {
   - Patch the job in `getJob(id)` (`api.util.updateQueryData`). In cached list pages, patch it in
     place only when its status didn't change; when it did, invalidate the lists instead (batched),
     since a page filtered by status or the dead-letter list may no longer include it, or now should.
-  - When the status turns final, refetch that job: the event has no `finishedAt` or `modelUsage`.
+  - When the event moves the job's times, refetch that job: the event has no `startedAt`,
+    `finishedAt` or `modelUsage`. That is when an attempt starts (`RUNNING`, where the cached copy
+    wasn't or had another `attempts`), when the status turns final, and when a final job is
+    retried (`QUEUED` again: Relay clears both times). Progress, a cancel request and an attempt
+    handed back (`RUNNING` → `QUEUED`) move neither, so they read nothing.
+  - A `GET /jobs/:id` sent before an event that lands while it is out answers an older copy: keep
+    the newer copy's event fields and take only the others from the answer.
   - A job the cache doesn't hold yet (new, or a pipeline's batch): invalidate the jobs lists,
     batched. Don't `GET` each unknown job: a pipeline's batches would spend the rate limit.
   - **Pipelines:** an account runs one at a time. While a pipeline on screen is `RUNNING`, or its
