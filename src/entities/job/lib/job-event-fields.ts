@@ -28,14 +28,29 @@ export function jobEventFields(event: JobUpdatedEvent): JobEventFields {
 	};
 }
 
-type JobStep = Pick<Job, 'status' | 'attempts'>;
+type JobStep = Pick<Job, 'status' | 'attempts' | 'updatedAt'>;
 
 // An event carries neither: startedAt moves when an attempt starts, finishedAt when the job ends or is retried.
 export function movesJobTimes(from: JobStep, to: JobStep): boolean {
 	const starts =
 		to.status === 'RUNNING' &&
 		(from.status !== 'RUNNING' || from.attempts !== to.attempts);
-	return starts || isJobFinal(to.status) !== isJobFinal(from.status);
+	// A final job ends again only after a re-drive whose own events were lost or are late.
+	const endsAgain =
+		isJobFinal(from.status) &&
+		isJobFinal(to.status) &&
+		Date.parse(to.updatedAt) > Date.parse(from.updatedAt);
+	return (
+		starts || endsAgain || isJobFinal(to.status) !== isJobFinal(from.status)
+	);
+}
+
+export function lacksJobTimes(
+	job: Pick<Job, 'status' | 'startedAt' | 'finishedAt'>,
+): boolean {
+	return isJobFinal(job.status)
+		? job.finishedAt === null
+		: job.status === 'RUNNING' && job.startedAt === null;
 }
 
 // A read sent before an event that landed meanwhile brings the fields events lack, not an older state.

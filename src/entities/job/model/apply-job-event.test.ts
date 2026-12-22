@@ -101,17 +101,21 @@ async function mountDeadLetters(
 
 async function mountDetails(store: Store, cached: Job) {
 	const reads: string[] = [];
+	let answer = cached;
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(cached.id)}`, ({ request }) => {
 			reads.push(request.url);
-			return ok(cached);
+			return ok(answer);
 		}),
 	);
 	const { result } = renderHookWithProviders(() => useJob(cached.id), {
 		store,
 	});
 	await waitFor(() => expect(result.current.job).toStrictEqual(cached));
-	return { result, reads };
+	const answerWith = (next: Job) => {
+		answer = next;
+	};
+	return { result, reads, answerWith };
 }
 
 // RTK notifies subscribers of a cache patch on a timer, so the hooks re-render after it.
@@ -453,17 +457,27 @@ describe('applyJobEvent', () => {
 			expect(list.result.current.jobs).toStrictEqual([running]);
 		});
 
-		it('WHEN the cached details were already final THEN no {Job,id} is returned', async () => {
-			const done = job({ status: 'SUCCEEDED', updatedAt: AT.cached });
+		it("WHEN a dead letter's newer DEAD_LETTERED event lands, its re-drive's own events lost or late THEN {Job,id} is returned", async () => {
+			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
 			const store = newStore();
-			await mountDetails(store, done);
+			await mountDetails(store, dead);
 
 			const tags = await apply(
 				store,
-				jobUpdatedEvent(done, { attempts: 2, updatedAt: AT.after }),
+				jobUpdatedEvent(dead, { attempts: 1, updatedAt: AT.after }),
 			);
 
-			expect(tags).toStrictEqual([]);
+			expect(tags).toStrictEqual([DEAD_LETTERS, { type: 'Job', id: dead.id }]);
+		});
+
+		it("WHEN a final job's event comes again THEN no {Job,id} is returned", async () => {
+			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, dead);
+
+			const tags = await apply(store, jobUpdatedEvent(dead));
+
+			expect(tags).not.toContainEqual({ type: 'Job', id: dead.id });
 		});
 
 		it.each<[string, Partial<Job>, Partial<JobUpdatedEvent>]>([
@@ -785,6 +799,7 @@ describe('applyJobEvent', () => {
 		const succeeded = {
 			...running,
 			status: 'SUCCEEDED',
+			finishedAt: AT.after,
 			updatedAt: AT.after,
 		} as Job;
 		const answers = [running, succeeded];
@@ -824,28 +839,47 @@ describe('applyJobEvent', () => {
 		expect(reads).toHaveLength(2);
 	});
 
-	it('WHEN a job is still running while its details are loading THEN only {Job,LIST} is returned', async () => {
-		const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+	it('WHEN a job starts while its details are loading THEN {Job,id} is returned, and the details read again once the older answer lands', async () => {
+		const queued = job({ status: 'QUEUED', updatedAt: AT.cached });
+		const running = {
+			...queued,
+			status: 'RUNNING',
+			attempts: 1,
+			startedAt: AT.after,
+			updatedAt: AT.after,
+		} as Job;
 		let release: () => void = () => {};
-		const held = new Promise<void>((resolve) => {
+		const firstAnswerHeld = new Promise<void>((resolve) => {
 			release = resolve;
 		});
+		const reads: string[] = [];
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(running.id)}`, async () => {
-				await held;
-				return ok(running);
-			}),
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.BY_ID(queued.id)}`,
+				async ({ request }) => {
+					reads.push(request.url);
+					if (reads.length > 1) return ok(running);
+					await firstAnswerHeld;
+					return ok(queued);
+				},
+			),
 		);
 		const store = newStore();
-		renderHookWithProviders(() => useJob(running.id), { store });
-
-		const tags = await apply(
+		const { result } = renderHookWithProviders(() => useJob(queued.id), {
 			store,
-			jobUpdatedEvent(running, { id: running.id, updatedAt: AT.after }),
-		);
+		});
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		const tags = await apply(store, jobUpdatedEvent(running));
+		expect(tags).toStrictEqual([LIST, { type: 'Job', id: queued.id }]);
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(tags));
+		});
 		release();
 
-		expect(tags).toStrictEqual([LIST]);
+		await waitFor(() => expect(result.current.job).toStrictEqual(running));
+		expect(reads).toHaveLength(2);
 	});
 
 	it('WHEN a job turns final THEN nothing refetches until the returned tags are invalidated, and then the mounted details and lists do', async () => {
@@ -872,6 +906,12 @@ describe('applyJobEvent', () => {
 		expect(list.reads).toHaveLength(1);
 		expect(deadLetters.reads).toHaveLength(1);
 
+		details.answerWith({
+			...running,
+			status: 'DEAD_LETTERED',
+			finishedAt: AT.after,
+			updatedAt: AT.after,
+		});
 		act(() => {
 			store.dispatch(api.util.invalidateTags(tags));
 		});

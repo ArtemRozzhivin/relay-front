@@ -65,6 +65,7 @@ describe('useJobAction', () => {
 		const finished: Job = {
 			...running,
 			status: 'SUCCEEDED',
+			finishedAt: LATEST,
 			updatedAt: LATEST,
 		};
 		refuseCancel(running);
@@ -94,6 +95,7 @@ describe('useJobAction', () => {
 		const finished: Job = {
 			...running,
 			status: 'SUCCEEDED',
+			finishedAt: LATEST,
 			updatedAt: LATEST,
 		};
 		refuseCancel(running);

@@ -22,7 +22,10 @@ type JobDetailsPageProps = {
 function JobDetailsContent({ id }: JobDetailsPageProps): JSX.Element {
 	// The API answers a non-UUID id with 400, so it is never asked.
 	const validId = isUuid(id);
-	const { job, isLoading, error, refetch } = useJob(validId ? id : null);
+	// An action's answer can cache the job without its times: it reads them only for a view on screen.
+	const { job, isLoading, error, refetch } = useJob(validId ? id : null, {
+		refetchOnMountOrArgChange: true,
+	});
 
 	// A 404 keeps the job from the last answer in the cache, so the error decides first.
 	if (!validId || error?.code === API_ERROR_CODES.JOB_NOT_FOUND) {

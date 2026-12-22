@@ -13,7 +13,7 @@ import {
 import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import {
 	fakeAccessToken,
 	FIXTURE_TIMES,
@@ -66,6 +66,18 @@ function holdRequests(method: 'get' | 'post', path: string, answer: unknown) {
 }
 
 type Store = ReturnType<typeof makeStore>;
+
+// A job page whose first read failed: it holds the job's entry, with no copy for an event to patch.
+async function watchWithoutCopy(store: Store, id: string) {
+	server.use(
+		http.get(
+			`${apiUrl}${API_ROUTES.JOBS.BY_ID(id)}`,
+			() => fail(500, 'INTERNAL_ERROR', 'Something went wrong.'),
+			{ once: true },
+		),
+	);
+	await store.dispatch(jobApi.endpoints.getJob.initiate(id));
+}
 
 const cachedJob = (store: Store, id: string) =>
 	jobApi.endpoints.getJob.select(id)(store.getState()).data;
@@ -339,6 +351,7 @@ describe('cancelJob and retryJob', () => {
 		countRequests('post', API_ROUTES.JOBS.CANCEL(batch.id), {
 			...batch,
 			status: 'CANCELLED',
+			finishedAt: FIXTURE_TIMES.finished,
 		});
 		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
 		await store.dispatch(probeApi.endpoints.probePipeline.initiate(pipelineId));
@@ -519,7 +532,10 @@ describe('a read of the job that an event overtakes', () => {
 		);
 		const read = holdRequests('get', API_ROUTES.JOBS.BY_ID(queued.id), running);
 		store.dispatch(
-			jobApi.endpoints.getJob.initiate(queued.id, { forceRefetch: true }),
+			jobApi.endpoints.getJob.initiate(queued.id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
 		);
 		await waitFor(() => expect(read.seen).toHaveLength(1));
 
@@ -556,7 +572,7 @@ describe('a read of the job that an event overtakes', () => {
 describe('a job event that lands before the answer', () => {
 	const LATER = '2026-12-01T09:00:09.000Z';
 
-	it('WHEN the job dead-letters before the submit answer is handled THEN getJob holds the dead-lettered job at once, and one read brings what the event lacks', async () => {
+	it('WHEN the job dead-letters before the submit answer is handled THEN getJob holds the dead-lettered job at once, and reads nothing while no view holds it', async () => {
 		const store = makeStore();
 		const answer = submittedJob();
 		const { replayed: _replayed, ...queued } = answer;
@@ -569,7 +585,7 @@ describe('a job event that lands before the answer', () => {
 			finishedAt: FIXTURE_TIMES.finished,
 			updatedAt: FIXTURE_TIMES.finished,
 		};
-		const read = holdRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), dead);
+		const reads = countRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), dead);
 
 		await submitAfterEvent(store, answer, jobUpdatedEvent(dead));
 
@@ -578,14 +594,10 @@ describe('a job event that lands before the answer', () => {
 			startedAt: null,
 			finishedAt: null,
 		});
-		expect(read.seen).toHaveLength(1);
-		read.release();
-		await waitFor(() =>
-			expect(cachedJob(store, answer.id)).toStrictEqual(dead),
-		);
+		expect(reads).toHaveLength(0);
 	});
 
-	it('WHEN the job starts running before the submit answer is handled THEN getJob holds the running job at once, and one read brings its start', async () => {
+	it('WHEN the job starts running before the submit answer is handled THEN getJob holds the running job at once, and reads nothing while no view holds it', async () => {
 		const store = makeStore();
 		const answer = submittedJob();
 		const { replayed: _replayed, ...queued } = answer;
@@ -598,7 +610,11 @@ describe('a job event that lands before the answer', () => {
 			startedAt: FIXTURE_TIMES.started,
 			updatedAt: FIXTURE_TIMES.progressed,
 		};
-		const read = holdRequests('get', API_ROUTES.JOBS.BY_ID(answer.id), running);
+		const reads = countRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(answer.id),
+			running,
+		);
 
 		await submitAfterEvent(store, answer, jobUpdatedEvent(running));
 
@@ -606,11 +622,7 @@ describe('a job event that lands before the answer', () => {
 			...running,
 			startedAt: null,
 		});
-		expect(read.seen).toHaveLength(1);
-		read.release();
-		await waitFor(() =>
-			expect(cachedJob(store, answer.id)).toStrictEqual(running),
-		);
+		expect(reads).toHaveLength(0);
 	});
 
 	it('WHEN an event older than a retry answer lands first THEN getJob holds the answer', async () => {
@@ -640,7 +652,7 @@ describe('a job event that lands before the answer', () => {
 		expect(reads).toHaveLength(0);
 	});
 
-	it('WHEN only a dead-letter row holds the job and it runs again before the retry answer THEN getJob holds the running job, and one read brings its start', async () => {
+	it('WHEN only a dead-letter row holds the job and it runs again before the retry answer THEN getJob holds the running job, and nothing reads its start', async () => {
 		const store = makeStore();
 		const dead = job({ status: 'DEAD_LETTERED' });
 		const retried: Job = {
@@ -676,13 +688,39 @@ describe('a job event that lands before the answer', () => {
 			() => store.dispatch(jobApi.endpoints.retryJob.initiate({ id: dead.id })),
 		);
 
-		await waitFor(() =>
-			expect(cachedJob(store, dead.id)).toStrictEqual(running),
-		);
-		expect(reads).toHaveLength(1);
+		expect(cachedJob(store, dead.id)).toStrictEqual({
+			...running,
+			startedAt: null,
+		});
+		expect(reads).toHaveLength(0);
 	});
 
 	it('WHEN the event and a cancel answer share their updatedAt THEN the final one is kept', async () => {
+		const store = makeStore();
+		const running = job({ status: 'RUNNING' });
+		const answer: Job = { ...running, cancelRequested: true, updatedAt: LATER };
+		const cancelled: Job = {
+			...answer,
+			status: 'CANCELLED',
+			progress: null,
+			finishedAt: LATER,
+		};
+
+		await answerAfterEvent(
+			store,
+			API_ROUTES.JOBS.CANCEL(running.id),
+			answer,
+			jobUpdatedEvent(cancelled),
+			() => store.dispatch(jobApi.endpoints.cancelJob.initiate(running.id)),
+		);
+
+		expect(cachedJob(store, running.id)).toStrictEqual({
+			...cancelled,
+			finishedAt: null,
+		});
+	});
+
+	it('WHEN a view holds the job and it ends before the cancel answer is handled THEN one read brings its finish', async () => {
 		const store = makeStore();
 		const running = job({ status: 'RUNNING' });
 		const answer: Job = { ...running, cancelRequested: true, updatedAt: LATER };
@@ -697,6 +735,7 @@ describe('a job event that lands before the answer', () => {
 			API_ROUTES.JOBS.BY_ID(running.id),
 			cancelled,
 		);
+		await watchWithoutCopy(store, running.id);
 
 		await answerAfterEvent(
 			store,
@@ -710,6 +749,105 @@ describe('a job event that lands before the answer', () => {
 			expect(cachedJob(store, running.id)).toStrictEqual(cancelled),
 		);
 		expect(reads).toHaveLength(1);
+	});
+});
+
+describe('a copy without the times its status implies', () => {
+	const running = job({
+		status: 'RUNNING',
+		updatedAt: FIXTURE_TIMES.progressed,
+	});
+	const done: Job = {
+		...running,
+		status: 'SUCCEEDED',
+		progress: { processed: 3, total: 3 },
+		result: { sleptMs: 30 },
+		finishedAt: FIXTURE_TIMES.finished,
+		updatedAt: FIXTURE_TIMES.finished,
+	};
+
+	// A view reads the running job; then a read of it is held until the job has ended.
+	async function overtakenRead(store: Store, later: Job) {
+		const reads: Request[] = [];
+		const held = deferred();
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.BY_ID(running.id)}`,
+				async ({ request }) => {
+					const count = reads.push(request.clone());
+					if (count === 1) return ok(running);
+					if (count === 2) await held.promise;
+					return ok(count === 2 ? running : later);
+				},
+			),
+		);
+		await store.dispatch(jobApi.endpoints.getJob.initiate(running.id));
+		store.dispatch(
+			jobApi.endpoints.getJob.initiate(running.id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
+		);
+		await waitFor(() => expect(reads).toHaveLength(2));
+		return { reads, release: held.resolve };
+	}
+
+	it('WHEN an older read lands after the final event and no refetch follows THEN one more read brings the finish', async () => {
+		const store = makeStore();
+		const { reads, release } = await overtakenRead(store, done);
+
+		store.dispatch(applyJobEvent(jobUpdatedEvent(done)));
+		release();
+
+		await waitFor(() =>
+			expect(cachedJob(store, running.id)).toStrictEqual(done),
+		);
+		expect(reads).toHaveLength(3);
+	});
+
+	it('WHEN the read for the missing finish answers without it too THEN no other read follows', async () => {
+		const store = makeStore();
+		const { reads, release } = await overtakenRead(store, running);
+
+		store.dispatch(applyJobEvent(jobUpdatedEvent(done)));
+		release();
+		await waitFor(() => expect(reads).toHaveLength(3));
+		await settle();
+
+		expect(reads).toHaveLength(3);
+		expect(cachedJob(store, running.id)).toStrictEqual({
+			...done,
+			finishedAt: null,
+		});
+	});
+
+	it('WHEN no view holds the job THEN an older read that leaves it without its finish reads nothing more', async () => {
+		const store = makeStore();
+		await store.dispatch(
+			jobApi.util.upsertQueryData('getJob', running.id, running),
+		);
+		const read = holdRequests(
+			'get',
+			API_ROUTES.JOBS.BY_ID(running.id),
+			running,
+		);
+		store.dispatch(
+			jobApi.endpoints.getJob.initiate(running.id, {
+				subscribe: false,
+				forceRefetch: true,
+			}),
+		);
+		await waitFor(() => expect(read.seen).toHaveLength(1));
+
+		store.dispatch(applyJobEvent(jobUpdatedEvent(done)));
+		read.release();
+		await settle();
+
+		expect(read.seen).toHaveLength(1);
+		expect(cachedJob(store, running.id)).toStrictEqual({
+			...done,
+			finishedAt: null,
+		});
 	});
 });
 

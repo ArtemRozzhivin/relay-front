@@ -8,7 +8,7 @@ import { jobEventFields, movesJobTimes } from '../lib/job-event-fields';
 import { isNewerJobCopy } from '../lib/newest-job';
 import { rememberEarlyJobEvent } from './early-job-events';
 import type { Job } from './job';
-import { isJobFinal, JOB_STATUSES, type JobStatus } from './job-status';
+import { JOB_STATUSES, type JobStatus } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
 import {
 	type JobCacheState,
@@ -55,11 +55,8 @@ export const applyJobEvent =
 
 		const detailsEntry = jobApi.endpoints.getJob.select(event.id)(state);
 		const details = detailsEntry.data;
-		// Its answer may predate this event, and a final job sends no more events to correct it.
-		const detailsLoadingFinal =
-			details === undefined &&
-			detailsEntry.isLoading &&
-			isJobFinal(event.status);
+		// Its answer may predate this event, and RTK writes a first answer whole, past getJob's merge.
+		const detailsLoading = details === undefined && detailsEntry.isLoading;
 		if (details !== undefined) {
 			held = true;
 			if (appliesTo(details, event)) {
@@ -112,7 +109,7 @@ export const applyJobEvent =
 		const joinedDeadLetters =
 			event.status === 'DEAD_LETTERED' && (!held || applied);
 		if (joinedDeadLetters || leftDeadLetters) tags.push(DEAD_LETTERS_TAG);
-		if (timesMoved || detailsLoadingFinal) {
+		if (timesMoved || detailsLoading) {
 			tags.push({ type: 'Job', id: event.id });
 		}
 		return tags;

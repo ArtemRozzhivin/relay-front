@@ -6,4 +6,5 @@ export * from './file-response';
 export * from './realtime';
 export * from './retry-after';
 export * from './session';
+export * from './tag-subscribers';
 export * from './toast-request-failure';
