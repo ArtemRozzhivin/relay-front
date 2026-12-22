@@ -190,7 +190,9 @@ control still on the page.
   (`ui/job-facts.tsx`, `FactList layout="rows"`). Where progress shows is `progressPlacement`
   (`lib/`): the Progress section, a Details line, or nowhere; `JobActions` composes `CancelJobButton`, `RetryJobButton` and
   `DownloadErrorReportButton`. `SectionCard` and `DateTime` come from `@/shared/ui`. Route file `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
-- **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`. For a dead-lettered
+- **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`, read each time the page
+  opens (`refetchOnMountOrArgChange`): a copy that an action's answer wrote can lack the times only
+  a read brings, and the answer reads them only for a view already on screen. For a dead-lettered
   `import.csv` with a `pipelineId` only, `useImportRetryWarning` (`model/`) reads `useGetPipeline`
   → `GET /pipelines/:id` (`{Pipeline,id}`): `FAILED` → the warning, `RUNNING`, an unknown status or
   a failed read → the conditional one, `COMPLETED`/`COMPLETED_WITH_ERRORS` → none. Writes come from
@@ -200,10 +202,12 @@ control still on the page.
 - **Live:** no socket code here. The realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `applyJobEvent`, which patches
   `getJob` (status, attempts, result, error, progress, cancel request) and, when the event moves
-  the job's times (an attempt starts, the job ends, a final job is retried), returns `{Job,id}` so
-  the mounted query reads it once more, a batch window later, for `startedAt`, `finishedAt` and
-  `modelUsage`. Progress events read nothing. A read that an event overtakes keeps the event's
-  status (`getJob`'s `merge`). A reconnect refetches it too. Rules:
+  the job's times (an attempt starts, the job ends, a final job is retried or ends again), or lands
+  while the page's first read is out, returns `{Job,id}` so the mounted query reads it once more, a
+  batch window later, for `startedAt`, `finishedAt` and `modelUsage`. Progress events read nothing.
+  A read that an event overtakes keeps the event's status (`getJob`'s `merge`); if that leaves a
+  status without its times, one more read follows (`readMissingTimes`). A reconnect refetches it
+  too. Rules:
   [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** [`docs/specs/job-actions.md`](../specs/job-actions.md) (Cancel, Retry, Start over, the
   warning, the error report, and this page's two rules).
