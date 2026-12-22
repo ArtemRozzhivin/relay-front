@@ -239,7 +239,8 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
   `useDeadLetterCounts(filter)` (inside `useReasonCounts`) → the `getDeadLetterCounts` query,
   `GET /jobs/dead-letters/counts` with `type`, `deadLetteredFrom`, `deadLetteredTo` and never
   `errorCode` (`deadLetterCountsFilter` drops it; Relay refuses it); it provides
-  `{Job,'DEAD_LETTERS'}` too and is kept the default 60 s. Writes: `RedriveButton` →
+  `{Job,'DEAD_LETTERS'}` too and is kept the default 60 s. With no filter it is the same cache
+  entry as the sidebar's badge and the overview's failed figure. Writes: `RedriveButton` →
   `retryDeadLetters`; `RetryJobButton` → `retryJob`. Both invalidate `{Job,'LIST'}` and
   `{Job,'DEAD_LETTERS'}` on success only.
 - **Spec:** [`docs/specs/dead-letter-redrive.md`](../specs/dead-letter-redrive.md) (counts, Retry

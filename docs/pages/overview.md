@@ -159,7 +159,7 @@ Every dashboard page sits in the same frame:
   the navigation and the header to the page itself.
 - **Navigation** — on the left: the Relay logo, which leads to the overview, then the entries in
   groups. First, with no label, Overview, Pipelines, Jobs and **Failed jobs**, which shows how many jobs failed
-  for good (up to "100+"; nothing when there are none). Then **Catalogue** (Products, Imports, New
+  for good (nothing when there are none). Then **Catalogue** (Products, Imports, New
   import), **Developers** (Playground, API keys), **Settings** (Billing, Account) and, for an account
   with the Admin role only, **Admin** (All API keys). **Playground** appears only in a dashboard
   built with test jobs on, never in production. On a screen too short for every entry, the entries
@@ -203,7 +203,7 @@ Every dashboard page sits in the same frame:
 | Products in the store    | Field  | Always      | "{n} of {limit}": the store's products against the plan's limit, the limit in red past it; the plan's name ("Free plan" or "Pro plan") under it. A link to Products                                                                                                                                                                                                               |
 | AI products this month   | Status | Always      | "{used} of {limit}": products sent to the AI model this month, of the plan's allowance, the limit in red past it (after a move to Free). "Resets on {date}": the 1st of next month, in UTC. A link to Billing                                                                                                                                                                     |
 | Jobs running now         | Field  | Always      | How many jobs are running, up to "100+", with an amber dot while any are. A link to Jobs, showing running jobs only                                                                                                                                                                                                                                                               |
-| Failed jobs              | Field  | Always      | How many jobs failed for good and wait in Failed jobs, up to "100+", in red when there are any, with "They won’t run again until you retry them." under it ("It won’t run again until you retry it." for one, "Nothing to retry." for none). A link to Failed jobs                                                                                                                |
+| Failed jobs              | Field  | Always      | How many jobs failed for good and wait in Failed jobs, exact, in red when there are any, with "They won’t run again until you retry them." under it ("It won’t run again until you retry it." for one, "Nothing to retry." for none). A link to Failed jobs                                                                                                                       |
 | Recent activity          | Table  | Conditional | The 20 newest jobs of any type and status, newest first, with the same columns as the Jobs page: Type (a link to the job), Status, Progress, Attempts, Created, Pipeline (**View pipeline**). No **Load more**: **View all jobs** opens the full list                                                                                                                             |
 | Connection: Live         | Status | —           | Live updates are connected: lists and pages change on their own as jobs move                                                                                                                                                                                                                                                                                                      |
 | Connection: Reconnecting | Status | —           | The connection dropped after having worked, and the dashboard is trying again. Pages stay as they were until it is back                                                                                                                                                                                                                                                           |
@@ -211,7 +211,7 @@ Every dashboard page sits in the same frame:
 | Connection: (nothing)    | Status | —           | Live updates haven't connected yet, or aren't running                                                                                                                                                                                                                                                                                                                             |
 | Role                     | Status | —           | User or Admin, as the account had it when this browser last renewed its session (at most 15 minutes ago)                                                                                                                                                                                                                                                                          |
 | Navigation entry         | —      | —           | Highlighted when its screen, or a page below it, is shown. When two entries fit (API keys under Account), the closer one is lit                                                                                                                                                                                                                                                   |
-| Failed jobs (navigation) | Status | Conditional | Beside the Failed jobs entry: how many jobs failed for good, or "100+". Not shown when there are none                                                                                                                                                                                                                                                                             |
+| Failed jobs (navigation) | Status | Conditional | Beside the Failed jobs entry: how many jobs failed for good, exact. Not shown when there are none                                                                                                                                                                                                                                                                                 |
 | Plan meter               | Status | Conditional | At the foot of the navigation: "Free plan" or "Pro plan", "{used} of {limit}" and a bar for AI products this month, red once over the limit. A link to Billing; not on a narrow screen                                                                                                                                                                                            |
 
 ## States & messages
@@ -253,8 +253,8 @@ and the activity table as "Jobs". A change of the pipeline's status is read out 
 - "Latest pipeline" is the newest one among the account's five newest imports, not a read of
   Relay's list of pipelines: after five imports with **Import only** in a row, it says "No pipeline
   yet" even though an older pipeline exists. Its page is still reachable from that import's job.
-- The running and failed counts stop at 100: past that they read "100+". The Failed jobs page has
-  the counts by reason.
+- The running count stops at 100: past that it reads "100+". The failed count is exact; the
+  Failed jobs page has it by reason.
 - "Jobs running now" counts running jobs only, not those waiting their turn: Relay lists jobs by one
   status at a time.
 - Recent activity shows the 20 newest jobs only; older ones are on the Jobs page.
@@ -274,7 +274,7 @@ and the activity table as "Jobs". A change of the pipeline's status is read out 
 
 - **Code:** `src/_pages/overview`: `StatStrip` (`useOverviewFigures` in `model`: `useGetBilling`
   with `allowanceView` from `src/entities/billing`, `useJobs({ status: 'RUNNING' }, { limit: 100 })`
-  and `useDeadLetters({}, { limit: 100 })`, counted with `formatCappedCount`; `failedJobsNote` in
+  counted with `formatCappedCount`, and `useDeadLetterCounts()`'s `total`; `failedJobsNote` in
   `lib`), `LatestPipeline` (`useCurrentPipeline` from `src/features/find-current-pipeline`,
   `RelayTrack` and `RelayTrackSkeleton` from `src/widgets/pipeline-stages`, `isPipelineRecent` and
   `pipelineFacts` in `lib`) and
@@ -285,8 +285,8 @@ and the activity table as "Jobs". A change of the pipeline's status is read out 
 - **Data:** a first load sends six GETs, each on its route's 300-a-minute budget every tab shares:
   `GET /jobs?type=import.csv&limit=5` (the lookup), then `GET /pipelines/:id` (skipped when no
   import has a pipeline), `GET /jobs?limit=20`, `GET /jobs?status=RUNNING&limit=100`,
-  `GET /jobs/dead-letters?limit=100` (one cached request for the figure and the sidebar's
-  count) and `GET /billing` (shared with the sidebar's plan meter). `GET /billing` is read
+  `GET /jobs/dead-letters/counts` (one cached request for the figure, the sidebar's count and
+  an unfiltered Failed jobs page) and `GET /billing` (shared with the sidebar's plan meter). `GET /billing` is read
   on every mount, never from the cache alone, and again when an import or AI batch succeeds (R10)
   and on every socket `connect`. The import job the track reads is the one the lookup followed
   (`useCurrentPipeline`'s `importJob`), so it costs no request of its own. No polling: the realtime
@@ -308,8 +308,8 @@ and the activity table as "Jobs". A change of the pipeline's status is read out 
   hides the list; the open state holds the path it was opened on, so a link click or any change of
   path closes it. From `md` up the button is hidden, the list always shows, and it scrolls inside
   the sticky aside (`min-h-0 flex-1 overflow-y-auto`) under the logo row. The Failed jobs count
-  (`useFailedJobsCount`) asks for the same first page of dead letters as the overview's failed figure,
-  so they share one cached request. `PlanMeter` reads `useGetBilling` and renders nothing
+  (`useFailedJobsCount`) reads the same unfiltered `useDeadLetterCounts()` as the overview's failed
+  figure, so they share one cached request. `PlanMeter` reads `useGetBilling` and renders nothing
   until it has an answer. `Breadcrumbs` reads `breadcrumbsFor(pathname, NAV_GROUPS)`: a job and a
   pipeline have fixed parents (`config/breadcrumbs.ts`: Jobs and Pipelines), a page one level under `/settings` takes its nav group's label, anything else
   has no trail. `ConnectionBadge` reads
@@ -337,11 +337,11 @@ and the activity table as "Jobs". A change of the pipeline's status is read out 
   Copy.
 - **Gotchas:**
   - The figures show an error only for a figure they can't show: a figure already shown keeps its
-    value after a failed refresh (a count of 0 too: the lists' `hasData` tells it from one never
-    read), like the sidebar's plan meter. A figure never read stays missing while it is asked again,
-    so its `role="alert"` row stays mounted instead of being read out on every refetch. Their one
-    **Retry** asks again for every missing figure, so it waits out the longest Retry-After among
-    them.
+    value after a failed refresh (a count of 0 too: the running list's `hasData`, or the failed
+    counts' answer, tells it from one never read), like the sidebar's plan meter. A figure never
+    read stays missing while it is asked again, so its `role="alert"` row stays mounted instead of
+    being read out on every refetch. Their one **Retry** asks again for every missing figure, so it
+    waits out the longest Retry-After among them.
   - "Latest pipeline" is one `section` whose contents swap between the placeholder, the track and
     the one-line invitation, so its name and a focus rescued by **Retry** hold. The pipeline and
     activity parts show their data and their error together after a failed refresh, and the error

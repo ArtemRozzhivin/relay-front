@@ -188,8 +188,8 @@ What the API can feed today:
   (`GET /jobs?type=import.csv&limit=5`), then that pipeline, drawn on the relay track while it
   runs or for 7 days after it finished.
 - **Recent activity**: `GET /jobs?limit=20`, kept live by the socket.
-- **Failed jobs**: `GET /jobs/dead-letters?limit=100` → the count of items, or "100+" when
-  `nextCursor` is set, linking to `/failed`.
+- **Failed jobs**: `GET /jobs/dead-letters/counts` → `total`, exact, linking to `/failed` (until
+  2026-12-22, a 100-row page of `GET /jobs/dead-letters`, "100+" past it).
 - **Jobs running now**: `GET /jobs?status=RUNNING&limit=100`, counted the same way.
 - **Products in the store, AI products this month**: `usage` against `limits` from `GET /billing`.
 - **New import**: in the page header; each figure links to its page.

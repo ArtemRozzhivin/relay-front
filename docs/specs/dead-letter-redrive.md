@@ -222,7 +222,8 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
 - `GET /jobs/dead-letters/counts` is on the 300-a-minute baseline every GET shares: one read per
   opening without counts cached for the filter, per type or date change, per **Refresh counts**,
   per Retry all click, and per batch of dead-letter changes (at most one a second, slower with
-  more of the list loaded).
+  more of the list loaded). Unfiltered, it is one read shared with the sidebar's badge and the
+  overview's failed figure.
 
 - Nothing about the run is stored or logged; it lives in the button's state and is gone on unmount.
 

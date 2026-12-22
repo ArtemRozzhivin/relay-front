@@ -1,8 +1,5 @@
-import { formatCappedCount } from '@/shared/lib';
+import { formatCount } from '@/shared/lib';
 
-export function failedCountLabel(
-	count: number,
-	hasMore: boolean,
-): string | null {
-	return count === 0 ? null : formatCappedCount(count, hasMore);
+export function failedCountLabel(total: number | undefined): string | null {
+	return total === undefined || total === 0 ? null : formatCount(total);
 }

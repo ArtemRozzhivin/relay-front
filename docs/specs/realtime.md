@@ -273,9 +273,10 @@ any cached page of any `getJobs` or `getDeadLetters` entry; one job can have sev
     `relay-api/src/jobs/engine/job-transition.service.ts:621-651`), which sends `QUEUED`.
 
   _Why a tag of their own: most status changes (a batch starting, finishing, retrying an attempt)
-  neither add a dead letter nor take one away, and the overview's failed count alone keeps up to
-  100 of them loaded; refetching them on every `{Job,'LIST'}` cost a 100-row page about every 3 s
-  while a pipeline ran. The Failed jobs tabs' counts provide the same tag._
+  neither add a dead letter nor take one away, and the Failed jobs page keeps pages of them loaded;
+  refetching them on every `{Job,'LIST'}` cost those pages about every 3 s while a pipeline ran.
+  The dead-letter counts (the Failed jobs tabs, the sidebar's badge, the overview's failed figure)
+  provide the same tag._
 
 - **R6 · Turned final → `{Job,id}`.** When the event's status is final and the cached `getJob`
   copy's wasn't → `{Job,id}`. Only a mounted `getJob` refetches, for the fields the event lacks
@@ -512,8 +513,9 @@ store every 500 ms, so a list mounted or left in that time counts late._
 
 Worked through: three loaded pages of jobs give a 3 s window, at most 20 invalidations a minute of 3
 requests each: 60 GETs a minute. The dead letters count apart: the overview's three job lists (the
-imports lookup, recent activity and the running count) keep `{Job,'LIST'}` at 3 s, and its failed count (one 100-row page) refetches only when a job joins or
-leaves the dead letters. 500 events over 5 s with 3 loaded pages give at most 2
+imports lookup, recent activity and the running count) keep `{Job,'LIST'}` at 3 s, and its failed
+count (one counts read, shared with the sidebar's badge) refetches only when a job joins or leaves
+the dead letters, at most once a second. 500 events over 5 s with 3 loaded pages give at most 2
 `{Job,'LIST'}` invalidations; 100 `SUCCEEDED` events over 10 s with 5 loaded product pages give at
 most 3 `{Product,'LIST'}` invalidations (the F3.4 burst tests).
 

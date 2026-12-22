@@ -3,11 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiUrl, ok, page, server } from '@/shared/api/msw';
-import { API_MAX_PAGE_LIMIT, API_ROUTES, ROUTING_PATH } from '@/shared/config';
+import { apiUrl, ok, server } from '@/shared/api/msw';
+import { API_ROUTES, ROUTING_PATH } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
-import { adminViewer, fakeUuid, job, viewer } from '@/__tests__/fixtures';
+import {
+	adminViewer,
+	deadLetterCounts,
+	fakeUuid,
+	viewer,
+} from '@/__tests__/fixtures';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
 
 import { AppNav } from './app-nav';
@@ -35,7 +40,21 @@ function renderNav(pathname: string, who = viewer()) {
 
 const ADMIN_KEYS = 'All API keys';
 
-const deadLetter = () => job({ status: 'DEAD_LETTERED' });
+function answerCounts(
+	byErrorCode: Parameters<typeof deadLetterCounts>[0],
+): string[] {
+	const reads: string[] = [];
+	server.use(
+		http.get(
+			`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`,
+			({ request }) => {
+				reads.push(new URL(request.url).search);
+				return ok(deadLetterCounts(byErrorCode));
+			},
+		),
+	);
+	return reads;
+}
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' });
 const link = (name: string) => within(nav()).getByRole('link', { name });
@@ -143,38 +162,34 @@ describe('AppNav', () => {
 	});
 
 	it('WHEN jobs have failed for good THEN Failed jobs carries their count, read out after its name', async () => {
-		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () =>
-				ok(page([deadLetter(), deadLetter()])),
-			),
-		);
+		const reads = answerCounts({ ATTEMPTS_EXHAUSTED: 2 });
 
 		renderNav('/');
 
 		expect(
 			await within(nav()).findByRole('link', { name: /^Failed jobs\s?, 2$/ }),
 		).toHaveAttribute('href', ROUTING_PATH.FAILED_JOBS);
+		expect(reads).toStrictEqual(['']);
 	});
 
-	it('WHEN more failed jobs wait than one page holds THEN the count reads as that page and more', async () => {
+	it("WHEN more failed jobs wait than a page of the list holds THEN the count is Relay's exact total, with no page read", async () => {
+		const listReads = vi.fn();
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () =>
-				ok(
-					page(
-						Array.from({ length: API_MAX_PAGE_LIMIT }, () => deadLetter()),
-						fakeUuid(),
-					),
-				),
-			),
+			http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, () => {
+				listReads();
+				return undefined;
+			}),
 		);
+		answerCounts({ TERMINAL_FAILURE: 1200, DELIVERY_ABANDONED: 34 });
 
 		renderNav('/');
 
 		expect(
 			await within(nav()).findByRole('link', {
-				name: new RegExp(`^Failed jobs\\s?, ${API_MAX_PAGE_LIMIT}\\+$`),
+				name: /^Failed jobs\s?, 1,234$/,
 			}),
 		).toBeVisible();
+		expect(listReads).not.toHaveBeenCalled();
 	});
 
 	it('WHEN no job has failed for good THEN Failed jobs carries no count', async () => {

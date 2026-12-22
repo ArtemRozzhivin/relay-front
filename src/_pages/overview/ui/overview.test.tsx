@@ -14,6 +14,7 @@ import { deferred, settle, waitForCountdown } from '@/__tests__/async';
 import {
 	billing,
 	BILLING_STATES,
+	deadLetterCounts,
 	job,
 	pipeline,
 	PRO_LIMITS,
@@ -39,7 +40,7 @@ const ACTIVITY_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?limit=20`;
 const RUNNING_REQUEST = `${apiUrl}${API_ROUTES.JOBS.LIST}?status=RUNNING&limit=100`;
 const PIPELINE_REQUEST = (id: string) =>
 	`${apiUrl}${API_ROUTES.PIPELINES.BY_ID(id)}`;
-const FAILED_REQUEST = `${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}?limit=100`;
+const FAILED_REQUEST = `${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}?`;
 const LIST_REQUESTS = [
 	IMPORTS_REQUEST,
 	ACTIVITY_REQUEST,
@@ -54,6 +55,11 @@ const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
 const sorted = (requests: string[]): string[] => [...requests].sort();
 
 const empty: Answer = () => ok(page([]));
+
+const failedCount =
+	(count: number): Answer =>
+	() =>
+		ok(deadLetterCounts({ ATTEMPTS_EXHAUSTED: count }));
 
 const serverError: Answer = () =>
 	fail(500, 'INTERNAL_ERROR', 'Internal server error');
@@ -85,7 +91,7 @@ function serve({
 	imports = [empty],
 	activity = [empty],
 	running = [empty],
-	failed = [empty],
+	failed = [failedCount(0)],
 	run,
 }: Backend = {}): string[] {
 	serveBilling([() => ok(BILLING_STATES.freeNeverSubscribed)]);
@@ -103,7 +109,7 @@ function serve({
 			if (search.get('status') === 'RUNNING') return answer(request, running);
 			return answer(request, activity);
 		}),
-		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}`, ({ request }) =>
+		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`, ({ request }) =>
 			answer(request, failed),
 		),
 	);
@@ -144,13 +150,10 @@ function busyAccount(): { backend: Backend; run: Pipeline } {
 			run,
 			activity: [() => ok(page([job()]))],
 			running: [() => ok(page([job({ status: 'RUNNING' })]))],
-			failed: [() => ok(page(deadLetters(2)))],
+			failed: [failedCount(2)],
 		},
 	};
 }
-
-const deadLetters = (count: number): Job[] =>
-	Array.from({ length: count }, () => job({ status: 'DEAD_LETTERED' }));
 
 const runningJobs = (count: number): Job[] =>
 	Array.from({ length: count }, () => job({ status: 'RUNNING' }));
@@ -440,16 +443,24 @@ describe('OverviewPage · figures', () => {
 		);
 	});
 
-	it('WHEN the dead letters answer a next cursor THEN the figure reads 100+ and says they won’t run again until retried (OVER-03)', async () => {
+	it('WHEN more jobs failed for good than a page of the list holds THEN the figure reads Relay’s exact total from one counts read, and says they won’t run again until retried (OVER-03)', async () => {
 		const requests = serve({
-			failed: [() => ok(page(deadLetters(100), 'next-page'))],
+			failed: [
+				() =>
+					ok(
+						deadLetterCounts({
+							TERMINAL_FAILURE: 1200,
+							DELIVERY_ABANDONED: 34,
+						}),
+					),
+			],
 		});
 
 		renderPage();
 
 		await waitFor(() =>
 			expect(figure('Failed jobs')).toHaveAccessibleName(
-				`Failed jobs 100+ ${FAILED_NOTE}`,
+				`Failed jobs 1,234 ${FAILED_NOTE}`,
 			),
 		);
 		expect(figure('Failed jobs')).toHaveAttribute(
@@ -459,20 +470,8 @@ describe('OverviewPage · figures', () => {
 		expect(requests.filter((seen) => seen === FAILED_REQUEST)).toHaveLength(1);
 	});
 
-	it('WHEN exactly 100 dead letters come with no next cursor THEN the failed figure reads 100, not 100+ (OVER-03)', async () => {
-		serve({ failed: [() => ok(page(deadLetters(100), null))] });
-
-		renderPage();
-
-		await waitFor(() =>
-			expect(figure('Failed jobs')).toHaveAccessibleName(
-				`Failed jobs 100 ${FAILED_NOTE}`,
-			),
-		);
-	});
-
 	it('WHEN one job failed for good THEN its figure says so in the singular', async () => {
-		serve({ failed: [() => ok(page(deadLetters(1)))] });
+		serve({ failed: [failedCount(1)] });
 
 		renderPage();
 
@@ -486,7 +485,7 @@ describe('OverviewPage · figures', () => {
 	it('WHEN the failed count is on its way THEN its figure already holds the room of its longest note, and the note then shows there with nothing added above the figures', async () => {
 		const held = deferred();
 		serve({
-			failed: [heldUntil(held.promise, () => ok(page(deadLetters(2))))],
+			failed: [heldUntil(held.promise, failedCount(2))],
 		});
 
 		renderPage();
@@ -540,11 +539,15 @@ describe('OverviewPage · figures', () => {
 			await pending;
 			return ok(page([]));
 		};
+		const laterCount: Answer = async () => {
+			await pending;
+			return failedCount(0)();
+		};
 		serve({
 			imports: [later],
 			activity: [later],
 			running: [later],
-			failed: [later],
+			failed: [laterCount],
 		});
 		const regions = watchLiveRegions();
 
@@ -573,7 +576,7 @@ describe('OverviewPage · figures', () => {
 		const { backend } = busyAccount();
 		serve({
 			...backend,
-			failed: [serverError, () => ok(page(deadLetters(3)))],
+			failed: [serverError, failedCount(3)],
 		});
 		const { user } = renderPage();
 
