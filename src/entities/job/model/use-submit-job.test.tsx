@@ -104,10 +104,10 @@ describe('useSubmitJob', () => {
 });
 
 describe('useRetryDeadLetters', () => {
-	it('WHEN a dry run answers THEN the Result holds redriven and remaining', async () => {
+	it('WHEN a re-drive answers THEN the Result holds redriven and remaining', async () => {
 		server.use(
 			http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, () =>
-				ok({ redriven: 0, remaining: 42 }, { status: 202 }),
+				ok({ redriven: 500, remaining: 42 }, { status: 202 }),
 			),
 		);
 		const { result } = renderHookWithProviders(() => useRetryDeadLetters());
@@ -116,13 +116,13 @@ describe('useRetryDeadLetters', () => {
 		await act(async () => {
 			outcome = await result.current.retryDeadLetters({
 				errorCode: 'ATTEMPTS_EXHAUSTED',
-				dryRun: true,
+				limit: 500,
 			});
 		});
 
 		expect(outcome).toStrictEqual({
 			ok: true,
-			data: { redriven: 0, remaining: 42 },
+			data: { redriven: 500, remaining: 42 },
 		});
 	});
 });

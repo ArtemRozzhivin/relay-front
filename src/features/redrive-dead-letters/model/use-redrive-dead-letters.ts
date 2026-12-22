@@ -1,19 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-import { useFetchDeadLetterCounts, useRetryDeadLetters } from '@/entities/job';
+import {
+	type DeadLetterCounts,
+	type DeadLetterCountsFilter,
+	useFetchDeadLetterCounts,
+	useRetryDeadLetters,
+} from '@/entities/job';
 
 import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterCountdown, useSingleFlight } from '@/shared/lib/hooks';
-import type { DistributiveOmit, RelayError } from '@/shared/types';
+import type { DistributiveOmit } from '@/shared/types';
 
 import { fixRedriveWindow } from '../lib';
 import {
 	type FixedRedriveFilter,
 	type RedriveFilter,
 	redriveFilterKey,
-	type RedriveOutcome,
 } from './redrive-filter';
 
 const LOOP_LIMIT = 500;
@@ -58,7 +62,6 @@ const isSending = (run: Run): boolean =>
 
 interface UseRedriveDeadLettersOptions {
 	filter: RedriveFilter;
-	onFinished?: (outcome: RedriveOutcome) => void;
 }
 
 interface UseRedriveDeadLettersReturn {
@@ -74,7 +77,6 @@ interface UseRedriveDeadLettersReturn {
 
 export function useRedriveDeadLetters({
 	filter,
-	onFinished,
 }: UseRedriveDeadLettersOptions): UseRedriveDeadLettersReturn {
 	const { retryDeadLetters } = useRetryDeadLetters({
 		handledCodes: HANDLED_CODES,
@@ -92,11 +94,6 @@ export function useRedriveDeadLetters({
 	);
 	const [run, setRun] = useState<Run>(IDLE);
 	const key = redriveFilterKey(filter);
-	const onFinishedRef = useRef(onFinished);
-
-	useEffect(() => {
-		onFinishedRef.current = onFinished;
-	}, [onFinished]);
 
 	// A run belongs to the filter it started with; one still sending carries on.
 	if (run.phase !== 'idle' && run.key !== key && !isSending(run)) {
@@ -118,7 +115,6 @@ export function useRedriveDeadLetters({
 					const result = await retryDeadLetters({
 						...request,
 						limit: LOOP_LIMIT,
-						dryRun: false,
 					});
 					if (result.ok) redriven += result.data.redriven;
 					// Unmounted: send nothing more. Hidden under cacheComponents (off here): come back stopped.
@@ -143,11 +139,6 @@ export function useRedriveDeadLetters({
 							? { phase: 'done', key: runKey, redriven }
 							: { phase: 'caps-full', key: runKey, redriven, remaining },
 					);
-					onFinishedRef.current?.({
-						errorCode: request.errorCode,
-						redriven,
-						remaining,
-					});
 					return;
 				}
 				setRun({
@@ -164,64 +155,54 @@ export function useRedriveDeadLetters({
 
 	const start = useCallback(async (): Promise<void> => {
 		await runOnce('check', async () => {
-			const stopChecking = (error: RelayError): void => {
-				if (error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS) {
+			const count = async (
+				counted: DeadLetterCountsFilter,
+			): Promise<DeadLetterCounts | null> => {
+				const result = await fetchDeadLetterCounts(counted);
+				if (!isMounted()) {
 					setRun(IDLE);
-					return;
+					return null;
 				}
-				const { retryAfterSeconds } = error;
+				if (result.ok) return result.data;
+				if (result.error.code !== API_ERROR_CODES.TOO_MANY_REQUESTS) {
+					setRun(IDLE);
+					return null;
+				}
+				const { retryAfterSeconds } = result.error;
 				waitOut(retryAfterSeconds);
 				setRun({ phase: 'limited', key, rateLimit: { retryAfterSeconds } });
+				return null;
 			};
 
 			setRun({ phase: 'counting', key });
 			// Fresh, not the page's cached counts: its settledBefore is the end the run is fixed to.
-			const counted = await fetchDeadLetterCounts(filter);
-			if (!isMounted()) {
-				setRun(IDLE);
-				return;
-			}
-			if (!counted.ok) {
-				stopChecking(counted.error);
-				return;
-			}
+			const latest = await count(filter);
+			if (latest === null) return;
 
-			const { byErrorCode, settledBefore } = counted.data;
 			const request =
-				byErrorCode[filter.errorCode] === 0
+				latest.byErrorCode[filter.errorCode] === 0
 					? null
-					: fixRedriveWindow(filter, settledBefore);
+					: fixRedriveWindow(filter, latest.settledBefore);
 			if (request === null) {
 				setRun({ phase: 'nothing', key });
 				return;
 			}
 
-			const result = await retryDeadLetters({ ...request, dryRun: true });
-			if (!isMounted()) {
-				setRun(IDLE);
-				return;
-			}
-			if (!result.ok) {
-				stopChecking(result.error);
-				return;
-			}
+			// Kept at the page's own end, the window is the one just counted.
+			const fixed =
+				request.deadLetteredTo === filter.deadLetteredTo
+					? latest
+					: await count(request);
+			if (fixed === null) return;
 
-			const { remaining } = result.data;
+			const remaining = fixed.byErrorCode[request.errorCode];
 			setRun(
 				remaining === 0
 					? { phase: 'nothing', key }
 					: { phase: 'confirming', key, request, remaining },
 			);
 		});
-	}, [
-		filter,
-		key,
-		runOnce,
-		isMounted,
-		fetchDeadLetterCounts,
-		retryDeadLetters,
-		waitOut,
-	]);
+	}, [filter, key, runOnce, isMounted, fetchDeadLetterCounts, waitOut]);
 
 	const confirm = useCallback(async (): Promise<void> => {
 		if (run.phase !== 'confirming' || run.key !== key) return;

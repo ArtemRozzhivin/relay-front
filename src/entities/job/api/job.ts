@@ -215,10 +215,8 @@ export const jobApi = api.injectEndpoints({
 				body: compactParams(request),
 			}),
 			transformResponse: (response: RetryDeadLettersResponse) => response.data,
-			invalidatesTags: (result, _error, { dryRun }) =>
-				result && !dryRun
-					? [JOB_LIST_TAG, DEAD_LETTERS_TAG, 'Pipeline']
-					: NO_TAGS,
+			invalidatesTags: (result) =>
+				result ? [JOB_LIST_TAG, DEAD_LETTERS_TAG, 'Pipeline'] : NO_TAGS,
 		}),
 		getDeadLetterCounts: build.query<DeadLetterCounts, DeadLetterCountsFilter>({
 			query: (filter) => ({

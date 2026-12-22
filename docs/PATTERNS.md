@@ -721,7 +721,7 @@ Two questions decide where it goes: **whose data is it** (which owns the file) a
 - **Building a request body from feature state** (form → API): invoke the feature
   mapper inside that feature's form or model hook.
   Example: `use-redrive-dead-letters.ts` calls
-  `fixRedriveWindow(filter, counts.settledBefore)` before the dry run.
+  `fixRedriveWindow(filter, latest.settledBefore)` before it counts the window.
 
 ### Rules
 

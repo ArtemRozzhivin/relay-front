@@ -1,2 +1,2 @@
-export type { RedriveFilter, RedriveOutcome } from './model';
+export type { RedriveFilter } from './model';
 export * from './ui';

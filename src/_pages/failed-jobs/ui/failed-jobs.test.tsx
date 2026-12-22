@@ -70,26 +70,15 @@ type BulkAnswer =
 type CountsAnswer =
 	Record<DeadLetterErrorCode, number> | (() => Response | Promise<Response>);
 
-function respond(answer: BulkAnswer | undefined): Response | Promise<Response> {
-	if (answer === undefined) {
-		return fail(500, 'INTERNAL_ERROR', 'No answer scripted for this call');
-	}
-	return typeof answer === 'function' ? answer() : ok(answer, { status: 202 });
-}
-
 function answerCountsAndRedrive({
 	counts = () => COUNTS,
-	dryRun,
 	loop = [],
 }: {
 	counts?: (params: URLSearchParams) => CountsAnswer;
-	dryRun?: BulkAnswer;
 	loop?: BulkAnswer[];
 } = {}) {
 	const countReads: URLSearchParams[] = [];
 	const posts: BulkBody[] = [];
-	const dryRuns: BulkBody[] = [];
-	const loops: BulkBody[] = [];
 	server.use(
 		http.get(
 			`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`,
@@ -103,18 +92,22 @@ function answerCountsAndRedrive({
 			},
 		),
 		http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, async ({ request }) => {
-			const body = (await request.json()) as BulkBody;
-			posts.push(body);
-			if (body.dryRun === true) {
-				dryRuns.push(body);
-				return respond(dryRun);
+			posts.push((await request.json()) as BulkBody);
+			const answer = loop[posts.length - 1];
+			if (answer === undefined) {
+				return fail(500, 'INTERNAL_ERROR', 'No answer scripted for this call');
 			}
-			loops.push(body);
-			return respond(loop[loops.length - 1]);
+			return typeof answer === 'function'
+				? answer()
+				: ok(answer, { status: 202 });
 		}),
 	);
-	return { countReads, posts, dryRuns, loops };
+	return { countReads, posts };
 }
+
+// Retry all's second read: the window fixed at settledBefore.
+const isWindowRead = (params: URLSearchParams): boolean =>
+	params.get('deadLetteredTo') === SETTLED_BEFORE;
 
 const rateLimited = (seconds?: number) => () =>
 	fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
@@ -231,7 +224,7 @@ afterEach(() => {
 });
 
 describe('FailedJobsPage: counts per reason', () => {
-	it('WHEN the page opens in Strict Mode THEN exactly one counts read goes, with no filter, no dry run is sent, and each tab shows its count (FAIL-02, FAIL-03)', async () => {
+	it('WHEN the page opens in Strict Mode THEN exactly one counts read goes, with no filter, nothing is POSTed, and each tab shows its count (FAIL-02, FAIL-03)', async () => {
 		const { countReads, posts } = answerCountsAndRedrive();
 		answerDeadLetters();
 
@@ -250,10 +243,8 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(posts).toHaveLength(0);
 	});
 
-	it('WHEN the page is reloaded three times within a minute THEN each load reads the counts once and sends no dry run, and Retry all still gets its dry run', async () => {
-		const { countReads, posts, dryRuns } = answerCountsAndRedrive({
-			dryRun: { redriven: 0, remaining: 2 },
-		});
+	it("WHEN the page is reloaded three times within a minute THEN each load reads the counts once and POSTs nothing, and Retry all's dialog still opens from counts alone", async () => {
+		const { countReads, posts } = answerCountsAndRedrive();
 		answerDeadLetters();
 		for (let load = 1; load <= 3; load += 1) {
 			const view = renderPage();
@@ -271,7 +262,8 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(await screen.findByRole('dialog')).toHaveAccessibleName(
 			'Retry 2 failed jobs?',
 		);
-		expect(dryRuns).toHaveLength(1);
+		expect(countReads).toHaveLength(5);
+		expect(posts).toHaveLength(0);
 	});
 
 	it('WHEN a reason has failed jobs THEN its count takes the failed tone; a reason with none stays muted', async () => {
@@ -1191,10 +1183,12 @@ describe('FailedJobsPage: retrying', () => {
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it("WHEN Retry all is clicked with ?type=image.process&from=… on a tab THEN the counts are read afresh with the type and the from, and its dry run carries the tab's errorCode, the type, the from and Relay's settledBefore as its end (FAIL-07)", async () => {
-		const { countReads, dryRuns } = answerCountsAndRedrive({
-			counts: () => ({ ...COUNTS, DELIVERY_ABANDONED: 2 }),
-			dryRun: { redriven: 0, remaining: 2 },
+	it("WHEN Retry all is clicked with ?type=image.process&from=… on a tab THEN the counts are read afresh with the type and the from, then the window ending at Relay's settledBefore, whose count of the tab's reason the dialog asks about, and nothing is POSTed (FAIL-07)", async () => {
+		const { countReads, posts } = answerCountsAndRedrive({
+			counts: (params) => ({
+				...COUNTS,
+				DELIVERY_ABANDONED: isWindowRead(params) ? 2 : 5,
+			}),
 		});
 		answerDeadLetters();
 		const { user } = renderPage(
@@ -1213,24 +1207,20 @@ describe('FailedJobsPage: retrying', () => {
 		).toStrictEqual([
 			{ type: 'image.process', deadLetteredFrom: FROM },
 			{ type: 'image.process', deadLetteredFrom: FROM },
-		]);
-		expect(dryRuns).toStrictEqual([
 			{
 				type: 'image.process',
-				errorCode: 'DELIVERY_ABANDONED',
 				deadLetteredFrom: FROM,
 				deadLetteredTo: SETTLED_BEFORE,
-				dryRun: true,
 			},
 		]);
+		expect(posts).toHaveLength(0);
 	});
 
 	it('WHILE a Retry all loop runs THEN the tabs, the filters and Refresh counts are disabled; WHEN it ends THEN they are enabled and the tabs count what is left', async () => {
 		const held = deferred();
 		let left = COUNTS.ATTEMPTS_EXHAUSTED;
-		const { posts, loops } = answerCountsAndRedrive({
+		const { posts } = answerCountsAndRedrive({
 			counts: () => ({ ...COUNTS, ATTEMPTS_EXHAUSTED: left }),
-			dryRun: { redriven: 0, remaining: 1200 },
 			loop: [
 				async () => {
 					await held.promise;
@@ -1286,14 +1276,12 @@ describe('FailedJobsPage: retrying', () => {
 		await waitFor(() =>
 			expect(refreshCounts()).toHaveAttribute('aria-disabled', 'false'),
 		);
-		expect(loops).toHaveLength(2);
-		expect(posts).toHaveLength(3);
+		expect(posts).toHaveLength(2);
 	});
 
 	it('WHEN a Retry all loop empties the list THEN Retry all stays on screen, disabled, with its result', async () => {
 		let redriven = false;
 		answerCountsAndRedrive({
-			dryRun: { redriven: 0, remaining: 1 },
 			loop: [
 				() => {
 					redriven = true;

@@ -97,7 +97,7 @@ is sent to Sign in and comes back to this page, filters included, after signing 
   take the fresh numbers too), keeping focus, then a dialog asks "Retry {n} failed jobs?" ("Retry
   1 failed job?"): "Each job resumes where it stopped. Jobs that fail from now on aren't included,
   and retried pipeline batches count against your limits, so some may have to wait for running
-  jobs to finish." Press **Start retrying**, or **Back** to send nothing.
+  jobs to finish." Nothing is retried until **Start retrying**; **Back** sends nothing.
 - **Result:** focus goes back to the button, which reads **Retrying…** with "Retried {n} so far"
   beside it while it works through them, 500 at a time, then "Retried {n} failed jobs." The numbers
   are asked again after each batch, and the list reloads as the jobs leave it.
@@ -271,8 +271,8 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
   - `RedriveButton` stays mounted when the list empties (`aria-disabled`, one button through
     every phase, so it keeps the focus), so its result and its `Resume`
     outlive the rows. `onRunningChange` locks the tabs, the filters and **Refresh counts** while the
-    loop runs, so its filter can't change under it. The page passes no `onFinished`: each loop
-    call's `{Job,'DEAD_LETTERS'}` invalidation already refetches the counts.
+    loop runs, so its filter can't change under it; each loop call's `{Job,'DEAD_LETTERS'}`
+    invalidation refetches the counts.
   - The counts' `Retry-After` wait is `useReasonCounts`'s, on the shared `rateLimitWait` and
     `useRetryAfterWait`. The wait runs from when the `429` was received (`receivedAt`), so a `429`
     cached from an earlier visit shows only what is left of it, and the next success ends it. A

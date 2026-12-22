@@ -120,10 +120,11 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   on the 300-a-minute baseline, so they can follow the filters and live changes. Until 2026-12-22
   they were dry runs of `POST /jobs/retry`, which allows only 10 calls a minute: never count that
   way.
-- **Retry** per row; **Retry all** with the current filters: dry run → confirm → loop
-  while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed when
-  Retry all is clicked, to a fresh counts read's `settledBefore` at the latest. A call that
-  re-drives nothing means the caps are full: stop and say so.
+- **Retry** per row; **Retry all** with the current filters: count with
+  `GET /jobs/dead-letters/counts` → confirm → loop while `remaining > 0` and the last call
+  re-drove something, with `deadLetteredTo` fixed when Retry all is clicked, to a fresh counts
+  read's `settledBefore` at the latest, and counted again up to that end for the confirm. A call
+  that re-drives nothing means the caps are full: stop and say so.
 - **spec:** `dead-letter-redrive.md` — single and bulk retry, the loop, the caps.
 
 ## Products · `/products` — buildable now

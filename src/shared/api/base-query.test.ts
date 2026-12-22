@@ -83,7 +83,6 @@ const RETRY_ALL_BODY = {
 	errorCode: 'ATTEMPTS_EXHAUSTED',
 	deadLetteredTo: '2026-12-07T09:59:50.000Z',
 	limit: 500,
-	dryRun: false,
 };
 
 const retryAll = (): FetchArgs => ({

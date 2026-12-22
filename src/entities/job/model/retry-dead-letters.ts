@@ -10,7 +10,6 @@ export type RetryDeadLettersFilter = AtLeastOneOf<DeadLetterFilter>;
 
 export type RetryDeadLettersRequest = RetryDeadLettersFilter & {
 	limit?: number;
-	dryRun?: boolean;
 };
 
 export type RetryDeadLettersResult = {

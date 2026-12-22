@@ -514,15 +514,16 @@ Answers **202** `{ redriven: number; remaining: number }`. Rate limit: 10 a minu
   `400` (`"At least one filter is required"`). The OpenAPI document can't show this rule.
 - `limit` and `dryRun` are JSON number and boolean, not strings.
 - `dryRun: true` changes nothing: `redriven: 0`, and `remaining` is how many match. It spends one
-  of the 10 a minute: count tabs with `GET /jobs/dead-letters/counts`, and keep the dry run for
-  "Retry all 42?", the exact count of the fixed set.
+  of the 10 a minute, so the dashboard sends none: it counts tabs, and "Retry all 42?", the exact
+  count of the fixed set, with `GET /jobs/dead-letters/counts`, which takes the same filters less
+  `errorCode` and answers the same number in `byErrorCode`.
 - Every job re-driven this way **resumes**; there is no bulk "start over" (use
   `POST /jobs/:id/retry?from=start` one by one).
 - One call re-drives up to `limit`. To clear them all, call again with the same filters — and the
   **same fixed `deadLetteredTo`**, so jobs failing meanwhile don't join — while `remaining > 0`
   **and the last call's `redriven > 0`**. Fix that end at a fresh counts read's `settledBefore`
   (or the user's own end, when earlier): a job is stamped dead before its write commits, so an end
-  any later could let one miss the dry run and join a later call.
+  any later could let one miss the count shown in the dialog and join a later call.
 - Capped job types come back only as far as the account has room; the rest stay in `remaining`
   (no 429 here). A call that answers `redriven: 0` with `remaining > 0` means the caps are full:
   stop looping (it would only hit the rate limit) and say the rest can be retried once running jobs
