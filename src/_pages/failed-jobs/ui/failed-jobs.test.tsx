@@ -17,6 +17,7 @@ import {
 	DEAD_LETTERS_TAG,
 	type DeadLetterErrorCode,
 	type Job,
+	jobApi,
 } from '@/entities/job';
 
 import { api } from '@/shared/api';
@@ -346,33 +347,30 @@ describe('FailedJobsPage: counts per reason', () => {
 		expect(posts).toHaveLength(0);
 	});
 
-	it('WHEN the page is left and opened again within 60 s THEN the counts are reused; after 60 s THEN they are read again', async () => {
-		const { countReads } = answerCountsAndRedrive();
+	it('WHEN the page opens while its counts are still cached, as the sidebar badge keeps the unfiltered ones THEN it shows them and reads them again', async () => {
+		const remaining = { ...COUNTS };
+		const { countReads } = answerCountsAndRedrive({
+			counts: () => ({ ...remaining }),
+		});
 		answerDeadLetters();
 		const first = renderPage();
 		await countsShown();
-
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const badge = first.store.dispatch(
+			jobApi.endpoints.getDeadLetterCounts.initiate({}),
+		);
 		first.unmount();
-		act(() => vi.advanceTimersByTime(59_000));
-		const second = renderPage('', { store: first.store });
+		remaining.ATTEMPTS_EXHAUSTED = 30;
+
+		renderPage('', { store: first.store });
+
 		expect(
 			screen.getByRole('tab', { name: `${TAB.ATTEMPTS_EXHAUSTED} 1,200` }),
 		).toBeInTheDocument();
-		act(() => vi.advanceTimersByTime(60_000));
-		vi.useRealTimers();
-		await act(settle);
-		expect(countReads).toHaveLength(1);
-
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		second.unmount();
-		act(() => vi.advanceTimersByTime(60_000));
-		vi.useRealTimers();
-		renderPage('', { store: first.store });
-
-		await countsShown();
-		await act(settle);
+		expect(
+			await screen.findByRole('tab', { name: `${TAB.ATTEMPTS_EXHAUSTED} 30` }),
+		).toBeInTheDocument();
 		expect(countReads).toHaveLength(2);
+		badge.unsubscribe();
 	});
 
 	it('WHEN Refresh counts is pressed THEN the counts are read once more and shown', async () => {

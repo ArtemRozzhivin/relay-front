@@ -71,6 +71,7 @@ import type { Page } from '@/shared/types';
 
 import {
 	BILLING_STATES,
+	deadLetterCounts,
 	fakeAccessToken,
 	fakeUuid,
 	FIXTURE_TIMES,
@@ -1173,6 +1174,47 @@ describe('RealtimeProvider · job.updated → reactions → one batcher', () => 
 				'Billing',
 			],
 		]);
+	});
+
+	it('WHEN another tab re-drives dead letters this tab holds no copy of THEN the counts, as the sidebar badge holds them, are read again and drop', async () => {
+		const store = makeStore(signedInState());
+		const left = { ATTEMPTS_EXHAUSTED: 30 };
+		const reads: string[] = [];
+		server.use(
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`,
+				({ request }) => {
+					reads.push(request.url);
+					return ok(deadLetterCounts({ ...left }));
+				},
+			),
+		);
+		await renderRealtime({ store });
+		const socket = lastFakeSocket();
+		socket.simulateConnect();
+		await store.dispatch(
+			jobApi.util.upsertQueryData(
+				'getDeadLetterCounts',
+				{},
+				deadLetterCounts({ ...left }),
+			),
+		);
+		store.dispatch(jobApi.endpoints.getDeadLetterCounts.initiate({}));
+		left.ATTEMPTS_EXHAUSTED = 0;
+
+		for (let index = 0; index < 30; index += 1) {
+			socket.serverEmit(
+				'job.updated',
+				unknownJobEvent({ status: 'QUEUED', attempts: 0 }),
+			);
+		}
+		await vi.advanceTimersByTimeAsync(INVALIDATION_BATCH_MS);
+
+		expect(reads).toHaveLength(1);
+		expect(
+			jobApi.endpoints.getDeadLetterCounts.select({})(store.getState()).data
+				?.total,
+		).toBe(0);
 	});
 
 	it('WHEN a RUNNING pipeline is cached and events keep coming THEN { Pipeline, id } at most once a second (RT-11, PIPE-08, OVER-06)', async () => {

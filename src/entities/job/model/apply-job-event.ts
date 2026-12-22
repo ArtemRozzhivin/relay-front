@@ -12,6 +12,7 @@ import { isJobFinal, JOB_STATUSES, type JobStatus } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
 import {
 	type JobCacheState,
+	selectCountsSomeDeadLetter,
 	selectLoadedJobLists,
 } from './select-loaded-job-list-pages';
 
@@ -33,6 +34,10 @@ function appliesTo(copy: Job, event: JobUpdatedEvent): boolean {
 function leavesDeadLetters(copy: Job, event: JobUpdatedEvent): boolean {
 	return copy.status === 'DEAD_LETTERED' && event.status !== 'DEAD_LETTERED';
 }
+
+// Relay's re-drive sends QUEUED with a fresh budget of attempts, as a new job does: they can't be told apart.
+const mayBeRedriven = (event: JobUpdatedEvent): boolean =>
+	event.status === 'QUEUED' && event.attempts === 0;
 
 function patchesRow(row: Job, event: JobUpdatedEvent): boolean {
 	return (
@@ -111,7 +116,12 @@ export const applyJobEvent =
 		// Not only on a changed status: a job list's refetch can show a new dead letter before its event.
 		const joinedDeadLetters =
 			event.status === 'DEAD_LETTERED' && (!held || applied);
-		if (joinedDeadLetters || leftDeadLetters) tags.push(DEAD_LETTERS_TAG);
+		// No copy shows it leaving, yet the counts include every dead letter, not only the loaded ones.
+		const mayHaveLeftUnseen =
+			!held && mayBeRedriven(event) && selectCountsSomeDeadLetter(state);
+		if (joinedDeadLetters || leftDeadLetters || mayHaveLeftUnseen) {
+			tags.push(DEAD_LETTERS_TAG);
+		}
 		if (turnedFinal || detailsLoadingFinal) {
 			tags.push({ type: 'Job', id: event.id });
 		}

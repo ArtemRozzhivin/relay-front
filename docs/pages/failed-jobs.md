@@ -63,9 +63,9 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 - **Result:** each tab shows how many jobs failed for that reason under the chosen type and dates
   (the tab itself plays no part: every tab counts under the same filters). The numbers come in one
   request, asked for when the page opens, when the type or a date changes, on **Refresh counts**,
-  when a job joins or leaves the failed jobs, and after each batch of a **Retry all**. Numbers that
-  loaded are kept for a minute after leaving the page: coming back within that minute shows them
-  again without asking. Numbers that never loaded are asked for again each time the page opens.
+  when a job joins or leaves the failed jobs (retried from another tab or a script too), and after
+  each batch of a **Retry all**. Coming back to the page shows the numbers it had while it asks
+  for them again.
 - **Next:** —
 - **Blocked when:** Relay limits how often the numbers can be asked for: "Too many requests — try
   again in {N} s." shows and **Refresh counts** can't be pressed until the wait is over, or until
@@ -239,7 +239,7 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
   `useDeadLetterCounts(filter)` (inside `useReasonCounts`) → the `getDeadLetterCounts` query,
   `GET /jobs/dead-letters/counts` with `type`, `deadLetteredFrom`, `deadLetteredTo` and never
   `errorCode` (`deadLetterCountsFilter` drops it; Relay refuses it); it provides
-  `{Job,'DEAD_LETTERS'}` too and is kept the default 60 s. With no filter it is the same cache
+  `{Job,'DEAD_LETTERS'}` too and is read again on every mount. With no filter it is the same cache
   entry as the sidebar's badge and the overview's failed figure. Writes: `RedriveButton` →
   `retryDeadLetters`; `RetryJobButton` → `retryJob`. Both invalidate `{Job,'LIST'}` and
   `{Job,'DEAD_LETTERS'}` on success only.

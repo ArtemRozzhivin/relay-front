@@ -30,8 +30,11 @@ const cameWithWait = (error: RelayError | null): boolean =>
 export function useReasonCounts(
 	filter: DeadLetterCountsFilter,
 ): UseReasonCountsReturn {
-	const { counts, isLoading, isFetching, error, refetch } =
-		useDeadLetterCounts(filter);
+	// The unfiltered counts stay cached under the sidebar's badge; the page reads them afresh all the same.
+	const { counts, isLoading, isFetching, error, refetch } = useDeadLetterCounts(
+		filter,
+		{ refetchOnMount: true },
+	);
 	const waitSeconds = useRetryAfterWait(rateLimitWait(error), error?.requestId);
 	const reason = (code: DeadLetterErrorCode): ReasonCount => ({
 		count: counts?.byErrorCode[code],

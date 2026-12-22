@@ -18,11 +18,18 @@ interface UseDeadLetterCountsReturn {
 	refetch: () => void;
 }
 
+interface UseDeadLetterCountsOptions {
+	refetchOnMount?: boolean;
+}
+
 export function useDeadLetterCounts(
 	filter: DeadLetterCountsFilter = {},
+	{ refetchOnMount = false }: UseDeadLetterCountsOptions = {},
 ): UseDeadLetterCountsReturn {
 	const { currentData, isFetching, error, refetch } =
-		useGetDeadLetterCountsQuery(deadLetterCountsFilter(filter));
+		useGetDeadLetterCountsQuery(deadLetterCountsFilter(filter), {
+			refetchOnMountOrArgChange: refetchOnMount,
+		});
 
 	return {
 		// currentData, not data: after a filter change the old filter's counts must not pass for the new one's.

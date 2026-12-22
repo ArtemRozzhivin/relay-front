@@ -44,13 +44,13 @@ Covers FAIL-03, FAIL-07..11 and FAIL-15..17, with FAIL-05/06 and JOB-08/10 throu
    300-a-minute baseline: opening the page spends nothing of the re-drive's 10 a minute.
 2. The counts follow the type and the dates; the tab plays no part. A type or date change reads
    them again; picking a tab doesn't.
-3. Counts that loaded are kept for 60 seconds after the page closes, so coming back from a job's
-   details within a minute shows them again without a call. Counts that never loaded (their first
-   read failed) are asked again every time the page opens. Counts that loaded and then failed a
-   refresh are not: they keep their numbers. They provide `{Job,'DEAD_LETTERS'}`, so they refetch
-   with the list: on socket events for jobs joining or leaving the dead letters (batched,
-   [`realtime.md`](realtime.md)) and after every successful re-drive, one job's or a loop call's.
-   **Refresh counts** asks again.
+3. Every opening reads the counts again, showing those still cached meanwhile: the unfiltered
+   ones stay cached under the sidebar's badge for as long as the app is open, so a copy that
+   missed a change would otherwise never be read again. Counts that loaded and then failed a
+   refresh keep their numbers. They provide `{Job,'DEAD_LETTERS'}`, so they refetch with the
+   list: on socket events for jobs joining or leaving the dead letters, a re-drive done elsewhere
+   included (batched, [`realtime.md`](realtime.md)), and after every successful re-drive, one
+   job's or a loop call's. **Refresh counts** asks again.
 4. A `429` on the counts, answered while the page is open, shows the wait copy and disables
    **Refresh counts** until `Retry-After` has passed, or until the counts load after all. A `429`
    cached from an earlier visit shows only what is left of its wait, counted from when it was
@@ -223,11 +223,12 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
   page or the dialog was opened.
 
 - `GET /jobs/dead-letters/counts` is on the 300-a-minute baseline every GET shares: one read per
-  opening without counts cached for the filter, per type or date change, per **Refresh counts**,
-  two per Retry all click (one when the filter's own end is already settled, or when the first
-  finds nothing to retry), and per batch of dead-letter changes (at most one a second, slower
-  with more of the list loaded). Unfiltered, it is one read shared with the sidebar's badge and the
-  overview's failed figure.
+  opening, per type or date change, per **Refresh counts**, two per Retry all click (one when the
+  filter's own end is already settled, or when the first finds nothing to retry), and per batch
+  of dead-letter changes (at most one a second, slower with more of the list loaded). Those
+  changes include any job queued afresh that no cache holds, a new one as well as a re-driven
+  one, but only while some dead letter is counted. Unfiltered, it is one read shared with the
+  sidebar's badge and the overview's failed figure.
 
 - Nothing about the run is stored or logged; it lives in the button's state and is gone on unmount.
 
@@ -244,8 +245,8 @@ leaves the dead letters disappears from the list through the socket ([`realtime.
     end, the earlier of the filter's own and `settledBefore`, and the empty window).
   - From `@/entities/job`: `useRetryDeadLetters` (the mutation; it toasts every failure except
     `TOO_MANY_REQUESTS`, which the button shows itself, and a network failure, which
-    `fetchErrorToastMiddleware` toasts); `useDeadLetterCounts` (the page's counts, a query kept
-    60 s that provides `{Job,'DEAD_LETTERS'}`); `useFetchDeadLetterCounts` (Retry all's reads:
+    `fetchErrorToastMiddleware` toasts); `useDeadLetterCounts` (the page's counts, a query that
+    provides `{Job,'DEAD_LETTERS'}`, read again on mount with `refetchOnMount`); `useFetchDeadLetterCounts` (Retry all's reads:
     `forceRefetch` with no subscription left behind, or the page's own read when one is out, joined
     through `getRunningQueryThunk`: RTK counts a skipped `initiate` as a request that ended
     ([`realtime.md` R6](realtime.md#cache-rules-r1r11)). It toasts every failure but its handled

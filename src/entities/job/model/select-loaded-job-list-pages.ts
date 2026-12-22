@@ -51,6 +51,16 @@ export function selectLoadedJobListPages(state: JobCacheState): number {
 const cachedDeadLetterCounts = (state: JobCacheState): number =>
 	jobApi.util.selectCachedArgsForQuery(state, 'getDeadLetterCounts').length;
 
+export function selectCountsSomeDeadLetter(state: JobCacheState): boolean {
+	return jobApi.util
+		.selectCachedArgsForQuery(state, 'getDeadLetterCounts')
+		.some(
+			(args) =>
+				(jobApi.endpoints.getDeadLetterCounts.select(args)(state).data?.total ??
+					0) > 0,
+		);
+}
+
 export function selectLoadedDeadLetterPages(state: JobCacheState): number {
 	return (
 		loadedPages(selectDeadLetterLists(state)) + cachedDeadLetterCounts(state)
