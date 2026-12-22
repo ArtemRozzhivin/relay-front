@@ -47,6 +47,12 @@ export function selectLoadedJobListPages(state: JobCacheState): number {
 	return loadedPages(selectJobLists(state));
 }
 
+// A counts read refetches on the dead letters' tag too: one request, so one page of the window.
+const cachedDeadLetterCounts = (state: JobCacheState): number =>
+	jobApi.util.selectCachedArgsForQuery(state, 'getDeadLetterCounts').length;
+
 export function selectLoadedDeadLetterPages(state: JobCacheState): number {
-	return loadedPages(selectDeadLetterLists(state));
+	return (
+		loadedPages(selectDeadLetterLists(state)) + cachedDeadLetterCounts(state)
+	);
 }

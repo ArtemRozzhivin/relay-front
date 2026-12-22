@@ -2,6 +2,7 @@ export * from './apply-job-event';
 export * from './cancel-job';
 export * from './dead-letter-filter';
 export { forgetEarlyJobEvents } from './early-job-events';
+export * from './get-dead-letter-counts';
 export * from './get-dead-letters';
 export * from './get-error-report';
 export * from './get-job';
@@ -28,7 +29,7 @@ export * from './use-cancel-job';
 export * from './use-retry-job';
 export * from './use-dead-letters';
 export * from './use-retry-dead-letters';
-export * from './use-count-dead-letters';
+export * from './use-dead-letter-counts';
 export * from './use-get-error-report';
 export * from './pickable-job-types';
 // plop:model

@@ -1,23 +1,25 @@
 'use client';
 
-import { type DeadLetterErrorCode, useCountDeadLetters } from '@/entities/job';
+import {
+	type DeadLetterCountsFilter,
+	type DeadLetterErrorCode,
+	useDeadLetterCounts,
+} from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
 import { API_ERROR_CODES } from '@/shared/config';
 import { useRetryAfterWait } from '@/shared/lib/hooks';
 import type { RelayError } from '@/shared/types';
 
-type CountQuery = ReturnType<typeof useCountDeadLetters>;
-
-export type ReasonCount = Pick<CountQuery, 'count' | 'isLoading'>;
+export type ReasonCount = { count: number | undefined; isLoading: boolean };
 
 interface UseReasonCountsReturn {
 	counts: Record<DeadLetterErrorCode, ReasonCount>;
+	total: number | undefined;
 	error: RelayError | null;
 	isRefreshing: boolean;
 	waitSeconds: number;
-	refreshAll: () => void;
-	refresh: (errorCode: DeadLetterErrorCode) => void;
+	refresh: () => void;
 }
 
 // A 429 that names its wait is the countdown's to show; one without a wait has only the error.
@@ -25,40 +27,27 @@ const cameWithWait = (error: RelayError | null): boolean =>
 	error?.code === API_ERROR_CODES.TOO_MANY_REQUESTS &&
 	(error.retryAfterSeconds ?? 0) > 0;
 
-const useCountWait = ({ error }: CountQuery): number =>
-	useRetryAfterWait(rateLimitWait(error), error?.requestId);
-
-export function useReasonCounts(): UseReasonCountsReturn {
-	const terminal = useCountDeadLetters({ errorCode: 'TERMINAL_FAILURE' });
-	const exhausted = useCountDeadLetters({ errorCode: 'ATTEMPTS_EXHAUSTED' });
-	const abandoned = useCountDeadLetters({ errorCode: 'DELIVERY_ABANDONED' });
-
-	const waitSeconds = Math.max(
-		useCountWait(terminal),
-		useCountWait(exhausted),
-		useCountWait(abandoned),
-	);
-
-	const byReason: Record<DeadLetterErrorCode, CountQuery> = {
-		TERMINAL_FAILURE: terminal,
-		ATTEMPTS_EXHAUSTED: exhausted,
-		DELIVERY_ABANDONED: abandoned,
-	};
-	const queries = Object.values(byReason);
+export function useReasonCounts(
+	filter: DeadLetterCountsFilter,
+): UseReasonCountsReturn {
+	const { counts, isLoading, isFetching, error, refetch } =
+		useDeadLetterCounts(filter);
+	const waitSeconds = useRetryAfterWait(rateLimitWait(error), error?.requestId);
+	const reason = (code: DeadLetterErrorCode): ReasonCount => ({
+		count: counts?.byErrorCode[code],
+		isLoading,
+	});
 
 	return {
-		counts: byReason,
-		error:
-			queries
-				.map((query) => query.error)
-				.find((error) => error !== null && !cameWithWait(error)) ?? null,
-		isRefreshing: queries.some((query) => query.isFetching),
+		counts: {
+			TERMINAL_FAILURE: reason('TERMINAL_FAILURE'),
+			ATTEMPTS_EXHAUSTED: reason('ATTEMPTS_EXHAUSTED'),
+			DELIVERY_ABANDONED: reason('DELIVERY_ABANDONED'),
+		},
+		total: counts?.total,
+		error: cameWithWait(error) ? null : error,
+		isRefreshing: isFetching,
 		waitSeconds,
-		refreshAll: () => {
-			for (const query of queries) query.refetch();
-		},
-		refresh: (errorCode) => {
-			byReason[errorCode].refetch();
-		},
+		refresh: refetch,
 	};
 }

@@ -5,33 +5,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
-import { settle } from '@/__tests__/async';
+import { deadLetterCounts } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import { useReasonCounts } from './use-reason-counts';
 
-type Limit = { retryAfter: number; requestId: string } | null;
+type Limit = { retryAfter?: number; requestId: string } | null;
 
-function answerCounts(limitOf: (errorCode: string) => Limit): string[] {
-	const asked: string[] = [];
+function answerCounts(limitOf: () => Limit): { asked: number } {
+	const seen = { asked: 0 };
 	server.use(
-		http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, async ({ request }) => {
-			const { errorCode } = (await request.json()) as { errorCode: string };
-			asked.push(errorCode);
-			const limit = limitOf(errorCode);
-			return limit
-				? fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
-						headers: { 'Retry-After': String(limit.retryAfter) },
-						requestId: limit.requestId,
-					})
-				: ok({ redriven: 0, remaining: 3 }, { status: 202 });
+		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`, () => {
+			seen.asked += 1;
+			const limit = limitOf();
+			if (limit === null) {
+				return ok(
+					deadLetterCounts({ TERMINAL_FAILURE: 3, ATTEMPTS_EXHAUSTED: 1 }),
+				);
+			}
+			return fail(429, 'TOO_MANY_REQUESTS', 'Too many requests', {
+				headers:
+					limit.retryAfter === undefined
+						? {}
+						: { 'Retry-After': String(limit.retryAfter) },
+				requestId: limit.requestId,
+			});
 		}),
 	);
-	return asked;
+	return seen;
 }
-
-const timesAsked = (asked: string[], errorCode: string): number =>
-	asked.filter((code) => code === errorCode).length;
 
 // Date alone: a frozen clock holds each wait, and waitFor still polls on a real interval.
 beforeEach(() => {
@@ -43,16 +45,28 @@ afterEach(() => {
 });
 
 describe('useReasonCounts', () => {
-	it('WHEN a rate-limited count loads on a later fetch THEN its wait clears', async () => {
+	it("WHEN the counts come THEN each reason reads its code's count and the total is Relay's", async () => {
+		answerCounts(() => null);
+
+		const { result } = renderHookWithProviders(() => useReasonCounts({}));
+
+		await waitFor(() => expect(result.current.total).toBe(4));
+		expect(result.current.counts).toStrictEqual({
+			TERMINAL_FAILURE: { count: 3, isLoading: false },
+			ATTEMPTS_EXHAUSTED: { count: 1, isLoading: false },
+			DELIVERY_ABANDONED: { count: 0, isLoading: false },
+		});
+	});
+
+	it('WHEN rate-limited counts load on a later fetch THEN the wait clears', async () => {
 		let limit: Limit = { retryAfter: 40, requestId: 'first-429' };
-		answerCounts((errorCode) =>
-			errorCode === 'TERMINAL_FAILURE' ? limit : null,
-		);
-		const { result } = renderHookWithProviders(() => useReasonCounts());
+		answerCounts(() => limit);
+		const { result } = renderHookWithProviders(() => useReasonCounts({}));
 		await waitFor(() => expect(result.current.waitSeconds).toBe(40));
+		expect(result.current.error).toBeNull();
 		limit = null;
 
-		act(() => result.current.refresh('TERMINAL_FAILURE'));
+		act(() => result.current.refresh());
 
 		await waitFor(() => {
 			expect(result.current.counts.TERMINAL_FAILURE.count).toBe(3);
@@ -60,42 +74,32 @@ describe('useReasonCounts', () => {
 		});
 	});
 
-	it("WHEN another count loads during a count's wait THEN that wait stays", async () => {
-		const asked = answerCounts((errorCode) =>
-			errorCode === 'TERMINAL_FAILURE'
-				? { retryAfter: 40, requestId: 'first-429' }
-				: null,
-		);
-		const { result } = renderHookWithProviders(() => useReasonCounts());
-		await waitFor(() => expect(result.current.waitSeconds).toBe(40));
+	it('WHEN the counts are rate limited without a Retry-After THEN there is no wait, only the error', async () => {
+		answerCounts(() => ({ requestId: 'no-wait-429' }));
 
-		act(() => result.current.refresh('ATTEMPTS_EXHAUSTED'));
+		const { result } = renderHookWithProviders(() => useReasonCounts({}));
+
 		await waitFor(() =>
-			expect(timesAsked(asked, 'ATTEMPTS_EXHAUSTED')).toBe(2),
+			expect(result.current.error?.code).toBe('TOO_MANY_REQUESTS'),
 		);
-		await act(settle);
-
-		expect(result.current.isRefreshing).toBe(false);
-		expect(result.current.waitSeconds).toBe(40);
+		expect(result.current.waitSeconds).toBe(0);
 	});
 
 	it("WHEN the page opens again 30 s into a cached 429's 40 s wait THEN the 10 s left show, and the next 429 starts its own wait", async () => {
 		let limit: Limit = { retryAfter: 40, requestId: 'first-429' };
-		const asked = answerCounts((errorCode) =>
-			errorCode === 'TERMINAL_FAILURE' ? limit : null,
-		);
-		const first = renderHookWithProviders(() => useReasonCounts());
+		const seen = answerCounts(() => limit);
+		const first = renderHookWithProviders(() => useReasonCounts({}));
 		await waitFor(() => expect(first.result.current.waitSeconds).toBe(40));
 		first.unmount();
 		vi.setSystemTime(Date.now() + 30_000);
 		limit = { retryAfter: 15, requestId: 'second-429' };
 
-		const { result } = renderHookWithProviders(() => useReasonCounts(), {
+		const { result } = renderHookWithProviders(() => useReasonCounts({}), {
 			store: first.store,
 		});
 
 		expect(result.current.waitSeconds).toBe(10);
 		await waitFor(() => expect(result.current.waitSeconds).toBe(15));
-		expect(timesAsked(asked, 'TERMINAL_FAILURE')).toBe(2);
+		expect(seen.asked).toBe(2);
 	});
 });

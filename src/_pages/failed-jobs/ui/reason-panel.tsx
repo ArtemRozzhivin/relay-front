@@ -10,7 +10,6 @@ import {
 import {
 	RedriveButton,
 	type RedriveFilter,
-	type RedriveOutcome,
 } from '@/features/redrive-dead-letters';
 import { ImportRetryWarning } from '@/features/retry-job';
 
@@ -32,7 +31,6 @@ type ReasonPanelProps = {
 	toolbar: (retryAll: ReactNode) => ReactNode;
 	emptyState: ReactNode;
 	canRetryAll: boolean;
-	onRedriveFinished: (outcome: RedriveOutcome) => void;
 	onRedriveRunningChange: (running: boolean) => void;
 };
 
@@ -41,7 +39,6 @@ export function ReasonPanel({
 	toolbar,
 	emptyState,
 	canRetryAll,
-	onRedriveFinished,
 	onRedriveRunningChange,
 }: ReasonPanelProps): JSX.Element {
 	const {
@@ -74,7 +71,6 @@ export function ReasonPanel({
 						key={filter.errorCode}
 						filter={filter}
 						disabled={!canRetryAll || jobs.length === 0}
-						onFinished={onRedriveFinished}
 						onRunningChange={onRedriveRunningChange}
 					/>,
 				)}

@@ -54,9 +54,6 @@ export function CountsStatus({
 					{rateLimitMessage(waitSeconds)}
 				</Text>
 			) : null}
-			<Text size="xs" variant="secondary">
-				{FAILED_JOBS_COPY.countsNote}
-			</Text>
 			{/* aria-disabled, not disabled: focus stays on it while the counts come or a wait runs. */}
 			<Button
 				type="button"

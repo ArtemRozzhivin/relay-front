@@ -116,8 +116,10 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   oldest first; "Load more".
 - Group by reason as three tabs or sections (**Can't be fixed by retrying**, **Gave up after
   retries**, **Workers lost it**, [domain.md §2](domain.md#why-it-failed-errorcode-on-a-dead_lettered-job)).
-  Counts per tab: `POST /jobs/retry` with that `errorCode` and `dryRun: true`, but that route allows
-  only 10 calls a minute, so fetch the counts once on open, not on every change.
+  Counts per tab: one `GET /jobs/dead-letters/counts` with the type and dates (never `errorCode`),
+  on the 300-a-minute baseline, so they can follow the filters and live changes. Until 2026-12-22
+  they were dry runs of `POST /jobs/retry`, which allows only 10 calls a minute: never count that
+  way.
 - **Retry** per row; **Retry all** with the current filters: dry run → confirm → loop
   while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed when
   Retry all is clicked, to 10 s before now at the latest. A call that re-drives nothing means the
@@ -231,6 +233,7 @@ For the user to decide on; the screens above work around each one.
 | A per-address limit that sees the real client behind the Next server           | Sign-in and refresh not shared by every user once deployed ([integration.md §5](integration.md#5-deployment)) |
 | Enrich an enriched product again; images then enrichment in one standalone job | Re-asking the AI from Products; one press for a product's photo and the enrichment that uses it               |
 | How many jobs of a type are unfinished                                         | Planning a bulk send around the cap instead of learning it from a refusal                                     |
+| Dead-letter counts by reason — **done 2026-12-22**                             | Failed jobs tabs that follow the filters, without spending the re-drive's 10 a minute                         |
 
 ## Billing · `/settings/billing` — buildable now
 

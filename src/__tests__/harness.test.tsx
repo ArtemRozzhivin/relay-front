@@ -217,6 +217,27 @@ describe('MSW envelope helpers through the real base query (jsdom)', () => {
 		]);
 	});
 
+	it('WHEN no test handler is set THEN the dead-letter counts answer none of each reason, settled 8 s before now', async () => {
+		const before = Date.now();
+
+		const { data } = await (
+			await fetch(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`)
+		).json();
+
+		expect(data).toStrictEqual({
+			total: 0,
+			byErrorCode: {
+				TERMINAL_FAILURE: 0,
+				ATTEMPTS_EXHAUSTED: 0,
+				DELIVERY_ABANDONED: 0,
+			},
+			settledBefore: expect.any(String),
+		});
+		const settled = Date.parse(data.settledBefore);
+		expect(settled).toBeGreaterThanOrEqual(before - 8_000);
+		expect(settled).toBeLessThanOrEqual(Date.now() - 8_000);
+	});
+
 	it('WHEN a session route is mocked at sessionUrl THEN a relative fetch from the page reaches it', async () => {
 		const answer = signedInAnswer();
 		server.use(

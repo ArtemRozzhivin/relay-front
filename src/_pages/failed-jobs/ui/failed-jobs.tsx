@@ -32,7 +32,7 @@ import { ReasonTabList } from './reason-tab-list';
 export function FailedJobsPage(): JSX.Element {
 	const filters = useFailedJobsFilters();
 	const range = useDateRangeDraft(filters.range, filters.setRange);
-	const counts = useReasonCounts();
+	const counts = useReasonCounts(filters.filter);
 	const [isRedriving, setIsRedriving] = useState(false);
 	const hasDateError = range.isInverted || range.isIncomplete;
 	const reason = filters.filter.errorCode;
@@ -42,9 +42,7 @@ export function FailedJobsPage(): JSX.Element {
 		range.reset();
 	};
 
-	const hasNoFailedJobs = DEAD_LETTER_ERROR_CODES.every(
-		(code) => counts.counts[code].count === 0,
-	);
+	const hasNoFailedJobs = counts.total === 0;
 	const emptyState = filters.hasFilters ? (
 		<NoMatchingFailedJobs
 			disabled={isRedriving}
@@ -77,7 +75,7 @@ export function FailedJobsPage(): JSX.Element {
 							isRefreshing={counts.isRefreshing}
 							waitSeconds={counts.waitSeconds}
 							disabled={isRedriving}
-							onRefresh={counts.refreshAll}
+							onRefresh={counts.refresh}
 							className="py-2"
 						/>
 					</PanelToolbar>
@@ -111,7 +109,6 @@ export function FailedJobsPage(): JSX.Element {
 							)}
 							emptyState={emptyState}
 							canRetryAll={!hasDateError}
-							onRedriveFinished={(outcome) => counts.refresh(outcome.errorCode)}
 							onRedriveRunningChange={setIsRedriving}
 						/>
 					</TabsContent>

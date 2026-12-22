@@ -1,4 +1,6 @@
 import type {
+	DeadLetterCounts,
+	DeadLetterErrorCode,
 	Job,
 	JobError,
 	JobErrorCode,
@@ -252,4 +254,21 @@ export function jobUpdatedEvent(
 	if (from.cancelRequested) event.cancelRequested = true;
 
 	return { ...event, ...overrides };
+}
+
+// Relay answers its own clock less how long a dead letter can take to commit.
+export const SETTLE_MS = 8_000;
+
+export function deadLetterCounts(
+	byErrorCode: Partial<Record<DeadLetterErrorCode, number>> = {},
+	settledBefore = new Date(Date.now() - SETTLE_MS).toISOString(),
+): DeadLetterCounts {
+	const counts: Record<DeadLetterErrorCode, number> = {
+		TERMINAL_FAILURE: 0,
+		ATTEMPTS_EXHAUSTED: 0,
+		DELIVERY_ABANDONED: 0,
+		...byErrorCode,
+	};
+	const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+	return { total, byErrorCode: counts, settledBefore };
 }
