@@ -122,8 +122,8 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   way.
 - **Retry** per row; **Retry all** with the current filters: dry run → confirm → loop
   while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed when
-  Retry all is clicked, to 10 s before now at the latest. A call that re-drives nothing means the
-  caps are full: stop and say so.
+  Retry all is clicked, to a fresh counts read's `settledBefore` at the latest. A call that
+  re-drives nothing means the caps are full: stop and say so.
 - **spec:** `dead-letter-redrive.md` — single and bulk retry, the loop, the caps.
 
 ## Products · `/products` — buildable now

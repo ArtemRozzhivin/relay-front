@@ -58,6 +58,7 @@ const TAB = {
 	DELIVERY_ABANDONED: 'Workers lost it',
 } as const;
 
+// Relay's settledBefore: the end every Retry all is fixed to.
 const SETTLED_BEFORE = '2026-12-07T09:59:52.000Z';
 
 type BulkBody = Record<string, unknown>;
@@ -1190,8 +1191,9 @@ describe('FailedJobsPage: retrying', () => {
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it("WHEN Retry all is clicked with ?type=image.process&from=… on a tab THEN its dry run carries the tab's errorCode, the type and the from (FAIL-07)", async () => {
-		const { dryRuns } = answerCountsAndRedrive({
+	it("WHEN Retry all is clicked with ?type=image.process&from=… on a tab THEN the counts are read afresh with the type and the from, and its dry run carries the tab's errorCode, the type, the from and Relay's settledBefore as its end (FAIL-07)", async () => {
+		const { countReads, dryRuns } = answerCountsAndRedrive({
+			counts: () => ({ ...COUNTS, DELIVERY_ABANDONED: 2 }),
 			dryRun: { redriven: 0, remaining: 2 },
 		});
 		answerDeadLetters();
@@ -1199,18 +1201,25 @@ describe('FailedJobsPage: retrying', () => {
 			`?errorCode=DELIVERY_ABANDONED&type=image.process&from=${encodeURIComponent(FROM)}`,
 		);
 		await screen.findByRole('table', { name: 'Failed jobs' });
+		await waitFor(() => expect(countReads).toHaveLength(1));
 
 		await user.click(retryAll());
 
 		expect(await screen.findByRole('dialog')).toHaveAccessibleName(
 			'Retry 2 failed jobs?',
 		);
+		expect(
+			countReads.map((params) => Object.fromEntries(params)),
+		).toStrictEqual([
+			{ type: 'image.process', deadLetteredFrom: FROM },
+			{ type: 'image.process', deadLetteredFrom: FROM },
+		]);
 		expect(dryRuns).toStrictEqual([
 			{
 				type: 'image.process',
 				errorCode: 'DELIVERY_ABANDONED',
 				deadLetteredFrom: FROM,
-				deadLetteredTo: expect.any(String),
+				deadLetteredTo: SETTLED_BEFORE,
 				dryRun: true,
 			},
 		]);

@@ -697,8 +697,8 @@ Two questions decide where it goes: **whose data is it** (which owns the file) a
 - **A transform that only one feature needs** (e.g. form values → request body) →
   that feature's own `src/features/<feature>/lib/map-*.ts`.
   Example: `features/redrive-dead-letters/lib/fix-redrive-window.ts` →
-  `fixRedriveWindow(filter, now): FixedRedriveFilter | null` (the page's filter
-  → the `POST /jobs/retry` body).
+  `fixRedriveWindow(filter, settledBefore): FixedRedriveFilter | null` (the page's
+  filter → the `POST /jobs/retry` body).
 
 > Slice-internal helpers (mappers, formatters, guards) live in the `lib/` segment
 > — never a top-level `utils/` or `constants/` segment (that's desegmentation).
@@ -720,8 +720,8 @@ Two questions decide where it goes: **whose data is it** (which owns the file) a
   Example: `entities/job/ui/job-status-badge.tsx` calls `jobStatusView(job)`.
 - **Building a request body from feature state** (form → API): invoke the feature
   mapper inside that feature's form or model hook.
-  Example: `use-redrive-dead-letters.ts` calls `fixRedriveWindow(filter, Date.now())`
-  before the dry run.
+  Example: `use-redrive-dead-letters.ts` calls
+  `fixRedriveWindow(filter, counts.settledBefore)` before the dry run.
 
 ### Rules
 

@@ -6,6 +6,7 @@ import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import { deferred, settle } from '@/__tests__/async';
+import { deadLetterCounts } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import type { RedriveFilter } from './redrive-filter';
@@ -15,15 +16,20 @@ const NOW = '2026-12-07T10:00:00.000Z';
 
 const TAB: RedriveFilter = { errorCode: 'TERMINAL_FAILURE' };
 
+const SETTLED_BEFORE = '2026-12-07T09:59:52.000Z';
+
 type RedriveBody = Record<string, unknown>;
 
 function answerRedrive(
 	remaining: number,
 	loop: Array<() => Response | Promise<Response>>,
+	countsAnswer: () => Response | Promise<Response> = () =>
+		ok(deadLetterCounts({ TERMINAL_FAILURE: remaining }, SETTLED_BEFORE)),
 ) {
 	const dryRuns: RedriveBody[] = [];
 	const loops: RedriveBody[] = [];
 	server.use(
+		http.get(`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`, countsAnswer),
 		http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, async ({ request }) => {
 			const body = (await request.json()) as RedriveBody;
 			if (body.dryRun === true) {
@@ -159,8 +165,12 @@ describe('useRedriveDeadLetters', () => {
 		});
 	});
 
-	it('WHEN unmounted while the dry run is on its way THEN nothing more is sent', async () => {
-		const { dryRuns, loops } = answerRedrive(3, []);
+	it('WHEN unmounted while the counts read is on its way THEN no dry run is sent', async () => {
+		const held = deferred();
+		const { dryRuns, loops } = answerRedrive(3, [], async () => {
+			await held.promise;
+			return ok(deadLetterCounts({ TERMINAL_FAILURE: 3 }, SETTLED_BEFORE));
+		});
 		const { result, unmount } = renderRedrive();
 
 		let counting!: Promise<void>;
@@ -168,6 +178,38 @@ describe('useRedriveDeadLetters', () => {
 			counting = result.current.start();
 		});
 		unmount();
+		held.resolve();
+		await counting;
+		await settle();
+
+		expect(dryRuns).toHaveLength(0);
+		expect(loops).toHaveLength(0);
+	});
+
+	it('WHEN unmounted while the dry run is on its way THEN nothing more is sent', async () => {
+		const { dryRuns, loops } = answerRedrive(3, []);
+		const held = deferred();
+		server.use(
+			http.post(
+				`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`,
+				async ({ request }) => {
+					const body = (await request.json()) as RedriveBody;
+					if (body.dryRun !== true) return undefined;
+					dryRuns.push(body);
+					await held.promise;
+					return ok({ redriven: 0, remaining: 3 }, { status: 202 });
+				},
+			),
+		);
+		const { result, unmount } = renderRedrive();
+
+		let counting!: Promise<void>;
+		act(() => {
+			counting = result.current.start();
+		});
+		await vi.waitFor(() => expect(dryRuns).toHaveLength(1));
+		unmount();
+		held.resolve();
 		await counting;
 		await settle();
 

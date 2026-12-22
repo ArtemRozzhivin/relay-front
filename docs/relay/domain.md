@@ -170,7 +170,8 @@ There is **no cancel for a whole pipeline**.
   with `dryRun: true` first, show "Retry 42 failed jobs?", then run it, repeating while
   `remaining > 0` and the last call re-drove something. The dry run and every call carry that same
   filter; only `deadLetteredTo` is replaced, when Retry all is clicked, by the earlier of the
-  filter's own end and 10 s before now (a dead letter can take a few seconds to show up), so the
+  filter's own end and the `settledBefore` of a fresh `GET /jobs/dead-letters/counts` (a dead
+  letter can take a few seconds to show up; Relay names the instant by which all have), so the
   dry run counts what the loop retries. `redriven: 0` with `remaining > 0`
   means the account's caps are full: stop, and say "{remaining} more can be retried once running
   jobs finish".

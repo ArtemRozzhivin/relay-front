@@ -30,6 +30,7 @@ export * from './use-retry-job';
 export * from './use-dead-letters';
 export * from './use-retry-dead-letters';
 export * from './use-dead-letter-counts';
+export * from './use-fetch-dead-letter-counts';
 export * from './use-get-error-report';
 export * from './pickable-job-types';
 // plop:model

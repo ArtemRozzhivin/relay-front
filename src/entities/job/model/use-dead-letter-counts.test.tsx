@@ -1,19 +1,25 @@
 import { act, waitFor } from '@testing-library/react';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { api } from '@/shared/api';
 import { apiUrl, fail, ok, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
+import type { Result } from '@/shared/types';
+import { toast } from '@/shared/ui';
 
-import { deferred } from '@/__tests__/async';
+import { deferred, settle } from '@/__tests__/async';
 import { deadLetterCounts } from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
+import { DEAD_LETTERS_TAG } from '../api/job-tags';
+import type { DeadLetterFilter } from './dead-letter-filter';
 import type {
 	DeadLetterCounts,
 	DeadLetterCountsFilter,
 } from './get-dead-letter-counts';
 import { useDeadLetterCounts } from './use-dead-letter-counts';
+import { useFetchDeadLetterCounts } from './use-fetch-dead-letter-counts';
 
 const COUNTS_URL = `${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`;
 
@@ -74,5 +80,112 @@ describe('useDeadLetterCounts', () => {
 		);
 		expect(result.current.counts?.byErrorCode.ATTEMPTS_EXHAUSTED).toBe(4);
 		expect(result.current.isLoading).toBe(false);
+	});
+});
+
+describe('useFetchDeadLetterCounts', () => {
+	it('WHEN counts are fetched while the page holds some THEN a new GET goes, its answer comes back, and the page shows it too', async () => {
+		const fresh = deadLetterCounts(
+			{ TERMINAL_FAILURE: 9 },
+			'2026-12-22T10:00:00.000Z',
+		);
+		const asked = answerCounts([
+			deadLetterCounts({ TERMINAL_FAILURE: 2 }),
+			fresh,
+		]);
+		const { result } = renderHookWithProviders(() => ({
+			page: useDeadLetterCounts({ type: 'ai.enrich' }),
+			fetch: useFetchDeadLetterCounts(),
+		}));
+		await waitFor(() => expect(result.current.page.counts?.total).toBe(2));
+
+		let fetched: Result<DeadLetterCounts> | undefined;
+		await act(async () => {
+			fetched = await result.current.fetch.fetchDeadLetterCounts({
+				type: 'ai.enrich',
+			});
+		});
+
+		expect(fetched).toStrictEqual({ ok: true, data: fresh });
+		expect(asked).toHaveLength(2);
+		await waitFor(() =>
+			expect(result.current.page.counts).toStrictEqual(fresh),
+		);
+	});
+
+	it('WHEN counts are fetched while the page’s read of them is on its way THEN that read’s answer comes back, with no second GET, and a change meanwhile still reads them again once it lands', async () => {
+		const held = deferred();
+		const answer = deadLetterCounts({ ATTEMPTS_EXHAUSTED: 6 });
+		const asked = answerCounts([
+			async () => {
+				await held.promise;
+				return ok(answer);
+			},
+			deadLetterCounts({ ATTEMPTS_EXHAUSTED: 7 }),
+		]);
+		const { result, store } = renderHookWithProviders(() => ({
+			page: useDeadLetterCounts({}),
+			fetch: useFetchDeadLetterCounts(),
+		}));
+		await waitFor(() => expect(asked).toHaveLength(1));
+		act(() => {
+			store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
+		});
+
+		let fetched: Promise<Result<DeadLetterCounts>> | undefined;
+		act(() => {
+			fetched = result.current.fetch.fetchDeadLetterCounts({});
+		});
+		await act(settle);
+		expect(asked).toHaveLength(1);
+		held.resolve();
+
+		await expect(fetched).resolves.toStrictEqual({ ok: true, data: answer });
+		await waitFor(() => expect(result.current.page.counts?.total).toBe(7));
+		expect(asked).toHaveLength(2);
+	});
+
+	it('WHEN the filter handed over holds an errorCode THEN it is not sent, and the entry refreshed is the one without it', async () => {
+		const asked = answerCounts([
+			deadLetterCounts({ DELIVERY_ABANDONED: 1 }),
+			deadLetterCounts({ DELIVERY_ABANDONED: 3 }),
+		]);
+		const { result } = renderHookWithProviders(() => ({
+			page: useDeadLetterCounts({}),
+			fetch: useFetchDeadLetterCounts(),
+		}));
+		await waitFor(() => expect(result.current.page.counts?.total).toBe(1));
+		const tabFilter: DeadLetterFilter = { errorCode: 'DELIVERY_ABANDONED' };
+
+		await act(() => result.current.fetch.fetchDeadLetterCounts(tabFilter));
+
+		expect(asked.map((params) => params.toString())).toStrictEqual(['', '']);
+		await waitFor(() => expect(result.current.page.counts?.total).toBe(3));
+	});
+
+	it('WHEN the caller handles the failure’s code THEN nothing is toasted; WHEN Relay can’t be reached THEN the toast says so', async () => {
+		const error = vi.spyOn(toast, 'error');
+		answerCounts([
+			() => fail(429, 'TOO_MANY_REQUESTS', 'Too many requests'),
+			() => HttpResponse.error(),
+		]);
+		const { result } = renderHookWithProviders(() =>
+			useFetchDeadLetterCounts({ handledCodes: ['TOO_MANY_REQUESTS'] }),
+		);
+
+		const limited = await act(() => result.current.fetchDeadLetterCounts({}));
+		expect(limited).toMatchObject({
+			ok: false,
+			error: { code: 'TOO_MANY_REQUESTS' },
+		});
+		expect(error).not.toHaveBeenCalled();
+
+		const unreachable = await act(() =>
+			result.current.fetchDeadLetterCounts({}),
+		);
+		expect(unreachable.ok).toBe(false);
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			"Can't reach Relay. Check your connection.",
+		);
 	});
 });

@@ -520,9 +520,9 @@ Answers **202** `{ redriven: number; remaining: number }`. Rate limit: 10 a minu
   `POST /jobs/:id/retry?from=start` one by one).
 - One call re-drives up to `limit`. To clear them all, call again with the same filters — and the
   **same fixed `deadLetteredTo`**, so jobs failing meanwhile don't join — while `remaining > 0`
-  **and the last call's `redriven > 0`**. Fix that end a few seconds in the past (the dashboard
-  takes 10 s): a job is stamped dead before its write commits, so one stamped just before the end
-  can miss the dry run and join a later call.
+  **and the last call's `redriven > 0`**. Fix that end at a fresh counts read's `settledBefore`
+  (or the user's own end, when earlier): a job is stamped dead before its write commits, so an end
+  any later could let one miss the dry run and join a later call.
 - Capped job types come back only as far as the account has room; the rest stay in `remaining`
   (no 429 here). A call that answers `redriven: 0` with `remaining > 0` means the caps are full:
   stop looping (it would only hit the rate limit) and say the rest can be retried once running jobs
@@ -1024,6 +1024,8 @@ sections above say on the same point. Every entry below is on the API's `dev` an
     four read in one repeatable-read snapshot, so the total agrees with them.
   - **`settledBefore`:** "the server's clock less how long a dead letter can commit after its
     finishedAt, the finish transaction's 2 s wait and 5 s run plus 1 s of allowance. Sent as
-    deadLetteredTo, it names a fixed set with no client clock involved" (the commit; D39).
+    deadLetteredTo, it names a fixed set with no client clock involved" (the commit; D39). The
+    dashboard used to fix Retry all's end 10 s before the browser's clock; it now takes the earlier
+    of `settledBefore` and the user's own end, from a counts read made when Retry all is pressed.
   - **Rate limit:** the baseline, 300 a minute, as the list has.
   - The route's section in §3 above has the details.

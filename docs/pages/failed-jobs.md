@@ -93,11 +93,11 @@ is sent to Sign in and comes back to this page, filters included, after signing 
 
 - **Starts from:** **Retry all**, at the end of the filters' row, above the list.
 - **Goal:** send every failed job of this tab that matches the filters back to work.
-- **Steps:** press **Retry all**. It reads **Checking…** while Relay counts them, keeping focus,
-  then a dialog asks "Retry {n} failed jobs?" ("Retry 1 failed job?"): "Each job resumes where it
-  stopped. Jobs that fail from now on aren't included, and retried pipeline batches count against
-  your limits, so some may have to wait for running jobs to finish." Press **Start retrying**, or
-  **Back** to send nothing.
+- **Steps:** press **Retry all**. It reads **Checking…** while Relay counts them afresh (the tabs
+  take the fresh numbers too), keeping focus, then a dialog asks "Retry {n} failed jobs?" ("Retry
+  1 failed job?"): "Each job resumes where it stopped. Jobs that fail from now on aren't included,
+  and retried pipeline batches count against your limits, so some may have to wait for running
+  jobs to finish." Press **Start retrying**, or **Back** to send nothing.
 - **Result:** focus goes back to the button, which reads **Retrying…** with "Retried {n} so far"
   beside it while it works through them, 500 at a time, then "Retried {n} failed jobs." The numbers
   are asked again after each batch, and the list reloads as the jobs leave it.
@@ -205,12 +205,10 @@ ended, not each batch; a wait that stops it is read out once, with the reason.
   inputs show the minute.
 - **Retry all** sends back as many as the account's limits on unfinished work allow; the rest wait
   for running jobs to finish and are offered again with **Retry all**.
-- **Retry all** leaves out the jobs that failed in the 10 seconds before it was pressed: Relay can
-  record a failure a few seconds before it saves it, and those would join the run after the
-  dialog had counted them out. They stay in the list for the next **Retry all**.
-- **Retry all** reads "now" from the computer's clock. A clock more than 10 seconds ahead of
-  Relay's lets jobs that fail during the run, re-driven ones included, join it; one behind leaves
-  out the jobs that failed in the last moments. The page can't correct the computer's clock.
+- **Retry all** leaves out the jobs that failed in the 8 seconds or so before it was pressed: Relay
+  can record a failure a few seconds before it saves it, so it names the moment up to which every
+  failure is saved, and **Retry all** stops there. Those jobs are in the tab's number but stay in
+  the list for the next **Retry all**.
 - A request that Relay never answers, without the connection failing, keeps **Retry all** busy
   (**Checking…** or **Retrying…**) until the browser gives up on it: the page sets no time limit
   of its own. During a run, the tabs, the filters and **Refresh counts** stay locked as long.
