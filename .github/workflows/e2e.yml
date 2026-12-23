@@ -16,7 +16,7 @@ concurrency:
 
 env:
   # The relay-api commit the suite runs against. Move it on purpose, in a PR whose run proves the pair.
-  RELAY_API_REF: 3edbbb916a98eddb779088e2398767d3123a4df1
+  RELAY_API_REF: def4cad9079ff8aa1252e33f832b92236caca0dd
 
 jobs:
   e2e:
