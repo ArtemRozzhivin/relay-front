@@ -73,9 +73,12 @@ test.describe('Import', () => {
 		});
 		const pipelineUrl = new URL(page.url()).pathname;
 		await expect(pageHeading(page, 'Pipeline')).toBeVisible();
-		await expect(stage(page, 'Summary')).toContainText('Completed', {
+		await expect(stage(page, 'Summary')).toContainText('Done', {
 			timeout: PIPELINE_TIMEOUT,
 		});
+		await expect(
+			page.locator('header').filter({ has: pageHeading(page, 'Pipeline') }),
+		).toContainText('Completed');
 		await expect(stage(page, 'Import')).toContainText('Done');
 		await expect(stage(page, 'AI enrichment')).toContainText('Done');
 		await expect(stage(page, 'Images')).toContainText('Done');
@@ -150,7 +153,7 @@ test.describe('Import', () => {
 		await expect(runs.getByRole('cell').nth(3)).toHaveText(`${SAMPLE_SKUS}`);
 		await expect(
 			runs.getByRole('img', {
-				name: /^Import: Done\. .+ Summary: Completed\.$/,
+				name: /^Import: Done\. .+ Summary: Done, recorded the pipeline as completed\.$/,
 			}),
 		).toBeVisible();
 		await expect(
