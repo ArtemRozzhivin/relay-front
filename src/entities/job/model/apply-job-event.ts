@@ -4,11 +4,11 @@ import type { InvalidationTag } from '@/shared/api';
 
 import { jobApi } from '../api/job';
 import { DEAD_LETTERS_TAG, JOB_LIST_TAG } from '../api/job-tags';
-import { jobEventFields } from '../lib/job-event-fields';
+import { jobEventFields, movesJobTimes } from '../lib/job-event-fields';
 import { isNewerJobCopy } from '../lib/newest-job';
 import { rememberEarlyJobEvent } from './early-job-events';
 import type { Job } from './job';
-import { isJobFinal, JOB_STATUSES, type JobStatus } from './job-status';
+import { JOB_STATUSES, type JobStatus } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
 import {
 	type JobCacheState,
@@ -56,22 +56,19 @@ export const applyJobEvent =
 		let applied = false;
 		let statusChanged = false;
 		let leftDeadLetters = false;
-		let turnedFinal = false;
+		let timesMoved = false;
 
 		const detailsEntry = jobApi.endpoints.getJob.select(event.id)(state);
 		const details = detailsEntry.data;
-		// Its answer may predate this event, and a final job sends no more events to correct it.
-		const detailsLoadingFinal =
-			details === undefined &&
-			detailsEntry.isLoading &&
-			isJobFinal(event.status);
+		// Its answer may predate this event, and RTK writes a first answer whole, past getJob's merge.
+		const detailsLoading = details === undefined && detailsEntry.isLoading;
 		if (details !== undefined) {
 			held = true;
 			if (appliesTo(details, event)) {
 				applied = true;
 				statusChanged = details.status !== event.status;
 				leftDeadLetters = leavesDeadLetters(details, event);
-				turnedFinal = isJobFinal(event.status) && !isJobFinal(details.status);
+				timesMoved = movesJobTimes(details, event);
 				dispatch(
 					jobApi.util.updateQueryData('getJob', event.id, (draft) => {
 						Object.assign(draft, fields);
@@ -122,7 +119,7 @@ export const applyJobEvent =
 		if (joinedDeadLetters || leftDeadLetters || mayHaveLeftUnseen) {
 			tags.push(DEAD_LETTERS_TAG);
 		}
-		if (turnedFinal || detailsLoadingFinal) {
+		if (timesMoved || detailsLoading) {
 			tags.push({ type: 'Job', id: event.id });
 		}
 		return tags;

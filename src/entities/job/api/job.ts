@@ -1,11 +1,13 @@
 import {
 	QueryStatus,
 	type TypedMutationOnQueryStarted,
+	type TypedQueryOnQueryStarted,
 } from '@reduxjs/toolkit/query';
 
 import {
 	api,
 	type baseQuery,
+	isTagSubscribed,
 	realtimeCounts,
 	reconnectedSince,
 } from '@/shared/api';
@@ -13,6 +15,7 @@ import { API_ROUTES, HTTP_METHODS } from '@/shared/config';
 import { compactParams } from '@/shared/lib';
 import type { Page } from '@/shared/types';
 
+import { lacksJobTimes, mergeJobAnswer } from '../lib/job-event-fields';
 import { isNewerJobCopy } from '../lib/newest-job';
 import type { CancelJobResponse } from '../model/cancel-job';
 import {
@@ -98,18 +101,13 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 	// The upsert keeps that read's requestId, so its older answer would replace this copy.
 	const readOut = entry.status === QueryStatus.pending;
 	await dispatch(jobApi.util.upsertQueryData('getJob', job.id, job));
-	// The event lacks finishedAt and modelUsage, and a final job sends no more events to bring them.
-	const fieldsMissing = isJobFinal(job.status) && !isJobFinal(newest.status);
 	// Missed while the socket was down, or dropped from a record the answer outlasted.
 	const eventsMissed =
 		!isJobFinal(job.status) &&
 		(reconnectedSince(sentAt) || earlyEventMayBeLost(recordAtSend));
 	const { status } = jobApi.endpoints.getJob.select(job.id)(getState());
 	// A read sent since began after the upsert, and RTK miscounts an initiate it skips.
-	if (
-		(readOut || fieldsMissing || eventsMissed) &&
-		status !== QueryStatus.pending
-	) {
+	if ((readOut || eventsMissed) && status !== QueryStatus.pending) {
 		// Its new requestId makes RTK drop the answer of a read that was out before the upsert.
 		dispatch(
 			jobApi.endpoints.getJob.initiate(job.id, {
@@ -118,6 +116,41 @@ const upsertAnsweredJob: TypedMutationOnQueryStarted<
 			}),
 		);
 	}
+};
+
+// Their own answers start no other, so a copy no read can complete costs one read, not a loop.
+const timesReads = new Set<string>();
+
+// A status newer than its times lasts until a read: an action's answer took an early event, or RTK
+// skipped a refetch while an older read was out.
+const readMissingTimes: TypedQueryOnQueryStarted<
+	Job,
+	string,
+	typeof baseQuery,
+	'api'
+> = async (id, { dispatch, getState, queryFulfilled, requestId }) => {
+	const answered = await queryFulfilled.then(
+		() => true,
+		() => false,
+	);
+	if (timesReads.delete(requestId) || !answered) return;
+
+	const { data, status } = jobApi.endpoints.getJob.select(id)(getState());
+	if (
+		data === undefined ||
+		!lacksJobTimes(data) ||
+		status === QueryStatus.pending ||
+		!dispatch(isTagSubscribed({ type: 'Job', id }))
+	) {
+		return;
+	}
+	const read = dispatch(
+		jobApi.endpoints.getJob.initiate(id, {
+			subscribe: false,
+			forceRefetch: true,
+		}),
+	);
+	timesReads.add(read.requestId);
 };
 
 export const jobApi = api.injectEndpoints({
@@ -157,6 +190,8 @@ export const jobApi = api.injectEndpoints({
 			}),
 			transformResponse: (response: GetJobResponse) => response.data,
 			providesTags: (_job, _error, id) => [{ type: 'Job', id }],
+			merge: mergeJobAnswer,
+			onQueryStarted: readMissingTimes,
 		}),
 		submitJob: build.mutation<SubmittedJob, SubmitJobArgs>({
 			query: ({ idempotencyKey, ...body }) => ({

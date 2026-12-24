@@ -80,10 +80,14 @@ function shortStatus(stage: PipelineStage): string {
 			);
 }
 
+function fullStatusLine(stage: PipelineStage): string | null {
+	if (stage.key === 'summary') return stage.recorded;
+	return isBatchStage(stage) && stage.counts !== null ? stage.detail : null;
+}
+
 function fullStatus(stage: PipelineStage): string {
-	const counted =
-		isBatchStage(stage) && stage.counts !== null && stage.detail !== null;
-	return counted ? `${stage.label}, ${stage.detail}` : stage.label;
+	const line = fullStatusLine(stage);
+	return line === null ? stage.label : `${stage.label}, ${line}`;
 }
 
 function stopOf(stage: PipelineStage): TrackStop {

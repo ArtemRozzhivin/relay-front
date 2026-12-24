@@ -1,4 +1,6 @@
 import { render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { watchLiveRegions } from '@/__tests__/live-region';
@@ -6,9 +8,15 @@ import { watchLiveRegions } from '@/__tests__/live-region';
 import { Table, TableBody, TableCell, TableRow } from './table';
 import { TableColumnsHeader, TableSkeleton } from './table-skeleton';
 
-function renderTable(scrollRegionLabel?: string) {
+const GLOBALS_CSS = path.resolve(process.cwd(), 'src/app/styles/globals.css');
+
+function renderTable(scrollRegionLabel?: string, className?: string) {
 	return render(
-		<Table aria-label="Sample bad rows" scrollRegionLabel={scrollRegionLabel}>
+		<Table
+			aria-label="Sample bad rows"
+			scrollRegionLabel={scrollRegionLabel}
+			className={className}
+		>
 			<TableBody>
 				<TableRow>
 					<TableCell>Line 4</TableCell>
@@ -18,7 +26,43 @@ function renderTable(scrollRegionLabel?: string) {
 	);
 }
 
+function cssBlock(css: string, opening: string): string {
+	const start = css.indexOf(opening);
+	if (start === -1) throw new Error(`${opening} is not in globals.css`);
+	let depth = 0;
+	for (let index = css.indexOf('{', start); index < css.length; index++) {
+		if (css[index] === '{') depth++;
+		if (css[index] === '}' && --depth === 0) {
+			return css.slice(start, index + 1);
+		}
+	}
+	throw new Error(`${opening} is never closed`);
+}
+
 describe('Table', () => {
+	it('WHEN a table is wider than its panel THEN it scrolls sideways in a full-width box of its own, which shades the edges it can scroll past', () => {
+		renderTable(undefined, 'min-w-max');
+
+		const table = screen.getByRole('table', { name: 'Sample bad rows' });
+		const box = table.parentElement;
+		expect(box).toHaveAttribute('data-slot', 'table-container');
+		expect(box).toHaveClass('w-full', 'overflow-x-auto', 'scroll-shadow-x');
+		expect(table).toHaveClass('w-full', 'min-w-max');
+		expect(box).not.toHaveClass('min-w-max');
+	});
+
+	it('WHEN a browser has no scroll-driven animations THEN the scroll shadows never animate, so no table is shaded', () => {
+		const utility = cssBlock(
+			readFileSync(GLOBALS_CSS, 'utf8'),
+			'@utility scroll-shadow-x',
+		);
+		const guard = cssBlock(utility, '@supports (animation-timeline: scroll())');
+
+		expect(utility.replace(guard, '')).not.toMatch(/animation/);
+		expect(guard).toMatch(/animation: scroll-shadow-x linear both;/);
+		expect(guard).toMatch(/animation-timeline: scroll\(self inline\);/);
+	});
+
 	it('WHEN it is given a scroll-region label THEN its scroll box is a named region the keyboard can reach', () => {
 		renderTable('Sample bad rows');
 

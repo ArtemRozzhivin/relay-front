@@ -480,9 +480,7 @@ describe('PipelinePage: header, stages and summary — PIPE-01, PIPE-06, PIPE-16
 				.compareDocumentPosition(within(header).getByText('Created')) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
-		expect(trackStop('Summary')).toHaveTextContent(
-			'SummaryCompleted with errors',
-		);
+		expect(trackStop('Summary')).toHaveTextContent('SummaryDone');
 		expect(screen.getByText('Created')).toBeInTheDocument();
 		expect(screen.getByText('Finished')).toBeInTheDocument();
 		expect(screen.getByText(subject.correlationId)).toBeInTheDocument();

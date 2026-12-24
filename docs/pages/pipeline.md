@@ -35,7 +35,8 @@ the overview, and right after **Import and enrich** starts one.
   batches" while a batch stage runs). Below it, the import shows the rows read so far, then what
   it imported; the two batch stages show "{done} of {total} batches done" (", {n} failed" when
   some failed) with a bar; the summary stage shows "Writing the summary" once the last batch is
-  done, then the track shows the final status. Photos
+  done; once it has written the final status, which shows beside the title, the track's Summary
+  reads Done. Photos
   come first: a product whose image is still to be made is enriched once its image has been tried
   (from its text when the image failed), so while image batches run, AI enrichment reads "Waiting
   for images. A product with a photo is enriched once its image is tried." until its first batch,
@@ -83,7 +84,8 @@ the overview, and right after **Import and enrich** starts one.
   Until it is retried, the pipeline stays running and no new import can start."
 - **Goal:** let the pipeline finish.
 - **Steps:** press **Retry** in the Summary stage.
-- **Result:** "Queued to run again."; the stage reads "Writing the summary", then the final status.
+- **Result:** "Queued to run again."; the stage reads "Writing the summary", then Done, with the
+  final status beside the title.
 - **Next:** read the outcome.
 - **Blocked when:** the failed summary step can't be found (see Known limitations): the stage says
   "The failed summary step wasn't found among recent failures. Retry it from Failed jobs."
@@ -110,8 +112,11 @@ amber and pulses twice, and again whenever its status changes (never when the co
 reduced motion); a finished one is green with a check, a failed one red with a cross, one where
 some batches failed half green and half red with "!", a cancelled import grey with a dash, a stage
 still to come an empty ring on a dashed line, and one that had nothing to do or never started a
-dashed ring. A failed pipeline then shows "This pipeline failed" with **Start a new import**. On
-the Free plan, once this month's AI allowance is used, a banner follows: "This month's AI
+dashed ring. The Summary is the step that writes the pipeline's status, so once the pipeline has
+finished it reads Done, green with a check, whatever status it wrote: a failure stays red on the
+stage where it happened, and the status beside the title says how the run ended. A failed
+pipeline then shows "This pipeline failed" with **Start a new import**. On the Free plan, once
+this month's AI allowance is used, a banner follows: "This month's AI
 allowance is used. Upgrade for 5,000 a month.", the second sentence a link to Billing. While the pipeline runs, one panel follows with
 what each stage did: Import across the top, AI enrichment and Images side by side, and Summary
 across the bottom only while the summary is being written or its step failed. Once the pipeline
@@ -128,7 +133,7 @@ The browser tab reads "Pipeline · Relay".
 | Name                | Type   | Required    | Rules / meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status              | Status | Always      | **Running**, **Completed** (everything succeeded the first time), **Completed with errors** (some batch, or the import, failed or was cancelled; it stays so after they are retried), **Failed** (the import failed before handing out any batch). A status the dashboard doesn't know shows as Relay names it                                                                                                                                                                                                                                                                                      |
-| Relay track         | Status | Always      | The four stages, Import, then AI enrichment and Images side by side, then Summary, each with its state: a batch stage that runs reads "{done} of {total} batches" ("{done} batches so far" while images are still being made), every other state its name as below. The moving stage and the line into it are amber                                                                                                                                                                                                                                                                                 |
+| Relay track         | Status | Always      | The four stages, Import, then AI enrichment and Images side by side, then Summary, each with its state: a batch stage that runs reads "{done} of {total} batches" ("{done} batches so far" while images are still being made), every other state its name as below. Once the pipeline has finished, Summary reads Done: it is the step that wrote the status, which shows beside the title, not on the track. The moving stage and the line into it are amber                                                                                                                                       |
 | Created             | Field  | Always      | Date and time the pipeline started, in the computer's time zone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Finished            | Field  | Conditional | Date and time it finished; only once it is no longer running                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Import              | Field  | Always      | **View import job**: the import's own page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -230,7 +235,8 @@ focus moves to the nearest control before it instead of being lost.
   that job events or a reconnect overtook is read again while unfinished, up to 3 times, and a
   failed read never is:
   `rereadWhileOvertaken` in `src/entities/pipeline/api/pipeline.ts`); `useJob(importJobId)` →
-  `GET /jobs/:id` (patched by job events). Failed batches and the summary step: `useDeadLetters`
+  `GET /jobs/:id` (patched by job events, and read once more when it starts or ends: R6 in
+  [`realtime.md`](../specs/realtime.md)). Failed batches and the summary step: `useDeadLetters`
   with `type`, `deadLetteredFrom` (the pipeline's `createdAt`) and `limit: 100` →
   `GET /jobs/dead-letters`, up to 5 pages per type, only for a type whose `DEAD_LETTERED` count is
   above 0. AI cost: `useJobs` with `type: 'ai.enrich'` and `limit: 100` → `GET /jobs`, up to 4

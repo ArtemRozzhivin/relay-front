@@ -129,17 +129,21 @@ async function mountCounts(
 
 async function mountDetails(store: Store, cached: Job) {
 	const reads: string[] = [];
+	let answer = cached;
 	server.use(
 		http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(cached.id)}`, ({ request }) => {
 			reads.push(request.url);
-			return ok(cached);
+			return ok(answer);
 		}),
 	);
 	const { result } = renderHookWithProviders(() => useJob(cached.id), {
 		store,
 	});
 	await waitFor(() => expect(result.current.job).toStrictEqual(cached));
-	return { result, reads };
+	const answerWith = (next: Job) => {
+		answer = next;
+	};
+	return { result, reads, answerWith };
 }
 
 // RTK notifies subscribers of a cache patch on a timer, so the hooks re-render after it.
@@ -350,7 +354,7 @@ describe('applyJobEvent', () => {
 			const tags = await apply(store, event);
 
 			expect(details.result.current.job).toStrictEqual(merged(queued, event));
-			expect(tags).toStrictEqual([LIST]);
+			expect(tags).toStrictEqual([LIST, { type: 'Job', id: queued.id }]);
 		});
 	});
 
@@ -461,7 +465,7 @@ describe('applyJobEvent', () => {
 		});
 	});
 
-	describe('R6 · turned final refetches the job', () => {
+	describe('R6 · a start, an end or a re-drive refetches the job', () => {
 		it('WHEN the cached details were not final and the event is THEN {Job,LIST} and {Job,id} are returned (RT-09, JOB-15)', async () => {
 			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
 			const done = job({ status: 'SUCCEEDED' });
@@ -481,17 +485,119 @@ describe('applyJobEvent', () => {
 			expect(list.result.current.jobs).toStrictEqual([running]);
 		});
 
-		it('WHEN the cached details were already final THEN no {Job,id} is returned', async () => {
-			const done = job({ status: 'SUCCEEDED', updatedAt: AT.cached });
+		it("WHEN a dead letter's newer DEAD_LETTERED event lands, its re-drive's own events lost or late THEN {Job,id} is returned", async () => {
+			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
 			const store = newStore();
-			await mountDetails(store, done);
+			await mountDetails(store, dead);
 
 			const tags = await apply(
 				store,
-				jobUpdatedEvent(done, { attempts: 2, updatedAt: AT.after }),
+				jobUpdatedEvent(dead, { attempts: 1, updatedAt: AT.after }),
 			);
 
-			expect(tags).toStrictEqual([]);
+			expect(tags).toStrictEqual([DEAD_LETTERS, { type: 'Job', id: dead.id }]);
+		});
+
+		it("WHEN a final job's event comes again THEN no {Job,id} is returned", async () => {
+			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, dead);
+
+			const tags = await apply(store, jobUpdatedEvent(dead));
+
+			expect(tags).not.toContainEqual({ type: 'Job', id: dead.id });
+		});
+
+		it.each<[string, Partial<Job>, Partial<JobUpdatedEvent>]>([
+			[
+				'a worker starts a waiting job',
+				{ status: 'QUEUED', attempts: 0 },
+				{ status: 'RUNNING', attempts: 1 },
+			],
+			[
+				'another worker starts a running job again',
+				{ status: 'RUNNING', attempts: 1 },
+				{ status: 'RUNNING', attempts: 2 },
+			],
+			[
+				'a worker starts a job handed back without using an attempt',
+				{ status: 'QUEUED', attempts: 1 },
+				{ status: 'RUNNING', attempts: 1 },
+			],
+			[
+				'a person retries a failed job',
+				{ status: 'DEAD_LETTERED', attempts: 5 },
+				{ status: 'QUEUED', attempts: 0, error: undefined },
+			],
+		])(
+			'WHEN %s THEN {Job,id} is returned, as the event carries no startedAt or finishedAt',
+			async (_, from, to) => {
+				const cached = job({ ...from, updatedAt: AT.cached });
+				const store = newStore();
+				await mountDetails(store, cached);
+
+				const tags = await apply(
+					store,
+					jobUpdatedEvent(cached, { ...to, updatedAt: AT.after }),
+				);
+
+				expect(tags).toContainEqual({ type: 'Job', id: cached.id });
+			},
+		);
+
+		it('WHEN a running job reports progress THEN no tag is returned, however many reports come', async () => {
+			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, running);
+
+			for (const [processed, updatedAt] of [
+				[2, AT.after],
+				[3, AT.later],
+			] as const) {
+				const tags = await apply(
+					store,
+					jobUpdatedEvent(running, {
+						progress: { processed, total: 3 },
+						updatedAt,
+					}),
+				);
+				expect(tags).toStrictEqual([]);
+			}
+		});
+
+		it('WHEN an attempt fails and the job waits for the next one THEN only {Job,LIST} is returned: its start and finish stay as they were', async () => {
+			const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+			const store = newStore();
+			await mountDetails(store, running);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(running, {
+					status: 'QUEUED',
+					error: jobError('ATTEMPT_FAILED'),
+					progress: undefined,
+					updatedAt: AT.after,
+				}),
+			);
+
+			expect(tags).toStrictEqual([LIST]);
+		});
+
+		it('WHEN only a list holds the job THEN a start returns {Job,LIST} alone', async () => {
+			const queued = job({ status: 'QUEUED', updatedAt: AT.cached });
+			const store = newStore();
+			await mountJobs(store, [[queued]]);
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(queued, {
+					status: 'RUNNING',
+					attempts: 1,
+					updatedAt: AT.after,
+				}),
+			);
+
+			expect(tags).toStrictEqual([LIST]);
 		});
 
 		it('WHEN only a list holds the job THEN a final event returns {Job,LIST} alone', async () => {
@@ -620,7 +726,7 @@ describe('applyJobEvent', () => {
 			expect(tags).toStrictEqual([]);
 		});
 
-		it('WHEN only the details hold a dead-lettered job and it is re-driven THEN {Job,LIST} and the dead letters are returned', async () => {
+		it('WHEN only the details hold a dead-lettered job and it is re-driven THEN {Job,LIST}, the dead letters and {Job,id} are returned', async () => {
 			const dead = job({ status: 'DEAD_LETTERED', updatedAt: AT.cached });
 			const store = newStore();
 			await mountDetails(store, dead);
@@ -635,7 +741,11 @@ describe('applyJobEvent', () => {
 				}),
 			);
 
-			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
+			expect(tags).toStrictEqual([
+				LIST,
+				DEAD_LETTERS,
+				{ type: 'Job', id: dead.id },
+			]);
 		});
 
 		it('WHEN a job no cached copy holds is queued with 0 attempts, as a dead letter re-driven elsewhere is, while the counts count dead letters THEN {Job,LIST} and the dead letters are returned, and the counts refetch', async () => {
@@ -761,6 +871,7 @@ describe('applyJobEvent', () => {
 		const succeeded = {
 			...running,
 			status: 'SUCCEEDED',
+			finishedAt: AT.after,
 			updatedAt: AT.after,
 		} as Job;
 		const answers = [running, succeeded];
@@ -800,28 +911,47 @@ describe('applyJobEvent', () => {
 		expect(reads).toHaveLength(2);
 	});
 
-	it('WHEN a job is still running while its details are loading THEN only {Job,LIST} is returned', async () => {
-		const running = job({ status: 'RUNNING', updatedAt: AT.cached });
+	it('WHEN a job starts while its details are loading THEN {Job,id} is returned, and the details read again once the older answer lands', async () => {
+		const queued = job({ status: 'QUEUED', updatedAt: AT.cached });
+		const running = {
+			...queued,
+			status: 'RUNNING',
+			attempts: 1,
+			startedAt: AT.after,
+			updatedAt: AT.after,
+		} as Job;
 		let release: () => void = () => {};
-		const held = new Promise<void>((resolve) => {
+		const firstAnswerHeld = new Promise<void>((resolve) => {
 			release = resolve;
 		});
+		const reads: string[] = [];
 		server.use(
-			http.get(`${apiUrl}${API_ROUTES.JOBS.BY_ID(running.id)}`, async () => {
-				await held;
-				return ok(running);
-			}),
+			http.get(
+				`${apiUrl}${API_ROUTES.JOBS.BY_ID(queued.id)}`,
+				async ({ request }) => {
+					reads.push(request.url);
+					if (reads.length > 1) return ok(running);
+					await firstAnswerHeld;
+					return ok(queued);
+				},
+			),
 		);
 		const store = newStore();
-		renderHookWithProviders(() => useJob(running.id), { store });
-
-		const tags = await apply(
+		const { result } = renderHookWithProviders(() => useJob(queued.id), {
 			store,
-			jobUpdatedEvent(running, { id: running.id, updatedAt: AT.after }),
-		);
+		});
+		await waitFor(() => expect(reads).toHaveLength(1));
+
+		const tags = await apply(store, jobUpdatedEvent(running));
+		expect(tags).toStrictEqual([LIST, { type: 'Job', id: queued.id }]);
+
+		act(() => {
+			store.dispatch(api.util.invalidateTags(tags));
+		});
 		release();
 
-		expect(tags).toStrictEqual([LIST]);
+		await waitFor(() => expect(result.current.job).toStrictEqual(running));
+		expect(reads).toHaveLength(2);
 	});
 
 	it('WHEN a job turns final THEN nothing refetches until the returned tags are invalidated, and then the mounted details and lists do', async () => {
@@ -848,6 +978,12 @@ describe('applyJobEvent', () => {
 		expect(list.reads).toHaveLength(1);
 		expect(deadLetters.reads).toHaveLength(1);
 
+		details.answerWith({
+			...running,
+			status: 'DEAD_LETTERED',
+			finishedAt: AT.after,
+			updatedAt: AT.after,
+		});
 		act(() => {
 			store.dispatch(api.util.invalidateTags(tags));
 		});

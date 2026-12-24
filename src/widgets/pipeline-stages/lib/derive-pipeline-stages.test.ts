@@ -531,7 +531,7 @@ describe('derivePipelineStages: photos first, AI batches handed on by image batc
 });
 
 describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE-14', () => {
-	it('WHEN a batch failed, then a retry succeeded before the summary (COMPLETED_WITH_ERRORS, failedBatches: 0) THEN the stages are Done and the status still reads Completed with errors', () => {
+	it('WHEN a batch failed, then a retry succeeded before the summary (COMPLETED_WITH_ERRORS, failedBatches: 0) THEN the stages are Done and the summary still recorded Completed with errors', () => {
 		const subject = pipelineWith(
 			'COMPLETED_WITH_ERRORS',
 			{
@@ -554,9 +554,9 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 		expect(stages.enrich.state).toBe('done');
 		expect(stages.images.state).toBe('done');
 		expect(stages.summary).toMatchObject({
-			state: 'done-with-errors',
-			label: 'Completed with errors',
-			tone: 'completed-with-errors',
+			state: 'done',
+			label: 'Done',
+			recorded: 'recorded the pipeline as completed with errors',
 		});
 	});
 
@@ -577,7 +577,9 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 			state: 'done',
 			detail: '6 of 6 batches done',
 		});
-		expect(stages.summary.label).toBe('Completed with errors');
+		expect(stages.summary.recorded).toBe(
+			'recorded the pipeline as completed with errors',
+		);
 	});
 
 	it('WHEN a batch is retried after the pipeline finished THEN its stage runs again and the status stays (PIPE-14)', () => {
@@ -596,7 +598,10 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 				'A batch retried after the pipeline finished is still going. The pipeline’s status and summary won’t change.',
 			],
 		});
-		expect(stages.summary.label).toBe('Completed with errors');
+		expect(stages.summary).toMatchObject({
+			state: 'done',
+			recorded: 'recorded the pipeline as completed with errors',
+		});
 	});
 
 	it('WHEN batches are still going in a RUNNING pipeline THEN no retried-after-finish note', () => {
@@ -610,28 +615,67 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 		expect(stages.enrich.notes).toStrictEqual([]);
 	});
 
-	it.each<[PipelineStatus, string, string, string]>([
-		['COMPLETED', 'done', 'Completed', 'done'],
-		[
-			'COMPLETED_WITH_ERRORS',
-			'done-with-errors',
-			'Completed with errors',
-			'completed-with-errors',
-		],
-		['FAILED', 'failed', 'Failed', 'failed'],
-	])(
-		'WHEN the pipeline is %s THEN the summary stage shows that final status',
-		(status, state, label, tone) => {
+	const RECORDED = {
+		COMPLETED: 'recorded the pipeline as completed',
+		COMPLETED_WITH_ERRORS: 'recorded the pipeline as completed with errors',
+		FAILED: 'recorded the pipeline as failed',
+	} as const;
+
+	it.each<
+		[keyof typeof RECORDED, string, PipelineJobCounts['pipeline.finalize']]
+	>(
+		(['COMPLETED', 'COMPLETED_WITH_ERRORS', 'FAILED'] as const).flatMap(
+			(status) => [
+				[status, 'succeeded', { SUCCEEDED: 1 }],
+				[status, 'still reads RUNNING after writing it', { RUNNING: 1 }],
+				[status, 'was re-driven after writing it', { QUEUED: 1 }],
+				[
+					status,
+					'dead-lettered on a run after writing it',
+					{ DEAD_LETTERED: 1 },
+				],
+			],
+		),
+	)(
+		'WHEN the pipeline is %s and its summary job %s THEN the summary stage is Done and says what it recorded, never the pipeline’s status as its own',
+		(status, _job, finalize) => {
 			const { summary } = derivePipelineStages(
 				pipelineWith(status, {
 					'import.csv': { SUCCEEDED: 1 },
-					'pipeline.finalize': { SUCCEEDED: 1 },
+					'pipeline.finalize': finalize,
 				}),
 			);
 
-			expect(summary).toMatchObject({ state, label, tone, detail: null });
+			expect(summary).toStrictEqual({
+				key: 'summary',
+				title: 'Summary',
+				state: 'done',
+				label: 'Done',
+				tone: 'done',
+				detail: null,
+				recorded: RECORDED[status],
+			});
 		},
 	);
+
+	it('WHEN the import was cancelled and the pipeline FAILED THEN the import keeps the failure and the summary stage is Done, having recorded it', () => {
+		const stages = derivePipelineStages(
+			pipelineWith('FAILED', {
+				'import.csv': { CANCELLED: 1 },
+				'pipeline.finalize': { SUCCEEDED: 1 },
+			}),
+		);
+
+		expect(stages.import).toMatchObject({
+			state: 'cancelled',
+			label: 'Cancelled',
+		});
+		expect(stages.summary).toMatchObject({
+			state: 'done',
+			label: 'Done',
+			recorded: 'recorded the pipeline as failed',
+		});
+	});
 
 	it.each<[string, PipelineJobCounts, string, string, string | null]>([
 		[
@@ -669,7 +713,7 @@ describe('derivePipelineStages: final statuses and the summary — PIPE-02, PIPE
 				pipelineWith('RUNNING', { 'import.csv': { SUCCEEDED: 1 }, ...jobs }),
 			);
 
-			expect(summary).toMatchObject({ state, label, detail });
+			expect(summary).toMatchObject({ state, label, detail, recorded: null });
 		},
 	);
 });

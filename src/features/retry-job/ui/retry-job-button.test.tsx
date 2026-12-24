@@ -438,6 +438,8 @@ describe('RetryJobButton: refusals', () => {
 		const reads = countGets(dead, {
 			...requeued(dead),
 			status: 'RUNNING',
+			attempts: 1,
+			startedAt: LATER,
 		} as Job);
 		const { container } = renderWithProviders(<RetryJobButton job={dead} />);
 

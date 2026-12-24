@@ -69,6 +69,31 @@ describe('useJob', () => {
 		expect(result.current.job).toBeUndefined();
 	});
 
+	it.each([
+		[false, 0],
+		[true, 1],
+	])(
+		'WHEN the job is already cached and refetchOnMountOrArgChange is %s THEN mounting it again sends %i more reads',
+		async (refetchOnMountOrArgChange, expected) => {
+			const running = job({ status: 'RUNNING' });
+			const reads = answerJob(running);
+			const first = renderHookWithProviders(() => useJob(running.id));
+			await waitFor(() =>
+				expect(first.result.current.job).toStrictEqual(running),
+			);
+			first.unmount();
+
+			const { result } = renderHookWithProviders(
+				() => useJob(running.id, { refetchOnMountOrArgChange }),
+				{ store: first.store },
+			);
+			await new Promise((done) => setTimeout(done, 50));
+
+			expect(result.current.job).toStrictEqual(running);
+			expect(reads).toHaveLength(1 + expected);
+		},
+	);
+
 	it('WHEN the id changes THEN the previous job is not returned for the new id', async () => {
 		const [first, second] = [job(), job({ status: 'RUNNING' })];
 		answerJob(first);

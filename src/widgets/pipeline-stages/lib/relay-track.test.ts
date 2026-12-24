@@ -124,7 +124,7 @@ describe('relayTrackOf: nodes', () => {
 				'image.process': { DEAD_LETTERED: 2 },
 				'pipeline.finalize': { SUCCEEDED: 1 },
 			},
-			nodes: ['done', 'done-with-errors', 'failed', 'done-with-errors'],
+			nodes: ['done', 'done-with-errors', 'failed', 'done'],
 		},
 		{
 			name: 'no product needed images',
@@ -143,7 +143,7 @@ describe('relayTrackOf: nodes', () => {
 				'import.csv': { DEAD_LETTERED: 1 },
 				'pipeline.finalize': { SUCCEEDED: 1 },
 			},
-			nodes: ['failed', 'not-started', 'not-started', 'failed'],
+			nodes: ['failed', 'not-started', 'not-started', 'done'],
 		},
 		{
 			name: 'the import was cancelled',
@@ -152,7 +152,7 @@ describe('relayTrackOf: nodes', () => {
 				'import.csv': { CANCELLED: 1 },
 				'pipeline.finalize': { SUCCEEDED: 1 },
 			},
-			nodes: ['cancelled', 'not-started', 'not-started', 'failed'],
+			nodes: ['cancelled', 'not-started', 'not-started', 'done'],
 		},
 	])('WHEN $name THEN the nodes read $nodes', ({ status, jobs, nodes }) => {
 		expect(nodesOf(trackOf(status, jobs))).toStrictEqual(nodes);
@@ -289,7 +289,47 @@ describe('relayTrackOf: what each stop says', () => {
 		});
 
 		expect(track.label).toBe(
-			'Import: Done. AI enrichment: Done with errors, 6 of 6 batches done, 1 failed. Images: Done, 3 of 3 batches done. Summary: Completed with errors.',
+			'Import: Done. AI enrichment: Done with errors, 6 of 6 batches done, 1 failed. Images: Done, 3 of 3 batches done. Summary: Done, recorded the pipeline as completed with errors.',
 		);
 	});
+
+	it('WHEN the pipeline failed THEN the summary stop reads Done, its full status says what it recorded, and the failure stays on the import', () => {
+		const track = trackOf('FAILED', {
+			'import.csv': { DEAD_LETTERED: 1 },
+			'pipeline.finalize': { SUCCEEDED: 1 },
+		});
+
+		expect(track.stops.import).toMatchObject({
+			state: 'failed',
+			status: 'Failed',
+		});
+		expect(track.stops.summary).toMatchObject({
+			state: 'done',
+			status: 'Done',
+			fullStatus: 'Done, recorded the pipeline as failed',
+		});
+		expect(track.label).toBe(
+			'Import: Failed. AI enrichment: Not started. Images: Not started. Summary: Done, recorded the pipeline as failed.',
+		);
+	});
+
+	it.each<[string, PipelineJobCounts['pipeline.finalize'], string]>([
+		['is still to come', undefined, 'Waiting'],
+		['is being written', { RUNNING: 1 }, 'Running'],
+		['step failed', { DEAD_LETTERED: 1 }, 'Summary step failed'],
+	])(
+		'WHEN the pipeline runs and its summary %s THEN the summary’s full status is its label alone',
+		(_name, finalize, label) => {
+			const track = trackOf('RUNNING', {
+				'import.csv': { SUCCEEDED: 1 },
+				'ai.enrich': { SUCCEEDED: 1 },
+				...(finalize === undefined ? {} : { 'pipeline.finalize': finalize }),
+			});
+
+			expect(track.stops.summary).toMatchObject({
+				status: label,
+				fullStatus: label,
+			});
+		},
+	);
 });

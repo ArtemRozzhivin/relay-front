@@ -38,7 +38,8 @@ comes back to this job after signing in.
 - **Goal:** watch it move without reloading.
 - **Steps:** keep the page open.
 - **Result:** the status, attempts, progress, error and result change in place as Relay reports
-  them. When the job ends, the page reads it once more, and "Finished" and "Took" appear.
+  them. About a second after the job starts, the page reads it once more and "Latest start"
+  appears; about a second after it ends, once more, and "Finished" and "Took" appear.
 - **Next:** —
 - **Blocked when:** —
 
@@ -171,9 +172,8 @@ control still on the page.
 
 - No attempts history and no log: Relay keeps only the number of attempts, the latest error, and
   the latest start and finish. "Took" is the last attempt's time, not the whole job's.
-- Relay's live news about a job doesn't carry its times. A start that happens while the page is
-  open shows once the job ends (the page reads the job again then) or on reload; and a job retried
-  from another tab or a script keeps showing its previous start until then.
+- Relay's live news about a job doesn't carry its times, so they follow the status by about a
+  second: the page reads the job once more after each start, end or retry from elsewhere.
 - The AI cost is an estimate at list price, and the page can't say which AI model did the work.
 - A job can't be stopped while it is the import of a pipeline: there is no way to stop a pipeline,
   and stopping its import early would fail the whole pipeline.
@@ -190,7 +190,9 @@ control still on the page.
   (`ui/job-facts.tsx`, `FactList layout="rows"`). Where progress shows is `progressPlacement`
   (`lib/`): the Progress section, a Details line, or nowhere; `JobActions` composes `CancelJobButton`, `RetryJobButton` and
   `DownloadErrorReportButton`. `SectionCard` and `DateTime` come from `@/shared/ui`. Route file `app/(dashboard)/jobs/[id]/page.tsx` (awaits `params`).
-- **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`. For a dead-lettered
+- **Data:** `useJob` → `getJob`, `GET /jobs/:id`, providing `{Job,id}`, read each time the page
+  opens (`refetchOnMountOrArgChange`): a copy that an action's answer wrote can lack the times only
+  a read brings, and the answer reads them only for a view already on screen. For a dead-lettered
   `import.csv` with a `pipelineId` only, `useImportRetryWarning` (`model/`) reads `useGetPipeline`
   → `GET /pipelines/:id` (`{Pipeline,id}`): `FAILED` → the warning, `RUNNING`, an unknown status or
   a failed read → the conditional one, `COMPLETED`/`COMPLETED_WITH_ERRORS` → none. Writes come from
@@ -199,9 +201,14 @@ control still on the page.
   [`realtime.md`](../specs/realtime.md#an-event-before-the-answer)) and `getErrorReport`.
 - **Live:** no socket code here. The realtime connection
   (`src/app/providers/realtime/realtime-connection.ts`) runs `applyJobEvent`, which patches
-  `getJob` (status, attempts, result, error, progress, cancel request) and, when the job turns
-  final, returns `{Job,id}` so the mounted query reads it once more for `finishedAt` and
-  `modelUsage`. A reconnect refetches it too. Rules: [`docs/specs/realtime.md`](../specs/realtime.md).
+  `getJob` (status, attempts, result, error, progress, cancel request) and, when the event moves
+  the job's times (an attempt starts, the job ends, a final job is retried or ends again), or lands
+  while the page's first read is out, returns `{Job,id}` so the mounted query reads it once more, a
+  batch window later, for `startedAt`, `finishedAt` and `modelUsage`. Progress events read nothing.
+  A read that an event overtakes keeps the event's status (`getJob`'s `merge`); if that leaves a
+  status without its times, one more read follows (`readMissingTimes`). A reconnect refetches it
+  too. Rules:
+  [`docs/specs/realtime.md`](../specs/realtime.md).
 - **Spec:** [`docs/specs/job-actions.md`](../specs/job-actions.md) (Cancel, Retry, Start over, the
   warning, the error report, and this page's two rules).
 - **Gotchas:**
@@ -214,7 +221,7 @@ control still on the page.
     types that report progress (`reportsProgress`), with a placeholder line as tall as the bar's
     row, so the first report doesn't push Input and Details down.
   - "Finished" and "Took" show only for a final status: an event doesn't touch `finishedAt`, so a
-    job retried elsewhere still holds its old one until the final refetch.
+    job retried elsewhere still holds its old one until the read that follows the retry.
   - The id goes through `isUuid` (the API's own `z.uuid()` check), so a bad address sends no
     request. An upper-case id redirects to the lower-case address: Relay matches either case but
     answers and sends events with the lower-case id, which is the cache key.

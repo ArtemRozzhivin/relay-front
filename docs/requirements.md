@@ -232,7 +232,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **RT-06** · Must · `integration.md` § Realtime. Merge with absent = null: `result ?? null`, `error ?? null`, `progress ?? null`, `cancelRequested ?? false`. A retry clears `error` by leaving it out.
 - **RT-07** · Must · `integration.md` § Realtime. Patch `getJob(id)` with `api.util.updateQueryData`.
 - **RT-08** · Must · `integration.md` § Realtime. In cached **list** pages (jobs lists, dead letters, overview recent activity), patch in place only when the status **didn't** change. When it did, invalidate the lists instead (batched), since a status-filtered or dead-letter list may gain or lose the job.
-- **RT-09** · Must · `integration.md` § Realtime. When the status turns final, refetch that job: the event has no `finishedAt` or `modelUsage` (see discrepancy D9 on scope).
+- **RT-09** · Must · `integration.md` § Realtime. When the event moves the job's times (an attempt starts, the status turns final, a final job is retried or ends again), or lands while the job's first read is out, refetch that job: the event has no `startedAt`, `finishedAt` or `modelUsage` (see discrepancy D9 on scope).
 - **RT-10** · Must · `integration.md` § Realtime. An unknown job (not in the cache: new, or a pipeline batch) → invalidate the job lists, batched. **Never** `GET` each unknown job.
 - **RT-11** · Must · `integration.md` § Realtime, `screens.md` § Pipeline. While a pipeline on screen is `RUNNING`, refetch it on **any** `job.updated`, batched to at most once a second. Stop once it's final.
 - **RT-12** · Must · `integration.md` § Realtime, `screens.md` § Products. On any `SUCCEEDED` event, refetch the products list if it's on screen, batched. When the cache knows the job's `type`, skip `MOCK` and `CHARGE`.
@@ -272,7 +272,7 @@ F0 (#8); the template's `compare-date.ts` has since been removed. API routes in
 - **JOB-12** · Must · `screens.md` § Job details. Each action button is disabled while its request runs.
 - **JOB-13** · Must · `screens.md` § Job details. A link to its pipeline when `pipelineId` is set.
 - **JOB-14** · Must · `domain.md` § What to tell the user, `api.md` § `GET /jobs/:id`, § Base URL and paths. `404 JOB_NOT_FOUND` (also another account's job) or a non-UUID id → "This job doesn't exist, or isn't yours."
-- **JOB-15** · Must · `integration.md` § Realtime. Live: `job.updated` patches this job (RT-07); final → refetch (RT-09); reconnect → refetch (RT-04).
+- **JOB-15** · Must · `integration.md` § Realtime. Live: `job.updated` patches this job (RT-07); a start, an end or a retry → refetch (RT-09); reconnect → refetch (RT-04).
 - **JOB-16** · Must · `domain.md` § Statuses. A cancelled job keeps its last progress ("stopped at 3 200 rows"). An old `ATTEMPT_FAILED` error on a `CANCELLED` job isn't shown as a failure.
 - **JOB-17** · Must · `screens.md` § Job details, `domain.md` § Statuses. Known limitations: no attempts timeline and no logs. Show only the latest error and the latest start → finish.
 - **JOB-18** · Optional (copy) · `domain.md` § Retrying a failed job, `api.md` § `GET /pipelines/:id`. Retrying a batch of a finished pipeline updates the products but not the pipeline's status or summary. Say so.

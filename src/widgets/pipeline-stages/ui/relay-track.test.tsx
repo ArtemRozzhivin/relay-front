@@ -36,6 +36,15 @@ const completedWithErrors = (): Pipeline =>
 const cancelledImport = (): Pipeline =>
 	pipeline({ status: 'FAILED', jobs: { 'import.csv': { CANCELLED: 1 } } });
 
+const failedImport = (): Pipeline =>
+	pipeline({
+		status: 'FAILED',
+		jobs: {
+			'import.csv': { DEAD_LETTERED: 1 },
+			'pipeline.finalize': { SUCCEEDED: 1 },
+		},
+	});
+
 const nodes = (container: HTMLElement) =>
 	[...container.querySelectorAll('[data-node]')].map((node) =>
 		node.getAttribute('data-node'),
@@ -75,15 +84,44 @@ describe('RelayTrack: full', () => {
 			'done',
 			'done-with-errors',
 			'failed',
-			'done-with-errors',
+			'done',
 		]);
 		expect(items()).toStrictEqual([
 			'ImportDone',
 			'AI enrichmentDone with errors',
 			'ImagesFailed',
-			'SummaryCompleted with errors',
+			'SummaryDone',
 		]);
 		expect(screen.getByText('Failed')).toHaveClass('text-destructive-text');
+	});
+
+	it('WHEN the pipeline failed THEN the import’s node and label are red, the Summary reads Done in a green node, and no line into it is solid', () => {
+		const { container } = renderWithProviders(
+			<RelayTrack pipeline={failedImport()} />,
+		);
+
+		expect(nodes(container)).toStrictEqual([
+			'failed',
+			'not-started',
+			'not-started',
+			'done',
+		]);
+		expect(items()).toStrictEqual([
+			'ImportFailed',
+			'AI enrichmentNot started',
+			'ImagesNot started',
+			'SummaryDone',
+		]);
+		expect(screen.getByText('Failed')).toHaveClass('text-destructive-text');
+		expect(screen.getByText('Done')).not.toHaveClass('text-destructive-text');
+		expect(container.querySelector('[data-node="done"] circle')).toHaveClass(
+			'fill-success-text',
+		);
+		expect(
+			container.querySelectorAll(
+				'[data-segment]:not([data-segment="pending"])',
+			),
+		).toHaveLength(0);
 	});
 
 	it('WHEN a stage runs THEN its node is amber and pulses, its status is in amber text, and the lines into it are amber', () => {
@@ -226,8 +264,26 @@ describe('RelayTrack: mini', () => {
 
 		const tooltip = await screen.findByRole('tooltip');
 		expect(tooltip).toHaveTextContent(
-			'Import DoneAI enrichment Done with errors, 6 of 6 batches done, 1 failedImages Failed, 2 of 2 batches done, 2 failedSummary Completed with errors',
+			'Import DoneAI enrichment Done with errors, 6 of 6 batches done, 1 failedImages Failed, 2 of 2 batches done, 2 failedSummary Done, recorded the pipeline as completed with errors',
 		);
+	});
+
+	it('WHEN the pipeline failed THEN its name says the summary is done and what it recorded, and the import failed', () => {
+		const { container } = renderWithProviders(
+			<RelayTrack pipeline={failedImport()} size="mini" />,
+		);
+
+		expect(
+			screen.getByRole('img', {
+				name: 'Import: Failed. AI enrichment: Not started. Images: Not started. Summary: Done, recorded the pipeline as failed.',
+			}),
+		).toBeInTheDocument();
+		expect(nodes(container)).toStrictEqual([
+			'failed',
+			'not-started',
+			'not-started',
+			'done',
+		]);
 	});
 
 	it('WHEN it is focused THEN screen readers get the stages once, from its name, and no image inside it', async () => {

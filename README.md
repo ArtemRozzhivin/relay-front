@@ -223,6 +223,8 @@ The dashboard is live at **https://relay-front.vercel.app**, on Vercel ([ADR 000
 - `docs/SCRIPTS.md` — every npm script explained
 - `docs/pages/` — one doc per page: purpose, user flows, fields, states & messages. Written for clients and QA, with a short section for developers getting up to speed
 - `docs/specs/` — end-to-end specs for complex and sensitive flows (auth, payments, permissions, multi-step, irreversible actions)
+- `docs/portfolio-numbers.md` — measured numbers for the portfolio case (tests, coverage, Lighthouse, bundle, history), each with the command it came from
+- `docs/portfolio-proof/README.md` — the visual proof for the portfolio case: Lighthouse gauges, the CSV checks and the error messages as screenshots, each with its source and date
 
 ## AI tooling (`.claude/`)
 

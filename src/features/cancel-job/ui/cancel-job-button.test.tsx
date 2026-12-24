@@ -341,7 +341,12 @@ describe('CancelJobButton: refusals', () => {
 			fail(409, 'JOB_ALREADY_FINISHED', 'The job has already finished'),
 		);
 		const reads = answerGet(running, [
-			{ ...running, status: 'SUCCEEDED', updatedAt: LATEST },
+			{
+				...running,
+				status: 'SUCCEEDED',
+				finishedAt: LATEST,
+				updatedAt: LATEST,
+			},
 		]);
 		const { container } = renderWithProviders(
 			<CancelJobButton job={running} />,
@@ -364,7 +369,12 @@ describe('CancelJobButton: refusals', () => {
 		);
 		const reads = answerGet(running, [
 			running,
-			{ ...running, status: 'DEAD_LETTERED', updatedAt: LATEST },
+			{
+				...running,
+				status: 'DEAD_LETTERED',
+				finishedAt: LATEST,
+				updatedAt: LATEST,
+			},
 		]);
 		renderWithProviders(<JobDetails id={running.id} />);
 
