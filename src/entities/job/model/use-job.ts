@@ -9,6 +9,10 @@ import type { RelayError } from '@/shared/types';
 import { useGetJobQuery } from '../api/job';
 import type { Job } from './job';
 
+interface UseJobOptions {
+	refetchOnMountOrArgChange?: boolean;
+}
+
 interface UseJobReturn {
 	job: Job | undefined;
 	isLoading: boolean;
@@ -16,9 +20,13 @@ interface UseJobReturn {
 	refetch: () => void;
 }
 
-export function useJob(id: string | null): UseJobReturn {
+export function useJob(
+	id: string | null,
+	{ refetchOnMountOrArgChange = false }: UseJobOptions = {},
+): UseJobReturn {
 	const { currentData, isFetching, error, refetch } = useGetJobQuery(
 		id ?? skipToken,
+		{ refetchOnMountOrArgChange },
 	);
 
 	const refetchStarted = useCallback(() => {

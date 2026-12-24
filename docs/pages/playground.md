@@ -169,9 +169,10 @@ name the job's type ("Open the job (Mock job)"), so the two cards' results can b
 - **Data:** `POST /jobs` through `useSubmitJob` (`entities/job`), which invalidates `{Job,'LIST'}`
   and upserts `getJob` from the answer, or from a newer `job.updated` that landed before it. The
   result reads the job with `useJob(id)`: the upserted entry, so no `GET`, then kept current by
-  `job.updated` from the socket. One `GET /jobs/:id` follows only when that early event made the
-  job final, or events may have been missed while the submit was out
-  ([`realtime.md`](../specs/realtime.md#an-event-before-the-answer)).
+  `job.updated` from the socket, which reads the job once as it starts and once as it ends (R6:
+  the event lacks its times). The submit itself reads it only when events may have been missed
+  while it was out ([`realtime.md`](../specs/realtime.md#an-event-before-the-answer)): an early
+  event's times are read only for a view that shows them, such as the job's page.
 - **Spec:** [`docs/specs/job-actions.md`](../specs/job-actions.md) — cancelling a mock job or a
   charge (safe points, a charge whose payment went through).
 - **Gotchas:**

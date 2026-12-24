@@ -12,7 +12,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type AppStore, makeStore } from '@/app/store';
 
-import { applyJobEvent, type Job, jobApi } from '@/entities/job';
+import {
+	applyJobEvent,
+	type Job,
+	jobApi,
+	type JobUpdatedEvent,
+} from '@/entities/job';
 import type { Pipeline } from '@/entities/pipeline';
 
 import { api, type InvalidationTag } from '@/shared/api';
@@ -755,6 +760,54 @@ describe('JobDetailsPage: live updates', () => {
 
 		await waitFor(() => expect(fact('Took')).toHaveTextContent('3.5 s'));
 		expect(reads).toHaveLength(firstReads + 1);
+	});
+
+	it('WHEN the job starts live THEN one read brings Latest start, and its progress reports read nothing (JOB-15)', async () => {
+		const queued = job({ status: 'QUEUED' });
+		const running = {
+			...queued,
+			status: 'RUNNING',
+			attempts: 1,
+			progress: { processed: 1, total: 3 },
+			startedAt: FIXTURE_TIMES.started,
+			updatedAt: FIXTURE_TIMES.progressed,
+		} as Job;
+		let answer: Job = queued;
+		const reads = answerJob(queued.id, () => ok(answer));
+		const { store } = renderPage(queued.id);
+		await title('Mock job');
+		const readsAtOpen = reads.length;
+
+		const live = async (event: JobUpdatedEvent) => {
+			let tags: InvalidationTag[] = [];
+			await act(async () => {
+				tags = store.dispatch(applyJobEvent(event));
+				await settle();
+			});
+			act(() => {
+				store.dispatch(api.util.invalidateTags(tags));
+			});
+			await act(settle);
+		};
+
+		answer = running;
+		await live(jobUpdatedEvent(running));
+		expect(screen.getByText('Running')).toBeInTheDocument();
+		await waitFor(() =>
+			expect(fact('Latest start')).toHaveTextContent(
+				formatDateTime(FIXTURE_TIMES.started),
+			),
+		);
+		expect(reads).toHaveLength(readsAtOpen + 1);
+
+		await live(
+			jobUpdatedEvent(running, {
+				progress: { processed: 2, total: 3 },
+				updatedAt: '2026-12-01T09:00:03.000Z',
+			}),
+		);
+		expect(screen.getByText('2 of 3')).toBeInTheDocument();
+		expect(reads).toHaveLength(readsAtOpen + 1);
 	});
 });
 

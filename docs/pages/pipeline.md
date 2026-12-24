@@ -235,7 +235,8 @@ focus moves to the nearest control before it instead of being lost.
   that job events or a reconnect overtook is read again while unfinished, up to 3 times, and a
   failed read never is:
   `rereadWhileOvertaken` in `src/entities/pipeline/api/pipeline.ts`); `useJob(importJobId)` →
-  `GET /jobs/:id` (patched by job events). Failed batches and the summary step: `useDeadLetters`
+  `GET /jobs/:id` (patched by job events, and read once more when it starts or ends: R6 in
+  [`realtime.md`](../specs/realtime.md)). Failed batches and the summary step: `useDeadLetters`
   with `type`, `deadLetteredFrom` (the pipeline's `createdAt`) and `limit: 100` →
   `GET /jobs/dead-letters`, up to 5 pages per type, only for a type whose `DEAD_LETTERED` count is
   above 0. AI cost: `useJobs` with `type: 'ai.enrich'` and `limit: 100` → `GET /jobs`, up to 4
