@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialSessionState } from '@/entities/session';
 
 import { apiUrl, server } from '@/shared/api/msw';
-import { API_MAX_PAGE_LIMIT, API_ROUTES } from '@/shared/config';
+import { API_ROUTES } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
 import { renderWithProviders, signedInState } from '@/__tests__/test-utils';
@@ -95,7 +95,7 @@ describe('NotFoundPage', () => {
 
 		expect(requests.toSorted()).toEqual([
 			`GET ${apiUrl}${API_ROUTES.BILLING.GET}`,
-			`GET ${apiUrl}${API_ROUTES.JOBS.DEAD_LETTERS}?limit=${API_MAX_PAGE_LIMIT}`,
+			`GET ${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}?`,
 		]);
 	});
 

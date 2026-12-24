@@ -23,6 +23,12 @@ import {
 	earlyEventsMark,
 	withEarlyJobEvent,
 } from '../model/early-job-events';
+import {
+	type DeadLetterCounts,
+	type DeadLetterCountsFilter,
+	deadLetterCountsFilter,
+	type GetDeadLetterCountsResponse,
+} from '../model/get-dead-letter-counts';
 import type {
 	GetDeadLettersParams,
 	GetDeadLettersResponse,
@@ -36,7 +42,6 @@ import type { GetJobsParams, GetJobsResponse } from '../model/get-jobs';
 import type { Job } from '../model/job';
 import { isJobFinal } from '../model/job-status';
 import type {
-	RetryDeadLettersFilter,
 	RetryDeadLettersRequest,
 	RetryDeadLettersResponse,
 	RetryDeadLettersResult,
@@ -245,22 +250,18 @@ export const jobApi = api.injectEndpoints({
 				body: compactParams(request),
 			}),
 			transformResponse: (response: RetryDeadLettersResponse) => response.data,
-			invalidatesTags: (result, _error, { dryRun }) =>
-				result && !dryRun
-					? [JOB_LIST_TAG, DEAD_LETTERS_TAG, 'Pipeline']
-					: NO_TAGS,
+			invalidatesTags: (result) =>
+				result ? [JOB_LIST_TAG, DEAD_LETTERS_TAG, 'Pipeline'] : NO_TAGS,
 		}),
-		// A dry run changes nothing, so it is a query: subscribers to one filter share one POST.
-		countDeadLetters: build.query<number, RetryDeadLettersFilter>({
+		getDeadLetterCounts: build.query<DeadLetterCounts, DeadLetterCountsFilter>({
 			query: (filter) => ({
-				url: API_ROUTES.JOBS.BULK_RETRY,
-				method: HTTP_METHODS.POST,
-				body: { ...compactParams(filter), dryRun: true },
+				url: API_ROUTES.JOBS.DEAD_LETTER_COUNTS,
+				method: HTTP_METHODS.GET,
+				params: compactParams(deadLetterCountsFilter(filter)),
 			}),
-			transformResponse: (response: RetryDeadLettersResponse) =>
-				response.data.remaining,
-			// The route allows 10 calls a minute: a remount within a minute reuses the count.
-			keepUnusedDataFor: 60,
+			transformResponse: (response: GetDeadLetterCountsResponse) =>
+				response.data,
+			providesTags: [DEAD_LETTERS_TAG],
 		}),
 		getErrorReport: build.query<ErrorReportLink, string>({
 			query: (id) => ({
@@ -282,6 +283,6 @@ export const { useCancelJobMutation } = jobApi;
 export const { useRetryJobMutation } = jobApi;
 export const { useGetDeadLettersInfiniteQuery } = jobApi;
 export const { useRetryDeadLettersMutation } = jobApi;
-export const { useCountDeadLettersQuery } = jobApi;
+export const { useGetDeadLetterCountsQuery } = jobApi;
 export const { useLazyGetErrorReportQuery } = jobApi;
 // plop:hook

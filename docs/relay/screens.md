@@ -116,12 +116,15 @@ When you build a screen, write its page doc in [`docs/pages/`](../pages/README.m
   oldest first; "Load more".
 - Group by reason as three tabs or sections (**Can't be fixed by retrying**, **Gave up after
   retries**, **Workers lost it**, [domain.md §2](domain.md#why-it-failed-errorcode-on-a-dead_lettered-job)).
-  Counts per tab: `POST /jobs/retry` with that `errorCode` and `dryRun: true`, but that route allows
-  only 10 calls a minute, so fetch the counts once on open, not on every change.
-- **Retry** per row; **Retry all** with the current filters: dry run → confirm → loop
-  while `remaining > 0` and the last call re-drove something, with `deadLetteredTo` fixed when
-  Retry all is clicked, to 10 s before now at the latest. A call that re-drives nothing means the
-  caps are full: stop and say so.
+  Counts per tab: one `GET /jobs/dead-letters/counts` with the type and dates (never `errorCode`),
+  on the 300-a-minute baseline, so they can follow the filters and live changes. Until 2026-12-22
+  they were dry runs of `POST /jobs/retry`, which allows only 10 calls a minute: never count that
+  way.
+- **Retry** per row; **Retry all** with the current filters: count with
+  `GET /jobs/dead-letters/counts` → confirm → loop while `remaining > 0` and the last call
+  re-drove something, with `deadLetteredTo` fixed when Retry all is clicked, to a fresh counts
+  read's `settledBefore` at the latest, and counted again up to that end for the confirm. A call
+  that re-drives nothing means the caps are full: stop and say so.
 - **spec:** `dead-letter-redrive.md` — single and bulk retry, the loop, the caps.
 
 ## Products · `/products` — buildable now
@@ -186,8 +189,8 @@ What the API can feed today:
   (`GET /jobs?type=import.csv&limit=5`), then that pipeline, drawn on the relay track while it
   runs or for 7 days after it finished.
 - **Recent activity**: `GET /jobs?limit=20`, kept live by the socket.
-- **Failed jobs**: `GET /jobs/dead-letters?limit=100` → the count of items, or "100+" when
-  `nextCursor` is set, linking to `/failed`.
+- **Failed jobs**: `GET /jobs/dead-letters/counts` → `total`, exact, linking to `/failed` (until
+  2026-12-22, a 100-row page of `GET /jobs/dead-letters`, "100+" past it).
 - **Jobs running now**: `GET /jobs?status=RUNNING&limit=100`, counted the same way.
 - **Products in the store, AI products this month**: `usage` against `limits` from `GET /billing`.
 - **New import**: in the page header; each figure links to its page.
@@ -231,6 +234,7 @@ For the user to decide on; the screens above work around each one.
 | A per-address limit that sees the real client behind the Next server           | Sign-in and refresh not shared by every user once deployed ([integration.md §5](integration.md#5-deployment)) |
 | Enrich an enriched product again; images then enrichment in one standalone job | Re-asking the AI from Products; one press for a product's photo and the enrichment that uses it               |
 | How many jobs of a type are unfinished                                         | Planning a bulk send around the cap instead of learning it from a refusal                                     |
+| Dead-letter counts by reason — **done 2026-12-22**                             | Failed jobs tabs that follow the filters, without spending the re-drive's 10 a minute                         |
 
 ## Billing · `/settings/billing` — buildable now
 

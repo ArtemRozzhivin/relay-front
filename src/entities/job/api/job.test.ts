@@ -15,6 +15,7 @@ import { API_ROUTES } from '@/shared/config';
 
 import { deferred, settle } from '@/__tests__/async';
 import {
+	deadLetterCounts,
 	fakeAccessToken,
 	FIXTURE_TIMES,
 	job,
@@ -25,9 +26,11 @@ import {
 } from '@/__tests__/fixtures';
 
 import { applyJobEvent } from '../model/apply-job-event';
+import type { DeadLetterFilter } from '../model/dead-letter-filter';
 import type { Job } from '../model/job';
 import type { JobUpdatedEvent } from '../model/job-updated-event';
 import { jobApi } from './job';
+import { DEAD_LETTERS_TAG } from './job-tags';
 
 const probeApi = api.injectEndpoints({
 	endpoints: (build) => ({
@@ -987,7 +990,7 @@ describe('an answer that lands after the session changed', () => {
 });
 
 describe('retryDeadLetters', () => {
-	it('WHEN a dry run answers THEN no list and no pipeline refetches', async () => {
+	it('WHEN a re-drive fails THEN no list and no pipeline refetches', async () => {
 		const store = makeStore();
 		const pipelineId = crypto.randomUUID();
 		const lists = countRequests('get', API_ROUTES.JOBS.LIST, page([]));
@@ -1001,10 +1004,11 @@ describe('retryDeadLetters', () => {
 			API_ROUTES.PIPELINES.BY_ID(pipelineId),
 			pipeline({ id: pipelineId }),
 		);
-		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
-			redriven: 0,
-			remaining: 42,
-		});
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, () =>
+				fail(500, 'INTERNAL_ERROR', 'Internal server error'),
+			),
+		);
 		await store.dispatch(jobApi.endpoints.getJobs.initiate({}));
 		await store.dispatch(jobApi.endpoints.getDeadLetters.initiate({}));
 		await store.dispatch(probeApi.endpoints.probePipeline.initiate(pipelineId));
@@ -1012,15 +1016,10 @@ describe('retryDeadLetters', () => {
 		await store.dispatch(
 			jobApi.endpoints.retryDeadLetters.initiate({
 				errorCode: 'ATTEMPTS_EXHAUSTED',
-				dryRun: true,
 			}),
 		);
 		await settle();
 
-		await expect(runs[0].json()).resolves.toStrictEqual({
-			errorCode: 'ATTEMPTS_EXHAUSTED',
-			dryRun: true,
-		});
 		expect(
 			[lists, deadLetters, pipelines].map((seen) => seen.length),
 		).toStrictEqual([1, 1, 1]);
@@ -1053,7 +1052,6 @@ describe('retryDeadLetters', () => {
 				type: 'ai.enrich',
 				deadLetteredTo: '2026-12-01T10:00:00.000Z',
 				limit: 500,
-				dryRun: false,
 			}),
 		);
 
@@ -1066,56 +1064,125 @@ describe('retryDeadLetters', () => {
 			type: 'ai.enrich',
 			deadLetteredTo: '2026-12-01T10:00:00.000Z',
 			limit: 500,
-			dryRun: false,
 		});
 	});
 });
 
-describe('countDeadLetters', () => {
-	it('WHEN two subscribers ask for one filter THEN one POST with dryRun: true answers both with `remaining` (FAIL-03)', async () => {
+describe('getDeadLetterCounts', () => {
+	it('WHEN the counts are asked with a type and a window THEN one GET carries exactly those three, `+` sent as %2B, and answers every code with settledBefore', async () => {
 		const store = makeStore();
-		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
-			redriven: 0,
-			remaining: 7,
+		const answer = deadLetterCounts({
+			TERMINAL_FAILURE: 3,
+			ATTEMPTS_EXHAUSTED: 7,
 		});
+		const seen = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTER_COUNTS,
+			answer,
+		);
 
-		const [first, second] = await Promise.all([
-			store.dispatch(
-				jobApi.endpoints.countDeadLetters.initiate({
-					errorCode: 'TERMINAL_FAILURE',
-				}),
-			),
-			store.dispatch(
-				jobApi.endpoints.countDeadLetters.initiate({
-					errorCode: 'TERMINAL_FAILURE',
-				}),
-			),
-		]);
-
-		expect([first.data, second.data]).toStrictEqual([7, 7]);
-		expect(runs).toHaveLength(1);
-		await expect(runs[0].json()).resolves.toStrictEqual({
-			errorCode: 'TERMINAL_FAILURE',
-			dryRun: true,
-		});
-	});
-
-	it('WHEN every Job and Pipeline tag is invalidated THEN the count is not asked again', async () => {
-		const store = makeStore();
-		const runs = countRequests('post', API_ROUTES.JOBS.BULK_RETRY, {
-			redriven: 0,
-			remaining: 7,
-		});
-		await store.dispatch(
-			jobApi.endpoints.countDeadLetters.initiate({
-				errorCode: 'TERMINAL_FAILURE',
+		const { data } = await store.dispatch(
+			jobApi.endpoints.getDeadLetterCounts.initiate({
+				type: 'image.process',
+				deadLetteredFrom: '2026-12-01T10:00:00+02:00',
+				deadLetteredTo: '2026-12-02T10:00:00+02:00',
 			}),
 		);
 
-		store.dispatch(api.util.invalidateTags(['Job', 'Pipeline', 'Product']));
-		await settle();
+		expect(data).toStrictEqual(answer);
+		expect(seen).toHaveLength(1);
+		const url = new URL(seen[0].url);
+		expect(url.search).not.toContain('+');
+		expect(Object.fromEntries(url.searchParams)).toStrictEqual({
+			type: 'image.process',
+			deadLetteredFrom: '2026-12-01T10:00:00+02:00',
+			deadLetteredTo: '2026-12-02T10:00:00+02:00',
+		});
+	});
 
-		expect(runs).toHaveLength(1);
+	it('WHEN the filter handed over still holds an errorCode THEN it is not sent, since Relay refuses it, and the request carries no query at all without other filters', async () => {
+		const store = makeStore();
+		const seen = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTER_COUNTS,
+			deadLetterCounts(),
+		);
+		const tabFilter: DeadLetterFilter = { errorCode: 'TERMINAL_FAILURE' };
+
+		await store.dispatch(
+			jobApi.endpoints.getDeadLetterCounts.initiate(tabFilter),
+		);
+
+		expect(new URL(seen[0].url).search).toBe('');
+	});
+
+	it('WHEN two subscribers ask for one filter THEN one GET answers both', async () => {
+		const store = makeStore();
+		const seen = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTER_COUNTS,
+			deadLetterCounts({ DELIVERY_ABANDONED: 2 }),
+		);
+
+		const [first, second] = await Promise.all([
+			store.dispatch(jobApi.endpoints.getDeadLetterCounts.initiate({})),
+			store.dispatch(jobApi.endpoints.getDeadLetterCounts.initiate({})),
+		]);
+
+		expect([first.data?.total, second.data?.total]).toStrictEqual([2, 2]);
+		expect(seen).toHaveLength(1);
+	});
+
+	it('WHEN the dead letters are invalidated THEN the counts are asked again; WHEN only the job lists are THEN they are not', async () => {
+		const store = makeStore();
+		const seen = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTER_COUNTS,
+			deadLetterCounts(),
+		);
+		const subscription = store.dispatch(
+			jobApi.endpoints.getDeadLetterCounts.initiate({}),
+		);
+		await subscription;
+
+		store.dispatch(api.util.invalidateTags([{ type: 'Job', id: 'LIST' }]));
+		await settle();
+		expect(seen).toHaveLength(1);
+
+		store.dispatch(api.util.invalidateTags([DEAD_LETTERS_TAG]));
+		await waitFor(() => expect(seen).toHaveLength(2));
+		subscription.unsubscribe();
+	});
+
+	it('WHEN a re-drive answers THEN the counts are asked again; WHEN it fails THEN they are not', async () => {
+		const store = makeStore();
+		const seen = countRequests(
+			'get',
+			API_ROUTES.JOBS.DEAD_LETTER_COUNTS,
+			deadLetterCounts(),
+		);
+		let failing = true;
+		server.use(
+			http.post(`${apiUrl}${API_ROUTES.JOBS.BULK_RETRY}`, () =>
+				failing
+					? fail(500, 'INTERNAL_ERROR', 'Internal server error')
+					: ok({ redriven: 1, remaining: 0 }, { status: 202 }),
+			),
+		);
+		const subscription = store.dispatch(
+			jobApi.endpoints.getDeadLetterCounts.initiate({}),
+		);
+		await subscription;
+		const filter = { errorCode: 'TERMINAL_FAILURE' as const };
+
+		await store.dispatch(jobApi.endpoints.retryDeadLetters.initiate(filter));
+		await settle();
+		expect(seen).toHaveLength(1);
+
+		failing = false;
+		await store.dispatch(jobApi.endpoints.retryDeadLetters.initiate(filter));
+		await waitFor(() => expect(seen).toHaveLength(2));
+		subscription.unsubscribe();
 	});
 });
 

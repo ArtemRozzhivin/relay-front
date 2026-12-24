@@ -183,7 +183,7 @@ counter shared by every open tab**:
 | `POST /auth/register`                                             | **5 an hour**  |
 | `POST /auth/refresh`                                              | 60 a minute    |
 | `POST /jobs`, `POST /pipelines`, `POST /jobs/:id/retry`           | 60 a minute    |
-| `POST /jobs/retry` (bulk)                                         | 10 a minute    |
+| `POST /jobs/retry` (bulk, dry runs too)                           | 10 a minute    |
 | `GET /products/export`                                            | 10 a minute    |
 | `POST /uploads`                                                   | 10 a minute    |
 | `POST /api-keys`                                                  | **10 an hour** |
@@ -479,6 +479,32 @@ Query: `type?`, `errorCode?: 'TERMINAL_FAILURE' | 'ATTEMPTS_EXHAUSTED' | 'DELIVE
 - `type` takes `MOCK` and `CHARGE` only with `TEST_JOB_TYPES=true`, as on `GET /jobs`; the same
   goes for the `type` of `POST /jobs/retry`.
 
+### `GET /jobs/dead-letters/counts` — how many failed, by reason
+
+Query: `type?`, `deadLetteredFrom?`, `deadLetteredTo?`, read as the list reads them. Answers
+
+```ts
+type DeadLetterCounts = {
+	total: number;
+	byErrorCode: Record<
+		'TERMINAL_FAILURE' | 'ATTEMPTS_EXHAUSTED' | 'DELIVERY_ABANDONED',
+		number
+	>;
+	settledBefore: string; // ISO instant, about 8 s before the server's now
+};
+```
+
+- `errorCode` is refused (`400`), as are `limit`, `cursor`, `dryRun` and any other parameter: the
+  answer is already split by reason. Every code is in `byErrorCode`, `0` when none died with it.
+- The four numbers come from one snapshot, so `total` is their sum. They count what the list
+  would page through under the same filter.
+- `settledBefore` is the server's clock less how long a dead letter can take to commit after its
+  `finishedAt` (the finish transaction's 2 s wait and 5 s run, plus 1 s). Every job stamped dead
+  before that instant has committed by then, so sent as `deadLetteredTo` it fixes a set no later
+  call can grow. A job
+  that died in the last 8 s is counted but falls after it.
+- Rate limit: the GET baseline, 300 a minute, not the re-drive's 10.
+
 ### `POST /jobs/retry` — re-drive dead letters in bulk
 
 Body (JSON): `{ type?, errorCode?, deadLetteredFrom?, deadLetteredTo?, limit?: number /* 1–1000, default 500 */, dryRun?: boolean /* default false */ }`.
@@ -487,15 +513,17 @@ Answers **202** `{ redriven: number; remaining: number }`. Rate limit: 10 a minu
 - **At least one of `type`, `errorCode`, `deadLetteredFrom`, `deadLetteredTo` is required**, or
   `400` (`"At least one filter is required"`). The OpenAPI document can't show this rule.
 - `limit` and `dryRun` are JSON number and boolean, not strings.
-- `dryRun: true` changes nothing: `redriven: 0`, and `remaining` is how many match. Use it for
-  "Retry all 42?".
+- `dryRun: true` changes nothing: `redriven: 0`, and `remaining` is how many match. It spends one
+  of the 10 a minute, so the dashboard sends none: it counts tabs, and "Retry all 42?", the exact
+  count of the fixed set, with `GET /jobs/dead-letters/counts`, which takes the same filters less
+  `errorCode` and answers the same number in `byErrorCode`.
 - Every job re-driven this way **resumes**; there is no bulk "start over" (use
   `POST /jobs/:id/retry?from=start` one by one).
 - One call re-drives up to `limit`. To clear them all, call again with the same filters — and the
   **same fixed `deadLetteredTo`**, so jobs failing meanwhile don't join — while `remaining > 0`
-  **and the last call's `redriven > 0`**. Fix that end a few seconds in the past (the dashboard
-  takes 10 s): a job is stamped dead before its write commits, so one stamped just before the end
-  can miss the dry run and join a later call.
+  **and the last call's `redriven > 0`**. Fix that end at a fresh counts read's `settledBefore`
+  (or the user's own end, when earlier): a job is stamped dead before its write commits, so an end
+  any later could let one miss the count shown in the dialog and join a later call.
 - Capped job types come back only as far as the account has room; the rest stay in `remaining`
   (no 429 here). A call that answers `redriven: 0` with `remaining > 0` means the caps are full:
   stop looping (it would only hit the rate limit) and say the rest can be retried once running jobs
@@ -985,3 +1013,20 @@ sections above say on the same point. Every entry below is on the API's `dev` an
   once; try again when one of them finishes" ("image processing", "AI enrichment" for the other
   two types). Code, status and the absence of `Retry-After` are unchanged; the dashboard still
   shows the message as it is.
+
+- **2026-12-22 · `GET /jobs/dead-letters/counts`, the failed jobs counted by reason.** On the
+  API's `main` since 2026-12-22 (relay-api #42, `b187860`, for issue #41). Its commit says why:
+  "The dashboard counted its Failed jobs tabs with three dry runs of POST /jobs/retry, each
+  spending one of its 10 a minute, so opening the page a few times in a minute left Retry all
+  refused."
+  - **Query:** the list's filters less `errorCode`: `type?`, `deadLetteredFrom?`,
+    `deadLetteredTo?`. `errorCode`, `limit`, `cursor` and `dryRun` are `400 VALIDATION_FAILED`.
+  - **Answer:** `200 { total, byErrorCode, settledBefore }`, every code named, `0` when none; the
+    four read in one repeatable-read snapshot, so the total agrees with them.
+  - **`settledBefore`:** "the server's clock less how long a dead letter can commit after its
+    finishedAt, the finish transaction's 2 s wait and 5 s run plus 1 s of allowance. Sent as
+    deadLetteredTo, it names a fixed set with no client clock involved" (the commit; D39). The
+    dashboard used to fix Retry all's end 10 s before the browser's clock; it now takes the earlier
+    of `settledBefore` and the user's own end, from a counts read made when Retry all is pressed.
+  - **Rate limit:** the baseline, 300 a minute, as the list has.
+  - The route's section in §3 above has the details.

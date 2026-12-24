@@ -166,12 +166,14 @@ There is **no cancel for a whole pipeline**.
 - **Retry all** on the failed view is `POST /jobs/retry` with the current filters (type, dates),
   **always including the tab's reason (`errorCode`)**. The API refuses a call with no filter at
   all, `dryRun` included (`400`, `"At least one filter is required"`,
-  `relay-api/src/jobs/jobs.schema.ts:201-211`), and the reason is the one filter every tab (or section) has. Ask
-  with `dryRun: true` first, show "Retry 42 failed jobs?", then run it, repeating while
-  `remaining > 0` and the last call re-drove something. The dry run and every call carry that same
-  filter; only `deadLetteredTo` is replaced, when Retry all is clicked, by the earlier of the
-  filter's own end and 10 s before now (a dead letter can take a few seconds to show up), so the
-  dry run counts what the loop retries. `redriven: 0` with `remaining > 0`
+  `relay-api/src/jobs/jobs.schema.ts:201-211`), and the reason is the one filter every tab (or section) has. Count
+  first with `GET /jobs/dead-letters/counts` (the same filters less the reason; a dry run would
+  spend one of the re-drive's 10 a minute), show "Retry 42 failed jobs?", then run it, repeating
+  while `remaining > 0` and the last call re-drove something. The count and every call carry that
+  same filter; only `deadLetteredTo` is replaced, when Retry all is clicked, by the earlier of the
+  filter's own end and the `settledBefore` of a fresh counts read (a dead letter can take a few
+  seconds to show up; Relay names the instant by which all have), so the dialog counts what the
+  loop retries. `redriven: 0` with `remaining > 0`
   means the account's caps are full: stop, and say "{remaining} more can be retried once running
   jobs finish".
 

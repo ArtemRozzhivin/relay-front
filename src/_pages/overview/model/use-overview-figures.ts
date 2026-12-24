@@ -1,11 +1,15 @@
 'use client';
 
 import { allowanceView, PLAN_NAMES, useGetBilling } from '@/entities/billing';
-import { type GetJobsFilters, useDeadLetters, useJobs } from '@/entities/job';
+import {
+	type GetJobsFilters,
+	useDeadLetterCounts,
+	useJobs,
+} from '@/entities/job';
 
 import { rateLimitWait } from '@/shared/api';
 import { jobsHref, ROUTING_PATH } from '@/shared/config';
-import { formatCappedCount } from '@/shared/lib';
+import { formatCappedCount, formatCount } from '@/shared/lib';
 import type { RelayError } from '@/shared/types';
 
 import {
@@ -82,7 +86,7 @@ export type OverviewFigures = {
 export function useOverviewFigures(): OverviewFigures {
 	const plan = useGetBilling();
 	const running = useJobs(RUNNING, { limit: COUNT_LIMIT });
-	const failed = useDeadLetters({}, { limit: COUNT_LIMIT });
+	const failed = useDeadLetterCounts();
 
 	const billing = plan.billing;
 	const planSource: Source = {
@@ -95,8 +99,9 @@ export function useOverviewFigures(): OverviewFigures {
 		error: running.error,
 		refetch: running.refetch,
 	};
+	const failedTotal = failed.counts?.total;
 	const failedSource: Source = {
-		state: stateOf(failed.hasData, failed.isLoading, failed.error),
+		state: stateOf(failedTotal !== undefined, failed.isLoading, failed.error),
 		error: failed.error,
 		refetch: failed.refetch,
 	};
@@ -139,15 +144,12 @@ export function useOverviewFigures(): OverviewFigures {
 			label: COPY.failedJobs,
 			href: ROUTING_PATH.FAILED_JOBS,
 			state: failedSource.state,
-			value: formatCappedCount(failed.jobs.length, failed.hasMore),
+			value: failedTotal === undefined ? '' : formatCount(failedTotal),
 			limitText: null,
-			note:
-				failedSource.state === 'shown'
-					? failedJobsNote(failed.jobs.length)
-					: null,
+			note: failedTotal === undefined ? null : failedJobsNote(failedTotal),
 			// The longest of its notes, so the strip is as tall before the count arrives as after.
 			noteSlot: { room: COPY.failedJobsNote.other },
-			tone: failed.jobs.length > 0 ? 'failed' : null,
+			tone: failedTotal !== undefined && failedTotal > 0 ? 'failed' : null,
 		},
 	];
 

@@ -7,15 +7,22 @@ import { apiUrl, fail, ok, page, server } from '@/shared/api/msw';
 import { API_ROUTES } from '@/shared/config';
 
 import { settle } from '@/__tests__/async';
-import { job, jobError, jobUpdatedEvent } from '@/__tests__/fixtures';
+import {
+	deadLetterCounts,
+	job,
+	jobError,
+	jobUpdatedEvent,
+} from '@/__tests__/fixtures';
 import { renderHookWithProviders } from '@/__tests__/test-utils';
 
 import { applyJobEvent } from './apply-job-event';
 import type { DeadLetterFilter } from './dead-letter-filter';
 import type { GetJobsFilters } from './get-jobs';
 import type { Job } from './job';
+import type { DeadLetterErrorCode } from './job-error-code';
 import type { JobStatus } from './job-status';
 import type { JobUpdatedEvent } from './job-updated-event';
+import { useDeadLetterCounts } from './use-dead-letter-counts';
 import { useDeadLetters } from './use-dead-letters';
 import { useJob } from './use-job';
 import { useJobs } from './use-jobs';
@@ -97,6 +104,27 @@ async function mountDeadLetters(
 	});
 	await loadEveryPage(result, pages);
 	return { result, reads };
+}
+
+async function mountCounts(
+	store: Store,
+	byErrorCode: Partial<Record<DeadLetterErrorCode, number>>,
+) {
+	const reads: string[] = [];
+	server.use(
+		http.get(
+			`${apiUrl}${API_ROUTES.JOBS.DEAD_LETTER_COUNTS}`,
+			({ request }) => {
+				reads.push(request.url);
+				return ok(deadLetterCounts(byErrorCode));
+			},
+		),
+	);
+	const { result } = renderHookWithProviders(() => useDeadLetterCounts(), {
+		store,
+	});
+	await waitFor(() => expect(result.current.counts).toBeDefined());
+	return { reads };
 }
 
 async function mountDetails(store: Store, cached: Job) {
@@ -720,7 +748,51 @@ describe('applyJobEvent', () => {
 			]);
 		});
 
-		it('WHEN a job no cached copy holds is queued, as a dead letter beyond the loaded pages re-driven elsewhere would be THEN only {Job,LIST} is returned', async () => {
+		it('WHEN a job no cached copy holds is queued with 0 attempts, as a dead letter re-driven elsewhere is, while the counts count dead letters THEN {Job,LIST} and the dead letters are returned, and the counts refetch', async () => {
+			const store = newStore();
+			const counts = await mountCounts(store, { ATTEMPTS_EXHAUSTED: 30 });
+
+			const tags = await apply(
+				store,
+				jobUpdatedEvent(job({ status: 'QUEUED', attempts: 0 })),
+			);
+			act(() => {
+				store.dispatch(api.util.invalidateTags(tags));
+			});
+
+			expect(tags).toStrictEqual([LIST, DEAD_LETTERS]);
+			await waitFor(() => expect(counts.reads).toHaveLength(2));
+		});
+
+		it.each([
+			[
+				'the counts count no dead letter',
+				{},
+				{ status: 'QUEUED', attempts: 0 },
+			],
+			[
+				'it is queued again after a failed attempt',
+				{ ATTEMPTS_EXHAUSTED: 30 },
+				{ status: 'QUEUED', attempts: 1 },
+			],
+			[
+				'it is running',
+				{ ATTEMPTS_EXHAUSTED: 30 },
+				{ status: 'RUNNING', attempts: 0 },
+			],
+		] as const)(
+			'WHEN a job no cached copy holds changes and %s THEN only {Job,LIST} is returned',
+			async (_case, byErrorCode, change) => {
+				const store = newStore();
+				await mountCounts(store, byErrorCode);
+
+				const tags = await apply(store, jobUpdatedEvent(job(change)));
+
+				expect(tags).toStrictEqual([LIST]);
+			},
+		);
+
+		it('WHEN a job no cached copy holds is queued with 0 attempts and no counts are cached THEN only {Job,LIST} is returned', async () => {
 			const store = newStore();
 			await mountDeadLetters(store, [[job({ status: 'DEAD_LETTERED' })]]);
 

@@ -16,7 +16,6 @@ import {
 } from '../config';
 import {
 	type RedriveFilter,
-	type RedriveOutcome,
 	type RedriveRateLimit,
 	type RedriveView,
 	useRedriveDeadLetters,
@@ -25,7 +24,7 @@ import {
 type RedriveButtonProps = {
 	filter: RedriveFilter;
 	disabled?: boolean;
-	onFinished?: (outcome: RedriveOutcome) => void;
+	countsOnScreen?: boolean;
 	onRunningChange?: (running: boolean) => void;
 	className?: string;
 };
@@ -96,7 +95,7 @@ function actionLabel(view: RedriveView): string {
 export function RedriveButton({
 	filter,
 	disabled = false,
-	onFinished,
+	countsOnScreen = false,
 	onRunningChange,
 	className,
 }: RedriveButtonProps): JSX.Element {
@@ -109,7 +108,7 @@ export function RedriveButton({
 		confirm,
 		dismiss,
 		resume,
-	} = useRedriveDeadLetters({ filter, onFinished });
+	} = useRedriveDeadLetters({ filter, countsOnScreen });
 	const onRunningChangeRef = useRef(onRunningChange);
 	// Kept after the dialog closes, so its title doesn't change while it fades out.
 	const [shownRemaining, setShownRemaining] = useState(0);

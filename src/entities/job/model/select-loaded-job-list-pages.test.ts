@@ -13,6 +13,7 @@ import {
 	selectLoadedDeadLetterPages,
 	selectLoadedJobListPages,
 } from './select-loaded-job-list-pages';
+import { useDeadLetterCounts } from './use-dead-letter-counts';
 import { useDeadLetters } from './use-dead-letters';
 import { useJob } from './use-job';
 import { useJobs } from './use-jobs';
@@ -78,6 +79,22 @@ describe('selectLoadedJobListPages and selectLoadedDeadLetterPages', () => {
 
 		expect(selectLoadedJobListPages(store.getState())).toBe(3);
 		expect(selectLoadedDeadLetterPages(store.getState())).toBe(4);
+	});
+
+	it('WHEN dead-letter counts are cached beside the dead letters THEN each counts read adds one to the dead letters alone', async () => {
+		const { store } = renderHookWithProviders(() => null);
+		const dead = () => job({ status: 'DEAD_LETTERED' });
+		await mountDeadLetters(store, [[dead()], [dead()]]);
+		for (const filter of [{}, { type: 'image.process' as const }]) {
+			const { result } = renderHookWithProviders(
+				() => useDeadLetterCounts(filter),
+				{ store },
+			);
+			await waitFor(() => expect(result.current.counts).toBeDefined());
+		}
+
+		expect(selectLoadedDeadLetterPages(store.getState())).toBe(4);
+		expect(selectLoadedJobListPages(store.getState())).toBe(0);
 	});
 
 	it('WHEN only job details are cached THEN they count for nothing', async () => {

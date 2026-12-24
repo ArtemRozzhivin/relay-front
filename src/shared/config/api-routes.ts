@@ -14,6 +14,7 @@ export const API_ROUTES = {
 		ERROR_REPORT: (id: string) =>
 			`/jobs/${encodeURIComponent(id)}/error-report`,
 		DEAD_LETTERS: '/jobs/dead-letters',
+		DEAD_LETTER_COUNTS: '/jobs/dead-letters/counts',
 		BULK_RETRY: '/jobs/retry',
 	},
 	PIPELINES: {
